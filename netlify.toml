@@ -2,5 +2,11 @@
   publish = "public"
   functions = "netlify/functions"
 
+[build.environment]
+  # The Supabase project URL is public by design: the browser client
+  # (public/assets/js/config.js) needs it alongside the publishable key.
+  # Real secrets (service role key, Stripe keys) are still scanned.
+  SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL"
+
 [functions]
   node_bundler = "esbuild"

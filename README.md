@@ -56,7 +56,7 @@ the "Get Lio Tweaks Pro" button, which will say checkout isn't switched on yet.
 3. Netlify → Site configuration → **Environment variables**, add:
    - `STRIPE_SECRET_KEY` — `sk_test_...`
    - `STRIPE_PRICE_ID` — `price_...`
-   - `SUPABASE_URL` — `https://hbyqplzdzkuiibhaofcg.supabase.co`
+   - `SUPABASE_URL` — `https://YOUR-PROJECT.supabase.co`
    - `SUPABASE_SERVICE_ROLE_KEY` — Supabase → Project Settings → API → service_role (**never put this in the website files**)
    - `STRIPE_WEBHOOK_SECRET` — from step 4
 4. Stripe → Developers → **Webhooks** → Add endpoint
