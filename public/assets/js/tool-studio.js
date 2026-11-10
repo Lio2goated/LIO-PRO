@@ -6,14 +6,15 @@
   const { $, $$, esc } = LT;
   const FIELDS = { shell: "stShell", buttons: "stButtons", sticks: "stSticks", touchpad: "stTouchpad", accent: "stAccent", logo: "stLogo", paddles: "stPaddles" };
   const THEMES = {
+    "Lio Purple": { shell: "#0f0a18", buttons: "#8b3dff", sticks: "#c084fc", touchpad: "#1d1430", accent: "#8b3dff" },
     "Lio Classic": { shell: "#151515", buttons: "#ef2525", sticks: "#ffd600", touchpad: "#222222", accent: "#ef2525" },
     "Inferno": { shell: "#8b0d0d", buttons: "#ffd600", sticks: "#111111", touchpad: "#2a0606", accent: "#ffd600" },
     "Stealth": { shell: "#1c1c1c", buttons: "#3a3a3a", sticks: "#111111", touchpad: "#262626", accent: "#555555" },
     "Gold Rush": { shell: "#111111", buttons: "#ffd600", sticks: "#ffd600", touchpad: "#1a1a1a", accent: "#ffd600" },
     "Arctic": { shell: "#e9edf2", buttons: "#ef2525", sticks: "#1a1a1a", touchpad: "#cfd6de", accent: "#ef2525" }
   };
-  const PALETTE = ["#151515", "#ef2525", "#ffd600", "#ffffff", "#2a2a2a", "#8b0d0d", "#1e64ff", "#22c55e"];
-  let theme = "Lio Classic";
+  const PALETTE = ["#0f0a18", "#8b3dff", "#c084fc", "#ef2525", "#ffd600", "#ffffff", "#2a2a2a", "#1e64ff", "#22c55e"];
+  let theme = "Lio Purple";
 
   const read = () => {
     const d = {};

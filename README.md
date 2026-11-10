@@ -23,7 +23,10 @@ lio-tweaks/
 │        ├─ data-guides.js  ← free guide text  ← add guides here
 │        ├─ data-games.js   ← supported games  ← add games here
 │        ├─ guides.js, dashboard.js, pro.js, app.js
-├─ netlify/functions/       ← Stripe payment code (runs on Netlify's servers)
+├─ public/products.json     ← download pack names, prices, Stripe links  ← edit here
+├─ packs-src/               ← the Windows pack scripts (source)
+├─ tools/build_packs.py     ← rebuilds the pack zips after editing packs-src
+├─ netlify/functions/       ← Stripe payments + secure downloads (runs on Netlify)
 ├─ supabase/setup.sql       ← database tables + security rules
 ├─ netlify.toml, package.json
 ```
@@ -62,6 +65,23 @@ the "Get Lio Tweaks Pro" button, which will say checkout isn't switched on yet.
    - Copy the signing secret (`whsec_...`) into Netlify, then **redeploy**.
 5. Test with card `4242 4242 4242 4242`, any future date, any CVC.
 6. When it works, repeat with **live** keys, a live price and a live webhook.
+
+## Download packs (one-time purchases)
+Four packs: FPS Boost ($9.99), Input Delay ($7.99), Network & Ping ($7.99), Ultimate Bundle ($19.99).
+Pro members get every pack included.
+
+1. **Keep this GitHub repository PRIVATE.** The pack files are stored in the server code;
+   a public repo would let anyone download them free.
+2. Supabase → SQL Editor → run `supabase/purchases.sql`.
+3. Stripe → **Payment Links** → create one link per pack (one-time price, not recurring).
+   For each link: **After payment → Don't show confirmation page →**
+   `https://liostweaks.netlify.app/?purchase=success#/store`
+4. Paste each link into `"paymentLink"` in `public/products.json`. Packs without a link show "Coming soon".
+5. Your existing Stripe webhook already sends `checkout.session.completed`. Optionally also add
+   `charge.refunded` (removes access after a refund) and `checkout.session.async_payment_succeeded`.
+
+To change what a pack does, edit `packs-src/scripts/LioTweaks.ps1`, then run
+`python tools/build_packs.py` and upload the changes.
 
 ## Giving yourself Pro for testing
 In Supabase SQL Editor (change the email):

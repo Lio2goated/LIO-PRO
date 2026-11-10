@@ -112,6 +112,7 @@
   LT.routes.dashboard = {
     async onEnter() {
       renderAccount(); renderRecent();
+      if (LT.store) LT.store.renderDashboard();
       if (LT.state.user) {
         renderProfiles(LT.profiles.cache);
         try { await LT.profiles.fetch(); } catch (e) { LT.toast(e.message, "err"); }

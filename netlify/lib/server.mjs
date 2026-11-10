@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 let _stripe, _supabase;
 
 export function stripe() {
-  if (!_stripe) _stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+  if (!_stripe) _stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { httpClient: Stripe.createFetchHttpClient() });
   return _stripe;
 }
 
@@ -52,4 +52,16 @@ export async function getUserFromRequest(req) {
 // Returns the names of any required Netlify environment variables that are missing.
 export function missingEnv(names) {
   return names.filter((n) => !process.env[n] || !String(process.env[n]).trim());
+}
+
+// The product list (names, prices, payment links) lives in public/products.json
+// on the website, so the server always matches what customers see.
+let _products = null, _productsAt = 0;
+export async function loadProducts() {
+  if (_products && Date.now() - _productsAt < 60_000) return _products;
+  const res = await fetch(`${siteUrl()}/products.json`, { headers: { "cache-control": "no-cache" } });
+  if (!res.ok) throw new Error(`Couldn't load products.json (${res.status})`);
+  _products = await res.json();
+  _productsAt = Date.now();
+  return _products;
 }

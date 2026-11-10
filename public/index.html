@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lio Tweaks | Optimize Your PC. Elevate Your Game.</title>
 <meta name="description" content="Lio Tweaks — gaming performance tools, settings recommendations, guides and Pro membership. Created by slpet lio.">
-<meta name="theme-color" content="#070707">
+<meta name="theme-color" content="#0a0612">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -25,6 +25,7 @@
       <a href="#/controller" data-route="controller">Controller Lab</a>
       <a href="#/kbm" data-route="kbm">Keyboard &amp; Mouse</a>
       <a href="#/guides" data-route="guides">Guides</a>
+      <a href="#/store" data-route="store">Downloads</a>
       <a href="#/dashboard" data-route="dashboard">Dashboard</a>
       <a href="#/pro" data-route="pro" class="nav-pro">Lio Tweaks Pro</a>
       <a href="#/community" data-route="community">Discord</a>
@@ -48,6 +49,7 @@
     </div>
     <div class="stat-row">
       <div><b>7</b>Free tools</div>
+      <div><b>4</b>Download packs</div>
       <div><b>6</b>Supported games</div>
       <div><b>25+</b>Step-by-step guides</div>
     </div>
@@ -72,6 +74,18 @@
 
   <section class="block alt">
     <div class="wrap">
+      <div class="section-title">
+        <span class="eyebrow">One-time downloads</span>
+        <h2>DOWNLOAD <span class="y">PACKS</span></h2>
+        <p>One-click Windows tweak packs. Every change is backed up first and can be undone with one click.</p>
+      </div>
+      <div class="grid" id="homePacks"></div>
+      <div class="btn-row" style="justify-content:center"><a class="btn" href="#/store">Visit the Download Store</a></div>
+    </div>
+  </section>
+
+  <section class="block alt">
+    <div class="wrap">
       <div class="grid two" style="align-items:center">
         <div>
           <span class="eyebrow">Premium</span>
@@ -86,6 +100,7 @@
             <li>Premium Fortnite optimization guides</li>
             <li>Advanced controller presets you can apply in one click</li>
             <li>Extra keyboard &amp; mouse tuning guides</li>
+            <li>Every download pack included</li>
             <li>Up to 100 saved profiles (Free: 10)</li>
           </ul>
         </div>
@@ -150,6 +165,7 @@
     </div>
     <div class="card-cat">Learn &amp; Manage</div>
     <div class="grid">
+      <a class="card" href="#/store"><span class="icon">⬇</span><h3>Download Packs</h3><p>One-click Windows tweak packs with Undo.</p></a>
       <a class="card" href="#/guides"><span class="icon">📚</span><h3>Performance Guides</h3><p>Step-by-step guides for Fortnite, PC, console and more.</p></a>
       <a class="card" href="#/dashboard"><span class="icon">💾</span><h3>Saved Profiles</h3><p>Load, rename, update and delete your saved settings.</p></a>
       <a class="card pro" href="#/pro"><span class="icon">⭐</span><h3>Premium Tools <span class="badge">Pro</span></h3><p>Advanced playbooks, presets and exclusive tutorials.</p></a>
@@ -462,15 +478,15 @@
       <label>Theme</label>
       <div class="seg" id="stThemes"></div>
       <label for="stShell">Shell color</label>
-      <div class="color-row"><input type="color" id="stShell" value="#151515"><div class="swatches" data-for="stShell"></div></div>
+      <div class="color-row"><input type="color" id="stShell" value="#0f0a18"><div class="swatches" data-for="stShell"></div></div>
       <label for="stButtons">Button color</label>
-      <div class="color-row"><input type="color" id="stButtons" value="#ef2525"><div class="swatches" data-for="stButtons"></div></div>
+      <div class="color-row"><input type="color" id="stButtons" value="#8b3dff"><div class="swatches" data-for="stButtons"></div></div>
       <label for="stSticks">Thumbstick color</label>
-      <div class="color-row"><input type="color" id="stSticks" value="#ffd600"><div class="swatches" data-for="stSticks"></div></div>
+      <div class="color-row"><input type="color" id="stSticks" value="#c084fc"><div class="swatches" data-for="stSticks"></div></div>
       <label for="stTouchpad">Touchpad color</label>
-      <div class="color-row"><input type="color" id="stTouchpad" value="#222222"><div class="swatches" data-for="stTouchpad"></div></div>
+      <div class="color-row"><input type="color" id="stTouchpad" value="#1d1430"><div class="swatches" data-for="stTouchpad"></div></div>
       <label for="stAccent">Accent color</label>
-      <div class="color-row"><input type="color" id="stAccent" value="#ef2525"><div class="swatches" data-for="stAccent"></div></div>
+      <div class="color-row"><input type="color" id="stAccent" value="#8b3dff"><div class="swatches" data-for="stAccent"></div></div>
       <div class="field-row">
         <div>
           <label for="stLogo">Logo text</label>
@@ -522,6 +538,42 @@
   </div>
 </div>
 
+<!-- =================== DOWNLOAD STORE =================== -->
+<div class="view" data-view="store">
+  <div class="wrap page-head">
+    <span class="eyebrow">Download Store</span>
+    <h1>DOWNLOAD <span class="y">PACKS</span></h1>
+    <p>One-time purchases. Download, extract, double-click Apply — done. Every pack backs up your settings first and includes an Undo file that puts everything back.</p>
+    <div class="notice" id="storeProNote"></div>
+    <p class="msg" id="storeMsg"></p>
+  </div>
+  <div class="wrap">
+    <div class="grid store-grid" id="storeGrid"></div>
+
+    <div class="grid two" style="margin-top:26px">
+      <div class="card">
+        <h3>How it works</h3>
+        <ol class="muted" style="padding-left:18px;margin:0">
+          <li>Log in, then buy a pack (secure checkout by Stripe).</li>
+          <li>Click <b>Download</b> — it stays in your <a href="#/dashboard">Dashboard</a> to re-download anytime.</li>
+          <li>Right-click the zip › <b>Extract All</b>, then double-click the <b>Apply</b> file.</li>
+          <li>Restart your PC. Changed your mind? Run the <b>Undo</b> file.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Safe by design</h3>
+        <ul class="muted" style="padding-left:18px;margin:0">
+          <li>Uses built-in Windows settings only — no drivers or installers.</li>
+          <li>Never edits game files or touches anti-cheat.</li>
+          <li>Creates a restore point and backs up every setting it changes.</li>
+          <li>Windows 10 &amp; 11 PCs. Console players: see our free <a href="#/guides">PS5 &amp; Xbox guides</a>.</li>
+        </ul>
+        <p class="disclaimer">Results depend on your hardware and games — no tweak can guarantee a specific FPS gain or ping.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- =================== DASHBOARD =================== -->
 <div class="view" data-view="dashboard">
   <div class="wrap page-head">
@@ -547,6 +599,7 @@
         <div class="card"><h3>🎨 Controller designs</h3><div class="profile-list" data-ptype="studio_design"></div></div>
       </div>
       <div class="grid two" style="margin-top:18px">
+        <div class="card"><h3>⬇ My downloads</h3><div id="dashDownloads"></div></div>
         <div class="card"><h3>Recently used tools <span class="muted small">(this device)</span></h3><div id="dashRecent"></div></div>
         <div class="card">
           <h3>Account settings</h3>
@@ -596,6 +649,7 @@
             <tr><td>Controller Studio &amp; System Information</td><td class="yes">✓</td><td class="yes">✓</td></tr>
             <tr><td>Free step-by-step guides</td><td class="yes">✓</td><td class="yes">✓</td></tr>
             <tr><td>Saved profiles</td><td>Up to 10</td><td class="y">Up to 100</td></tr>
+            <tr><td>All download packs (FPS, Input Delay, Network, Ultimate)</td><td>Buy separately</td><td class="yes">✓ Included</td></tr>
             <tr><td>Advanced PC performance playbooks</td><td class="no">—</td><td class="yes">✓</td></tr>
             <tr><td>Premium Fortnite optimization guides</td><td class="no">—</td><td class="yes">✓</td></tr>
             <tr><td>Advanced controller presets (one-click apply)</td><td class="no">—</td><td class="yes">✓</td></tr>
@@ -717,7 +771,7 @@
     </div>
     <div>
       <h4>Learn</h4>
-      <a href="#/guides">All Guides</a><a href="#/system">System Information</a><a href="#/pro">Lio Tweaks Pro</a>
+      <a href="#/store">Download Store</a><a href="#/guides">All Guides</a><a href="#/system">System Information</a><a href="#/pro">Lio Tweaks Pro</a>
     </div>
     <div>
       <h4>Community</h4>
@@ -751,6 +805,7 @@
 <script src="assets/js/guides.js"></script>
 <script src="assets/js/dashboard.js"></script>
 <script src="assets/js/pro.js"></script>
+<script src="assets/js/store.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

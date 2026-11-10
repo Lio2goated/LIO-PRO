@@ -1,0 +1,66 @@
+[
+  {
+    "id": "fps",
+    "name": "FPS Boost Pack",
+    "price": 9.99,
+    "icon": "🚀",
+    "tagline": "Free up your PC for smoother, more consistent gameplay.",
+    "features": [
+      "Lio Tweaks Performance power plan",
+      "Game Mode on",
+      "Background game recording (Game DVR) off",
+      "Hardware-accelerated GPU scheduling on",
+      "Window transparency effects off",
+      "Temporary files cleanup"
+    ],
+    "filename": "Lio-Tweaks-FPS-Boost-Pack.zip",
+    "paymentLink": ""
+  },
+  {
+    "id": "input",
+    "name": "Input Delay Pack",
+    "price": 7.99,
+    "icon": "🎯",
+    "tagline": "Sharper, more consistent mouse, keyboard and controller response.",
+    "features": [
+      "Mouse acceleration (Enhance pointer precision) off",
+      "Fastest keyboard repeat rate",
+      "Sticky / Filter / Toggle Keys pop-ups off",
+      "USB selective suspend off (devices stay awake)"
+    ],
+    "filename": "Lio-Tweaks-Input-Delay-Pack.zip",
+    "paymentLink": ""
+  },
+  {
+    "id": "network",
+    "name": "Network & Ping Pack",
+    "price": 7.99,
+    "icon": "📶",
+    "tagline": "Less background traffic and faster lookups, with a before/after ping test.",
+    "features": [
+      "Before and after ping test",
+      "DNS cache flush",
+      "Fast Cloudflare DNS (1.1.1.1)",
+      "Windows multimedia network throttling off",
+      "Windows Update background uploading off"
+    ],
+    "filename": "Lio-Tweaks-Network-Ping-Pack.zip",
+    "paymentLink": ""
+  },
+  {
+    "id": "ultimate",
+    "name": "Ultimate Bundle",
+    "price": 19.99,
+    "icon": "👑",
+    "tagline": "All three packs with one-click Apply All and Undo All.",
+    "features": [
+      "FPS Boost Pack",
+      "Input Delay Pack",
+      "Network & Ping Pack",
+      "Apply All / Undo All in one click"
+    ],
+    "includes": ["fps", "input", "network"],
+    "filename": "Lio-Tweaks-Ultimate-Bundle.zip",
+    "paymentLink": ""
+  }
+]
