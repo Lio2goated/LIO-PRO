@@ -48,7 +48,7 @@
       <a class="btn big ghost" href="#/pro">See Lio Tweaks Pro</a>
     </div>
     <div class="stat-row">
-      <div><b>7</b>Free tools</div>
+      <div><b>8</b>Free tools</div>
       <div><b>4</b>Download packs</div>
       <div><b>6</b>Supported games</div>
       <div><b>25+</b>Step-by-step guides</div>
@@ -67,6 +67,7 @@
         <a class="card" href="#/fortnite"><span class="icon">🎮</span><h3>Fortnite Optimizer</h3><p>Graphics, display, rendering and input settings for PC and console.</p></a>
         <a class="card" href="#/controller"><span class="icon">🕹️</span><h3>Controller Lab</h3><p>Sensitivity, deadzones and layouts tuned to how you play.</p></a>
         <a class="card" href="#/kbm"><span class="icon">⌨️</span><h3>Keyboard &amp; Mouse Lab</h3><p>DPI, sensitivity, polling rate and keybind suggestions.</p></a>
+        <a class="card" href="#/ps5"><span class="icon">🎯</span><h3>PS5 Optimizer</h3><p>Your personalized PS5 settings checklist — display, controller, audio and network.</p></a>
       </div>
       <div class="btn-row" style="justify-content:center"><a class="btn ghost" href="#/tools">View all tools</a></div>
     </div>
@@ -156,6 +157,11 @@
     <div class="card-cat">Game Optimizers</div>
     <div class="grid">
       <a class="card" href="#/fortnite"><span class="icon">🎮</span><h3>Fortnite Optimizer</h3><p>Personalized Fortnite settings for PC and console.</p></a>
+    </div>
+    <div class="card-cat">Console</div>
+    <div class="grid">
+      <a class="card" href="#/ps5"><span class="icon">🎯</span><h3>PS5 Optimizer</h3><p>A personalized PS5 settings checklist with exact menu paths.</p></a>
+      <a class="card" href="#/guides/console-network-ping"><span class="icon">📶</span><h3>PS5 &amp; Xbox Network Guide</h3><p>Reduce lag on console: cable, NAT type, DNS and tests.</p></a>
     </div>
     <div class="card-cat">Input Labs</div>
     <div class="grid">
@@ -265,6 +271,53 @@
         <li><b>Refresh rate:</b> Settings › System › Display › Advanced display.</li>
       </ol>
     </div>
+  </div>
+</div>
+
+<!-- =================== PS5 OPTIMIZER =================== -->
+<div class="view" data-view="ps5">
+  <div class="wrap page-head">
+    <span class="eyebrow">Console Tool</span>
+    <h1>PS5 <span class="y">OPTIMIZER</span></h1>
+    <p>Tell us about your setup and get a personalized PS5 settings checklist with the exact menus to open. Nothing is changed automatically — you follow the steps on your PS5 and tick them off.</p>
+  </div>
+  <div class="wrap tool-layout">
+    <form class="card" id="psForm" novalidate>
+      <label for="psDisplay">What do you play on?</label>
+      <select id="psDisplay">
+        <option value="tv120">TV with 120Hz (HDMI 2.1)</option>
+        <option value="tv60">TV (60Hz / not sure)</option>
+        <option value="monitor">Gaming monitor (120Hz+)</option>
+      </select>
+      <label for="psHdr">Does your screen support HDR?</label>
+      <select id="psHdr"><option value="yes">Yes</option><option value="no">No / not sure</option></select>
+      <label for="psGame">Main game</label>
+      <select id="psGame">
+        <option value="fortnite">Fortnite</option><option value="cod">Call of Duty</option><option value="apex">Apex Legends</option>
+        <option value="valorant">Valorant</option><option value="minecraft">Minecraft</option><option value="roblox">Roblox</option><option value="other">Other</option>
+      </select>
+      <label for="psGoal">What matters most?</label>
+      <select id="psGoal">
+        <option value="competitive">Competitive — smoothness &amp; fast response</option>
+        <option value="balanced" selected>Balanced</option>
+        <option value="visuals">Best visuals</option>
+      </select>
+      <div class="field-row">
+        <div>
+          <label for="psNet">Internet</label>
+          <select id="psNet"><option value="wifi">Wi-Fi</option><option value="wired">Ethernet cable</option></select>
+        </div>
+        <div>
+          <label for="psPad">Controller</label>
+          <select id="psPad"><option value="dualsense">DualSense</option><option value="edge">DualSense Edge</option></select>
+        </div>
+      </div>
+      <label for="psAudio">Audio</label>
+      <select id="psAudio"><option value="headset">Headset / headphones</option><option value="tv">TV or speakers</option></select>
+      <button class="btn block" type="submit" style="margin-top:20px">Build My PS5 Checklist</button>
+      <p class="msg" id="psMsg"></p>
+    </form>
+    <div class="results" id="psResults"><div class="empty">Your PS5 checklist will appear here.</div></div>
   </div>
 </div>
 
@@ -544,7 +597,7 @@
     <span class="eyebrow">Download Store</span>
     <h1>DOWNLOAD <span class="y">PACKS</span></h1>
     <p>One-time purchases. Download, extract, double-click Apply — done. Every pack backs up your settings first and includes an Undo file that puts everything back.</p>
-    <div class="notice red"><b>🖥 These packs are for Windows PCs only.</b> They don't work on PS5, Xbox or other consoles. Console players: see our free <a href="#/guides/console-network-ping">PS5 &amp; Xbox Network and Ping Guide</a> and other <a href="#/guides">console guides</a>.</div>
+    <div class="notice red"><b>🖥 These packs are for Windows PCs only.</b> They don't work on PS5, Xbox or other consoles. Console players: try the free <a href="#/ps5">PS5 Optimizer</a>, the <a href="#/guides/console-network-ping">PS5 &amp; Xbox Network and Ping Guide</a> and other <a href="#/guides">console guides</a>.</div>
     <div class="notice" id="storeProNote"></div>
     <p class="msg" id="storeMsg"></p>
   </div>
@@ -768,7 +821,7 @@
     <div>
       <h4>Tools</h4>
       <a href="#/pc">PC Analyzer</a><a href="#/fortnite">Fortnite Optimizer</a>
-      <a href="#/controller">Controller Lab</a><a href="#/kbm">Keyboard &amp; Mouse</a><a href="#/studio">Controller Studio</a>
+      <a href="#/controller">Controller Lab</a><a href="#/kbm">Keyboard &amp; Mouse</a><a href="#/ps5">PS5 Optimizer</a><a href="#/studio">Controller Studio</a>
     </div>
     <div>
       <h4>Learn</h4>
@@ -803,6 +856,7 @@
 <script src="assets/js/tool-controller.js"></script>
 <script src="assets/js/tool-kbm.js"></script>
 <script src="assets/js/tool-studio.js"></script>
+<script src="assets/js/tool-ps5.js"></script>
 <script src="assets/js/guides.js"></script>
 <script src="assets/js/dashboard.js"></script>
 <script src="assets/js/pro.js"></script>

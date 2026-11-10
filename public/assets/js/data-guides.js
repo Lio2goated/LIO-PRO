@@ -233,6 +233,64 @@ window.LT.GUIDES = [
     ],
     tip: "If your ping is fine but you still see lag, check packet loss in the game's network stats — a wired connection fixes most packet loss."
   },
+  {
+    id: "ps5-controller", cat: "console", mins: 4,
+    title: "PS5 DualSense Settings for Competitive Play",
+    summary: "Trigger effects, vibration, wired mode and DualSense Edge profiles.",
+    intro: "The DualSense has features that feel great in story games but can slow you down in shooters. Open Settings › Accessories › Controllers.",
+    steps: [
+      ["Turn down trigger resistance", "Trigger Effect Intensity: Off (or Weak). Adaptive triggers can make each shot take more force."],
+      ["Lower vibration", "Vibration Intensity: Weak or Off for steadier aim during fights."],
+      ["Try a wired connection", "Communication Method: Use USB Cable, then connect a USB-C cable. It also means no battery worries mid-match."],
+      ["Remap buttons if needed", "Settings › Accessibility › Controllers › Custom Button Assignments lets you swap buttons for every game."],
+      ["DualSense Edge owners", "Create a custom profile with stick curves, deadzones and back-button assignments for each game. Put jump and your most-used action on the back buttons."],
+      ["Check for stick drift", "If your view moves on its own, raise the in-game deadzone a little or get the controller serviced."]
+    ],
+    tip: "Use the Lio Tweaks Controller Lab to pick starting sensitivity and deadzone values, then save them to your account."
+  },
+  {
+    id: "ps5-audio", cat: "console", mins: 3,
+    title: "PS5 Audio Setup: Hear Footsteps Better",
+    summary: "3D Audio, headset settings and mic levels on PS5.",
+    intro: "Good audio tells you where enemies are before you see them. Open Settings › Sound.",
+    steps: [
+      ["Use a headset", "Plug a wired headset into the controller's 3.5mm jack, or use a PS5-compatible wireless headset. TV speakers make direction hard to hear."],
+      ["Turn on 3D Audio", "Audio Output › Enable 3D Audio for Headphones: On."],
+      ["Pick your 3D Audio profile", "Audio Output › Adjust 3D Audio Profile — choose the option where the sound seems to come from directly above you."],
+      ["Set your mic level", "Microphone › Adjust Microphone Level so teammates hear you clearly without background noise."],
+      ["Check in-game audio", "Many games have their own audio mode (for example 'Headphones'). Turn on Fortnite's Visualize Sound Effects too."]
+    ]
+  },
+  {
+    id: "ps5-storage", cat: "console", mins: 4,
+    title: "PS5 Storage & System Maintenance",
+    summary: "Free up space, add an M.2 SSD, and keep your PS5 updated and cool.",
+    intro: "A well-maintained PS5 updates faster and avoids problems. Most of this is in Settings › Storage and Settings › System.",
+    steps: [
+      ["Check your free space", "Settings › Storage shows what's using space. Delete games you don't play — you can redownload them anytime."],
+      ["Expand with an M.2 SSD", "PS5 supports adding a compatible M.2 NVMe SSD for more fast storage. Check Sony's PS5 SSD requirements (speed and heatsink) before buying."],
+      ["Use extended storage for PS4 games", "A USB external drive is fine for storing PS4 games and archiving PS5 games you're not playing."],
+      ["Update automatically in Rest Mode", "Settings › System › Power Saving › Features Available in Rest Mode › Stay Connected to the Internet: On."],
+      ["Keep system software updated", "Settings › System › System Software › System Software Update and Settings."],
+      ["Keep it cool and clean", "Leave space around the vents and dust them regularly. Overheating can cause shutdowns and fan noise."]
+    ]
+  },
+  {
+    id: "ps5-fortnite", cat: "console", game: "fortnite", mins: 4,
+    title: "Best Fortnite Settings on PS5",
+    summary: "120 FPS mode, controller layout, sensitivity and audio for Fortnite on PS5.",
+    intro: "Fortnite on PS5 can run at up to 120 FPS on a 120Hz display. Open Fortnite › Settings.",
+    steps: [
+      ["Turn on 120 FPS Mode", "Video › 120 FPS Mode: On — only if your TV or monitor is 120Hz and the PS5's 120Hz Output is set to Automatic."],
+      ["Turn off Motion Blur", "Video › Motion Blur: Off for a clearer image while moving."],
+      ["Choose a layout", "Controller Options › Builder Pro for building, Combat Pro for Zero Build."],
+      ["Set sensitivity and multipliers", "Start look and targeting sensitivity mid-range. Raise the Build and Edit multipliers if building feels slow."],
+      ["Lower deadzones", "Set them as low as you can without your view drifting."],
+      ["Turn on Visualize Sound Effects", "Audio › Visualize Sound Effects: On."],
+      ["Turn off trigger effects", "PS5 Settings › Accessories › Controllers › Trigger Effect Intensity: Off for faster trigger pulls."]
+    ],
+    tip: "Get a full personalized checklist with the PS5 Optimizer in Gaming Tools."
+  },
   /* ---------------- GENERAL ---------------- */
   {
     id: "input-settings", cat: "general", mins: 4,
