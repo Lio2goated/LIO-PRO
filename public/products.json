@@ -14,7 +14,7 @@
       "Temporary files cleanup"
     ],
     "filename": "Lio-Tweaks-FPS-Boost-Pack.zip",
-    "paymentLink": ""
+    "paymentLink": "https://buy.stripe.com/3cI9AT8SkbYgctv0QR0Jq02"
   },
   {
     "id": "input",
@@ -59,7 +59,11 @@
       "Network & Ping Pack",
       "Apply All / Undo All in one click"
     ],
-    "includes": ["fps", "input", "network"],
+    "includes": [
+      "fps",
+      "input",
+      "network"
+    ],
     "filename": "Lio-Tweaks-Ultimate-Bundle.zip",
     "paymentLink": ""
   }
