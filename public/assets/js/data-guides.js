@@ -216,6 +216,23 @@ window.LT.GUIDES = [
     ]
   },
 
+  {
+    id: "console-network-ping", cat: "console", mins: 5, featured: true,
+    title: "PS5 & Xbox Network and Ping Guide",
+    summary: "Reduce lag on console: wired connection, NAT type, DNS and connection tests.",
+    intro: "Lio Tweaks download packs are for Windows PCs, but console players can still improve their connection with these steps. Most lag comes from Wi-Fi, NAT problems and other devices using your internet.",
+    steps: [
+      ["Use an Ethernet cable", "Plug your console straight into the router with a network cable instead of using Wi-Fi. This is the single biggest fix for lag spikes and rubber-banding."],
+      ["Test your connection (PS5)", "Settings › Network › Connection Status › Test Internet Connection. It shows your download/upload speed and NAT type."],
+      ["Test your connection (Xbox)", "Settings › General › Network settings › Test network connection, then Test multiplayer connection to check your NAT type."],
+      ["Fix a strict NAT type", "PS5 NAT Type 2 or Xbox 'Open' is ideal. NAT Type 3 or 'Strict' can cause matchmaking and party chat problems. Turning on UPnP in your router's settings usually fixes it — check your router's app or manual."],
+      ["Optional: change DNS (PS5)", "Settings › Network › Settings › Set Up Internet Connection › highlight your network › press Options › Advanced Settings › DNS Settings: Manual. Primary 1.1.1.1, Secondary 1.0.0.1."],
+      ["Optional: change DNS (Xbox)", "Settings › General › Network settings › Advanced settings › DNS settings › Manual. Primary 1.1.1.1, Secondary 1.0.0.1. Faster DNS speeds up lookups and connecting, but it won't lower in-game ping."],
+      ["Reduce traffic at home", "Pause large downloads, game updates and 4K streaming on other devices while you play. Set your console to download updates in Rest Mode or at night."],
+      ["Pick the closest server", "In games that let you choose a matchmaking region, choose the one nearest you instead of Auto if Auto picks a distant server."]
+    ],
+    tip: "If your ping is fine but you still see lag, check packet loss in the game's network stats — a wired connection fixes most packet loss."
+  },
   /* ---------------- GENERAL ---------------- */
   {
     id: "input-settings", cat: "general", mins: 4,

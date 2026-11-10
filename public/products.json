@@ -14,7 +14,8 @@
       "Temporary files cleanup"
     ],
     "filename": "Lio-Tweaks-FPS-Boost-Pack.zip",
-    "paymentLink": "https://buy.stripe.com/3cI9AT8SkbYgctv0QR0Jq02"
+    "paymentLink": "https://buy.stripe.com/3cI9AT8SkbYgctv0QR0Jq02",
+    "platform": "PC only · Windows 10/11"
   },
   {
     "id": "input",
@@ -29,7 +30,8 @@
       "USB selective suspend off (devices stay awake)"
     ],
     "filename": "Lio-Tweaks-Input-Delay-Pack.zip",
-    "paymentLink": "https://buy.stripe.com/dRmcN53y0d2kgJLczz0Jq03"
+    "paymentLink": "https://buy.stripe.com/dRmcN53y0d2kgJLczz0Jq03",
+    "platform": "PC only · Windows 10/11"
   },
   {
     "id": "network",
@@ -45,7 +47,8 @@
       "Windows Update background uploading off"
     ],
     "filename": "Lio-Tweaks-Network-Ping-Pack.zip",
-    "paymentLink": "https://buy.stripe.com/28EeVdc4w1jCfFH7ff0Jq04"
+    "paymentLink": "https://buy.stripe.com/28EeVdc4w1jCfFH7ff0Jq04",
+    "platform": "PC only · Windows 10/11"
   },
   {
     "id": "ultimate",
@@ -65,6 +68,7 @@
       "network"
     ],
     "filename": "Lio-Tweaks-Ultimate-Bundle.zip",
-    "paymentLink": "https://buy.stripe.com/5kQ3cvecE1jCctvbvv0Jq05"
+    "paymentLink": "https://buy.stripe.com/5kQ3cvecE1jCctvbvv0Jq05",
+    "platform": "PC only · Windows 10/11"
   }
 ]

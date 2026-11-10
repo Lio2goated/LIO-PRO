@@ -86,6 +86,7 @@
       ${bundle ? '<span class="badge">Best value</span>' : ""}${owned ? '<span class="badge owned">Owned</span>' : ""}
       <div class="product-icon">${esc(p.icon || "📦")}</div>
       <h3>${esc(p.name)}</h3>
+      <span class="platform-tag">🖥 ${esc(p.platform || "PC only · Windows 10/11")}</span>
       <p>${esc(p.tagline)}</p>
       <div class="product-price">${money(p.price)} <span>one-time</span></div>
       ${bundle && separate > p.price ? `<p class="small y" style="margin-top:-6px">Save ${money(separate - p.price)} vs. buying separately</p>` : ""}
@@ -152,7 +153,8 @@
     const box = $("#homePacks"); if (!box) return;
     await S.load();
     box.innerHTML = S.products.map(p => `<a class="card link" href="#/store"><span class="icon">${esc(p.icon || "📦")}</span>
-      <h3>${esc(p.name)}</h3><p>${esc(p.tagline)}</p><span class="product-price small-price">${money(p.price)}</span></a>`).join("");
+      <h3>${esc(p.name)}</h3><p>${esc(p.tagline)}</p><span class="product-price small-price">${money(p.price)}</span>
+      <span class="platform-tag" style="margin-left:8px">🖥 PC only</span></a>`).join("");
   }
 
   document.addEventListener("DOMContentLoaded", () => {
