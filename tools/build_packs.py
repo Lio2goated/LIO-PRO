@@ -55,7 +55,8 @@ LAUNCHER = "\r\n".join([
     "  )",
     "  exit /b",
     ")",
-    "echo Opening Lio Tweaks Optimizer... (this window hides itself)",
+    "echo Opening Lio Tweaks Optimizer...",
+    "echo Leave this window open. It closes by itself when you close Lio Tweaks.",
     "powershell -NoProfile -STA -ExecutionPolicy Bypass -File \"%~dp0app\\LioApp.ps1\" %*",
     "if %errorlevel% neq 0 (",
     "  echo.",
@@ -185,6 +186,49 @@ def readme(pack):
     return "\r\n".join(lines)
 
 
+def transparency(pack, files):
+    import hashlib
+    lines = [
+        "LIO TWEAKS - SAFETY AND TRANSPARENCY",
+        "",
+        "Everything this pack does is in plain, readable text files. Open any .ps1 or .bat file in",
+        "Notepad to read it. There is no hidden or encoded code, no .exe, no downloads.",
+        "",
+        "WHAT IT DOES",
+        "  - Reads and changes only the Windows settings listed in READ ME FIRST.txt, after you click",
+        "    the Optimize button and approve the Windows administrator prompt.",
+        "  - Backs up every original value first: C:\\ProgramData\\LioTweaks (Undo All restores them).",
+        "  - Optional: Fortnite's own settings file (only while Fortnite is closed, with a backup copy).",
+        "",
+        "WHAT IT NEVER DOES",
+        "  - Never downloads or installs anything. Never connects to the internet, except a ping to",
+        "    1.1.1.1 when you click Test Connection.",
+        "  - Never turns off or changes antivirus, Windows Defender, the firewall, UAC or Windows Update",
+        "    security. Never adds startup items, scheduled tasks or user accounts.",
+        "  - Never edits game program files or anti-cheat. Never hides its windows.",
+        "  - Never sends your data anywhere.",
+        "",
+        "WHY IT NEEDS ADMINISTRATOR PERMISSION",
+        "  Power plans, graphics scheduling and network adapter settings are system-wide Windows",
+        "  settings. Windows only lets an administrator change them.",
+        "",
+        "WHY THE LAUNCHER USES '-ExecutionPolicy Bypass'",
+        "  Windows blocks unsigned PowerShell scripts by default. This option applies only to this one",
+        "  run of Lio Tweaks' own script. It does not change your PC's PowerShell security setting.",
+        "",
+        "IF YOUR ANTIVIRUS OR BROWSER WARNS ABOUT THIS FILE",
+        "  Do not turn your antivirus off. Note the exact detection name and contact Lio Tweaks",
+        "  support (Discord: https://discord.gg/meK8HTgKV). New, rarely downloaded files are sometimes",
+        "  flagged by reputation checks; we report these to the antivirus company for review.",
+        "",
+        "FILE FINGERPRINTS (SHA-256) - compare with:  Get-FileHash <file>",
+    ]
+    for name in sorted(files):
+        lines.append(f"  {hashlib.sha256(files[name].encode('utf-8')).hexdigest().upper()}  {name}")
+    lines.append("")
+    return "\r\n".join(lines)
+
+
 def build_zip(pack):
     buf = io.BytesIO()
     folder = "Lio Tweaks - " + NAMES[pack]
@@ -198,6 +242,10 @@ def build_zip(pack):
         z.writestr(f"{folder}/app/pack.json", pj)
         z.writestr(f"{folder}/Extras/Undo old version (v1).bat", OLD_UNDO)
         z.writestr(f"{folder}/Extras/LioTweaks-v1.ps1", BOM + OLD)
+        files = {"Lio Tweaks Optimizer.bat": LAUNCHER, "app/LioApp.ps1": BOM + APP, "app/LioEngine.ps1": BOM + ENGINE,
+                 "app/pack.json": pj, "Extras/Undo old version (v1).bat": OLD_UNDO, "Extras/LioTweaks-v1.ps1": BOM + OLD,
+                 "READ ME FIRST.txt": readme(pack)}
+        z.writestr(f"{folder}/SAFETY AND TRANSPARENCY.txt", transparency(pack, files))
     return buf.getvalue()
 
 

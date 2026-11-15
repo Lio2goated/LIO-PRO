@@ -9,11 +9,7 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
-# Hide the black console window behind the app (the launcher shows it only if something goes wrong)
-try {
-    Add-Type -Name LioWin -Namespace LioCon -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow(); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'
-    if (-not $SelfTest) { [void][LioCon.LioWin]::ShowWindow([LioCon.LioWin]::GetConsoleWindow(), 0) }
-} catch { }
+# Lio Tweaks never hides its windows: the launcher's console stays visible while the app runs.
 
 $script:SelfTestAnswers = @()
 function Show-Fatal($msg) {
