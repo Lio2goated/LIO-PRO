@@ -83,6 +83,15 @@ Pro members get every pack included.
 To change what a pack does, edit `packs-src/scripts/LioTweaks.ps1`, then run
 `python tools/build_packs.py` and upload the changes.
 
+## Admin: Gift Pro (free Pro without Stripe)
+1. Supabase → SQL Editor → run `supabase/admin.sql`. Its last section makes `llbcn126@gmail.com`
+   an admin — change or add emails there first (e.g. your duo partner) if needed.
+2. Log in on the site: an **Admin** link appears in the menu (only for admins).
+3. Search a user by email → **Gift 1 month** (adds to any time left), **Gift lifetime**, or **Remove gift**.
+   Every action is logged under "Recent gift activity".
+Security: only accounts in the `admins` table can use these actions — the database checks on every
+action. Gifted Pro is separate from paid Stripe Pro, so neither can overwrite the other.
+
 ## Giving yourself Pro for testing
 In Supabase SQL Editor (change the email):
 ```sql

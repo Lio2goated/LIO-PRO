@@ -25,8 +25,10 @@ export default async (req) => {
 
   try {
     const db = supabaseAdmin();
-    const { data: profile } = await db.from("profiles").select("membership").eq("id", user.id).maybeSingle();
-    let allowed = profile?.membership === "pro";
+    let { data: profile, error: pErr } = await db.from("profiles").select("membership, gift_pro_until").eq("id", user.id).maybeSingle();
+    if (pErr && /gift_pro_until/.test(pErr.message || "")) ({ data: profile } = await db.from("profiles").select("membership").eq("id", user.id).maybeSingle());
+    const giftActive = profile?.gift_pro_until && new Date(profile.gift_pro_until) > new Date();
+    let allowed = profile?.membership === "pro" || !!giftActive;   // paid Pro or admin-gifted Pro
 
     if (!allowed) {
       const ids = BUNDLED.includes(product) ? [product, "ultimate"] : [product];

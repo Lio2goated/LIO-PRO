@@ -14,9 +14,11 @@
     $("#dashLoggedIn").classList.toggle("hidden", !u);
     if (!u) return;
     $("#dashWho").innerHTML = `<p class="dash-stat">${esc(LT.displayName())}</p><p class="muted small" style="margin:0">${esc(u.email)}</p>`;
-    $("#dashMember").innerHTML = LT.isPro()
+    $("#dashMember").innerHTML = LT.state.paidPro
       ? `<p class="dash-stat">PRO MEMBER</p><button type="button" class="btn small ghost" id="dashManage">Manage Subscription</button>`
-      : `<p class="dash-stat" style="color:#ccc">FREE MEMBER</p><a class="btn small yellow" href="#/pro">Upgrade to Pro</a>`;
+      : LT.isPro()
+        ? `<p class="dash-stat">PRO MEMBER</p><p class="muted small" style="margin:0">🎁 Gifted Pro — ${esc(LT.giftLabel(LT.state.giftUntil))}</p>`
+        : `<p class="dash-stat" style="color:#ccc">FREE MEMBER</p><a class="btn small yellow" href="#/pro">Upgrade to Pro</a>`;
     const m = $("#dashManage"); if (m) m.onclick = () => LT.openBillingPortal(m);
     if (document.activeElement !== $("#dashName")) $("#dashName").value = u.user_metadata?.display_name || "";
   }

@@ -49,10 +49,12 @@
 
   function render() {
     const pro = LT.isPro(), user = LT.state.user;
+    const gifted = pro && !LT.state.paidPro;
     $("#proStatus").innerHTML = !user ? '<span class="badge free">Not logged in</span>'
+      : gifted ? `<span class="badge">🎁 Gifted Pro — ${esc(LT.giftLabel(LT.state.giftUntil))}</span>`
       : pro ? '<span class="badge">You are a Pro member ⭐</span>' : '<span class="badge free">Current plan: Free</span>';
     $("#proSubscribe").classList.toggle("hidden", pro);
-    $("#proManage").classList.toggle("hidden", !pro);
+    $("#proManage").classList.toggle("hidden", !LT.state.paidPro);   // only paid members have a Stripe subscription
     $("#proLibrary").innerHTML = LT.PRO_CATALOG.map(p => `<a class="card pro" href="#/guides/${esc(p.id)}">
       <span class="badge">${pro ? "Unlocked" : "🔒 Pro"}</span><h3 style="margin-top:10px">${esc(p.title)}</h3><p>${esc(p.summary)}</p></a>`).join("") +
       `<a class="card pro" href="#/controller"><span class="badge">${pro ? "Unlocked" : "🔒 Pro"}</span><h3 style="margin-top:10px">Advanced Controller Presets</h3><p>One-click presets inside the Controller Lab.</p></a>`;

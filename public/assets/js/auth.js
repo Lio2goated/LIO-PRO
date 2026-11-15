@@ -18,17 +18,30 @@
   };
 
   /* ---------- Membership (read-only; set by the server) ---------- */
+  // Pro = paid (Stripe) membership OR an unexpired admin gift.
+  // This only decides what the page SHOWS — Pro content is protected by the database.
   LT.fetchMembership = async () => {
+    LT.state.paidPro = false; LT.state.giftUntil = null; LT.state.isAdmin = false;
     if (!LT.sb || !LT.state.user) return "free";
     try {
-      const { data, error } = await LT.sb.from("profiles").select("membership").eq("id", LT.state.user.id).maybeSingle();
-      if (error) throw error;
-      return data?.membership || "free";
+      let res = await LT.sb.from("profiles").select("membership, gift_pro_until").eq("id", LT.state.user.id).maybeSingle();
+      if (res.error && /gift_pro_until/.test(res.error.message || "")) {
+        res = await LT.sb.from("profiles").select("membership").eq("id", LT.state.user.id).maybeSingle();   // admin.sql not run yet
+      }
+      if (res.error) throw res.error;
+      const data = res.data || {};
+      LT.state.paidPro = data.membership === "pro";
+      const until = data.gift_pro_until ? new Date(data.gift_pro_until) : null;
+      if (until && until > new Date()) LT.state.giftUntil = until;
+      try { const { data: adm } = await LT.sb.rpc("am_i_admin"); LT.state.isAdmin = adm === true; } catch (e) { /* not set up */ }
+      return (LT.state.paidPro || LT.state.giftUntil) ? "pro" : "free";
     } catch (e) {
       console.error(e);
       return "free";
     }
   };
+  LT.isLifetimeGift = (d) => !!d && d.getUTCFullYear() >= 9999;
+  LT.giftLabel = (d) => !d ? "" : LT.isLifetimeGift(d) ? "Lifetime" : "until " + d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   LT.isPro = () => LT.state.membership === "pro";
 
   async function setUser(user) {
@@ -53,6 +66,7 @@
   LT.updateChrome = () => updateChrome();
   function updateChrome() {
     const chip = $("#accountChip");
+    const adminLink = $("#navAdmin"); if (adminLink) adminLink.classList.toggle("hidden", !LT.state.isAdmin);
     if (LT.state.user) {
       chip.innerHTML = `${LT.esc(LT.displayName())} · <b>${LT.isPro() ? "PRO" : "FREE"}</b>`;
     } else {

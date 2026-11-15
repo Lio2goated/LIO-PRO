@@ -30,6 +30,7 @@
       <a href="#/pro" data-route="pro" class="nav-pro">Lio Tweaks Pro</a>
       <a href="#/community" data-route="community">Discord</a>
       <a href="#/account" data-route="account">Account</a>
+      <a href="#/admin" data-route="admin" id="navAdmin" class="hidden">Admin</a>
     </nav>
     <div class="account-chip" id="accountChip">Not logged in</div>
   </div>
@@ -800,6 +801,33 @@
   </div>
 </div>
 
+<!-- =================== ADMIN: GIFT PRO =================== -->
+<div class="view" data-view="admin">
+  <div class="wrap page-head">
+    <span class="eyebrow">Admin only</span>
+    <h1>GIFT <span class="y">PRO</span></h1>
+    <p>Search for a user by email and give them Pro for free — 1 month or lifetime. Gifts don't use Stripe and can be removed anytime. Paid Stripe subscriptions aren't affected.</p>
+  </div>
+  <div class="wrap">
+    <div class="card hidden" id="adminDenied">
+      <h3>Admins only</h3>
+      <p>This page is only for Lio Tweaks admins. <a href="#/">Go home</a>.</p>
+    </div>
+    <div id="adminPanel" class="hidden">
+      <form class="card" id="adminSearchForm" novalidate>
+        <label for="adminSearch">Search users by email</label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <input id="adminSearch" type="search" placeholder="e.g. duo@gmail.com (leave empty to see newest users)" style="flex:1 1 260px">
+          <button class="btn" type="submit">Search</button>
+        </div>
+        <p class="msg" id="adminMsg"></p>
+      </form>
+      <div class="card" style="margin-top:16px"><h3>Users</h3><div id="adminResults"></div></div>
+      <div class="card" style="margin-top:16px"><h3>Recent gift activity</h3><div id="adminActivity"></div></div>
+    </div>
+  </div>
+</div>
+
 <!-- =================== 404 =================== -->
 <div class="view" data-view="notfound">
   <div class="wrap page-head">
@@ -861,6 +889,7 @@
 <script src="assets/js/dashboard.js"></script>
 <script src="assets/js/pro.js"></script>
 <script src="assets/js/store.js"></script>
+<script src="assets/js/admin.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>
