@@ -43,6 +43,11 @@ function Invoke-Powercfg {
 function Get-LioPowerOverlay { return $script:PC.Overlay }
 function Set-LioPowerOverlay($g) { $script:PC.Overlay = $g; return $true }
 function Test-LioOnBattery { return $false }
+$script:PC.UserMode = $null
+function Get-LioUserPowerMode { return $script:PC.UserMode }
+function Set-LioUserPowerMode($g) { if ($script:PC.UserMode) { $script:PC.UserMode = $g }; return [bool]$script:PC.UserMode }
+$script:NicKey = 'Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\0001'
+function Get-LioNicKey($g) { return $script:NicKey }
 
 $script:DISP = @(@{ Device = '\\.\DISPLAY1'; Width = 1920; Height = 1080; CurrentHz = 60; MaxHz = 144 })
 function Get-LioDisplays { foreach ($d in $script:DISP) { [pscustomobject]$d } }
@@ -144,7 +149,7 @@ Check ((& $u 'Software\Microsoft\DirectX\UserGpuPreferences' $exe) -eq 'GpuPrefe
 Check ($script:DISP[0].CurrentHz -eq 144) 'refresh 144'
 Check ($script:PC.Active -ne '381b4222-f694-41f0-9685-ff5bb260df2e' -and $script:PC.Plans[$script:PC.Active] -eq 'Lio Tweaks Performance') 'power plan active'
 Check ($script:PC.Usb[$script:PC.Active].Ac -eq 0) 'usb suspend off on active plan'
-Check ($script:NIC['Ethernet'] -eq 'Disabled') 'nic power off'
+Check ((Get-LioReg $script:NicKey 'PnPCapabilities').Value -eq 24) 'nic power saving off (PnPCapabilities=24)'
 Check (($script:DNS -join ',') -eq '1.1.1.1,1.0.0.1') 'dns cloudflare'
 $ini = Get-Content $cfg
 Check ($ini -contains 'bUseVSync=False' -and $ini -contains 'bMotionBlur=False' -and $ini -contains 'FrameRateLimit=144.000000') 'fortnite vsync/blur/cap'
@@ -175,7 +180,7 @@ Check ($diff.Count -eq 0) ("registry restored exactly: " + ($diff -join '; '))
 Check ($script:PC.Active -eq '381b4222-f694-41f0-9685-ff5bb260df2e') 'original plan restored'
 Check ($script:PC.Plans.Count -eq 2) 'lio plan deleted'
 Check ($script:DISP[0].CurrentHz -eq 60) 'refresh restored'
-Check ($script:NIC['Ethernet'] -eq 'Enabled') 'nic restored'
+Check (-not (Get-LioReg $script:NicKey 'PnPCapabilities').Exists) 'nic restored'
 Check (($script:DNS -join ',') -eq '192.168.1.1') 'dns restored'
 Check (((Get-Content $cfg) -join "`n") -eq ($origIni.Trim() -replace "`r", '')) 'fortnite ini restored'
 Check ($script:Backup.Count -eq 0) "backup empty after undo ($($script:Backup.Keys -join ','))"
@@ -239,6 +244,26 @@ Save-LioState @{ LastApply = (Get-Date).ToString('o'); RestartPending = $false; 
 $script:BootTime = (Get-Date).AddHours(-1)
 Add-LioRestartReasons @('GPU scheduling'); Add-LioRestartReasons @()
 Check ((@(Get-LioRestartPending)) -contains 'GPU scheduling') 'restart reminder kept until reboot'
+
+# Windows 11 laptop: user power mode API present; Windows ignores the overlay but accepts the user mode
+$script:PC.ModernStandby = $true; $script:PC.UserMode = '00000000-0000-0000-0000-000000000000'
+$t10 = Get-LioTweaks @('fps'); Invoke-LioScan $t10; [void](Invoke-LioApply $t10 $null)
+Check ((($t10 | Where-Object Id -eq 'power-plan').Result -eq 'Applied') -and $script:PC.UserMode -eq 'ded574b5-45a0-4f42-8737-46345c09c238') 'win11 laptop: Settings power mode set to Best performance'
+[void](Invoke-LioUndo $t10 $null)
+Check ($script:PC.UserMode -eq '00000000-0000-0000-0000-000000000000') 'win11 laptop: power mode restored'
+# Modern Standby PC where Windows refuses power mode -> falls back to a performance plan
+$script:PC.UserMode = $null
+function Set-LioPowerOverlay($g) { return $true }
+$script:PC.Plans['8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'] = 'High performance'
+$t11 = Get-LioTweaks @('fps'); Invoke-LioScan $t11; [void](Invoke-LioApply $t11 $null)
+$p11 = $t11 | Where-Object Id -eq 'power-plan'
+Check ($p11.Result -eq 'Applied' -and $script:PC.Plans[$script:PC.Active] -eq 'Lio Tweaks Performance') "power mode refused -> performance plan instead ($($p11.Detail))"
+$t11b = Get-LioTweaks @('fps'); Invoke-LioScan $t11b
+Check (($t11b | Where-Object Id -eq 'power-plan').State -eq 'Optimal') 'plan fallback shows Already optimal on rescan'
+[void](Invoke-LioUndo $t11 $null)
+Check ($script:PC.Plans.Count -eq 2) "plan fallback undone ($($script:PC.Plans.Count) plans)"
+function Set-LioPowerOverlay($g) { $script:PC.Overlay = $g; return $true }
+$script:PC.ModernStandby = $false
 
 # Fortnite not installed -> not available, unticked, no failure
 Remove-Item (Join-Path $man 'ABC.item'); Remove-Item $cfg
