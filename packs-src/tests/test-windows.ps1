@@ -207,7 +207,8 @@ foreach ($t in $all) { if ($t.Result) { "        undo  {0,-24} {1,-8} {2}" -f $t
     Check ($undoOut -match 'failed=0') 'undo: no failures'
     $after = Get-Snapshot $sid $prof $catalog
     Compare-Snapshot $before $after 'after Undo All'
-    Check (-not (Test-Path (Join-Path $script:LioRoot "backup-$sid.json")) -or ((Get-Content (Join-Path $script:LioRoot "backup-$sid.json") -Raw).Trim() -in '{}', '')) 'backup is empty after a full undo'
+    $bf = Join-Path $script:LioRoot "backup-$sid.json"
+    Check (-not (Test-Path $bf)) ("backup cleared after a full undo" + $(if (Test-Path $bf) { ': ' + ((Get-Content $bf -Raw) -replace '\s+', ' ') } else { '' }))
 
     # ---------------- 6. Fortnite NOT installed ----------------
     Say ''; Say '[6] Fortnite not installed'

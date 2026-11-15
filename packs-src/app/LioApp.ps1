@@ -51,7 +51,7 @@ try {
     $logDir = Join-Path $script:LioRoot 'logs'
     if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
     $logFile = Join-Path $logDir ("lio-{0}.txt" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
-    function Write-Log($t) { try { Add-Content -Path $logFile -Value ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $t) } catch { } }
+    function Write-Log($t) { try { Add-Content -Path $logFile -Encoding UTF8 -Value ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $t) } catch { } }
     Write-Log "Lio Tweaks $script:LioVersion - $($packInfo.title)"
     Write-Log "Optimizing account: $($script:Ctx.UserName) ($($script:Ctx.Sid)); approved by: $([Security.Principal.WindowsIdentity]::GetCurrent().Name); same account: $($script:Ctx.SameUser)"
     try {
