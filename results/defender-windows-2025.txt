@@ -1,0 +1,36 @@
+﻿=== Defender before update
+AMServiceEnabled              : True
+AntivirusEnabled              : True
+RealTimeProtectionEnabled     : False
+AMProductVersion              : 4.18.26100.4
+AntivirusSignatureVersion     : 1.463.319.0
+AntivirusSignatureLastUpdated : 11/15/2026 4:39:26 PM
+Update-MpSignature: OK
+=== Defender after update
+AntivirusSignatureVersion     : 1.463.319.0
+AntivirusSignatureLastUpdated : 11/15/2026 4:39:26 PM
+AMEngineVersion               : 1.1.26100.4
+MAPS (cloud) reporting: 0; sample consent: 2; archive scanning disabled: True; script scanning disabled: True
+Exclusions: paths=[C:\;D:\] ext=[] proc=[]
+
+clean      abl__App_no_bypass_relaunch.ps1  
+clean      abl__App_no_console_hide.ps1  
+clean      abl__Engine_no_csharp.ps1  
+clean      abl__Engine_no_restore_freq.ps1  
+clean      abl__Engine_no_temp_delete.ps1  
+clean      abl__Launcher_no_bypass.bat  
+clean      new__app_LioApp.ps1  
+clean      new__app_LioEngine.ps1  
+clean      new__Extras_LioTweaks-v1.ps1  
+clean      new__Extras_Undo_old_version_(v1).bat  
+clean      new__Lio_Tweaks_Optimizer.bat  
+clean      new__READ_ME_FIRST.txt  
+clean      new-FPS.zip  
+clean      old__1-Apply-FPS-Boost.bat  
+clean      old__2-Undo-FPS-Boost.bat  
+clean      old__LioTweaks.ps1  
+clean      old__READ_ME_FIRST.txt  
+clean      old-live-FPS.zip  
+
+=== Get-MpThreatDetection
+
