@@ -14,31 +14,51 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Update Defender and scan every item
+      - name: Configure Defender like a normal home PC, then scan
         shell: powershell
         run: |
           New-Item -ItemType Directory results -Force | Out-Null
           $r = "results/defender-${{ matrix.os }}.txt"
           function Out($t) { $t | Add-Content $r -Encoding UTF8; Write-Host $t }
           $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
-          Out "=== Defender before update"; Out ((Get-MpComputerStatus | Select AMServiceEnabled,AntivirusEnabled,RealTimeProtectionEnabled,AMProductVersion,AntivirusSignatureVersion,AntivirusSignatureLastUpdated | Format-List | Out-String).Trim())
-          try { Update-MpSignature -UpdateSource MicrosoftUpdateServer -ErrorAction Stop; Out 'Update-MpSignature: OK' } catch { Out "Update-MpSignature failed: $($_.Exception.Message)"; Out ((& $mp -SignatureUpdate 2>&1) -join ' ') }
-          Out "=== Defender after update"; Out ((Get-MpComputerStatus | Select AntivirusSignatureVersion,AntivirusSignatureLastUpdated,AMEngineVersion | Format-List | Out-String).Trim())
-          $p = Get-MpPreference
-          Out "MAPS (cloud) reporting: $($p.MAPSReporting); sample consent: $($p.SubmitSamplesConsent); archive scanning disabled: $($p.DisableArchiveScanning); script scanning disabled: $($p.DisableScriptScanning)"
-          Out "Exclusions: paths=[$($p.ExclusionPath -join ';')] ext=[$($p.ExclusionExtension -join ';')] proc=[$($p.ExclusionProcess -join ';')]"
-          New-Item -ItemType Directory C:\LioScan -Force | Out-Null
+          try { Update-MpSignature -UpdateSource MicrosoftUpdateServer -ErrorAction Stop } catch { & $mp -SignatureUpdate | Out-Null }
+          $pre = Get-MpPreference
+          if ($pre.ExclusionPath) { Remove-MpPreference -ExclusionPath $pre.ExclusionPath }
+          if ($pre.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $pre.ExclusionProcess }
+          if ($pre.ExclusionExtension) { Remove-MpPreference -ExclusionExtension $pre.ExclusionExtension }
+          # Home-PC defaults: real-time, archive + script scanning, cloud protection. Samples are NEVER uploaded.
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableArchiveScanning $false -DisableScriptScanning $false -DisableIOAVProtection $false -DisableBehaviorMonitoring $false -MAPSReporting Advanced -SubmitSamplesConsent NeverSend -CloudBlockLevel Default
+          Start-Sleep 10
+          $st = Get-MpComputerStatus; $p = Get-MpPreference
+          Out "Signatures $($st.AntivirusSignatureVersion) ($($st.AntivirusSignatureLastUpdated)); engine $($st.AMEngineVersion); real-time: $($st.RealTimeProtectionEnabled); IOAV: $($st.IoavProtectionEnabled)"
+          Out "Cloud (MAPS): $($p.MAPSReporting) (2=on); samples: $($p.SubmitSamplesConsent) (2=never); archive scan off: $($p.DisableArchiveScanning); script scan off: $($p.DisableScriptScanning); exclusions: [$($p.ExclusionPath -join ';')]"
           Out ""
+          $root = 'C:\LioScan'; New-Item -ItemType Directory $root -Force | Out-Null
           foreach ($f in Get-ChildItem scan-items -File | Sort-Object Name) {
-            $dst = Join-Path C:\LioScan $f.Name; Copy-Item $f.FullName $dst -Force
+            $dst = Join-Path $root $f.Name
+            Copy-Item $f.FullName $dst -Force
+            # Mark it as downloaded from the internet, exactly like Chrome does
+            Set-Content -Path $dst -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://liostweaks.netlify.app/api/download"
+            Start-Sleep 2
+            if (-not (Test-Path $dst)) { Out ("{0,-12} {1}  (removed by real-time protection on download)" -f 'DETECTED', $f.Name); continue }
             $o = & $mp -Scan -ScanType 3 -File $dst -DisableRemediation 2>&1 | ForEach-Object { [string]$_ }
             $code = $LASTEXITCODE
-            $threats = @($o | Where-Object { $_ -match 'Threat\s*:|found \d+ threats|Resources\s*:' })
-            $verdict = if ($code -eq 2 -or ($o -join ' ') -match 'found [1-9]') { 'DETECTED' } elseif ($code -eq 0) { 'clean' } else { "exit $code" }
-            Out ("{0,-10} {1}  {2}" -f $verdict, $f.Name, ($threats -join ' | '))
+            $threats = @($o | Where-Object { $_ -match 'Threat\s*:' } | ForEach-Object { $_.Trim() })
+            $v = if ($code -eq 2 -or $threats.Count) { 'DETECTED' } elseif ($code -eq 0) { 'clean' } else { "exit $code" }
+            $extra = ''
+            if ($f.Extension -eq '.zip' -and $v -eq 'clean') {
+              $x = Join-Path $root ($f.BaseName + '_x')
+              try { Expand-Archive $dst -DestinationPath $x -Force -ErrorAction Stop } catch { $extra = "extract error: $($_.Exception.Message)" }
+              Start-Sleep 3
+              $want = @([IO.Compression.ZipFile]::OpenRead($f.FullName).Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName })
+              $missing = @($want | Where-Object { -not (Test-Path (Join-Path $x $_)) })
+              if ($missing.Count) { $v = 'DETECTED'; $extra = "files removed after extracting: $($missing -join ', ')" } else { $extra = "extracted OK ($($want.Count) files)" }
+            }
+            Out ("{0,-12} {1}  {2} {3}" -f $v, $f.Name, ($threats -join ' | '), $extra)
           }
-          Out ""; Out "=== Get-MpThreatDetection"
-          Out ((Get-MpThreatDetection | ForEach-Object { $t = Get-MpThreat -ThreatID $_.ThreatID -ErrorAction SilentlyContinue; "$($t.ThreatName) :: $($_.Resources -join ', ')" }) -join "`n")
+          Out ""; Out "=== Defender detection history"
+          foreach ($d in @(Get-MpThreatDetection)) { $t = Get-MpThreat -ThreatID $d.ThreatID -ErrorAction SilentlyContinue; Out "$($t.ThreatName) [severity $($t.SeverityID)] :: $($d.Resources -join ', ')" }
+          Out "(end)"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "defender-${{ matrix.os }}", path: results }
