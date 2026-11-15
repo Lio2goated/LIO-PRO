@@ -268,6 +268,7 @@ function Read-LioBackup {
     }
 }
 function Save-LioBackup {
+    if ($script:Backup.Count -eq 0) { Remove-Item -LiteralPath $script:BackupFile -Force -ErrorAction SilentlyContinue; return }   # nothing left to undo
     if (-not (Test-Path $script:LioRoot)) { New-Item -ItemType Directory -Path $script:LioRoot -Force | Out-Null }
     $script:Backup | ConvertTo-Json -Depth 8 | Set-Content -Path $script:BackupFile -Encoding UTF8
 }
