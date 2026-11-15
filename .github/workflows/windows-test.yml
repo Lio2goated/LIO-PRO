@@ -5,30 +5,47 @@ on:
 permissions:
   contents: write
 jobs:
-  probe:
+  test:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: probe
+      - name: Build packs and extract Ultimate Bundle (exactly what customers download)
         shell: powershell
         run: |
-          $o = @()
-          $o += "PS $($PSVersionTable.PSVersion)"
-          $o += (Get-CimInstance Win32_OperatingSystem | Select Caption,BuildNumber | Out-String)
-          $o += "admin: " + ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')
-          $o += "explorer: " + (@(Get-Process explorer -ErrorAction SilentlyContinue).Count)
-          $o += "session: " + (Get-Process -Id $PID).SessionId
-          $o += "interactive: " + [Environment]::UserInteractive
+          python tools/build_packs.py
+          Expand-Archive packs-src/dist/Lio-Tweaks-Ultimate-Bundle.zip -DestinationPath C:\LioPack -Force
+          Expand-Archive packs-src/dist/Lio-Tweaks-FPS-Boost-Pack.zip -DestinationPath C:\LioPackFps -Force
           New-Item -ItemType Directory results -Force | Out-Null
-          $o | Set-Content "results/probe-${{ matrix.os }}.txt"
+      - name: Engine test on real Windows
+        shell: powershell
+        continue-on-error: true
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -AppDir "C:\LioPack\Lio Tweaks - Ultimate Bundle\app" -Out "results/engine-${{ matrix.os }}.txt"
+      - name: App self-test through the real launcher (.bat) - Ultimate, then FPS pack
+        shell: powershell
+        continue-on-error: true
+        run: |
+          $r = "results/app-${{ matrix.os }}.txt"
+          foreach ($dir in "C:\LioPack\Lio Tweaks - Ultimate Bundle", "C:\LioPackFps\Lio Tweaks - FPS Boost Pack") {
+            Remove-Item "$env:ProgramData\LioTweaks\logs" -Recurse -Force -ErrorAction SilentlyContinue
+            "=== $dir" | Add-Content $r
+            $p = Start-Process cmd.exe -ArgumentList "/c `"`"$dir\Lio Tweaks Optimizer.bat`" -SelfTest < NUL`"" -PassThru -NoNewWindow
+            if (-not $p.WaitForExit(600000)) { "TIMEOUT - app did not finish in 10 minutes" | Add-Content $r; $p.Kill() }
+            "launcher exit code: $($p.ExitCode)" | Add-Content $r
+            $st = Join-Path $env:ProgramData 'LioTweaks\logs\selftest.json'
+            if (Test-Path $st) { Get-Content $st -Raw | Add-Content $r } else { "NO selftest.json" | Add-Content $r }
+            Get-ChildItem "$env:ProgramData\LioTweaks\logs\lio-*.txt" | ForEach-Object { "--- log $($_.Name)"; Get-Content $_.FullName } | Add-Content $r
+          }
       - uses: actions/upload-artifact@v4
-        with: { name: "probe-${{ matrix.os }}", path: results }
+        if: always()
+        with: { name: "results-${{ matrix.os }}", path: results }
   publish:
-    needs: probe
+    needs: test
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -36,6 +53,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: dl }
       - run: |
-          mkdir -p results && cp -r dl/*/* results/ 2>/dev/null || true
+          rm -rf results; mkdir -p results && cp -r dl/*/* results/ 2>/dev/null || true
           git config user.name ci; git config user.email ci@users.noreply.github.com
-          git add results && git commit -m "test results [skip ci]" && git push || true
+          git add -A results && git commit -m "test results [skip ci]" && git push || true
