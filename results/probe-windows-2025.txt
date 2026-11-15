@@ -1,0 +1,12 @@
+PS 5.1.26100.33648
+
+Caption                                  BuildNumber
+-------                                  -----------
+Microsoft Windows Server 2025 Datacenter 26100      
+
+
+
+admin: True
+explorer: 1
+session: 2
+interactive: True
