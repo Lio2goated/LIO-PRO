@@ -2,7 +2,8 @@
   LIO TWEAKS OPTIMIZER - app window
   Open it, click the big button, restart when asked. That's it.
 #>
-param([switch]$NoElevate, [switch]$SelfTest)
+param([switch]$NoElevate, [switch]$SelfTest, [switch]$Tray)
+# -Tray: started by 'Start with Windows' (Ultimate). Opens Lio Control Center in the tray without admin rights.
 
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -26,7 +27,8 @@ function Show-Ask($text, $caption, $buttons = 'OK', $icon = 'Information', $self
 try {
     . (Join-Path $here 'LioEngine.ps1')
 
-    if (-not (Test-LioAdmin)) {
+    $script:IsAdmin = Test-LioAdmin
+    if (-not $script:IsAdmin -and -not $Tray) {
         if (-not $NoElevate -and -not $SelfTest) {
             try {
                 Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', "`"$($MyInvocation.MyCommand.Path)`"") -ErrorAction Stop
@@ -82,9 +84,10 @@ $script:SelfTestErrors = @()
 #  Look & feel
 # ---------------------------------------------------------------------
 $C = @{
-    Bg = [System.Drawing.Color]::FromArgb(12, 8, 20); Panel = [System.Drawing.Color]::FromArgb(24, 17, 38)
-    Purple = [System.Drawing.Color]::FromArgb(139, 61, 255); Lilac = [System.Drawing.Color]::FromArgb(192, 132, 252)
-    Text = [System.Drawing.Color]::FromArgb(236, 232, 245); Muted = [System.Drawing.Color]::FromArgb(160, 150, 180)
+    # Red and black
+    Bg = [System.Drawing.Color]::FromArgb(10, 10, 12); Panel = [System.Drawing.Color]::FromArgb(26, 26, 30)
+    Red = [System.Drawing.Color]::FromArgb(226, 32, 52); Purple = [System.Drawing.Color]::FromArgb(226, 32, 52); Lilac = [System.Drawing.Color]::FromArgb(255, 92, 104)
+    Text = [System.Drawing.Color]::FromArgb(240, 240, 242); Muted = [System.Drawing.Color]::FromArgb(158, 158, 166)
     Ok = [System.Drawing.Color]::FromArgb(61, 220, 132); Bad = [System.Drawing.Color]::FromArgb(255, 99, 99); Warn = [System.Drawing.Color]::FromArgb(255, 200, 80)
 }
 $CHECK = [string][char]0x2714; $CROSS = [string][char]0x2716; $BOLT = [string][char]0x26A1; $UNDO = [string][char]0x21A9; $DASH = [string][char]0x2013
@@ -103,8 +106,8 @@ function New-Btn($text, $x, $y, $w, $h, $primary) {
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "Lio Tweaks Optimizer - $($packInfo.title)"
-$form.Size = New-Object System.Drawing.Size(980, 760)
-$form.MinimumSize = New-Object System.Drawing.Size(900, 680)
+$form.Size = New-Object System.Drawing.Size(980, 800)
+$form.MinimumSize = New-Object System.Drawing.Size(920, 720)
 $form.StartPosition = 'CenterScreen'
 $form.BackColor = $C.Bg; $form.ForeColor = $C.Text; $form.Font = New-Font 9.5 $false
 
@@ -124,63 +127,103 @@ if (-not $script:Ctx.SameUser) { $userLbl.Text += '  (personal settings go to th
 $userLbl.ForeColor = $C.Muted; $userLbl.Location = New-Object System.Drawing.Point(28, 82); $userLbl.AutoSize = $true
 $form.Controls.Add($userLbl)
 
-$banner = New-Object System.Windows.Forms.Label
-$banner.BackColor = [System.Drawing.Color]::FromArgb(60, 40, 10); $banner.ForeColor = $C.Warn; $banner.Font = New-Font 10 $true
-$banner.Location = New-Object System.Drawing.Point(24, 108); $banner.Size = New-Object System.Drawing.Size(915, 30); $banner.TextAlign = 'MiddleLeft'
-$banner.Anchor = 'Top, Left, Right'; $banner.Visible = $false
-$form.Controls.Add($banner)
+# ---------------------------------------------------------------------
+#  Tabs: Optimize (every pack) + Lio Control Center (Ultimate only)
+# ---------------------------------------------------------------------
+$script:HasCC = ($packInfo.pack -eq 'ultimate') -and (Test-Path (Join-Path $here 'LioControlCenter.ps1'))
+$tabTop = 104; $panelTop = 146
+$script:TabBtns = @{}
+function New-TabBtn($key, $text, $x, $w) {
+    $b = New-Btn $text $x $tabTop $w 36 $false; $b.Font = New-Font 10.5 $true; $b.Tag = $key
+    $b.Add_Click({ Invoke-Safely 'switching tabs' { Select-LioTab $this.Tag } })
+    $form.Controls.Add($b); $script:TabBtns[$key] = $b
+}
+New-TabBtn 'opt' "$BOLT  Optimize" 24 170
+if ($script:HasCC) { New-TabBtn 'cc' 'Lio Control Center' 202 200 }
+$tabLine = New-Object System.Windows.Forms.Panel; $tabLine.BackColor = $C.Red
+$tabLine.Location = New-Object System.Drawing.Point(24, ($tabTop + 38)); $tabLine.Size = New-Object System.Drawing.Size(915, 2); $tabLine.Anchor = 'Top, Left, Right'
+$form.Controls.Add($tabLine)
+function New-TabPanel {
+    $p = New-Object System.Windows.Forms.Panel
+    $p.Location = New-Object System.Drawing.Point(0, $panelTop)
+    $p.Size = New-Object System.Drawing.Size($form.ClientSize.Width, ($form.ClientSize.Height - $panelTop))
+    $p.Anchor = 'Top, Bottom, Left, Right'; $p.BackColor = $C.Bg
+    $form.Controls.Add($p); return $p
+}
+$script:OptPanel = New-TabPanel
+$script:CcPanel = $null
+if ($script:HasCC) {
+    $script:CcPanel = New-TabPanel; $script:CcPanel.Visible = $false
+    $script:CcPanel.Location = New-Object System.Drawing.Point(24, $panelTop)
+    $script:CcPanel.Size = New-Object System.Drawing.Size(($form.ClientSize.Width - 40), ($form.ClientSize.Height - $panelTop - 10))
+}
+function Select-LioTab($key) {
+    if ($key -eq 'cc' -and -not $script:CcPanel) { $key = 'opt' }
+    $script:OptPanel.Visible = ($key -eq 'opt')
+    if ($script:CcPanel) { $script:CcPanel.Visible = ($key -eq 'cc') }
+    foreach ($k in $script:TabBtns.Keys) { $script:TabBtns[$k].BackColor = $(if ($k -eq $key) { $C.Red } else { $C.Panel }) }
+    if ($key -ne 'cc' -and $script:CcPerfTimer) { $script:CcPerfTimer.Stop() }
+    if ($key -eq 'cc' -and $script:CcCurrent) { Select-LioCcSection $script:CcCurrent }
+}
+function Close-LioApp { $script:AppExiting = $true; if ($script:CC) { $script:CC.Exiting = $true }; $form.Close() }
 
-$btnOptimize = New-Btn $(if ($packInfo.pack -eq 'ultimate') { "$BOLT  ULTIMATE OPTIMIZATION" } else { "$BOLT  OPTIMIZE MY PC" }) 24 146 520 64 $true
-$form.Controls.Add($btnOptimize)
+$banner = New-Object System.Windows.Forms.Label
+$banner.BackColor = [System.Drawing.Color]::FromArgb(58, 36, 8); $banner.ForeColor = $C.Warn; $banner.Font = New-Font 10 $true
+$banner.Location = New-Object System.Drawing.Point(24, 8); $banner.Size = New-Object System.Drawing.Size(915, 30); $banner.TextAlign = 'MiddleLeft'
+$banner.Anchor = 'Top, Left, Right'; $banner.Visible = $false
+$script:OptPanel.Controls.Add($banner)
+
+$btnOptimize = New-Btn $(if ($packInfo.pack -eq 'ultimate') { "$BOLT  ULTIMATE OPTIMIZATION" } else { "$BOLT  OPTIMIZE MY PC" }) 24 46 520 64 $true
+$script:OptPanel.Controls.Add($btnOptimize)
 
 $hint = New-Object System.Windows.Forms.Label
 $hint.Text = "Applies every recommended optimization below, checks each one worked, and tells you if a restart is needed. Everything can be undone."
-$hint.ForeColor = $C.Muted; $hint.Location = New-Object System.Drawing.Point(560, 150); $hint.Size = New-Object System.Drawing.Size(380, 60)
+$hint.ForeColor = $C.Muted; $hint.Location = New-Object System.Drawing.Point(560, 50); $hint.Size = New-Object System.Drawing.Size(380, 60)
 $hint.Anchor = 'Top, Left, Right'
-$form.Controls.Add($hint)
+$script:OptPanel.Controls.Add($hint)
 
-$optY = 222
+$optY = 122
 $fnCombo = $null; $dnsBox = $null
 if ($packInfo.packs -contains 'fps') {
     $l = New-Object System.Windows.Forms.Label; $l.Text = 'Fortnite graphics:'; $l.Location = New-Object System.Drawing.Point(26, ($optY + 4)); $l.AutoSize = $true
-    $form.Controls.Add($l)
+    $script:OptPanel.Controls.Add($l)
     $fnCombo = New-Object System.Windows.Forms.ComboBox
     $fnCombo.DropDownStyle = 'DropDownList'; $fnCombo.Location = New-Object System.Drawing.Point(150, $optY); $fnCombo.Size = New-Object System.Drawing.Size(330, 24)
     [void]$fnCombo.Items.AddRange(@('Smooth - lower heavy effects (recommended)', 'Max FPS - lowest graphics for competitive', 'Keep my graphics - only fix frame cap, V-Sync, blur'))
     $fnCombo.SelectedIndex = 0
-    $form.Controls.Add($fnCombo)
+    $script:OptPanel.Controls.Add($fnCombo)
 }
 if ($packInfo.packs -contains 'network') {
     $dnsBox = New-Object System.Windows.Forms.CheckBox
     $dnsBox.Text = 'Also switch to Cloudflare DNS (optional)'; $dnsBox.AutoSize = $true; $dnsBox.ForeColor = $C.Text
     $dnsBox.Location = New-Object System.Drawing.Point($(if ($fnCombo) { 500 } else { 26 }), ($optY + 2))
-    $form.Controls.Add($dnsBox)
+    $script:OptPanel.Controls.Add($dnsBox)
 }
 
 $list = New-Object System.Windows.Forms.ListView
 $list.View = 'Details'; $list.CheckBoxes = $true; $list.FullRowSelect = $true; $list.HeaderStyle = 'Nonclickable'
-$list.Location = New-Object System.Drawing.Point(24, 258); $list.Size = New-Object System.Drawing.Size(915, 330)
+$list.Location = New-Object System.Drawing.Point(24, 158); $list.Size = New-Object System.Drawing.Size(915, 330)
 $list.Anchor = 'Top, Bottom, Left, Right'
 $list.BackColor = $C.Panel; $list.ForeColor = $C.Text; $list.BorderStyle = 'FixedSingle'; $list.Font = New-Font 9.5 $false
 [void]$list.Columns.Add('Optimization', 300); [void]$list.Columns.Add('Status', 140); [void]$list.Columns.Add('What it does / result', 455)
-$form.Controls.Add($list)
+$script:OptPanel.Controls.Add($list)
 
 $progress = New-Object System.Windows.Forms.ProgressBar
-$progress.Location = New-Object System.Drawing.Point(24, 596); $progress.Size = New-Object System.Drawing.Size(915, 10); $progress.Anchor = 'Bottom, Left, Right'
-$form.Controls.Add($progress)
+$progress.Location = New-Object System.Drawing.Point(24, 496); $progress.Size = New-Object System.Drawing.Size(915, 10); $progress.Anchor = 'Bottom, Left, Right'
+$script:OptPanel.Controls.Add($progress)
 
 $summary = New-Object System.Windows.Forms.Label
-$summary.Location = New-Object System.Drawing.Point(24, 612); $summary.Size = New-Object System.Drawing.Size(915, 40); $summary.Anchor = 'Bottom, Left, Right'
+$summary.Location = New-Object System.Drawing.Point(24, 512); $summary.Size = New-Object System.Drawing.Size(915, 40); $summary.Anchor = 'Bottom, Left, Right'
 $summary.ForeColor = $C.Text; $summary.Font = New-Font 10 $true
 $summary.Text = 'Ready. Click the big button to optimize your PC.'
-$form.Controls.Add($summary)
+$script:OptPanel.Controls.Add($summary)
 
-$btnCheck = New-Btn 'PC Check' 24 662 130 36 $false;          $btnCheck.Anchor = 'Bottom, Left'
-$btnNet = New-Btn 'Test Connection' 164 662 150 36 $false;     $btnNet.Anchor = 'Bottom, Left'
-$btnUndo = New-Btn "$UNDO  Undo All" 324 662 130 36 $false;    $btnUndo.Anchor = 'Bottom, Left'
-$btnLog = New-Btn 'Open Log' 464 662 110 36 $false;            $btnLog.Anchor = 'Bottom, Left'
-$btnRestart = New-Btn 'Restart Now' 789 662 150 36 $false;     $btnRestart.Anchor = 'Bottom, Right'; $btnRestart.Enabled = $false
-$form.Controls.AddRange(@($btnCheck, $btnNet, $btnUndo, $btnLog, $btnRestart))
+$btnCheck = New-Btn 'PC Check' 24 562 130 36 $false;          $btnCheck.Anchor = 'Bottom, Left'
+$btnNet = New-Btn 'Test Connection' 164 562 150 36 $false;     $btnNet.Anchor = 'Bottom, Left'
+$btnUndo = New-Btn "$UNDO  Undo All" 324 562 130 36 $false;    $btnUndo.Anchor = 'Bottom, Left'
+$btnLog = New-Btn 'Open Log' 464 562 110 36 $false;            $btnLog.Anchor = 'Bottom, Left'
+$btnRestart = New-Btn 'Restart Now' 789 562 150 36 $false;     $btnRestart.Anchor = 'Bottom, Right'; $btnRestart.Enabled = $false
+$script:OptPanel.Controls.AddRange(@($btnCheck, $btnNet, $btnUndo, $btnLog, $btnRestart))
 
 # ---------------------------------------------------------------------
 #  List rendering
@@ -286,7 +329,7 @@ function Invoke-Optimize {
         $reasons = @(Get-LioRestartPending); if (-not $reasons.Count) { $reasons = @($sum.RestartFor) }
         Show-RestartBanner $reasons
         $ans = Show-Ask "Optimization complete!$failNote`n`nRestart your PC now to finish applying:`n - $($reasons -join "`n - ")`n`nSave any open work first." 'Lio Tweaks - restart required' 'YesNo' 'Information' 'No'
-        if ($ans -eq 'Yes') { Write-Log 'User chose Restart now'; Restart-LioComputer; $form.Close() }
+        if ($ans -eq 'Yes') { Write-Log 'User chose Restart now'; Restart-LioComputer; Close-LioApp }
     } else {
         [void](Show-Ask "Optimization complete! $($sum.Applied) applied, $($sum.Optimal) already optimal.$failNote`n`nNo restart needed - start your game." 'Lio Tweaks' 'OK' 'Information')
     }
@@ -321,7 +364,7 @@ function Invoke-UndoAll([switch]$NoConfirm) {
     if ($sum.Restart) {
         Show-RestartBanner @(Get-LioRestartPending)
         $a2 = Show-Ask 'Restart now to finish undoing?' 'Lio Tweaks' 'YesNo' 'Question' 'No'
-        if ($a2 -eq 'Yes') { Restart-LioComputer; $form.Close() }
+        if ($a2 -eq 'Yes') { Restart-LioComputer; Close-LioApp }
     }
 }
 
@@ -348,37 +391,68 @@ $btnNet.Add_Click({ Invoke-Safely 'connection test' {
 $btnLog.Add_Click({ Start-Process explorer.exe $logDir })
 $btnRestart.Add_Click({
     $ans = Show-Ask 'Restart your PC now? Save any open work first.' 'Lio Tweaks' 'YesNo' 'Question' 'No'
-    if ($ans -eq 'Yes') { Restart-LioComputer; $form.Close() }
+    if ($ans -eq 'Yes') { Restart-LioComputer; Close-LioApp }
 })
 
+# Optimizer needs admin. In tray mode (started with Windows, no admin) show how to open it.
+if (-not $script:IsAdmin) {
+    foreach ($ctl in @($script:OptPanel.Controls)) { $ctl.Visible = $false }
+    $na = New-Object System.Windows.Forms.Label
+    $na.Text = "The optimizer changes Windows settings, so it needs administrator permission.`r`n`r`nLio Control Center (the other tab) works without it."
+    $na.Location = New-Object System.Drawing.Point(24, 24); $na.Size = New-Object System.Drawing.Size(880, 70); $na.Font = New-Font 11 $false; $na.ForeColor = $C.Text
+    $script:OptPanel.Controls.Add($na)
+    $bn = New-Btn "$BOLT  Open the optimizer (asks for permission)" 24 104 460 52 $true; $bn.Font = New-Font 12 $true
+    $bn.Add_Click({ Invoke-Safely 'opening the optimizer' {
+        Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', "`"$(Join-Path $here 'LioApp.ps1')`"") -ErrorAction Stop } })
+    $script:OptPanel.Controls.Add($bn)
+}
+
+if ($script:HasCC) {
+    . (Join-Path $here 'LioControlCenter.ps1')
+    Initialize-LioControlCenter
+}
+Select-LioTab $(if ($Tray -and $script:HasCC) { 'cc' } else { 'opt' })
+
 $form.Add_Shown({ Invoke-Safely 'the first scan' {
-    Set-Busy $true
-    Build-List
-    $summary.Text = 'Checking your PC...'; [System.Windows.Forms.Application]::DoEvents()
-    Invoke-LioScan $tweaks
-    foreach ($t in $tweaks) { $rows[$t.Id].Checked = [bool]$t.Selected; Update-Row $t 'done'; Write-Log ("SCAN {0}: {1} - {2}" -f $t.State, $t.Name, $t.Detail) }
-    $todo = @($tweaks | Where-Object { $_.State -eq 'NotApplied' -and $_.Selected }).Count
-    $summary.Text = $(if ($todo) { "Found $todo thing(s) to optimize. Click the big button to fix them." } else { 'Your PC is already optimized. You can still run PC Check for more tips.' })
-    $pending = Get-LioRestartPending
-    if ($pending) { Show-RestartBanner $pending }
-    if (-not ($packInfo.packs -contains 'network')) { $btnNet.Visible = $false }
-    Set-Busy $false
+    if ($Tray -and $script:HasCC -and -not $SelfTest) { Send-LioToTray; return }   # started with Windows: straight to the tray
+    if ($script:IsAdmin) {
+        Set-Busy $true
+        Build-List
+        $summary.Text = 'Checking your PC...'; [System.Windows.Forms.Application]::DoEvents()
+        Invoke-LioScan $tweaks
+        foreach ($t in $tweaks) { $rows[$t.Id].Checked = [bool]$t.Selected; Update-Row $t 'done'; Write-Log ("SCAN {0}: {1} - {2}" -f $t.State, $t.Name, $t.Detail) }
+        $todo = @($tweaks | Where-Object { $_.State -eq 'NotApplied' -and $_.Selected }).Count
+        $summary.Text = $(if ($todo) { "Found $todo thing(s) to optimize. Click the big button to fix them." } else { 'Your PC is already optimized. You can still run PC Check for more tips.' })
+        $pending = Get-LioRestartPending
+        if ($pending) { Show-RestartBanner $pending }
+        if (-not ($packInfo.packs -contains 'network')) { $btnNet.Visible = $false }
+        Set-Busy $false
+    }
 
     if ($SelfTest) {
         # Unattended run used for testing on real Windows: press every button like a user would
-        $btnOptimize.PerformClick()
-        $btnCheck.PerformClick()
-        $btnOptimize.PerformClick()   # second run: should find everything already optimal
-        $btnUndo.PerformClick()
+        if ($script:IsAdmin) {
+            $btnOptimize.PerformClick()
+            $btnCheck.PerformClick()
+            $btnOptimize.PerformClick()   # second run: should find everything already optimal
+            $btnUndo.PerformClick()
+        }
+        $cc = $null
+        if ($script:HasCC) { try { $cc = Invoke-LioCcSelfTest } catch { $script:SelfTestErrors += "Control Center self-test: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)" } }
         $out = [ordered]@{
+            Admin = $script:IsAdmin; TrayMode = [bool]$Tray; HasControlCenter = $script:HasCC
             Apply = $script:LastApply; Undo = $script:LastUndo; Errors = @($script:SelfTestErrors); Popups = @($script:SelfTestAnswers)
-            Rows = @($tweaks | ForEach-Object { [ordered]@{ Id = $_.Id; State = $_.State; Result = $_.Result; Detail = $_.Detail; Row = $rows[$_.Id].SubItems[1].Text } })
+            Rows = @($tweaks | ForEach-Object { [ordered]@{ Id = $_.Id; State = $_.State; Result = $_.Result; Detail = $_.Detail; Row = $(if ($rows[$_.Id]) { $rows[$_.Id].SubItems[1].Text }) } })
+            ControlCenter = $cc
             Log = $logFile
         }
-        $out | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $logDir 'selftest.json') -Encoding UTF8
-        $form.Close()
+        $name = if ($Tray) { 'selftest-tray.json' } else { 'selftest.json' }
+        $out | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $logDir $name) -Encoding UTF8
+        Close-LioApp
     }
 } })
 
-[void]$form.ShowDialog()
+# Application.Run (not ShowDialog) so the window can hide in the tray and keep running
+[System.Windows.Forms.Application]::Run($form)
+if ($script:HasCC) { Stop-LioControlCenter }
 exit 0

@@ -21,6 +21,7 @@ def src(*parts):
 
 ENGINE = src("app", "LioEngine.ps1")
 APP = src("app", "LioApp.ps1")
+CC = src("app", "LioControlCenter.ps1")   # Lio Control Center: Ultimate Bundle only
 OLD = src("scripts", "LioTweaks-v1.ps1")
 BOM = "\ufeff"  # so Windows PowerShell 5.1 reads the files correctly
 
@@ -149,6 +150,22 @@ def readme(pack):
         lines.append(f"  {NAMES[p]}:")
         lines += ["  " + t for t in FEATURE_TEXT[p]]
         lines.append("")
+    if pack == "all":
+        lines += [
+            "LIO CONTROL CENTER (Ultimate Bundle)",
+            "  A second tab you can keep open while you use your PC:",
+            "  - Desktop Macros: keyboard shortcuts that open apps and Windows settings or change",
+            "    volume and brightness. You choose which are on. They never press keys or click inside",
+            "    other programs or games.",
+            "  - PC Controls: volume, brightness (laptop screens), quick-open apps and Windows settings.",
+            "  - Performance: live CPU, memory and graphics use, free storage, PC information.",
+            "  - Fortnite Mode (always on): while Fortnite runs, every Lio Tweaks shortcut is switched",
+            "    off. Lio Tweaks only checks the names of running programs - it never touches Fortnite,",
+            "    its memory or anti-cheat, and never automates gameplay.",
+            "  - Settings: Start with Windows, minimize to tray, keep running in the background,",
+            "    restore defaults. All off/optional - nothing runs in the background unless you turn it on.",
+            "",
+        ]
     lines += [
         "EXTRA TOOLS IN THE APP",
         "  PC Check - finds things worth fixing yourself: old graphics driver, low RAM,",
@@ -204,9 +221,22 @@ def transparency(pack, files):
         "  - Never downloads or installs anything. Never connects to the internet, except a ping to",
         "    1.1.1.1 when you click Test Connection.",
         "  - Never turns off or changes antivirus, Windows Defender, the firewall, UAC or Windows Update",
-        "    security. Never adds startup items, scheduled tasks or user accounts.",
-        "  - Never edits game program files or anti-cheat. Never hides its windows.",
+        "    security. Never adds scheduled tasks or user accounts. The only startup entry is the",
+        "    optional 'Start with Windows' described below.",
+        "  - Never edits game program files or anti-cheat. Never injects into or reads any game.",
+        "  - Its windows stay visible. The only exception is the Ultimate Bundle's optional",
+        "    'Minimize to system tray': the window and its PowerShell console then move to the",
+        "    tray, and the red L icon next to the clock shows Lio Tweaks is running.",
         "  - Never sends your data anywhere.",
+        "",
+        "START WITH WINDOWS (Ultimate Bundle, off unless you turn it on)",
+        "  Adds one entry named 'Lio Tweaks Control Center' to your startup apps (Settings > Apps >",
+        "  Startup). It opens the Control Center in the tray WITHOUT administrator rights. Turn it off",
+        "  in the app's Settings, or with Restore default settings.",
+        "",
+        "SHORTCUTS (Ultimate Bundle)",
+        "  Use Windows' standard hotkey registration. They can only open apps/settings or change",
+        "  volume and brightness. All of them pause automatically while Fortnite is running.",
         "",
         "WHY IT NEEDS ADMINISTRATOR PERMISSION",
         "  Power plans, graphics scheduling and network adapter settings are system-wide Windows",
@@ -242,9 +272,13 @@ def build_zip(pack):
         z.writestr(f"{folder}/app/pack.json", pj)
         z.writestr(f"{folder}/Extras/Undo old version (v1).bat", OLD_UNDO)
         z.writestr(f"{folder}/Extras/LioTweaks-v1.ps1", BOM + OLD)
+        if pack == "all":
+            z.writestr(f"{folder}/app/LioControlCenter.ps1", BOM + CC)
         files = {"Lio Tweaks Optimizer.bat": LAUNCHER, "app/LioApp.ps1": BOM + APP, "app/LioEngine.ps1": BOM + ENGINE,
                  "app/pack.json": pj, "Extras/Undo old version (v1).bat": OLD_UNDO, "Extras/LioTweaks-v1.ps1": BOM + OLD,
                  "READ ME FIRST.txt": readme(pack)}
+        if pack == "all":
+            files["app/LioControlCenter.ps1"] = BOM + CC
         z.writestr(f"{folder}/SAFETY AND TRANSPARENCY.txt", transparency(pack, files))
     return buf.getvalue()
 
