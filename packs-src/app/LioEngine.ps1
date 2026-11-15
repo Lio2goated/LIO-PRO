@@ -33,7 +33,14 @@ $script:Ctx = @{ Sid = $null; UserName = $null; ProfilePath = $null; SameUser = 
 # =====================================================================
 #  Wrappers around Windows (kept small so they can be tested)
 # =====================================================================
-function Invoke-Powercfg { & powercfg.exe @args 2>&1 }
+function Invoke-LioNative($Exe, [object[]]$ArgList) {
+    # Windows PowerShell 5.1 turns any text a program prints on stderr into an error,
+    # which would stop the app under 'Stop'. Run the tool safely and return plain text lines.
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $out = & $Exe @ArgList 2>&1 | ForEach-Object { [string]$_ } } finally { $ErrorActionPreference = $old }
+    return $out
+}
+function Invoke-Powercfg { Invoke-LioNative 'powercfg.exe' $args }
 
 function Get-LioReg($Path, $Name) {
     $r = @{ Exists = $false; Kind = $null; Value = $null }
@@ -48,7 +55,13 @@ function Get-LioReg($Path, $Name) {
     return $r
 }
 function Set-LioReg($Path, $Name, $Kind, $Value) {
-    if (-not (Test-Path -LiteralPath $Path)) { New-Item -Path $Path -Force | Out-Null }
+    if (-not (Test-Path -LiteralPath $Path)) {
+        New-Item -Path $Path -Force | Out-Null
+        if ($script:Backup -ne $null) {
+            $list = @($script:Backup['_createdKeys']) | Where-Object { $_ }
+            if ($list -notcontains $Path) { $script:Backup['_createdKeys'] = @($list) + $Path; Save-LioBackup }
+        }
+    }
     New-ItemProperty -LiteralPath $Path -Name $Name -PropertyType $Kind -Value $Value -Force | Out-Null
 }
 function Remove-LioReg($Path, $Name) {
@@ -142,6 +155,20 @@ public static class LioNative
         return ChangeDisplaySettingsEx(deviceName, ref cur, IntPtr.Zero, CDS_UPDATEREGISTRY, IntPtr.Zero);
     }
 
+    // Windows 11: the power mode the user picked in Settings (plugged in). Missing on older Windows.
+    [DllImport("powrprof.dll", EntryPoint = "PowerGetUserConfiguredACPowerMode")] static extern uint PowerGetUserConfiguredACPowerMode(out Guid mode);
+    [DllImport("powrprof.dll", EntryPoint = "PowerSetUserConfiguredACPowerMode")] static extern uint PowerSetUserConfiguredACPowerMode(ref Guid mode);
+    public static string GetUserAcMode()
+    {
+        try { Guid g; return PowerGetUserConfiguredACPowerMode(out g) == 0 ? g.ToString() : null; }
+        catch (EntryPointNotFoundException) { return null; }
+    }
+    public static bool SetUserAcMode(string guid)
+    {
+        try { Guid g = new Guid(guid); return PowerSetUserConfiguredACPowerMode(ref g) == 0; }
+        catch (EntryPointNotFoundException) { return false; }
+    }
+
     public static string GetOverlay()
     {
         try { Guid g; uint r = PowerGetEffectiveOverlayScheme(out g); return r == 0 ? g.ToString() : null; }
@@ -165,6 +192,8 @@ function Get-LioDisplays {
 }
 function Set-LioDisplayHz($Device, $Hz) { Initialize-LioNative; return [LioNative]::SetFrequency($Device, [int]$Hz) }
 function Get-LioPowerOverlay { Initialize-LioNative; return [LioNative]::GetOverlay() }
+function Get-LioUserPowerMode { Initialize-LioNative; return [LioNative]::GetUserAcMode() }
+function Set-LioUserPowerMode($Guid) { Initialize-LioNative; return [LioNative]::SetUserAcMode($Guid) }
 function Set-LioPowerOverlay($Guid) { Initialize-LioNative; return [LioNative]::SetOverlay($Guid) }
 
 function Update-LioMouseLive {
@@ -315,9 +344,8 @@ function Test-LioOnBattery {
 $script:PowerTweak = @{
     Detect = {
         $pb = Get-LioBackupEntry 'power-plan'
-        if ((Test-LioModernStandby) -or ($pb -and $pb.Type -eq 'overlay')) {
-            $o = Get-LioPowerOverlay
-            if ($o -and $o.ToLower() -eq $script:OverlayBest) { return @{ State = 'Optimal'; Detail = 'Power mode is already Best performance.' } }
+        if (($pb -and $pb.Type -eq 'overlay') -or ((Test-LioModernStandby) -and -not ($pb -and $pb.Type -eq 'plan'))) {
+            if (Test-LioBestMode) { return @{ State = 'Optimal'; Detail = 'Power mode is already Best performance.' } }
             return @{ State = 'NotApplied'; Detail = 'Windows power mode is not on Best performance, so the CPU and GPU may hold back.' }
         }
         $active = Get-LioActivePlan
@@ -329,7 +357,12 @@ $script:PowerTweak = @{
     }
     Apply = {
         $pb = Get-LioBackupEntry 'power-plan'
-        if ((Test-LioModernStandby) -or ($pb -and $pb.Type -eq 'overlay')) { return (Invoke-LioOverlayApply) }
+        $script:LioOverlayTried = $null
+        if (($pb -and $pb.Type -eq 'overlay') -or ((Test-LioModernStandby) -and -not ($pb -and $pb.Type -eq 'plan'))) {
+            $o = Invoke-LioOverlayApply
+            if ($o.Ok -or ($pb -and $pb.Type -eq 'overlay')) { return $o }
+            $script:LioOverlayTried = $o.Detail   # power mode refused: try a performance power plan below
+        }
         $prev = Get-LioActivePlan
         $b = Get-LioBackupEntry 'power-plan'
         $target = $null
@@ -340,6 +373,7 @@ $script:PowerTweak = @{
                 if ($out -match $script:GuidRx) { $target = $Matches[0].ToLower(); break }
             }
             if (-not $target) {
+                if ($script:LioOverlayTried) { $d = $script:LioOverlayTried; $script:LioOverlayTried = $null; return @{ Ok = $false; Detail = "This PC has no high-performance power plan, and $d" } }
                 # No performance plan on this PC (many laptops): use Windows power mode instead
                 $o = Invoke-LioOverlayApply
                 if ($o.Ok) { return $o }
@@ -354,7 +388,7 @@ $script:PowerTweak = @{
         }
         [void](Invoke-Powercfg /setactive $target)
         if ((Get-LioActivePlan) -eq $target.ToLower()) {
-            $msg = "'Lio Tweaks Performance' power plan is active (keeps the CPU at full speed)."
+            $msg = "'Lio Tweaks Performance' power plan is active (checked; keeps the CPU at full speed)."
             if (Test-LioOnBattery) { $msg += ' Plug in your charger while gaming.' }
             return @{ Ok = $true; Detail = $msg }
         }
@@ -363,9 +397,12 @@ $script:PowerTweak = @{
     Undo = {
         param($E)
         if ($E.Type -eq 'overlay') {
-            [void](Set-LioPowerOverlay $E.Previous)
-            $now = Get-LioPowerOverlay
-            if ($now -and $now.ToLower() -eq ([string]$E.Previous).ToLower()) { return @{ Ok = $true; Detail = 'Previous power mode restored (checked).' } }
+            if ($E.PreviousUser) { [void](Set-LioUserPowerMode $E.PreviousUser) }
+            if ($E.Previous) { [void](Set-LioPowerOverlay $E.Previous) }
+            $now = Get-LioPowerOverlay; $nowUser = Get-LioUserPowerMode
+            $okO = (-not $E.Previous) -or ($now -and $now.ToLower() -eq ([string]$E.Previous).ToLower())
+            $okU = (-not $E.PreviousUser) -or ($nowUser -and $nowUser.ToLower() -eq ([string]$E.PreviousUser).ToLower())
+            if ($okO -and $okU) { return @{ Ok = $true; Detail = 'Previous power mode restored (checked).' } }
             return @{ Ok = $false; Detail = 'Windows did not switch the power mode back. Set it in Settings > System > Power > Power mode.' }
         }
         if ($E.Previous -and (Test-LioPlanExists $E.Previous)) { [void](Invoke-Powercfg /setactive $E.Previous) }
@@ -378,18 +415,23 @@ $script:PowerTweak = @{
     }
 }
 
+function Test-LioBestMode { $o = Get-LioPowerOverlay; $u = Get-LioUserPowerMode; return (($o -and $o.ToLower() -eq $script:OverlayBest) -or ($u -and $u.ToLower() -eq $script:OverlayBest)) }
 function Invoke-LioOverlayApply {
-    $prev = Get-LioPowerOverlay
-    if (-not $prev) { return @{ Ok = $false; Detail = 'this version of Windows does not let apps change power mode. Set it yourself in Settings > System > Power > Power mode > Best performance.' } }
-    Set-LioBackupEntry 'power-plan' @{ Type = 'overlay'; Previous = $prev }
-    [void](Set-LioPowerOverlay $script:OverlayBest)
-    $now = Get-LioPowerOverlay
-    if ($now -and $now.ToLower() -eq $script:OverlayBest) {
+    $prev = Get-LioPowerOverlay; $prevUser = Get-LioUserPowerMode
+    if (-not $prev -and -not $prevUser) { return @{ Ok = $false; Detail = 'this version of Windows does not let apps change power mode. Set it yourself in Settings > System > Power > Power mode > Best performance.' } }
+    $hadEntry = [bool](Get-LioBackupEntry 'power-plan')
+    Set-LioBackupEntry 'power-plan' @{ Type = 'overlay'; Previous = $prev; PreviousUser = $prevUser }
+    if ($prevUser) { [void](Set-LioUserPowerMode $script:OverlayBest) }   # what Settings shows (Windows 11)
+    [void](Set-LioPowerOverlay $script:OverlayBest)                          # takes effect right away
+    if (Test-LioBestMode) {
         $msg = 'Windows power mode set to Best performance (checked).'
-        if (Test-LioOnBattery) { $msg += ' You are on battery: this sets the battery power mode. Plug in and run Lio Tweaks again to set the plugged-in mode too.' }
-        else { $msg += ' Set for when plugged in - laptops still slow down on battery.' }
+        if (Test-LioOnBattery) { $msg += ' You are on battery right now - plug in the charger while gaming.' }
+        else { $msg += ' Applies when plugged in - laptops still slow down on battery.' }
         return @{ Ok = $true; Detail = $msg }
     }
+    # Windows ignored it (some PCs and editions do): put things back and say so
+    if ($prev) { [void](Set-LioPowerOverlay $prev) }; if ($prevUser) { [void](Set-LioUserPowerMode $prevUser) }
+    if (-not $hadEntry) { Remove-LioBackupEntry 'power-plan' }
     return @{ Ok = $false; Detail = 'Windows did not accept the power mode change. Set it in Settings > System > Power > Power mode > Best performance.' }
 }
 
@@ -664,13 +706,32 @@ $script:FortniteSettingsTweak = @{
 # =====================================================================
 #  Network
 # =====================================================================
+# Network adapter power saving = Device Manager > adapter > Power Management >
+# "Allow the computer to turn off this device to save power". Windows stores that checkbox as
+# PnPCapabilities in the adapter's driver key (0x18 = off). This works on every Windows version,
+# unlike Set-NetAdapterPowerManagement, which lost that option in newer Windows.
+$script:NetClass = 'SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}'
+function Get-LioNicKey($InterfaceGuid) {
+    $base = Get-LioMachinePath $script:NetClass
+    foreach ($k in @(Get-ChildItem -LiteralPath $base -ErrorAction SilentlyContinue)) {
+        if ($k.PSChildName -notmatch '^\d{4}$') { continue }
+        try { if ([string]$k.GetValue('NetCfgInstanceId') -eq [string]$InterfaceGuid) { return "$base\$($k.PSChildName)" } } catch { }
+    }
+    return $null
+}
 function Get-LioNicPower {
-    # Every connected physical adapter with its power-saving state: Enabled / Disabled / Unsupported
+    # Every connected physical adapter: Enabled (Windows may turn it off) / Disabled / Unsupported
     foreach ($x in @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })) {
+        $supported = $true
+        try {
+            $pm = Get-NetAdapterPowerManagement -Name $x.Name -ErrorAction Stop
+            if ([string]$pm.AllowComputerToTurnOffDevice -eq 'Unsupported') { $supported = $false }
+        } catch { $supported = $false }
+        $key = Get-LioNicKey $x.InterfaceGuid
+        $cap = if ($key) { Get-LioReg $key 'PnPCapabilities' } else { @{ Exists = $false } }
         $state = 'Unsupported'
-        try { $state = [string](Get-NetAdapterPowerManagement -Name $x.Name -ErrorAction Stop).AllowComputerToTurnOffDevice } catch { }
-        if ($state -notin @('Enabled', 'Disabled')) { $state = 'Unsupported' }
-        [pscustomobject]@{ Name = $x.Name; State = $state }
+        if ($supported -and $key) { $state = if ($cap.Exists -and (([int64]$cap.Value -band 0x10) -ne 0)) { 'Disabled' } else { 'Enabled' } }
+        [pscustomobject]@{ Name = $x.Name; Guid = [string]$x.InterfaceGuid; Key = $key; State = $state; Existed = [bool]$cap.Exists; Value = $cap.Value }
     }
 }
 $script:NicPowerTweak = @{
@@ -683,15 +744,14 @@ $script:NicPowerTweak = @{
     }
     Apply = {
         $a = @(Get-LioNicPower)
-        Set-LioBackupEntry 'nic-power' @{ Type = 'nic'; Adapters = @($a | ForEach-Object { @{ Name = $_.Name; Allow = $_.State } }) }
+        $todo = @($a | Where-Object { $_.State -eq 'Enabled' })
+        Set-LioBackupEntry 'nic-power' @{ Type = 'nic2'; Adapters = @($todo | ForEach-Object { @{ Name = $_.Name; Guid = $_.Guid; Existed = $_.Existed; Value = $_.Value } }) }
         $msgs = @(); $ok = $true
-        foreach ($x in @($a | Where-Object { $_.State -eq 'Enabled' })) {
+        foreach ($x in $todo) {
             try {
-                # -NoRestart: don't drop the internet while the app is running; it takes effect after restart
-                Set-NetAdapterPowerManagement -Name $x.Name -AllowComputerToTurnOffDevice Disabled -NoRestart -ErrorAction Stop
-                $now = [string](Get-NetAdapterPowerManagement -Name $x.Name -ErrorAction Stop).AllowComputerToTurnOffDevice
-                if ($now -eq 'Disabled') { $msgs += "'$($x.Name)' power saving off (checked; active after restart)" }
-                else { $ok = $false; $msgs += "'$($x.Name)' did not change (Windows still reports '$now')" }
+                Set-LioReg $x.Key 'PnPCapabilities' 'DWord' 24
+                if ((Get-LioReg $x.Key 'PnPCapabilities').Value -eq 24) { $msgs += "'$($x.Name)' power saving off (checked; active after restart)" }
+                else { $ok = $false; $msgs += "'$($x.Name)' did not change" }
             } catch { $ok = $false; $msgs += "'$($x.Name)': $($_.Exception.Message)" }
         }
         if (-not $msgs.Count) { $msgs += 'Nothing to change.' }
@@ -701,28 +761,31 @@ $script:NicPowerTweak = @{
         param($E)
         $bad = @()
         foreach ($p in @($E.Adapters)) {
-            if ($p.Allow -ne 'Enabled') { continue }
+            if ($E.Type -ne 'nic2') { continue }
+            $key = Get-LioNicKey $p.Guid
+            if (-not $key) { continue }   # adapter removed since: nothing to restore
             try {
-                Set-NetAdapterPowerManagement -Name $p.Name -AllowComputerToTurnOffDevice Enabled -NoRestart -ErrorAction Stop
-                if ([string](Get-NetAdapterPowerManagement -Name $p.Name -ErrorAction Stop).AllowComputerToTurnOffDevice -ne 'Enabled') { $bad += $p.Name }
-            } catch { if (Get-NetAdapter -Name $p.Name -ErrorAction SilentlyContinue) { $bad += $p.Name } }   # adapter removed since = nothing to restore
+                if ($p.Existed) { Set-LioReg $key 'PnPCapabilities' 'DWord' ([int64]$p.Value) ; if ([int64](Get-LioReg $key 'PnPCapabilities').Value -ne [int64]$p.Value) { $bad += $p.Name } }
+                else { Remove-LioReg $key 'PnPCapabilities'; if ((Get-LioReg $key 'PnPCapabilities').Exists) { $bad += $p.Name } }
+            } catch { $bad += "$($p.Name) ($($_.Exception.Message))" }
         }
         if ($bad.Count) { return @{ Ok = $false; Detail = 'Could not restore power setting on: ' + ($bad -join ', ') } }
         return @{ Ok = $true; Detail = 'Network adapter power settings restored (checked; active after restart).' }
     }
 }
 
-function Get-LioDnsOf($Index) { return (@((Get-DnsClientServerAddress -InterfaceIndex $Index -AddressFamily IPv4 -ErrorAction Stop).ServerAddresses) -join ',') }
+function Get-LioDnsOf($Index) { try { return (@((Get-DnsClientServerAddress -InterfaceIndex $Index -AddressFamily IPv4 -ErrorAction Stop).ServerAddresses) -join ',') } catch { return $null } }
+function Get-LioDnsAdapters { @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $null -ne (Get-LioDnsOf $_.ifIndex) }) }   # skip adapters without IPv4
 $script:DnsTweak = @{
     Detect = {
-        $a = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
+        $a = @(Get-LioDnsAdapters)
         if (-not $a.Count) { return @{ State = 'Unsupported'; Detail = 'No connected network adapter.' } }
         $all = @($a | Where-Object { (Get-LioDnsOf $_.ifIndex) -eq '1.1.1.1,1.0.0.1' })
         if ($all.Count -eq $a.Count) { return @{ State = 'Optimal'; Detail = 'Already using Cloudflare DNS.' } }
         return @{ State = 'NotApplied'; Detail = 'Optional: faster, reliable DNS lookups. Does not lower in-game ping.' }
     }
     Apply = {
-        $a = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
+        $a = @(Get-LioDnsAdapters)
         $prev = @()
         foreach ($x in $a) {
             $static = ''
@@ -735,7 +798,7 @@ $script:DnsTweak = @{
             try { Set-DnsClientServerAddress -InterfaceIndex $x.ifIndex -ServerAddresses @('1.1.1.1', '1.0.0.1') -ErrorAction Stop } catch { }
             if ((Get-LioDnsOf $x.ifIndex) -ne '1.1.1.1,1.0.0.1') { $bad += $x.Name }
         }
-        [void](ipconfig /flushdns)
+        try { Clear-DnsClientCache -ErrorAction Stop } catch { }
         if ($bad.Count) { return @{ Ok = $false; Detail = 'DNS did not change on: ' + ($bad -join ', ') } }
         return @{ Ok = $true; Detail = 'DNS set to Cloudflare (1.1.1.1 / 1.0.0.1) (checked).' }
     }
@@ -754,7 +817,7 @@ $script:DnsTweak = @{
             try { $nowStatic = [string](Get-ItemProperty -LiteralPath (Get-LioMachinePath "SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$($p.Guid)") -Name NameServer -ErrorAction Stop).NameServer } catch { }
             if ((@($nowStatic -split '[,\s]+' | Where-Object { $_ }) -join ',') -ne ($want -join ',')) { $bad += $x.Name }
         }
-        [void](ipconfig /flushdns)
+        try { Clear-DnsClientCache -ErrorAction Stop } catch { }
         if ($bad.Count) { return @{ Ok = $false; Detail = 'DNS could not be restored on: ' + ($bad -join ', ') } }
         return @{ Ok = $true; Detail = 'Previous DNS settings restored (checked).' }
     }
@@ -993,7 +1056,20 @@ function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
         } catch { $t.Result = 'Failed'; $t.Detail = "Unexpected error while undoing: $($_.Exception.Message) (the backup is kept, so you can try Undo again)"; $sum.Failed++ }
         if ($OnProgress) { & $OnProgress $t 'done' }
     }
-    if ($sum.Restart) { Add-LioRestartReasons @('Undo') }
+    if ($sum.Restart) { Add-LioRestartReasons @('Undoing earlier changes') }
+    # Remove registry folders that Lio Tweaks created, if they are empty again
+    $keys = @($script:Backup['_createdKeys']) | Where-Object { $_ }
+    $left = @()
+    foreach ($k in ($keys | Sort-Object Length -Descending)) {
+        try {
+            if (Test-Path -LiteralPath $k) {
+                $item = Get-Item -LiteralPath $k
+                if ($item.ValueCount -eq 0 -and $item.SubKeyCount -eq 0) { Remove-Item -LiteralPath $k -Force } else { $left += $k }
+            }
+        } catch { $left += $k }
+    }
+    if ($left.Count) { $script:Backup['_createdKeys'] = $left } elseif ($script:Backup.ContainsKey('_createdKeys')) { $script:Backup.Remove('_createdKeys') }
+    Save-LioBackup
     return $sum
 }
 
@@ -1017,7 +1093,7 @@ function Get-LioRestartPending {
         return @($s.RestartFor)
     } catch { return $null }
 }
-function Restart-LioComputer { & shutdown.exe /r /t 15 /c "Lio Tweaks: restarting to finish optimizing your PC. Save your work." }
+function Restart-LioComputer { [void](Invoke-LioNative 'shutdown.exe' @('/r', '/t', '15', '/c', 'Lio Tweaks: restarting to finish optimizing your PC. Save your work.')) }
 
 # =====================================================================
 #  PC Check - things worth fixing that can't (or shouldn't) be automated
@@ -1026,7 +1102,8 @@ function Get-LioPcCheck {
     $items = @()
     try {
         foreach ($g in Get-CimInstance Win32_VideoController) {
-            if ($g.DriverDate) {
+            if ($g.Name -match 'Microsoft Basic Display|Microsoft Hyper-V|Remote Display') { $items += @{ Level = 'warn'; Text = "$($g.Name): Windows' basic display driver is in use. Install your graphics card's driver (NVIDIA App, AMD Software or Intel) - without it games run very poorly." }; continue }
+            if ($g.DriverDate -and $g.DriverDate.Year -gt 2006) {
                 $age = ((Get-Date) - $g.DriverDate).Days
                 if ($age -gt 180) { $items += @{ Level = 'warn'; Text = "Graphics driver for $($g.Name) is $([math]::Round($age / 30)) months old. Update it with the NVIDIA App, AMD Software or Intel's driver tool - one of the biggest real FPS fixes." } }
                 else { $items += @{ Level = 'ok'; Text = "Graphics driver for $($g.Name) is up to date (less than 6 months old)." } }
