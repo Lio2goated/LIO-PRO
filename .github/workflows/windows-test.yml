@@ -1,0 +1,41 @@
+name: windows-test
+on:
+  push:
+    branches: [windows-test]
+permissions:
+  contents: write
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: probe
+        shell: powershell
+        run: |
+          $o = @()
+          $o += "PS $($PSVersionTable.PSVersion)"
+          $o += (Get-CimInstance Win32_OperatingSystem | Select Caption,BuildNumber | Out-String)
+          $o += "admin: " + ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')
+          $o += "explorer: " + (@(Get-Process explorer -ErrorAction SilentlyContinue).Count)
+          $o += "session: " + (Get-Process -Id $PID).SessionId
+          $o += "interactive: " + [Environment]::UserInteractive
+          New-Item -ItemType Directory results -Force | Out-Null
+          $o | Set-Content "results/probe-${{ matrix.os }}.txt"
+      - uses: actions/upload-artifact@v4
+        with: { name: "probe-${{ matrix.os }}", path: results }
+  publish:
+    needs: probe
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dl }
+      - run: |
+          mkdir -p results && cp -r dl/*/* results/ 2>/dev/null || true
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add results && git commit -m "test results [skip ci]" && git push || true

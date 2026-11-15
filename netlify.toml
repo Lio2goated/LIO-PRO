@@ -1,5 +1,7 @@
 [build]
   publish = "public"
+  # windows-test branch only: never build/deploy on Netlify
+  ignore = "exit 0"
   functions = "netlify/functions"
 
 [functions]
