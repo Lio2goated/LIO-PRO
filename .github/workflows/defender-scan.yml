@@ -1,0 +1,56 @@
+name: defender-scan
+on:
+  push:
+    branches: [defender-scan]
+permissions:
+  contents: write
+jobs:
+  scan:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update Defender and scan every item
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory results -Force | Out-Null
+          $r = "results/defender-${{ matrix.os }}.txt"
+          function Out($t) { $t | Add-Content $r -Encoding UTF8; Write-Host $t }
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          Out "=== Defender before update"; Out ((Get-MpComputerStatus | Select AMServiceEnabled,AntivirusEnabled,RealTimeProtectionEnabled,AMProductVersion,AntivirusSignatureVersion,AntivirusSignatureLastUpdated | Format-List | Out-String).Trim())
+          try { Update-MpSignature -UpdateSource MicrosoftUpdateServer -ErrorAction Stop; Out 'Update-MpSignature: OK' } catch { Out "Update-MpSignature failed: $($_.Exception.Message)"; Out ((& $mp -SignatureUpdate 2>&1) -join ' ') }
+          Out "=== Defender after update"; Out ((Get-MpComputerStatus | Select AntivirusSignatureVersion,AntivirusSignatureLastUpdated,AMEngineVersion | Format-List | Out-String).Trim())
+          $p = Get-MpPreference
+          Out "MAPS (cloud) reporting: $($p.MAPSReporting); sample consent: $($p.SubmitSamplesConsent); archive scanning disabled: $($p.DisableArchiveScanning); script scanning disabled: $($p.DisableScriptScanning)"
+          Out "Exclusions: paths=[$($p.ExclusionPath -join ';')] ext=[$($p.ExclusionExtension -join ';')] proc=[$($p.ExclusionProcess -join ';')]"
+          New-Item -ItemType Directory C:\LioScan -Force | Out-Null
+          Out ""
+          foreach ($f in Get-ChildItem scan-items -File | Sort-Object Name) {
+            $dst = Join-Path C:\LioScan $f.Name; Copy-Item $f.FullName $dst -Force
+            $o = & $mp -Scan -ScanType 3 -File $dst -DisableRemediation 2>&1 | ForEach-Object { [string]$_ }
+            $code = $LASTEXITCODE
+            $threats = @($o | Where-Object { $_ -match 'Threat\s*:|found \d+ threats|Resources\s*:' })
+            $verdict = if ($code -eq 2 -or ($o -join ' ') -match 'found [1-9]') { 'DETECTED' } elseif ($code -eq 0) { 'clean' } else { "exit $code" }
+            Out ("{0,-10} {1}  {2}" -f $verdict, $f.Name, ($threats -join ' | '))
+          }
+          Out ""; Out "=== Get-MpThreatDetection"
+          Out ((Get-MpThreatDetection | ForEach-Object { $t = Get-MpThreat -ThreatID $_.ThreatID -ErrorAction SilentlyContinue; "$($t.ThreatName) :: $($_.Resources -join ', ')" }) -join "`n")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "defender-${{ matrix.os }}", path: results }
+  publish:
+    needs: scan
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dl }
+      - run: |
+          rm -rf results; mkdir -p results && cp -r dl/*/* results/ 2>/dev/null || true
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add -A results && git commit -m "scan results [skip ci]" && git push || true
