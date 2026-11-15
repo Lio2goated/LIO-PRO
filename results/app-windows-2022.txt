@@ -1,0 +1,417 @@
+﻿=== C:\LioPack\Lio Tweaks - Ultimate Bundle
+launcher exit code: 0
+{
+    "Apply":  {
+                  "Applied":  2,
+                  "Optimal":  14,
+                  "Failed":  0,
+                  "Skipped":  0,
+                  "Restart":  false,
+                  "RestartFor":  [
+
+                                 ]
+              },
+    "Undo":  {
+                 "Restored":  12,
+                 "Failed":  0,
+                 "Restart":  true
+             },
+    "Errors":  [
+
+               ],
+    "Popups":  [
+                   "Lio Tweaks - restart required =\u003e No",
+                   "Lio Tweaks - restart required =\u003e No",
+                   "Lio Tweaks - Undo All =\u003e Yes",
+                   "Lio Tweaks =\u003e No"
+               ],
+    "Rows":  [
+                 {
+                     "Id":  "refresh-rate",
+                     "State":  "Optimal",
+                     "Result":  "",
+                     "Detail":  "Every display is already at its highest refresh rate (64Hz).",
+                     "Row":  "✔ Already optimal"
+                 },
+                 {
+                     "Id":  "power-plan",
+                     "State":  "Optimal",
+                     "Result":  "",
+                     "Detail":  "A high-performance power plan is already active.",
+                     "Row":  "✔ Already optimal"
+                 },
+                 {
+                     "Id":  "fortnite-gpu",
+                     "State":  "Unsupported",
+                     "Result":  "",
+                     "Detail":  "Fortnite is not installed through the Epic Games Launcher on this PC.",
+                     "Row":  "Not available"
+                 },
+                 {
+                     "Id":  "fortnite-settings",
+                     "State":  "Unsupported",
+                     "Result":  "",
+                     "Detail":  "Fortnite settings file not found - launch Fortnite once, then run Lio Tweaks again.",
+                     "Row":  "Not available"
+                 },
+                 {
+                     "Id":  "windowed-opt",
+                     "State":  "Unsupported",
+                     "Result":  "",
+                     "Detail":  "Windows 11 feature - not available on Windows 10.",
+                     "Row":  "Not available"
+                 },
+                 {
+                     "Id":  "game-dvr",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "game-mode",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "gpu-scheduling",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "visual-effects",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "windows-tips",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "temp-clean",
+                     "State":  "NotApplied",
+                     "Result":  "",
+                     "Detail":  "Clears old temporary files (frees disk space; does not change FPS).",
+                     "Row":  "Not optimized"
+                 },
+                 {
+                     "Id":  "usb-suspend",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "USB power setting restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "mouse-accel",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "keyboard-repeat",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "accessibility-popups",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original accessibility settings restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "nic-power",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Network adapter power settings restored (checked; active after restart).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "delivery-optimization",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "network-throttling",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "flush-dns",
+                     "State":  "NotApplied",
+                     "Result":  "",
+                     "Detail":  "Clears old network lookups that can cause connection problems.",
+                     "Row":  "Not optimized"
+                 },
+                 {
+                     "Id":  "dns-cloudflare",
+                     "State":  "NotApplied",
+                     "Result":  "",
+                     "Detail":  "Optional: faster, reliable DNS lookups. Does not lower in-game ping.",
+                     "Row":  "Not optimized"
+                 }
+             ],
+    "Log":  "C:\\ProgramData\\LioTweaks\\logs\\lio-20261115-220104.txt"
+}
+
+--- log lio-20261115-220104.txt
+[22:01:04] Lio Tweaks 2.0.0 - Ultimate Bundle
+[22:01:04] Optimizing account: runnervm9zap3\runneradmin (S-1-5-21-1280602335-643053282-3184619455-500); approved by: runnervm9zap3\runneradmin; same account: True
+[22:01:04] PC: Microsoft Windows Server 2022 Datacenter build 20348; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: False
+[22:01:04] Graphics: Microsoft Hyper-V Video (driver 10.0.20348.1)
+[22:01:04] Displays: 1024x768 64Hz (max 64Hz)
+[22:01:04] Fortnite: not installed
+[22:01:07] SCAN Optimal: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[22:01:07] SCAN Optimal: High-performance power mode - A high-performance power plan is already active.
+[22:01:08] SCAN Unsupported: Fortnite uses your strongest graphics card - Fortnite is not installed through the Epic Games Launcher on this PC.
+[22:01:08] SCAN Unsupported: Fortnite performance settings - Fortnite settings file not found - launch Fortnite once, then run Lio Tweaks again.
+[22:01:08] SCAN Unsupported: Optimizations for windowed & borderless games - Windows 11 feature - not available on Windows 10.
+[22:01:08] SCAN NotApplied: Background game recording off - Xbox Game Bar can record gameplay in the background, using CPU, GPU and disk.
+[22:01:08] SCAN NotApplied: Game Mode on - Game Mode tells Windows to prioritize your game and pause background updates.
+[22:01:08] SCAN NotApplied: Hardware-accelerated GPU scheduling - Lets your graphics card manage its own memory (supported cards, Windows 10 2004+).
+[22:01:08] SCAN NotApplied: Snappier Windows (fewer animations) - Window animations and transparency add delay to the desktop.
+[22:01:08] SCAN NotApplied: Windows tips & suggestion pop-ups off - Stops Windows suggestion pop-ups and background "finish setting up" nags.
+[22:01:08] SCAN NotApplied: Temporary files cleanup - Clears old temporary files (frees disk space; does not change FPS).
+[22:01:08] SCAN NotApplied: USB devices stay awake - Windows can put USB devices to sleep, which can cause a short delay or disconnect.
+[22:01:08] SCAN NotApplied: Mouse acceleration off (desktop) - Makes cursor movement consistent. Most shooters already use raw mouse input.
+[22:01:08] SCAN NotApplied: Fastest keyboard repeat - Shortest delay before a held key repeats.
+[22:01:08] SCAN NotApplied: Sticky Keys pop-ups off - Pressing Shift 5 times (or holding Shift) in a game can open a Sticky/Filter Keys pop-up and minimize the game.
+[22:01:08] SCAN NotApplied: Network adapter power saving off - Windows is allowed to power down your network adapter to save energy, which can cause lag spikes or drops.
+[22:01:08] SCAN NotApplied: Windows Update background uploading off - Stops Windows sharing updates with other PCs over your connection.
+[22:01:08] SCAN NotApplied: Multimedia network throttling off - Windows can limit network traffic while media plays.
+[22:01:08] SCAN NotApplied: DNS cache flush - Clears old network lookups that can cause connection problems.
+[22:01:08] SCAN NotApplied: Cloudflare DNS (optional) - Optional: faster, reliable DNS lookups. Does not lower in-game ping.
+[22:01:08] OPTIMIZE: 16 selected; Fortnite preset: smooth
+[22:01:09] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[22:01:09] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[22:01:09] OPTIMAL: High-performance power mode - A high-performance power plan is already active.
+[22:01:09] APPLIED: Background game recording off - Background recording (Game DVR) turned off.
+[22:01:09] APPLIED: Game Mode on - Game Mode turned on.
+[22:01:09] APPLIED: Hardware-accelerated GPU scheduling - GPU scheduling turned on (after restart, on supported graphics cards).
+[22:01:09] APPLIED: Snappier Windows (fewer animations) - Animations and transparency reduced; menus open faster.
+[22:01:10] APPLIED: Windows tips & suggestion pop-ups off - Tips, suggestions and setup nags turned off.
+[22:01:10] APPLIED: Temporary files cleanup - 0.0 MB of old temporary files cleaned.
+[22:01:10] APPLIED: USB devices stay awake - USB selective suspend turned off.
+[22:01:10] APPLIED: Mouse acceleration off (desktop) - Enhance pointer precision turned off.
+[22:01:10] APPLIED: Fastest keyboard repeat - Keyboard repeat set to fastest.
+[22:01:10] APPLIED: Sticky Keys pop-ups off - Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
+[22:01:10] APPLIED: Network adapter power saving off - 'Ethernet 4' power saving off (checked; active after restart)
+[22:01:10] APPLIED: Windows Update background uploading off - Windows Update peer-to-peer uploading turned off.
+[22:01:10] APPLIED: Multimedia network throttling off - Network throttling turned off (after restart).
+[22:01:10] APPLIED: DNS cache flush - DNS cache cleared (Windows confirmed).
+[22:01:10] RESULT: ✔ Done!  14 applied, 2 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[22:01:10] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
+[22:01:11] PC CHECK: Microsoft Hyper-V Video: Windows' basic display driver is in use. Install your graphics card's driver (NVIDIA App, AMD Software or Intel) - without it games run very poorly. | 8 GB of RAM. 16 GB is recommended for modern games - close browsers and other apps before playing. | Drive C: has 31% free space. | Using the most memory right now: Runner.Worker (111 MB), WaAppAgent (79 MB), SearchApp (66 MB), Runner.Listener (65 MB). Close what you do not need before gaming.
+[22:01:11] OPTIMIZE: 16 selected; Fortnite preset: smooth
+[22:01:12] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[22:01:12] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[22:01:12] OPTIMAL: High-performance power mode - A high-performance power plan is already active.
+[22:01:12] OPTIMAL: Background game recording off - Background recording (Game DVR) turned off.
+[22:01:12] OPTIMAL: Game Mode on - Game Mode turned on.
+[22:01:12] OPTIMAL: Hardware-accelerated GPU scheduling - GPU scheduling turned on (after restart, on supported graphics cards).
+[22:01:12] OPTIMAL: Snappier Windows (fewer animations) - Animations and transparency reduced; menus open faster.
+[22:01:12] OPTIMAL: Windows tips & suggestion pop-ups off - Tips, suggestions and setup nags turned off.
+[22:01:12] APPLIED: Temporary files cleanup - 0.0 MB of old temporary files cleaned.
+[22:01:12] OPTIMAL: USB devices stay awake - USB selective suspend turned off.
+[22:01:12] OPTIMAL: Mouse acceleration off (desktop) - Enhance pointer precision turned off.
+[22:01:12] OPTIMAL: Fastest keyboard repeat - Keyboard repeat set to fastest.
+[22:01:12] OPTIMAL: Sticky Keys pop-ups off - Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
+[22:01:12] OPTIMAL: Network adapter power saving off - 'Ethernet 4' power saving off (checked; active after restart)
+[22:01:12] OPTIMAL: Windows Update background uploading off - Windows Update peer-to-peer uploading turned off.
+[22:01:12] OPTIMAL: Multimedia network throttling off - Network throttling turned off (after restart).
+[22:01:12] APPLIED: DNS cache flush - DNS cache cleared (Windows confirmed).
+[22:01:12] RESULT: ✔ Done!  2 applied, 14 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[22:01:12] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
+[22:01:13] POPUP [Lio Tweaks - Undo All] Put every setting Lio Tweaks changed back to how it was?
+[22:01:13] UNDO ALL started
+[22:01:13] UNDO RESTORED: Background game recording off - Original values restored (checked).
+[22:01:13] UNDO RESTORED: Game Mode on - Original values restored (checked).
+[22:01:13] UNDO RESTORED: Hardware-accelerated GPU scheduling - Original values restored (checked).
+[22:01:13] UNDO RESTORED: Snappier Windows (fewer animations) - Original values restored (checked).
+[22:01:13] UNDO RESTORED: Windows tips & suggestion pop-ups off - Original values restored (checked).
+[22:01:13] UNDO RESTORED: USB devices stay awake - USB power setting restored (checked).
+[22:01:13] UNDO RESTORED: Mouse acceleration off (desktop) - Original values restored (checked).
+[22:01:13] UNDO RESTORED: Fastest keyboard repeat - Original values restored (checked).
+[22:01:13] UNDO RESTORED: Sticky Keys pop-ups off - Original accessibility settings restored (checked).
+[22:01:13] UNDO RESTORED: Network adapter power saving off - Network adapter power settings restored (checked; active after restart).
+[22:01:13] UNDO RESTORED: Windows Update background uploading off - Original values restored (checked).
+[22:01:13] UNDO RESTORED: Multimedia network throttling off - Original values restored (checked).
+[22:01:13] UNDO RESULT: ↩ Undo complete: 12 setting group(s) restored.
+[22:01:13] POPUP [Lio Tweaks] Restart now to finish undoing?
+=== C:\LioPackFps\Lio Tweaks - FPS Boost Pack
+launcher exit code: 0
+{
+    "Apply":  {
+                  "Applied":  1,
+                  "Optimal":  7,
+                  "Failed":  0,
+                  "Skipped":  0,
+                  "Restart":  false,
+                  "RestartFor":  [
+
+                                 ]
+              },
+    "Undo":  {
+                 "Restored":  5,
+                 "Failed":  0,
+                 "Restart":  true
+             },
+    "Errors":  [
+
+               ],
+    "Popups":  [
+                   "Lio Tweaks - restart required =\u003e No",
+                   "Lio Tweaks - restart required =\u003e No",
+                   "Lio Tweaks - Undo All =\u003e Yes",
+                   "Lio Tweaks =\u003e No"
+               ],
+    "Rows":  [
+                 {
+                     "Id":  "refresh-rate",
+                     "State":  "Optimal",
+                     "Result":  "",
+                     "Detail":  "Every display is already at its highest refresh rate (64Hz).",
+                     "Row":  "✔ Already optimal"
+                 },
+                 {
+                     "Id":  "power-plan",
+                     "State":  "Optimal",
+                     "Result":  "",
+                     "Detail":  "A high-performance power plan is already active.",
+                     "Row":  "✔ Already optimal"
+                 },
+                 {
+                     "Id":  "fortnite-gpu",
+                     "State":  "Unsupported",
+                     "Result":  "",
+                     "Detail":  "Fortnite is not installed through the Epic Games Launcher on this PC.",
+                     "Row":  "Not available"
+                 },
+                 {
+                     "Id":  "fortnite-settings",
+                     "State":  "Unsupported",
+                     "Result":  "",
+                     "Detail":  "Fortnite settings file not found - launch Fortnite once, then run Lio Tweaks again.",
+                     "Row":  "Not available"
+                 },
+                 {
+                     "Id":  "windowed-opt",
+                     "State":  "Unsupported",
+                     "Result":  "",
+                     "Detail":  "Windows 11 feature - not available on Windows 10.",
+                     "Row":  "Not available"
+                 },
+                 {
+                     "Id":  "game-dvr",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "game-mode",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "gpu-scheduling",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "visual-effects",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "windows-tips",
+                     "State":  "NotApplied",
+                     "Result":  "Restored",
+                     "Detail":  "Original values restored (checked).",
+                     "Row":  "↩ Restored"
+                 },
+                 {
+                     "Id":  "temp-clean",
+                     "State":  "NotApplied",
+                     "Result":  "",
+                     "Detail":  "Clears old temporary files (frees disk space; does not change FPS).",
+                     "Row":  "Not optimized"
+                 }
+             ],
+    "Log":  "C:\\ProgramData\\LioTweaks\\logs\\lio-20261115-220114.txt"
+}
+
+--- log lio-20261115-220114.txt
+[22:01:14] Lio Tweaks 2.0.0 - FPS Boost Pack
+[22:01:14] Optimizing account: runnervm9zap3\runneradmin (S-1-5-21-1280602335-643053282-3184619455-500); approved by: runnervm9zap3\runneradmin; same account: True
+[22:01:14] PC: Microsoft Windows Server 2022 Datacenter build 20348; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: False
+[22:01:14] Graphics: Microsoft Hyper-V Video (driver 10.0.20348.1)
+[22:01:14] Displays: 1024x768 64Hz (max 64Hz)
+[22:01:14] Fortnite: not installed
+[22:01:15] SCAN Optimal: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[22:01:15] SCAN Optimal: High-performance power mode - A high-performance power plan is already active.
+[22:01:15] SCAN Unsupported: Fortnite uses your strongest graphics card - Fortnite is not installed through the Epic Games Launcher on this PC.
+[22:01:15] SCAN Unsupported: Fortnite performance settings - Fortnite settings file not found - launch Fortnite once, then run Lio Tweaks again.
+[22:01:15] SCAN Unsupported: Optimizations for windowed & borderless games - Windows 11 feature - not available on Windows 10.
+[22:01:15] SCAN NotApplied: Background game recording off - Xbox Game Bar can record gameplay in the background, using CPU, GPU and disk.
+[22:01:15] SCAN NotApplied: Game Mode on - Game Mode tells Windows to prioritize your game and pause background updates.
+[22:01:15] SCAN NotApplied: Hardware-accelerated GPU scheduling - Lets your graphics card manage its own memory (supported cards, Windows 10 2004+).
+[22:01:15] SCAN NotApplied: Snappier Windows (fewer animations) - Window animations and transparency add delay to the desktop.
+[22:01:15] SCAN NotApplied: Windows tips & suggestion pop-ups off - Stops Windows suggestion pop-ups and background "finish setting up" nags.
+[22:01:15] SCAN NotApplied: Temporary files cleanup - Clears old temporary files (frees disk space; does not change FPS).
+[22:01:15] OPTIMIZE: 8 selected; Fortnite preset: smooth
+[22:01:16] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[22:01:16] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[22:01:16] OPTIMAL: High-performance power mode - A high-performance power plan is already active.
+[22:01:16] APPLIED: Background game recording off - Background recording (Game DVR) turned off.
+[22:01:16] APPLIED: Game Mode on - Game Mode turned on.
+[22:01:16] APPLIED: Hardware-accelerated GPU scheduling - GPU scheduling turned on (after restart, on supported graphics cards).
+[22:01:16] APPLIED: Snappier Windows (fewer animations) - Animations and transparency reduced; menus open faster.
+[22:01:17] APPLIED: Windows tips & suggestion pop-ups off - Tips, suggestions and setup nags turned off.
+[22:01:17] APPLIED: Temporary files cleanup - 0.0 MB of old temporary files cleaned.
+[22:01:17] RESULT: ✔ Done!  6 applied, 2 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[22:01:17] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
+[22:01:17] PC CHECK: Microsoft Hyper-V Video: Windows' basic display driver is in use. Install your graphics card's driver (NVIDIA App, AMD Software or Intel) - without it games run very poorly. | 8 GB of RAM. 16 GB is recommended for modern games - close browsers and other apps before playing. | Drive C: has 31% free space. | Using the most memory right now: Runner.Worker (112 MB), WaAppAgent (79 MB), SearchApp (66 MB), Runner.Listener (66 MB). Close what you do not need before gaming.
+[22:01:17] OPTIMIZE: 8 selected; Fortnite preset: smooth
+[22:01:18] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[22:01:18] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[22:01:18] OPTIMAL: High-performance power mode - A high-performance power plan is already active.
+[22:01:18] OPTIMAL: Background game recording off - Background recording (Game DVR) turned off.
+[22:01:18] OPTIMAL: Game Mode on - Game Mode turned on.
+[22:01:19] OPTIMAL: Hardware-accelerated GPU scheduling - GPU scheduling turned on (after restart, on supported graphics cards).
+[22:01:19] OPTIMAL: Snappier Windows (fewer animations) - Animations and transparency reduced; menus open faster.
+[22:01:19] OPTIMAL: Windows tips & suggestion pop-ups off - Tips, suggestions and setup nags turned off.
+[22:01:19] APPLIED: Temporary files cleanup - 0.0 MB of old temporary files cleaned.
+[22:01:19] RESULT: ✔ Done!  1 applied, 7 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[22:01:19] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
+[22:01:19] POPUP [Lio Tweaks - Undo All] Put every setting Lio Tweaks changed back to how it was?
+[22:01:19] UNDO ALL started
+[22:01:19] UNDO RESTORED: Background game recording off - Original values restored (checked).
+[22:01:19] UNDO RESTORED: Game Mode on - Original values restored (checked).
+[22:01:19] UNDO RESTORED: Hardware-accelerated GPU scheduling - Original values restored (checked).
+[22:01:19] UNDO RESTORED: Snappier Windows (fewer animations) - Original values restored (checked).
+[22:01:19] UNDO RESTORED: Windows tips & suggestion pop-ups off - Original values restored (checked).
+[22:01:19] UNDO RESULT: ↩ Undo complete: 5 setting group(s) restored.
+[22:01:19] POPUP [Lio Tweaks] Restart now to finish undoing?
