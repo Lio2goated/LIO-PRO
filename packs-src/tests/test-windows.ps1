@@ -49,6 +49,7 @@ function Get-Snapshot($Sid, $Profile, $Catalog) {
     foreach ($a in @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object Status -eq 'Up')) {
         try { $s["nic:$($a.Name)"] = [string](Get-NetAdapterPowerManagement -Name $a.Name -ErrorAction Stop).AllowComputerToTurnOffDevice } catch { $s["nic:$($a.Name)"] = 'n/a' }
         $s["dns-static:$($a.Name)"] = [string](Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$($a.InterfaceGuid)" -Name NameServer -ErrorAction SilentlyContinue).NameServer
+        $s["nic-pnp:$($a.Name)"] = Read-Real 'Machine' $null "SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\$(@(Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' -and [string]$_.GetValue('NetCfgInstanceId') -eq [string]$a.InterfaceGuid } | Select-Object -First 1).PSChildName)" 'PnPCapabilities'
     }
     foreach ($v in @(Get-CimInstance Win32_VideoController)) { $s["display:$($v.Name)"] = "$($v.CurrentRefreshRate)Hz" }
     $ini = Join-Path $Profile 'AppData\Local\FortniteGame\Saved\Config\WindowsClient\GameUserSettings.ini'
@@ -72,8 +73,14 @@ function Test-ReallyApplied($t, $Sid, $Profile, $FnExe) {
         'fortnite-gpu' { return ((Read-Real 'User' $Sid 'Software\Microsoft\DirectX\UserGpuPreferences' $FnExe) -match 'GpuPreference=2;') }
         'fortnite-settings' { $c = Get-Content (Join-Path $Profile 'AppData\Local\FortniteGame\Saved\Config\WindowsClient\GameUserSettings.ini'); return ($c -contains 'bUseVSync=False' -and $c -contains 'bMotionBlur=False') }
         'accessibility-popups' { foreach ($sub in 'StickyKeys', 'Keyboard Response', 'ToggleKeys') { $v = Read-Real 'User' $Sid "Control Panel\Accessibility\$sub" 'Flags'; if ($v -eq '<missing>' -or ([int]($v -replace '^.*:') -band 4)) { return $false } }; return $true }
-        'nic-power' { return (@(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Where-Object { try { (Get-NetAdapterPowerManagement -Name $_.Name -ErrorAction Stop).AllowComputerToTurnOffDevice -eq 'Enabled' } catch { $false } }).Count -eq 0) }
-        'dns-cloudflare' { return (@(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Where-Object { (@((Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4).ServerAddresses) -join ',') -ne '1.1.1.1,1.0.0.1' }).Count -eq 0) }
+        'nic-power' {
+            # The checkbox is saved now and Windows uses it after restart: read the saved value directly
+            $cls = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}')
+            $guids = @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Where-Object { try { (Get-NetAdapterPowerManagement -Name $_.Name -ErrorAction Stop).AllowComputerToTurnOffDevice -ne 'Unsupported' } catch { $false } } | ForEach-Object { [string]$_.InterfaceGuid })
+            foreach ($n in $cls.GetSubKeyNames()) { if ($n -notmatch '^\d{4}$') { continue }; try { $k = $cls.OpenSubKey($n) } catch { continue }; if ($k -and $guids -contains [string]$k.GetValue('NetCfgInstanceId')) { if (([int]$k.GetValue('PnPCapabilities', 0) -band 0x10) -eq 0) { return $false } } }
+            return $true
+        }
+        'dns-cloudflare' { return (@(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object { try { (@((Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction Stop).ServerAddresses) -join ',') } catch { 'no-ipv4' } } | Where-Object { $_ -ne 'no-ipv4' -and $_ -ne '1.1.1.1,1.0.0.1' }).Count -eq 0) }
         { $_ -in 'temp-clean', 'flush-dns' } { return $true }
         default {
             foreach ($r in @($t.Reg)) {
