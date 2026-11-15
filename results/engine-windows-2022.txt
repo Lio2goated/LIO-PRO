@@ -1,6 +1,6 @@
-﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-15T22:00:20
+﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-15T22:17:12
 Machine: Virtual Machine; battery: 0; displays: Microsoft Hyper-V Video 1024x768 1Hz
-Adapters: Ethernet 4 [Microsoft Azure Network Adapter] Up; Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
+Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
 
 [1] Account + admin detection
   PASS  running as administrator is detected
