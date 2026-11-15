@@ -1,0 +1,18 @@
+﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-15T21:45:17
+Machine: Virtual Machine; battery: 0; displays: Microsoft Hyper-V Video 1024x768 1Hz
+Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up; Ethernet 4 [Microsoft Azure Network Adapter] Up
+
+[1] Account + admin detection
+  PASS  running as administrator is detected
+  PASS  player account = desktop owner (runnervm9zap3\runneradmin)
+  PASS  profile folder found (C:\Users\runneradmin)
+  PASS  backup file is per-account
+
+[2] Native Windows calls
+  PASS  display read: \\.\DISPLAY1 1024x768 64Hz max 64Hz
+  PASS  display mode change API works (set same rate, code 0)
+  FAIL  TEST SCRIPT ERROR: Unable to retrieve verbose reasons why sleep states are unavailable on this system. at At C:\LioPack\Lio Tweaks - Ultimate Bundle\app\LioEngine.ps1:36 char:28
++ function Invoke-Powercfg { & powercfg.exe @args 2>&1 }
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~
+
+RESULT: PASSED 6  FAILED 1
