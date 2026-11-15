@@ -1,0 +1,24 @@
+﻿Signatures 1.463.319.0 (11/15/2026 16:39:26); engine 1.1.26100.4; real-time: True; IOAV: True
+Cloud (MAPS): 2 (2=on); samples: 2 (2=never); archive scan off: False; script scan off: False; exclusions: []
+
+clean        file__app_LioApp.ps1   
+clean        file__app_LioEngine.ps1   
+clean        file__app_pack.json   
+clean        file__Extras_LioTweaks-v1.ps1   
+clean        file__Extras_Undo_old_version_(v1).bat   
+clean        file__Lio_Tweaks_Optimizer.bat   
+clean        file__READ_ME_FIRST.txt   
+clean        var__new-FPS-no-Extras.zip   extracted OK (5 files)
+clean        var__new-FPS-renamed-Performance.zip   extracted OK (7 files)
+clean        var__new-FPS-with-Ultimate-README.zip   extracted OK (7 files)
+clean        var__new-Ultimate-renamed-FPS-Boost.zip   extracted OK (7 files)
+clean        var__old-FPS-renamed-Performance.zip   extracted OK (4 files)
+clean        zip__new-FPS-Boost-Pack.zip   extracted OK (7 files)
+clean        zip__new-Input-Delay-Pack.zip   extracted OK (7 files)
+clean        zip__new-Network-Ping-Pack.zip   extracted OK (7 files)
+clean        zip__new-Ultimate-Bundle.zip   extracted OK (7 files)
+clean        zip__old-FPS-Boost-Pack.zip   extracted OK (4 files)
+clean        zip__old-Ultimate-Bundle.zip   extracted OK (10 files)
+
+=== Defender detection history
+(end)
