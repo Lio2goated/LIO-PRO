@@ -22,6 +22,22 @@ jobs:
           Expand-Archive packs-src/dist/Lio-Tweaks-Ultimate-Bundle.zip -DestinationPath C:\LioPack -Force
           Expand-Archive packs-src/dist/Lio-Tweaks-FPS-Boost-Pack.zip -DestinationPath C:\LioPackFps -Force
           New-Item -ItemType Directory results -Force | Out-Null
+      - name: Turn on Defender like a home PC (real-time, behavior monitoring, cloud; samples never sent)
+        shell: powershell
+        run: |
+          $pre = Get-MpPreference
+          if ($pre.ExclusionPath) { Remove-MpPreference -ExclusionPath $pre.ExclusionPath }
+          if ($pre.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $pre.ExclusionProcess }
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableScriptScanning $false -DisableArchiveScanning $false -DisableIOAVProtection $false -MAPSReporting Advanced -SubmitSamplesConsent NeverSend
+          try { Update-MpSignature -ErrorAction Stop } catch { }
+          $st = Get-MpComputerStatus
+          "Defender: real-time $($st.RealTimeProtectionEnabled), behavior $($st.BehaviorMonitorEnabled), signatures $($st.AntivirusSignatureVersion)" | Add-Content results/defender-${{ matrix.os }}.txt
+      - name: Start the key-press helper
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory C:\LioTestKeys -Force | Out-Null
+          $acl = Get-Acl C:\LioTestKeys; $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule('Everyone','Modify','ContainerInherit,ObjectInherit','None','Allow'))); Set-Acl C:\LioTestKeys $acl
+          Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$PWD\packs-src\tests\test-keys.ps1" -WindowStyle Minimized
       - name: Engine test on real Windows
         shell: powershell
         continue-on-error: true
@@ -42,6 +58,37 @@ jobs:
             if (Test-Path $st) { Get-Content $st -Raw | Add-Content $r } else { "NO selftest.json" | Add-Content $r }
             Get-ChildItem "$env:ProgramData\LioTweaks\logs\lio-*.txt" | ForEach-Object { "--- log $($_.Name)"; Get-Content $_.FullName } | Add-Content $r -Encoding UTF8
           }
+      - name: Tray mode as a standard user (Start with Windows path, no admin)
+        shell: powershell
+        continue-on-error: true
+        run: |
+          $r = "results/app-${{ matrix.os }}.txt"
+          "=== TRAY MODE, standard user" | Add-Content $r -Encoding UTF8
+          $pw = ConvertTo-SecureString ('Lio!' + [guid]::NewGuid().ToString('N').Substring(0, 12)) -AsPlainText -Force
+          New-LocalUser -Name 'liotray' -Password $pw -AccountNeverExpires | Out-Null
+          $dir = "C:\LioPack\Lio Tweaks - Ultimate Bundle"
+          $acl = Get-Acl C:\LioPack; $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule('Users','ReadAndExecute','ContainerInherit,ObjectInherit','None','Allow'))); Set-Acl C:\LioPack $acl
+          $acl = Get-Acl "$env:ProgramData\LioTweaks"; $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule('Users','Modify','ContainerInherit,ObjectInherit','None','Allow'))); Set-Acl "$env:ProgramData\LioTweaks" $acl
+          $cred = New-Object System.Management.Automation.PSCredential('liotray', $pw)
+          try {
+            $p = Start-Process powershell.exe -Credential $cred -LoadUserProfile -WorkingDirectory C:\LioTestKeys -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-STA','-File',"`"$dir\app\LioApp.ps1`"",'-Tray','-SelfTest') -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(300000)) { "TIMEOUT tray mode" | Add-Content $r; $p.Kill() }
+            "tray exit code: $($p.ExitCode)" | Add-Content $r
+          } catch { "could not start as standard user: $($_.Exception.Message)" | Add-Content $r }
+          $st = Join-Path $env:ProgramData 'LioTweaks\logs\selftest-tray.json'
+          if (Test-Path $st) { Get-Content $st -Raw | Add-Content $r -Encoding UTF8 } else { "NO selftest-tray.json" | Add-Content $r }
+          Get-ChildItem "$env:ProgramData\LioTweaks\logs\lio-*.txt" | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { "--- log $($_.Name)"; Get-Content $_.FullName } | Add-Content $r -Encoding UTF8
+          Get-Content C:\LioTestKeys\sender.log -ErrorAction SilentlyContinue | Add-Content $r
+      - name: Defender detections during all tests
+        if: always()
+        shell: powershell
+        run: |
+          $r = "results/defender-${{ matrix.os }}.txt"
+          "=== Detections during the whole test run:" | Add-Content $r
+          $d = @(Get-MpThreatDetection)
+          if (-not $d.Count) { "none" | Add-Content $r }
+          foreach ($x in $d) { $t = Get-MpThreat -ThreatID $x.ThreatID -ErrorAction SilentlyContinue; "$($t.ThreatName) :: $($x.Resources -join ', ')" | Add-Content $r }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "results-${{ matrix.os }}", path: results }
