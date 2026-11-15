@@ -1,0 +1,220 @@
+$ErrorActionPreference = 'Stop'
+$root = Join-Path ([IO.Path]::GetTempPath()) ("liotest-" + [guid]::NewGuid())
+New-Item -ItemType Directory $root | Out-Null
+$env:ProgramData = Join-Path $root 'ProgramData'; New-Item -ItemType Directory $env:ProgramData | Out-Null
+$env:SystemRoot = Join-Path $root 'Windows'; New-Item -ItemType Directory (Join-Path $env:SystemRoot 'Temp') -Force | Out-Null
+$env:SystemDrive = 'C:'
+. (Join-Path $PSScriptRoot "../app/LioEngine.ps1")
+$ErrorActionPreference = 'Stop'
+
+$script:fails = 0; $script:passes = 0
+function Check($cond, $msg) { if ($cond) { $script:passes++ } else { $script:fails++; Write-Host "FAIL: $msg" -ForegroundColor Red } }
+
+# ---------------- fake Windows ----------------
+$script:REG = @{}
+function Get-LioReg($Path, $Name) { $k = "$Path|$Name"; if ($script:REG.ContainsKey($k)) { return @{ Exists = $true; Kind = $script:REG[$k].Kind; Value = $script:REG[$k].Value } }; return @{ Exists = $false; Kind = $null; Value = $null } }
+function Set-LioReg($Path, $Name, $Kind, $Value) {
+    if ($script:ReadOnlyKey -and $Name -eq $script:ReadOnlyKey) { throw 'Access is denied' }
+    if ($Kind -eq 'DWord') { $Value = [int32]([int64]$Value) }
+    $script:REG["$Path|$Name"] = @{ Kind = $Kind; Value = $Value }
+}
+function Remove-LioReg($Path, $Name) { $script:REG.Remove("$Path|$Name") }
+
+$script:PC = @{ Plans = [ordered]@{ '381b4222-f694-41f0-9685-ff5bb260df2e' = 'Balanced'; '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' = 'High performance' }; Active = '381b4222-f694-41f0-9685-ff5bb260df2e'; Usb = @{}; ModernStandby = $false; Overlay = '00000000-0000-0000-0000-000000000000'; NoUltimate = $true }
+function Invoke-Powercfg {
+    $a = @($args)
+    switch ($a[0]) {
+        '/getactivescheme' { return "Power Scheme GUID: $($script:PC.Active)  ($($script:PC.Plans[$script:PC.Active]))" }
+        '/list' { return ($script:PC.Plans.Keys | ForEach-Object { "Power Scheme GUID: $_  ($($script:PC.Plans[$_]))" }) }
+        '/a' { if ($script:PC.ModernStandby) { return 'The following sleep states are available on this system:', '    Standby (S0 Low Power Idle) Network Connected' } return 'The following sleep states are available on this system:', '    Standby (S3)' }
+        '-duplicatescheme' {
+            if ($a[1] -eq 'e9a42b02-d5df-448d-aa00-03f14749eb61' -and $script:PC.NoUltimate) { return 'Unable to perform operation. An internal error occurred.' }
+            $g = [guid]::NewGuid().ToString(); $script:PC.Plans[$g] = 'copy'; return "Power Scheme GUID: $g  (High performance)"
+        }
+        '/changename' { $script:PC.Plans[$a[1]] = $a[2]; return }
+        '/setactive' { if ($script:PC.Plans.Contains($a[1])) { $script:PC.Active = $a[1] }; return }
+        '/delete' { $script:PC.Plans.Remove($a[1]); return }
+        '/query' { $u = $script:PC.Usb[$a[1]]; if (-not $u) { $u = @{ Ac = 1; Dc = 1 } }; return "    Current AC Power Setting Index: 0x{0:x8}`n    Current DC Power Setting Index: 0x{1:x8}" -f $u.Ac, $u.Dc }
+        '/setacvalueindex' { if (-not $script:PC.Usb[$a[1]]) { $script:PC.Usb[$a[1]] = @{ Ac = 1; Dc = 1 } }; $script:PC.Usb[$a[1]].Ac = [int]$a[4]; return }
+        '/setdcvalueindex' { if (-not $script:PC.Usb[$a[1]]) { $script:PC.Usb[$a[1]] = @{ Ac = 1; Dc = 1 } }; $script:PC.Usb[$a[1]].Dc = [int]$a[4]; return }
+    }
+}
+function Get-LioPowerOverlay { return $script:PC.Overlay }
+function Set-LioPowerOverlay($g) { $script:PC.Overlay = $g; return $true }
+function Test-LioOnBattery { return $false }
+
+$script:DISP = @(@{ Device = '\\.\DISPLAY1'; Width = 1920; Height = 1080; CurrentHz = 60; MaxHz = 144 })
+function Get-LioDisplays { foreach ($d in $script:DISP) { [pscustomobject]$d } }
+function Set-LioDisplayHz($Device, $Hz) { foreach ($d in $script:DISP) { if ($d.Device -eq $Device) { $d.CurrentHz = [int]$Hz } }; return 0 }
+
+$script:NIC = @{ 'Ethernet' = 'Enabled' }
+function Get-NetAdapter { param([switch]$Physical, $ErrorAction) [pscustomobject]@{ Name = 'Ethernet'; Status = 'Up'; ifIndex = 7; InterfaceGuid = '{AAA}'; MediaType = '802.3'; InterfaceDescription = 'Realtek' } }
+function Get-NetAdapterPowerManagement { param($Name, $ErrorAction) [pscustomobject]@{ AllowComputerToTurnOffDevice = $script:NIC[$Name] } }
+function Set-NetAdapterPowerManagement { param($Name, $AllowComputerToTurnOffDevice, $ErrorAction) $script:NIC[$Name] = [string]$AllowComputerToTurnOffDevice }
+$script:DNS = @('192.168.1.1')
+function Get-DnsClientServerAddress { param($InterfaceIndex, $AddressFamily) [pscustomobject]@{ ServerAddresses = $script:DNS } }
+function Set-DnsClientServerAddress { param($InterfaceIndex, $ServerAddresses, [switch]$ResetServerAddresses) if ($ResetServerAddresses) { $script:DNS = @('192.168.1.1') } else { $script:DNS = @($ServerAddresses) } }
+function ipconfig { 'Successfully flushed the DNS Resolver Cache.' }
+function Get-LioFortniteRunningFake { $false }
+$script:FnRunning = $false
+function Test-LioFortniteRunning { return $script:FnRunning }
+
+# Fortnite install + settings file
+$fnInstall = Join-Path $root 'Epic\Fortnite'; $exeDir = Join-Path $fnInstall 'FortniteGame\Binaries\Win64'; New-Item -ItemType Directory $exeDir -Force | Out-Null
+$exe = Join-Path $exeDir 'FortniteClient-Win64-Shipping.exe'; Set-Content $exe 'x'
+$man = Join-Path $env:ProgramData 'Epic\EpicGamesLauncher\Data\Manifests'; New-Item -ItemType Directory $man -Force | Out-Null
+@{ AppName = 'Fortnite'; DisplayName = 'Fortnite'; InstallLocation = $fnInstall } | ConvertTo-Json | Set-Content (Join-Path $man 'ABC.item')
+
+$profile = Join-Path $root 'Users\gamer'
+$cfgDir = Join-Path $profile 'AppData\Local\FortniteGame\Saved\Config\WindowsClient'; New-Item -ItemType Directory $cfgDir -Force | Out-Null
+New-Item -ItemType Directory (Join-Path $profile 'AppData\Local\Temp') -Force | Out-Null
+Set-Content (Join-Path $profile 'AppData\Local\Temp\junk.tmp') ('x' * 5000)
+$cfg = Join-Path $cfgDir 'GameUserSettings.ini'
+$origIni = @'
+[/Script/FortniteGame.FortGameUserSettings]
+bUseVSync=True
+bMotionBlur=True
+FrameRateLimit=60.000000
+PreferredRHI=dx12
+[ScalabilityGroups]
+sg.ResolutionQuality=100.000000
+sg.ViewDistanceQuality=3
+sg.AntiAliasingQuality=3
+sg.ShadowQuality=3
+sg.GlobalIlluminationQuality=3
+sg.ReflectionQuality=3
+sg.PostProcessQuality=3
+sg.TextureQuality=3
+sg.EffectsQuality=3
+sg.FoliageQuality=3
+sg.ShadingQuality=3
+'@
+Set-Content $cfg $origIni
+
+# Context: player account differs from the admin who approved
+$script:Ctx.Sid = 'S-1-5-21-111-1001'; $script:Ctx.UserName = 'PC\gamer'; $script:Ctx.ProfilePath = $profile; $script:Ctx.SameUser = $false
+Read-LioBackup
+function Get-CimInstance { param($ClassName, $Filter, $ErrorAction) if ($ClassName -eq 'Win32_OperatingSystem') { [pscustomobject]@{ LastBootUpTime = $script:BootTime } } }
+$script:BootTime = (Get-Date).AddHours(-3)
+
+# Defaults a typical PC has before Lio Tweaks
+Set-LioReg (Get-LioUserPath 'Control Panel\Mouse') 'MouseSpeed' 'String' '1'
+Set-LioReg (Get-LioUserPath 'Control Panel\Mouse') 'MouseThreshold1' 'String' '6'
+Set-LioReg (Get-LioUserPath 'Control Panel\Mouse') 'MouseThreshold2' 'String' '10'
+Set-LioReg (Get-LioUserPath 'Control Panel\Keyboard') 'KeyboardDelay' 'String' '1'
+Set-LioReg (Get-LioUserPath 'Control Panel\Desktop') 'MenuShowDelay' 'String' '400'
+Set-LioReg (Get-LioMachinePath 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile') 'NetworkThrottlingIndex' 'DWord' 10
+Set-LioReg (Get-LioUserPath 'Software\Microsoft\DirectX\UserGpuPreferences') 'DirectXUserGlobalSettings' 'String' 'VRROptimizeEnable=0;'
+$snapshot = $script:REG.Clone()
+
+# ---------------- run ----------------
+$tw = Get-LioTweaks @('fps', 'input', 'network')
+Check ($tw.Count -eq 20) "catalog has 20 tweaks (got $($tw.Count))"
+Invoke-LioScan $tw
+foreach ($t in $tw) { Write-Host ("SCAN  {0,-48} {1,-12} {2}" -f $t.Name, $t.State, $t.Detail) }
+Check (@($tw | Where-Object { $_.State -eq 'Unknown' }).Count -eq 0) 'no tweak failed to scan'
+
+# per-user writes go to the player's hive, never HKCU
+Check (-not ($script:REG.Keys | Where-Object { $_ -match 'HKEY_CURRENT_USER|^HKCU' })) 'nothing written to HKCU'
+
+$script:Ctx.Options.FortnitePreset = 'smooth'
+($tw | Where-Object Id -eq 'dns-cloudflare').Selected = $true
+$sum = Invoke-LioApply $tw $null
+foreach ($t in $tw) { Write-Host ("APPLY {0,-48} {1,-10} {2}" -f $t.Name, $t.Result, $t.Detail) }
+Check ($sum.Failed -eq 0) "no failures on apply (failed $($sum.Failed))"
+Check ($sum.Restart) 'restart flagged'
+Check (Get-LioRestartPending) 'restart pending after apply'
+
+# Verify the real values
+$u = { param($s, $n) (Get-LioReg (Get-LioUserPath $s) $n).Value }
+Check ((& $u 'System\GameConfigStore' 'GameDVR_Enabled') -eq 0) 'Game DVR off'
+Check ((& $u 'Control Panel\Mouse' 'MouseSpeed') -eq '0') 'mouse accel off'
+Check ((Get-LioReg (Get-LioMachinePath 'SYSTEM\CurrentControlSet\Control\GraphicsDrivers') 'HwSchMode').Value -eq 2) 'HAGS on'
+Check ((Get-LioReg (Get-LioMachinePath 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile') 'NetworkThrottlingIndex').Value -eq -1) 'throttling ffffffff'
+$dx = & $u 'Software\Microsoft\DirectX\UserGpuPreferences' 'DirectXUserGlobalSettings'
+Check ($dx -match 'VRROptimizeEnable=0' -and $dx -match 'SwapEffectUpgradeEnable=1') "windowed opt merged ($dx)"
+Check ((& $u 'Software\Microsoft\DirectX\UserGpuPreferences' $exe) -eq 'GpuPreference=2;') 'Fortnite GPU pref'
+Check ($script:DISP[0].CurrentHz -eq 144) 'refresh 144'
+Check ($script:PC.Active -ne '381b4222-f694-41f0-9685-ff5bb260df2e' -and $script:PC.Plans[$script:PC.Active] -eq 'Lio Tweaks Performance') 'power plan active'
+Check ($script:PC.Usb[$script:PC.Active].Ac -eq 0) 'usb suspend off on active plan'
+Check ($script:NIC['Ethernet'] -eq 'Disabled') 'nic power off'
+Check (($script:DNS -join ',') -eq '1.1.1.1,1.0.0.1') 'dns cloudflare'
+$ini = Get-Content $cfg
+Check ($ini -contains 'bUseVSync=False' -and $ini -contains 'bMotionBlur=False' -and $ini -contains 'FrameRateLimit=144.000000') 'fortnite vsync/blur/cap'
+Check ($ini -contains 'sg.ShadowQuality=0' -and $ini -contains 'sg.TextureQuality=3' -and $ini -contains 'PreferredRHI=dx12') 'fortnite smooth preset keeps textures + RHI'
+Check (-not (Test-Path (Join-Path $profile 'AppData\Local\Temp\junk.tmp'))) 'temp cleaned'
+
+# Re-run: everything should be "already optimal", nothing duplicated
+$tw2 = Get-LioTweaks @('fps', 'input', 'network'); ($tw2 | Where-Object Id -eq 'dns-cloudflare').Selected = $true
+Invoke-LioScan $tw2
+$plans = $script:PC.Plans.Count
+$sum2 = Invoke-LioApply $tw2 $null
+Check ($sum2.Failed -eq 0 -and $sum2.Applied -eq 2) "second run only re-runs cleanups (applied $($sum2.Applied), optimal $($sum2.Optimal))"
+Check ($script:PC.Plans.Count -eq $plans) 'no duplicate power plans'
+
+# Restart detection clears after reboot
+$script:BootTime = (Get-Date).AddMinutes(5)
+Check (-not (Get-LioRestartPending)) 'restart cleared after reboot'
+
+# Undo everything (in a NEW session: backup reloaded from disk, like a real user coming back later)
+Read-LioBackup
+$sumU = Invoke-LioUndo $tw2 $null
+Check ($sumU.Failed -eq 0) "undo no failures ($($sumU.Failed))"
+$diff = @()
+foreach ($k in $snapshot.Keys) { if (-not $script:REG.ContainsKey($k) -or [string]$script:REG[$k].Value -ne [string]$snapshot[$k].Value) { $diff += "changed $k" } }
+foreach ($k in $script:REG.Keys) { if (-not $snapshot.ContainsKey($k)) { $diff += "left $k" } }
+Check ($diff.Count -eq 0) ("registry restored exactly: " + ($diff -join '; '))
+Check ($script:PC.Active -eq '381b4222-f694-41f0-9685-ff5bb260df2e') 'original plan restored'
+Check ($script:PC.Plans.Count -eq 2) 'lio plan deleted'
+Check ($script:DISP[0].CurrentHz -eq 60) 'refresh restored'
+Check ($script:NIC['Ethernet'] -eq 'Enabled') 'nic restored'
+Check (($script:DNS -join ',') -eq '192.168.1.1') 'dns restored'
+Check (((Get-Content $cfg) -join "`n") -eq ($origIni.Trim() -replace "`r", '')) 'fortnite ini restored'
+Check ($script:Backup.Count -eq 0) "backup empty after undo ($($script:Backup.Keys -join ','))"
+
+# ---------------- edge cases ----------------
+# Fortnite open -> skipped with a reason, not failed
+$script:FnRunning = $true
+$t3 = Get-LioTweaks @('fps'); Invoke-LioScan $t3; $s3 = Invoke-LioApply $t3 $null
+$f = $t3 | Where-Object Id -eq 'fortnite-settings'
+Check ($f.Result -eq 'Skipped' -and $f.Detail -match 'Close Fortnite') "fortnite running -> skipped ($($f.Result))"
+$script:FnRunning = $false
+[void](Invoke-LioUndo (Get-LioTweaks @('fps', 'input', 'network')) $null)
+
+# Write blocked -> reported as Failed with the reason
+$script:ReadOnlyKey = 'GameDVR_Enabled'
+$t4 = Get-LioTweaks @('fps'); Invoke-LioScan $t4; [void](Invoke-LioApply $t4 $null)
+$g = $t4 | Where-Object Id -eq 'game-dvr'
+Check ($g.Result -eq 'Failed' -and $g.Detail -match 'denied') "blocked write -> Failed ($($g.Detail))"
+$script:ReadOnlyKey = $null
+[void](Invoke-LioUndo (Get-LioTweaks @('fps', 'input', 'network')) $null)
+
+# Laptop with Modern Standby -> power mode overlay
+$script:PC.ModernStandby = $true
+$t5 = Get-LioTweaks @('fps'); Invoke-LioScan $t5; [void](Invoke-LioApply $t5 $null)
+Check ($script:PC.Overlay -eq 'ded574b5-45a0-4f42-8737-46345c09c238') 'laptop power mode best performance'
+[void](Invoke-LioUndo $t5 $null)
+Check ($script:PC.Overlay -eq '00000000-0000-0000-0000-000000000000') 'laptop power mode restored'
+$script:PC.ModernStandby = $false
+
+# Fortnite not installed -> not available, unticked, no failure
+Remove-Item (Join-Path $man 'ABC.item'); Remove-Item $cfg
+$t6 = Get-LioTweaks @('fps'); Invoke-LioScan $t6
+Check ((($t6 | Where-Object Id -eq 'fortnite-gpu').State -eq 'Unsupported') -and -not ($t6 | Where-Object Id -eq 'fortnite-gpu').Selected) 'no fortnite -> unsupported + unticked'
+$s6 = Invoke-LioApply $t6 $null
+Check ($s6.Failed -eq 0) 'no fortnite -> no failures'
+[void](Invoke-LioUndo $t6 $null)
+
+# Pack filtering
+Check ((Get-LioTweaks @('network')).Count -eq 5) 'network pack has 5'
+Check (-not ((Get-LioTweaks @('input')).Id -contains 'fortnite-settings')) 'input pack excludes fortnite'
+
+# Fortnite "keep" preset only touches vsync/blur/cap
+Check (-not (Get-LioFortniteTargets).Contains('sg.ShadowQuality') -eq $false) 'smooth preset has sg values'
+$script:Ctx.Options.FortnitePreset = 'keep'
+Check (-not (Get-LioFortniteTargets).Contains('sg.ShadowQuality')) 'keep preset leaves graphics'
+
+Write-Host ""
+Write-Host "PASSED $script:passes  FAILED $script:fails"
+Remove-Item $root -Recurse -Force
+if ($script:fails) { exit 1 }

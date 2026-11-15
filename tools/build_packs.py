@@ -13,68 +13,93 @@ import base64, io, json, os, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "packs-src")
 PRODUCTS = json.load(open(os.path.join(ROOT, "public", "products.json"), encoding="utf-8"))
-SCRIPT = open(os.path.join(SRC, "scripts", "LioTweaks.ps1"), encoding="utf-8").read()
+
+
+def src(*parts):
+    return open(os.path.join(SRC, *parts), encoding="utf-8").read().replace("\r\n", "\n").replace("\n", "\r\n")
+
+
+ENGINE = src("app", "LioEngine.ps1")
+APP = src("app", "LioApp.ps1")
+OLD = src("scripts", "LioTweaks-v1.ps1")
+BOM = "\ufeff"  # so Windows PowerShell 5.1 reads the files correctly
 
 NAMES = {"fps": "FPS Boost Pack", "input": "Input Delay Pack", "network": "Network & Ping Pack", "all": "Ultimate Bundle"}
-SHORT = {"fps": "FPS-Boost", "input": "Input-Delay", "network": "Network-Ping", "all": "All"}
+PACKS = {"fps": ["fps"], "input": ["input"], "network": ["network"], "all": ["fps", "input", "network"]}
 
+LAUNCHER = "\r\n".join([
+    "@echo off",
+    "title Lio Tweaks Optimizer",
+    "cd /d \"%~dp0\"",
+    "if not exist \"%~dp0app\\LioApp.ps1\" (",
+    "  echo.",
+    "  echo Please EXTRACT the zip first: right-click the zip ^> Extract All,",
+    "  echo then open the extracted folder and double-click this file again.",
+    "  echo.",
+    "  pause",
+    "  exit /b",
+    ")",
+    "rem Ask Windows for administrator permission if we don't have it yet",
+    "net session >nul 2>&1",
+    "if %errorlevel% neq 0 (",
+    "  echo Asking Windows for permission to optimize your PC... click Yes.",
+    "  powershell -NoProfile -Command \"Start-Process -FilePath '%~f0' -Verb RunAs\"",
+    "  exit /b",
+    ")",
+    "echo Opening Lio Tweaks Optimizer...",
+    "start \"\" powershell -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File \"%~dp0app\\LioApp.ps1\"",
+    "exit /b",
+    "",
+])
 
-def bat(pack, mode):
-    title = f"Lio Tweaks - {NAMES[pack]} - {mode}"
-    return "\r\n".join([
-        "@echo off",
-        f"title {title}",
-        "cd /d \"%~dp0\"",
-        "rem Ask Windows for administrator permission if we don't have it yet",
-        "net session >nul 2>&1",
-        "if %errorlevel% neq 0 (",
-        "  echo Asking Windows for permission to make changes...",
-        "  powershell -NoProfile -Command \"Start-Process -FilePath '%~f0' -Verb RunAs\"",
-        "  exit /b",
-        ")",
-        "if not exist \"%~dp0scripts\\LioTweaks.ps1\" (",
-        "  echo.",
-        "  echo Please EXTRACT the zip first: right-click the zip ^> Extract All, then run this file from the extracted folder.",
-        "  echo.",
-        "  pause",
-        "  exit /b",
-        ")",
-        f"powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0scripts\\LioTweaks.ps1\" -Pack {pack} -Mode {mode}",
-        "echo.",
-        "pause",
-        "",
-    ])
-
+OLD_UNDO = "\r\n".join([
+    "@echo off",
+    "title Lio Tweaks - undo the OLD version (v1)",
+    "cd /d \"%~dp0\"",
+    "net session >nul 2>&1",
+    "if %errorlevel% neq 0 (",
+    "  powershell -NoProfile -Command \"Start-Process -FilePath '%~f0' -Verb RunAs\"",
+    "  exit /b",
+    ")",
+    "echo Only needed if you ran the OLD Lio Tweaks 1-Apply file before. Undoing it now...",
+    "for %%P in (fps input network) do powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0LioTweaks-v1.ps1\" -Pack %%P -Mode Undo",
+    "echo.",
+    "echo Done. Now open 'Lio Tweaks Optimizer.bat' in the main folder.",
+    "pause",
+    "",
+])
 
 FEATURE_TEXT = {
     "fps": [
-        "- Creates a 'Lio Tweaks Performance' power plan and turns it on",
-        "- Turns on Game Mode",
-        "- Turns off background game recording (Xbox Game Bar / Game DVR)",
-        "- Turns on hardware-accelerated GPU scheduling (if your graphics card supports it)",
-        "- Turns off window transparency effects",
-        "- Cleans out temporary files",
+        "- Sets your monitor to its highest refresh rate (many 144Hz screens are stuck at 60Hz)",
+        "- High-performance power mode (laptops: Windows 'Best performance' power mode)",
+        "- Fortnite: uses your strongest graphics card",
+        "- Fortnite: V-Sync off, motion blur off, frame cap matched to your monitor,",
+        "  optional graphics preset (Smooth / Max FPS / Keep my graphics)",
+        "- Windows 'Optimizations for windowed games' (borderless/windowed latency)",
+        "- Background game recording (Game DVR) off, Game Mode on",
+        "- Hardware-accelerated GPU scheduling (supported graphics cards)",
+        "- Fewer Windows animations, faster menus, no tips/suggestion pop-ups",
+        "- Temporary files cleanup",
     ],
     "input": [
-        "- Turns off mouse acceleration (Enhance pointer precision)",
-        "- Sets the fastest keyboard repeat delay and rate",
-        "- Stops Sticky Keys / Filter Keys / Toggle Keys pop-ups interrupting games",
-        "- Turns off USB selective suspend so mice, keyboards and controllers stay awake",
+        "- Sets your monitor to its highest refresh rate (smoother, more responsive)",
+        "- USB devices stay awake (no sleep delay for mouse, keyboard, controller)",
+        "- Mouse acceleration off (desktop), fastest keyboard repeat",
+        "- Sticky Keys / Filter Keys / Toggle Keys pop-ups off",
+        "- Windows 'Optimizations for windowed games', Game DVR off, Game Mode on",
     ],
     "network": [
-        "- Runs a ping test before and after so you can see your numbers",
-        "- Flushes the DNS cache",
-        "- Switches DNS to Cloudflare (1.1.1.1) for fast lookups",
-        "- Turns off Windows multimedia network throttling",
-        "- Stops Windows Update from uploading updates to other PCs in the background",
+        "- Network adapter power saving off (prevents lag spikes from the adapter sleeping)",
+        "- Windows Update background uploading to other PCs off",
+        "- Multimedia network throttling off, DNS cache flush",
+        "- Optional Cloudflare DNS (off unless you tick it)",
+        "- Connection test: ping, jitter and packet loss",
     ],
 }
 
 
 def readme(pack):
-    packs = ["fps", "input", "network"] if pack == "all" else [pack]
-    apply_file = f"1-Apply-{SHORT[pack]}.bat"
-    undo_file = f"2-Undo-{SHORT[pack]}.bat"
     lines = [
         "=====================================================================",
         f"  LIO TWEAKS - {NAMES[pack].upper()}",
@@ -82,47 +107,59 @@ def readme(pack):
         "  Created by slpet lio - https://liostweaks.netlify.app",
         "=====================================================================",
         "",
-        "HOW TO USE",
+        "HOW TO USE (3 steps)",
         "  1. Right-click the zip file > Extract All > Extract.",
-        "     (Don't run it from inside the zip - it won't work.)",
-        f"  2. Open the extracted folder and double-click {apply_file}",
-        "  3. Click Yes when Windows asks for permission.",
-        "  4. Restart your PC when it finishes.",
+        "  2. Open the extracted folder and double-click  Lio Tweaks Optimizer.bat",
+        "     and click Yes when Windows asks for permission.",
+        f"  3. Click the big {'ULTIMATE OPTIMIZATION' if pack == 'all' else 'OPTIMIZE MY PC'} button. Restart when it asks.",
         "",
         "  If Windows shows 'Windows protected your PC', click More info > Run anyway.",
-        "  This appears for most downloaded files that aren't from a big software company.",
         "",
-        "WANT TO PUT EVERYTHING BACK?",
-        f"  Double-click {undo_file} and restart. Every setting this pack changes",
-        "  is backed up first, and Undo restores your original values.",
+        "WHAT YOU WILL SEE",
+        "  The app checks your PC first and shows every optimization with its status:",
+        "    Not optimized    - Lio Tweaks will fix this",
+        "    Already optimal  - your PC already has the best setting",
+        "    Not available    - doesn't apply to your PC (for example no Fortnite installed)",
+        "  After you click the button each line shows Applied, Failed (with the reason)",
+        "  or Skipped. Every change is read back from Windows to confirm it worked.",
+        "",
+        "UNDO",
+        "  Open the app and click Undo All. Every original setting is restored.",
         "",
         "WHAT IT CHANGES",
     ]
-    for p in packs:
+    for p in PACKS[pack]:
         lines.append(f"  {NAMES[p]}:")
         lines += ["  " + t for t in FEATURE_TEXT[p]]
         lines.append("")
-    if pack == "all":
-        lines += [
-            "  You can also apply or undo one pack at a time with the files in the",
-            "  'Individual packs' folder.",
-            "",
-        ]
     lines += [
+        "EXTRA TOOLS IN THE APP",
+        "  PC Check - finds things worth fixing yourself: old graphics driver, low RAM,",
+        "  low disk space, Wi-Fi instead of cable, laptop on battery, heavy background apps.",
+        "",
         "SAFETY",
         "  - Uses only built-in Windows settings. No downloads, drivers or installers.",
-        "  - Does not edit game files or touch anti-cheat, so it can't get you banned.",
-        "  - Tries to create a Windows restore point before making changes.",
-        "  - Backups and a log of every change are saved in:",
-        "        %LOCALAPPDATA%\\LioTweaks",
-        "  - Run it from your own Windows account (an administrator account).",
+        "  - Never turns off antivirus, Windows Defender, firewall, Windows Update or",
+        "    other essential Windows services.",
+        "  - Never edits game program files or anti-cheat. Fortnite changes are made in",
+        "    Fortnite's own settings file (the same settings as its in-game menu), only",
+        "    while Fortnite is closed, with a backup copy kept.",
+        "  - Creates a Windows restore point first (when System Protection is on).",
+        "  - Backups, logs and restart status are saved in  C:\\ProgramData\\LioTweaks",
+        "  - Personal settings go to YOUR Windows account even if someone else typed",
+        "    the administrator password.",
+        "",
+        "USED THE OLD VERSION (1-Apply...bat)?",
+        "  Optional: run 'Extras\\Undo old version (v1).bat' once first, then use the app.",
         "",
         "GOOD TO KNOW",
-        "  Results depend on your hardware, drivers and games. These settings help",
-        "  many PCs run more smoothly, but no tweak can promise a specific FPS gain",
-        "  or lower in-game ping - a wired internet connection helps ping most.",
+        "  Results depend on your hardware, drivers and games. The biggest real gains",
+        "  usually come from the refresh-rate fix, power mode, an updated graphics",
+        "  driver and Fortnite's own settings. No tweak can promise a specific FPS",
+        "  number or lower ping - a wired internet connection helps lag the most.",
         "",
         "NEED HELP?",
+        "  Click Open Log in the app and send us the newest log file.",
         "  Discord: https://discord.gg/meK8HTgKV",
         "  Website: https://liostweaks.netlify.app",
         "",
@@ -135,16 +172,16 @@ def readme(pack):
 def build_zip(pack):
     buf = io.BytesIO()
     folder = "Lio Tweaks - " + NAMES[pack]
+    pack_id = "ultimate" if pack == "all" else pack
+    pj = json.dumps({"pack": pack_id, "title": NAMES[pack], "packs": PACKS[pack]}, indent=2)
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(f"{folder}/READ ME FIRST.txt", readme(pack))
-        z.writestr(f"{folder}/1-Apply-{SHORT[pack]}.bat", bat(pack, "Apply"))
-        z.writestr(f"{folder}/2-Undo-{SHORT[pack]}.bat", bat(pack, "Undo"))
-        z.writestr(f"{folder}/scripts/LioTweaks.ps1", SCRIPT.replace("\r\n", "\n").replace("\n", "\r\n"))
-        if pack == "all":
-            for p in ("fps", "input", "network"):
-                sub = f"{folder}/Individual packs"
-                z.writestr(f"{sub}/Apply-{SHORT[p]}.bat", bat(p, "Apply").replace("%~dp0scripts", "%~dp0..\\scripts"))
-                z.writestr(f"{sub}/Undo-{SHORT[p]}.bat", bat(p, "Undo").replace("%~dp0scripts", "%~dp0..\\scripts"))
+        z.writestr(f"{folder}/Lio Tweaks Optimizer.bat", LAUNCHER)
+        z.writestr(f"{folder}/app/LioApp.ps1", BOM + APP)
+        z.writestr(f"{folder}/app/LioEngine.ps1", BOM + ENGINE)
+        z.writestr(f"{folder}/app/pack.json", pj)
+        z.writestr(f"{folder}/Extras/Undo old version (v1).bat", OLD_UNDO)
+        z.writestr(f"{folder}/Extras/LioTweaks-v1.ps1", BOM + OLD)
     return buf.getvalue()
 
 

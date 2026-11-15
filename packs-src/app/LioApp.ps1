@@ -1,0 +1,309 @@
+<#
+  LIO TWEAKS OPTIMIZER - app window
+  Open it, click the big button, restart when asked. That's it.
+#>
+param([switch]$NoElevate)
+
+$ErrorActionPreference = 'Stop'
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+[System.Windows.Forms.Application]::EnableVisualStyles()
+
+function Show-Fatal($msg) { [void][System.Windows.Forms.MessageBox]::Show($msg, 'Lio Tweaks', 'OK', 'Error') }
+
+try {
+    . (Join-Path $here 'LioEngine.ps1')
+
+    if (-not (Test-LioAdmin)) {
+        if (-not $NoElevate) {
+            Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', "`"$($MyInvocation.MyCommand.Path)`"")
+            return
+        }
+        Show-Fatal 'Lio Tweaks needs administrator permission to optimize Windows. Please click Yes when Windows asks.'
+        return
+    }
+
+    $packInfo = @{ pack = 'ultimate'; title = 'Ultimate Bundle'; packs = @('fps', 'input', 'network') }
+    $pj = Join-Path $here 'pack.json'
+    if (Test-Path $pj) { $j = Get-Content $pj -Raw | ConvertFrom-Json; $packInfo = @{ pack = $j.pack; title = $j.title; packs = @($j.packs) } }
+
+    Initialize-LioContext
+    $logDir = Join-Path $script:LioRoot 'logs'
+    if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+    $logFile = Join-Path $logDir ("lio-{0}.txt" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    function Write-Log($t) { Add-Content -Path $logFile -Value ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $t) }
+    Write-Log "Lio Tweaks $script:LioVersion - $($packInfo.title) - user $($script:Ctx.UserName) (same as admin: $($script:Ctx.SameUser))"
+
+    $tweaks = Get-LioTweaks $packInfo.packs
+} catch {
+    Show-Fatal "Lio Tweaks could not start:`n$($_.Exception.Message)"
+    return
+}
+
+# ---------------------------------------------------------------------
+#  Look & feel
+# ---------------------------------------------------------------------
+$C = @{
+    Bg = [System.Drawing.Color]::FromArgb(12, 8, 20); Panel = [System.Drawing.Color]::FromArgb(24, 17, 38)
+    Purple = [System.Drawing.Color]::FromArgb(139, 61, 255); Lilac = [System.Drawing.Color]::FromArgb(192, 132, 252)
+    Text = [System.Drawing.Color]::FromArgb(236, 232, 245); Muted = [System.Drawing.Color]::FromArgb(160, 150, 180)
+    Ok = [System.Drawing.Color]::FromArgb(61, 220, 132); Bad = [System.Drawing.Color]::FromArgb(255, 99, 99); Warn = [System.Drawing.Color]::FromArgb(255, 200, 80)
+}
+$CHECK = [string][char]0x2714; $CROSS = [string][char]0x2716; $BOLT = [string][char]0x26A1; $UNDO = [string][char]0x21A9; $DASH = [string][char]0x2013
+
+function New-Font($size, $bold) { New-Object System.Drawing.Font('Segoe UI', $size, $(if ($bold) { [System.Drawing.FontStyle]::Bold } else { [System.Drawing.FontStyle]::Regular })) }
+function New-Btn($text, $x, $y, $w, $h, $primary) {
+    $b = New-Object System.Windows.Forms.Button
+    $b.Text = $text; $b.Location = New-Object System.Drawing.Point($x, $y); $b.Size = New-Object System.Drawing.Size($w, $h)
+    $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = $(if ($primary) { 0 } else { 1 })
+    $b.FlatAppearance.BorderColor = $C.Purple
+    $b.BackColor = $(if ($primary) { $C.Purple } else { $C.Panel }); $b.ForeColor = $C.Text
+    $b.Font = New-Font $(if ($primary) { 15 } else { 9.5 }) $true
+    $b.Cursor = [System.Windows.Forms.Cursors]::Hand
+    return $b
+}
+
+$form = New-Object System.Windows.Forms.Form
+$form.Text = "Lio Tweaks Optimizer - $($packInfo.title)"
+$form.Size = New-Object System.Drawing.Size(980, 760)
+$form.MinimumSize = New-Object System.Drawing.Size(900, 680)
+$form.StartPosition = 'CenterScreen'
+$form.BackColor = $C.Bg; $form.ForeColor = $C.Text; $form.Font = New-Font 9.5 $false
+
+$title = New-Object System.Windows.Forms.Label
+$title.Text = "$BOLT LIO TWEAKS"; $title.Font = New-Font 22 $true; $title.ForeColor = $C.Lilac
+$title.Location = New-Object System.Drawing.Point(24, 16); $title.AutoSize = $true
+$form.Controls.Add($title)
+
+$sub = New-Object System.Windows.Forms.Label
+$sub.Text = "$($packInfo.title)  |  Optimize Your PC. Elevate Your Game.  |  Created by slpet lio"
+$sub.ForeColor = $C.Muted; $sub.Location = New-Object System.Drawing.Point(28, 60); $sub.AutoSize = $true
+$form.Controls.Add($sub)
+
+$userLbl = New-Object System.Windows.Forms.Label
+$userLbl.Text = "Optimizing Windows account: $($script:Ctx.UserName)"
+if (-not $script:Ctx.SameUser) { $userLbl.Text += '  (personal settings go to this account, not the admin who approved)' }
+$userLbl.ForeColor = $C.Muted; $userLbl.Location = New-Object System.Drawing.Point(28, 82); $userLbl.AutoSize = $true
+$form.Controls.Add($userLbl)
+
+$banner = New-Object System.Windows.Forms.Label
+$banner.BackColor = [System.Drawing.Color]::FromArgb(60, 40, 10); $banner.ForeColor = $C.Warn; $banner.Font = New-Font 10 $true
+$banner.Location = New-Object System.Drawing.Point(24, 108); $banner.Size = New-Object System.Drawing.Size(915, 30); $banner.TextAlign = 'MiddleLeft'
+$banner.Anchor = 'Top, Left, Right'; $banner.Visible = $false
+$form.Controls.Add($banner)
+
+$btnOptimize = New-Btn $(if ($packInfo.pack -eq 'ultimate') { "$BOLT  ULTIMATE OPTIMIZATION" } else { "$BOLT  OPTIMIZE MY PC" }) 24 146 520 64 $true
+$form.Controls.Add($btnOptimize)
+
+$hint = New-Object System.Windows.Forms.Label
+$hint.Text = "Applies every recommended optimization below, checks each one worked, and tells you if a restart is needed. Everything can be undone."
+$hint.ForeColor = $C.Muted; $hint.Location = New-Object System.Drawing.Point(560, 150); $hint.Size = New-Object System.Drawing.Size(380, 60)
+$hint.Anchor = 'Top, Left, Right'
+$form.Controls.Add($hint)
+
+$optY = 222
+$fnCombo = $null; $dnsBox = $null
+if ($packInfo.packs -contains 'fps') {
+    $l = New-Object System.Windows.Forms.Label; $l.Text = 'Fortnite graphics:'; $l.Location = New-Object System.Drawing.Point(26, ($optY + 4)); $l.AutoSize = $true
+    $form.Controls.Add($l)
+    $fnCombo = New-Object System.Windows.Forms.ComboBox
+    $fnCombo.DropDownStyle = 'DropDownList'; $fnCombo.Location = New-Object System.Drawing.Point(150, $optY); $fnCombo.Size = New-Object System.Drawing.Size(330, 24)
+    [void]$fnCombo.Items.AddRange(@('Smooth - lower heavy effects (recommended)', 'Max FPS - lowest graphics for competitive', 'Keep my graphics - only fix frame cap, V-Sync, blur'))
+    $fnCombo.SelectedIndex = 0
+    $form.Controls.Add($fnCombo)
+}
+if ($packInfo.packs -contains 'network') {
+    $dnsBox = New-Object System.Windows.Forms.CheckBox
+    $dnsBox.Text = 'Also switch to Cloudflare DNS (optional)'; $dnsBox.AutoSize = $true; $dnsBox.ForeColor = $C.Text
+    $dnsBox.Location = New-Object System.Drawing.Point($(if ($fnCombo) { 500 } else { 26 }), ($optY + 2))
+    $form.Controls.Add($dnsBox)
+}
+
+$list = New-Object System.Windows.Forms.ListView
+$list.View = 'Details'; $list.CheckBoxes = $true; $list.FullRowSelect = $true; $list.HeaderStyle = 'Nonclickable'
+$list.Location = New-Object System.Drawing.Point(24, 258); $list.Size = New-Object System.Drawing.Size(915, 330)
+$list.Anchor = 'Top, Bottom, Left, Right'
+$list.BackColor = $C.Panel; $list.ForeColor = $C.Text; $list.BorderStyle = 'FixedSingle'; $list.Font = New-Font 9.5 $false
+[void]$list.Columns.Add('Optimization', 300); [void]$list.Columns.Add('Status', 140); [void]$list.Columns.Add('What it does / result', 455)
+$form.Controls.Add($list)
+
+$progress = New-Object System.Windows.Forms.ProgressBar
+$progress.Location = New-Object System.Drawing.Point(24, 596); $progress.Size = New-Object System.Drawing.Size(915, 10); $progress.Anchor = 'Bottom, Left, Right'
+$form.Controls.Add($progress)
+
+$summary = New-Object System.Windows.Forms.Label
+$summary.Location = New-Object System.Drawing.Point(24, 612); $summary.Size = New-Object System.Drawing.Size(915, 40); $summary.Anchor = 'Bottom, Left, Right'
+$summary.ForeColor = $C.Text; $summary.Font = New-Font 10 $true
+$summary.Text = 'Ready. Click the big button to optimize your PC.'
+$form.Controls.Add($summary)
+
+$btnCheck = New-Btn 'PC Check' 24 662 130 36 $false;          $btnCheck.Anchor = 'Bottom, Left'
+$btnNet = New-Btn 'Test Connection' 164 662 150 36 $false;     $btnNet.Anchor = 'Bottom, Left'
+$btnUndo = New-Btn "$UNDO  Undo All" 324 662 130 36 $false;    $btnUndo.Anchor = 'Bottom, Left'
+$btnLog = New-Btn 'Open Log' 464 662 110 36 $false;            $btnLog.Anchor = 'Bottom, Left'
+$btnRestart = New-Btn 'Restart Now' 789 662 150 36 $false;     $btnRestart.Anchor = 'Bottom, Right'; $btnRestart.Enabled = $false
+$form.Controls.AddRange(@($btnCheck, $btnNet, $btnUndo, $btnLog, $btnRestart))
+
+# ---------------------------------------------------------------------
+#  List rendering
+# ---------------------------------------------------------------------
+$rows = @{}
+function Get-StatusText($t, $phase) {
+    if ($phase -eq 'working') { return @('Working...', $C.Lilac) }
+    switch ($t.Result) {
+        'Applied'  { return @("$CHECK Applied", $C.Ok) }
+        'Optimal'  { return @("$CHECK Already optimal", $C.Ok) }
+        'Failed'   { return @("$CROSS Failed", $C.Bad) }
+        'Skipped'  { return @("$DASH Skipped", $C.Warn) }
+        'Restored' { return @("$UNDO Restored", $C.Lilac) }
+    }
+    switch ($t.State) {
+        'Optimal'     { return @("$CHECK Already optimal", $C.Ok) }
+        'NotApplied'  { return @('Not optimized', $C.Warn) }
+        'Unsupported' { return @('Not available', $C.Muted) }
+        default       { return @('Checking...', $C.Muted) }
+    }
+}
+function Update-Row($t, $phase) {
+    $row = $rows[$t.Id]; if (-not $row) { return }
+    $st = Get-StatusText $t $phase
+    $name = $t.Name; if ($t.Restart) { $name += '  (restart)' }
+    $row.Text = $name
+    $row.SubItems[1].Text = $st[0]; $row.SubItems[1].ForeColor = $st[1]
+    $row.SubItems[2].Text = [string]$t.Detail
+    $row.UseItemStyleForSubItems = $false
+    $row.ForeColor = $(if ($t.State -eq 'Unsupported' -and -not $t.Result) { $C.Muted } else { $C.Text })
+    [System.Windows.Forms.Application]::DoEvents()
+}
+function Build-List {
+    $list.Items.Clear(); $rows.Clear()
+    foreach ($t in $tweaks) {
+        $it = New-Object System.Windows.Forms.ListViewItem($t.Name)
+        [void]$it.SubItems.Add(''); [void]$it.SubItems.Add('')
+        $it.Checked = [bool]$t.Selected; $it.Tag = $t.Id
+        $rows[$t.Id] = $it
+        [void]$list.Items.Add($it)
+        Update-Row $t 'done'
+    }
+}
+function Sync-Selection { foreach ($t in $tweaks) { $t.Selected = [bool]$rows[$t.Id].Checked } }
+function Set-Busy($busy) {
+    foreach ($b in @($btnOptimize, $btnCheck, $btnNet, $btnUndo, $btnLog)) { $b.Enabled = -not $busy }
+    $list.Enabled = -not $busy
+    $form.Cursor = $(if ($busy) { [System.Windows.Forms.Cursors]::WaitCursor } else { [System.Windows.Forms.Cursors]::Default })
+}
+function Show-RestartBanner($reasons) {
+    if ($reasons -and @($reasons).Count) {
+        $banner.Text = "  Restart required to finish: $(@($reasons) -join ', ')"
+        $banner.Visible = $true; $btnRestart.Enabled = $true
+        $btnRestart.BackColor = $C.Purple
+    }
+}
+function Show-TextWindow($caption, $text) {
+    $f = New-Object System.Windows.Forms.Form
+    $f.Text = $caption; $f.Size = New-Object System.Drawing.Size(720, 460); $f.StartPosition = 'CenterParent'; $f.BackColor = $C.Bg
+    $tb = New-Object System.Windows.Forms.TextBox
+    $tb.Multiline = $true; $tb.ReadOnly = $true; $tb.ScrollBars = 'Vertical'; $tb.Dock = 'Fill'; $tb.Font = New-Font 10.5 $false
+    $tb.BackColor = $C.Panel; $tb.ForeColor = $C.Text; $tb.Text = $text
+    $f.Controls.Add($tb); [void]$f.ShowDialog($form)
+}
+
+# ---------------------------------------------------------------------
+#  Actions
+# ---------------------------------------------------------------------
+$btnOptimize.Add_Click({
+    Sync-Selection
+    $chosen = @($tweaks | Where-Object { $_.Selected })
+    if (-not $chosen.Count) { [void][System.Windows.Forms.MessageBox]::Show('Tick at least one optimization first.', 'Lio Tweaks'); return }
+    if ($fnCombo) { $script:Ctx.Options.FortnitePreset = @('smooth', 'maxfps', 'keep')[$fnCombo.SelectedIndex] }
+    if ($dnsBox) { ($tweaks | Where-Object { $_.Id -eq 'dns-cloudflare' }) | ForEach-Object { $_.Selected = $dnsBox.Checked } }
+    if (Test-LioFortniteRunning) {
+        $ans = [System.Windows.Forms.MessageBox]::Show("Fortnite is open. Close it now so its settings can be optimized?`n`nClick No to skip the Fortnite settings this time.", 'Lio Tweaks', 'YesNo', 'Question')
+        if ($ans -eq 'Yes') { [void][System.Windows.Forms.MessageBox]::Show('Close Fortnite, then click OK.', 'Lio Tweaks') }
+    }
+    Set-Busy $true
+    $summary.Text = 'Creating a Windows restore point (can take up to a minute)...'; [System.Windows.Forms.Application]::DoEvents()
+    $rp = New-LioRestorePoint
+    Write-Log "Restore point: $($rp.Detail)"
+    $progress.Maximum = [math]::Max(1, @($tweaks | Where-Object { $_.Selected }).Count); $progress.Value = 0
+    $summary.Text = 'Optimizing... please wait.'
+    $sum = Invoke-LioApply $tweaks {
+        param($t, $phase)
+        Update-Row $t $phase
+        if ($phase -eq 'done') {
+            if ($progress.Value -lt $progress.Maximum) { $progress.Value++ }
+            Write-Log ("{0}: {1} - {2}" -f $t.Result, $t.Name, $t.Detail)
+        }
+    }
+    Set-Busy $false
+    $text = "$CHECK Done!  $($sum.Applied) applied, $($sum.Optimal) already optimal"
+    if ($sum.Skipped) { $text += ", $($sum.Skipped) skipped" }
+    if ($sum.Failed) { $text += ", $($sum.Failed) failed (see the list for why)" }
+    $text += ".  $($rp.Detail)"
+    $summary.Text = $text; $summary.ForeColor = $(if ($sum.Failed) { $C.Warn } else { $C.Ok })
+    Write-Log $text
+    if ($sum.Restart) {
+        Show-RestartBanner $sum.RestartFor
+        $ans = [System.Windows.Forms.MessageBox]::Show("Optimization complete!`n`nRestart your PC now to finish applying:`n - $(@($sum.RestartFor) -join "`n - ")`n`nSave any open work first.", 'Lio Tweaks - restart required', 'YesNo', 'Information')
+        if ($ans -eq 'Yes') { Restart-LioComputer; $form.Close() }
+    } else {
+        [void][System.Windows.Forms.MessageBox]::Show("Optimization complete! $($sum.Applied) applied, $($sum.Optimal) already optimal.`n`nNo restart needed - start your game.", 'Lio Tweaks', 'OK', 'Information')
+    }
+})
+
+$btnUndo.Add_Click({
+    $ans = [System.Windows.Forms.MessageBox]::Show('Put every setting Lio Tweaks changed back to how it was?', 'Lio Tweaks - Undo All', 'YesNo', 'Question')
+    if ($ans -ne 'Yes') { return }
+    Set-Busy $true
+    $all = Get-LioTweaks @('fps', 'input', 'network')   # undo anything any pack changed
+    $sum = Invoke-LioUndo $all { param($t, $phase) $m = $tweaks | Where-Object { $_.Id -eq $t.Id }; if ($m) { $m.Result = $t.Result; $m.Detail = $t.Detail; Update-Row $m $phase }; if ($phase -eq 'done') { Write-Log "Undo $($t.Result): $($t.Name) - $($t.Detail)" } }
+    foreach ($t in $tweaks) { $t.Result = '' }
+    Invoke-LioScan $tweaks
+    foreach ($t in $tweaks) { if ($sum.Restored -and (@($all | Where-Object { $_.Id -eq $t.Id -and $_.Result -eq 'Restored' }).Count)) { $t.Result = 'Restored' }; Update-Row $t 'done' }
+    Set-Busy $false
+    $summary.Text = "$UNDO Undo complete: $($sum.Restored) setting group(s) restored" + $(if ($sum.Failed) { ", $($sum.Failed) could not be restored" } else { '' }) + '.'
+    if ($sum.Restored -eq 0) { $summary.Text = 'Nothing to undo - Lio Tweaks has not changed anything on this PC yet.' }
+    if ($sum.Restart) {
+        Show-RestartBanner @('Undo')
+        $a2 = [System.Windows.Forms.MessageBox]::Show('Restart now to finish undoing?', 'Lio Tweaks', 'YesNo', 'Question')
+        if ($a2 -eq 'Yes') { Restart-LioComputer; $form.Close() }
+    }
+})
+
+$btnCheck.Add_Click({
+    Set-Busy $true; $summary.Text = 'Checking your PC...'; [System.Windows.Forms.Application]::DoEvents()
+    $items = Get-LioPcCheck
+    Set-Busy $false; $summary.Text = 'PC Check finished.'
+    $txt = "LIO TWEAKS - PC CHECK`r`n`r`nThese are things Lio Tweaks found that are worth fixing yourself:`r`n`r`n"
+    foreach ($i in $items) { $mark = switch ($i.Level) { 'ok' { "[$CHECK] " } 'warn' { '[!] ' } default { '[i] ' } }; $txt += "$mark$($i.Text)`r`n`r`n" }
+    Show-TextWindow 'Lio Tweaks - PC Check' $txt
+})
+
+$btnNet.Add_Click({
+    Set-Busy $true; $summary.Text = 'Testing your connection (about 20 seconds)...'; [System.Windows.Forms.Application]::DoEvents()
+    $r = Measure-LioConnection
+    Set-Busy $false; $summary.Text = $r.Text
+    Write-Log "Connection test: $($r.Text)"
+})
+
+$btnLog.Add_Click({ Start-Process explorer.exe $logDir })
+$btnRestart.Add_Click({
+    $ans = [System.Windows.Forms.MessageBox]::Show('Restart your PC now? Save any open work first.', 'Lio Tweaks', 'YesNo', 'Question')
+    if ($ans -eq 'Yes') { Restart-LioComputer; $form.Close() }
+})
+
+$form.Add_Shown({
+    Set-Busy $true
+    Build-List
+    $summary.Text = 'Checking your PC...'; [System.Windows.Forms.Application]::DoEvents()
+    Invoke-LioScan $tweaks
+    foreach ($t in $tweaks) { $rows[$t.Id].Checked = [bool]$t.Selected; Update-Row $t 'done' }
+    $todo = @($tweaks | Where-Object { $_.State -eq 'NotApplied' -and $_.Selected }).Count
+    $summary.Text = $(if ($todo) { "Found $todo thing(s) to optimize. Click the big button to fix them." } else { 'Your PC is already optimized. You can still run PC Check for more tips.' })
+    $pending = Get-LioRestartPending
+    if ($pending) { Show-RestartBanner $pending }
+    if (-not ($packInfo.packs -contains 'network')) { $btnNet.Visible = $false }
+    Set-Busy $false
+})
+
+[void]$form.ShowDialog()
