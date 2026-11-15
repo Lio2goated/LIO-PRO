@@ -47,7 +47,8 @@ jobs:
         with: { name: "results-${{ matrix.os }}", path: results }
   publish:
     needs: test
-    if: always()
+    # Only the windows-test branch gets results committed back (never main, so Netlify never redeploys)
+    if: always() && github.ref == 'refs/heads/windows-test'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
