@@ -1,6 +1,14 @@
+# Netlify deploys the "main" branch of Lio2goated/LIO-PRO.
+# No build command: the site is static (public/) and the download packs are
+# pre-built into netlify/lib/downloads-data.mjs by tools/build_packs.py.
 [build]
   publish = "public"
   functions = "netlify/functions"
+
+[build.environment]
+  # The Supabase project URL is public by design (the browser needs it, see
+  # public/assets/js/config.js). Real secrets are still scanned.
+  SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL"
 
 [functions]
   node_bundler = "esbuild"
