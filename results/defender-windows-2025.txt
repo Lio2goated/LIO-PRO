@@ -1,0 +1,11 @@
+﻿Signatures 1.463.319.0 (11/15/2026 16:39:26); engine 1.1.26100.4; real-time: True; IOAV: True
+Cloud (MAPS): 2 (2=on); samples: 2 (2=never); archive scan off: False; script scan off: False; exclusions: []
+
+clean        file__final_LioApp.ps1   
+clean        zip__final-FPS-Boost-Pack.zip   extracted OK (8 files)
+clean        zip__final-Input-Delay-Pack.zip   extracted OK (8 files)
+clean        zip__final-Network-Ping-Pack.zip   extracted OK (8 files)
+clean        zip__final-Ultimate-Bundle.zip   extracted OK (8 files)
+
+=== Defender detection history
+(end)
