@@ -1,0 +1,287 @@
+<#
+  LIO TWEAKS - REAL WINDOWS TEST (run as administrator in Windows PowerShell 5.1)
+    powershell -NoProfile -ExecutionPolicy Bypass -File test-windows.ps1 -AppDir "<extracted pack>\app" -Out results.txt
+
+  Uses the REAL Windows registry, powercfg, display, network and file system.
+  Every "Applied" result is checked again with separate Windows APIs (not the app's own code),
+  and after Undo every touched setting must be byte-for-byte what it was before.
+  WARNING: this really changes the PC it runs on (then undoes it). Meant for test machines.
+#>
+param([Parameter(Mandatory)][string]$AppDir, [string]$Out = 'lio-windows-test.txt')
+$ErrorActionPreference = 'Stop'
+$script:Lines = New-Object System.Collections.Generic.List[string]
+$script:Fails = 0; $script:Passes = 0
+function Say($t) { $script:Lines.Add($t); Write-Host $t }
+function Check($ok, $msg) { if ($ok) { $script:Passes++; Say "  PASS  $msg" } else { $script:Fails++; Say "  FAIL  $msg" } }
+function Save-Out { $script:Lines | Set-Content -Path $Out -Encoding UTF8 }
+$engine = Join-Path $AppDir 'LioEngine.ps1'
+
+# ---------- independent readers (do NOT use the app's functions) ----------
+function Open-RealKey($Scope, $Sid, $Sub) {
+    $base = if ($Scope -eq 'User') { [Microsoft.Win32.Registry]::Users.OpenSubKey("$Sid\$Sub") } else { [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($Sub) }
+    return $base
+}
+function Read-Real($Scope, $Sid, $Sub, $Name) {
+    $k = Open-RealKey $Scope $Sid $Sub
+    if (-not $k) { return '<missing>' }
+    try {
+        if ($k.GetValueNames() -notcontains $Name) { return '<missing>' }
+        $kind = $k.GetValueKind($Name); $v = $k.GetValue($Name, $null, 'DoNotExpandEnvironmentNames')
+        if ($kind -eq 'DWord') { $v = [uint32]([int64]$v -band 0xFFFFFFFFL) }
+        return "${kind}:$v"
+    } finally { $k.Close() }
+}
+function Get-RealActivePlan { $o = (powercfg /getactivescheme) -join ' '; if ($o -match '[0-9a-f]{8}-[0-9a-f-]{27}') { return $Matches[0] } }
+function Get-RealUsb($plan) { $o = (powercfg /query $plan 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226) -join "`n"; $h = @([regex]::Matches($o, '0x([0-9a-f]{8})') | ForEach-Object { $_.Groups[1].Value }); if ($h.Count -ge 2) { return "$($h[-2])/$($h[-1])" } return 'n/a' }
+
+function Get-Snapshot($Sid, $Profile, $Catalog) {
+    $s = [ordered]@{}
+    foreach ($t in $Catalog) { foreach ($r in @($t.Reg)) { if ($r) { $s["reg:$($r[0]):$($r[1])\$($r[2])"] = Read-Real $r[0] $Sid $r[1] $r[2] } } }
+    foreach ($sub in 'Control Panel\Accessibility\StickyKeys', 'Control Panel\Accessibility\Keyboard Response', 'Control Panel\Accessibility\ToggleKeys') { $s["reg:User:$sub\Flags"] = Read-Real 'User' $Sid $sub 'Flags' }
+    $dx = 'Software\Microsoft\DirectX\UserGpuPreferences'
+    $k = Open-RealKey 'User' $Sid $dx
+    if ($k) { foreach ($n in $k.GetValueNames()) { $s["reg:User:$dx\$n"] = Read-Real 'User' $Sid $dx $n }; $k.Close() } else { $s["reg:User:$dx"] = '<missing>' }
+    $s['reg:Machine:SystemRestoreFreq'] = Read-Real 'Machine' $null 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' 'SystemRestorePointCreationFrequency'
+    $s['power:active'] = Get-RealActivePlan
+    $s['power:plans'] = ((powercfg /list) -join ' ' | Select-String -AllMatches '[0-9a-f]{8}-[0-9a-f-]{27}').Matches.Value | Sort-Object | Out-String
+    $s['power:usb'] = Get-RealUsb $s['power:active']
+    try { $s['power:overlay'] = [LioNative]::GetOverlay() } catch { $s['power:overlay'] = 'n/a' }
+    foreach ($a in @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object Status -eq 'Up')) {
+        try { $s["nic:$($a.Name)"] = [string](Get-NetAdapterPowerManagement -Name $a.Name -ErrorAction Stop).AllowComputerToTurnOffDevice } catch { $s["nic:$($a.Name)"] = 'n/a' }
+        $s["dns-static:$($a.Name)"] = [string](Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$($a.InterfaceGuid)" -Name NameServer -ErrorAction SilentlyContinue).NameServer
+    }
+    foreach ($v in @(Get-CimInstance Win32_VideoController)) { $s["display:$($v.Name)"] = "$($v.CurrentRefreshRate)Hz" }
+    $ini = Join-Path $Profile 'AppData\Local\FortniteGame\Saved\Config\WindowsClient\GameUserSettings.ini'
+    $s['fortnite:ini'] = if (Test-Path $ini) { (Get-FileHash $ini).Hash } else { '<missing>' }
+    return $s
+}
+function Compare-Snapshot($a, $b, $label) {
+    $diff = @()
+    foreach ($k in ($a.Keys + $b.Keys | Select-Object -Unique)) { if ([string]$a[$k] -ne [string]$b[$k]) { $diff += "$k : before=[$($a[$k])] after=[$($b[$k])]" } }
+    Check ($diff.Count -eq 0) "$label - every setting identical to before ($($a.Count) settings compared)"
+    foreach ($d in $diff) { Say "        DIFF $d" }
+}
+
+# Independent proof that an "Applied" tweak is really in effect
+function Test-ReallyApplied($t, $Sid, $Profile, $FnExe) {
+    switch ($t.Id) {
+        'refresh-rate' { $d = @([LioNative]::GetDisplays()); return (@($d | Where-Object { $p = $_ -split '\|'; [int]$p[3] -lt [int]$p[4] }).Count -eq 0) }
+        'power-plan' { $act = Get-RealActivePlan; $name = (powercfg /getactivescheme) -join ' '; return ($name -match 'Lio Tweaks Performance' -or $act -in '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', 'e9a42b02-d5df-448d-aa00-03f14749eb61' -or ([LioNative]::GetOverlay() -eq 'ded574b5-45a0-4f42-8737-46345c09c238')) }
+        'usb-suspend' { return ((Get-RealUsb (Get-RealActivePlan)) -eq '00000000/00000000') }
+        'windowed-opt' { return ((Read-Real 'User' $Sid 'Software\Microsoft\DirectX\UserGpuPreferences' 'DirectXUserGlobalSettings') -match 'SwapEffectUpgradeEnable=1') }
+        'fortnite-gpu' { return ((Read-Real 'User' $Sid 'Software\Microsoft\DirectX\UserGpuPreferences' $FnExe) -match 'GpuPreference=2;') }
+        'fortnite-settings' { $c = Get-Content (Join-Path $Profile 'AppData\Local\FortniteGame\Saved\Config\WindowsClient\GameUserSettings.ini'); return ($c -contains 'bUseVSync=False' -and $c -contains 'bMotionBlur=False') }
+        'accessibility-popups' { foreach ($sub in 'StickyKeys', 'Keyboard Response', 'ToggleKeys') { $v = Read-Real 'User' $Sid "Control Panel\Accessibility\$sub" 'Flags'; if ($v -eq '<missing>' -or ([int]($v -replace '^.*:') -band 4)) { return $false } }; return $true }
+        'nic-power' { return (@(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Where-Object { try { (Get-NetAdapterPowerManagement -Name $_.Name -ErrorAction Stop).AllowComputerToTurnOffDevice -eq 'Enabled' } catch { $false } }).Count -eq 0) }
+        'dns-cloudflare' { return (@(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Where-Object { (@((Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4).ServerAddresses) -join ',') -ne '1.1.1.1,1.0.0.1' }).Count -eq 0) }
+        { $_ -in 'temp-clean', 'flush-dns' } { return $true }
+        default {
+            foreach ($r in @($t.Reg)) {
+                $want = if ($r[3] -eq 'DWord') { "DWord:$([uint32]([int64]$r[4] -band 0xFFFFFFFFL))" } else { "String:$($r[4])" }
+                if ((Read-Real $r[0] $Sid $r[1] $r[2]) -ne $want) { return $false }
+            }
+            return $true
+        }
+    }
+}
+
+function Invoke-Fresh([string]$Code) {
+    # Runs code in a brand-new PowerShell process, like a user opening the app again later
+    $f = Join-Path $env:TEMP ("lio-fresh-" + [guid]::NewGuid() + '.ps1')
+    Set-Content -Path $f -Encoding UTF8 -Value (". '$engine'`n`$ErrorActionPreference='Stop'`n" + $Code)
+    $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $f 2>&1
+    Remove-Item $f -Force
+    return ($o | Out-String)
+}
+
+function New-FakeFortnite($Profile, [switch]$Utf16) {
+    $inst = 'C:\LioTestGames\Fortnite'; $exeDir = Join-Path $inst 'FortniteGame\Binaries\Win64'
+    New-Item -ItemType Directory $exeDir -Force | Out-Null
+    $exe = Join-Path $exeDir 'FortniteClient-Win64-Shipping.exe'; Set-Content $exe 'placeholder'
+    $man = Join-Path $env:ProgramData 'Epic\EpicGamesLauncher\Data\Manifests'; New-Item -ItemType Directory $man -Force | Out-Null
+    @{ AppName = 'Fortnite'; DisplayName = 'Fortnite'; InstallLocation = $inst } | ConvertTo-Json | Set-Content (Join-Path $man 'LIOTEST.item')
+    $cfgDir = Join-Path $Profile 'AppData\Local\FortniteGame\Saved\Config\WindowsClient'; New-Item -ItemType Directory $cfgDir -Force | Out-Null
+    $ini = "[/Script/FortniteGame.FortGameUserSettings]`r`nbUseVSync=True`r`nbMotionBlur=True`r`nFrameRateLimit=60.000000`r`nPreferredRHI=dx12`r`n[ScalabilityGroups]`r`nsg.ShadowQuality=3`r`nsg.TextureQuality=3`r`nsg.PostProcessQuality=3`r`nsg.EffectsQuality=3`r`n"
+    $enc = if ($Utf16) { New-Object System.Text.UnicodeEncoding($false, $true) } else { New-Object System.Text.UTF8Encoding($false) }
+    [IO.File]::WriteAllText((Join-Path $cfgDir 'GameUserSettings.ini'), $ini, $enc)
+    return $exe
+}
+function Remove-FakeFortnite($Profile) {
+    Remove-Item 'C:\LioTestGames' -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $env:ProgramData 'Epic\EpicGamesLauncher\Data\Manifests\LIOTEST.item') -Force -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $Profile 'AppData\Local\FortniteGame') -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# =====================================================================
+try {
+    $os = Get-CimInstance Win32_OperatingSystem
+    Say "LIO TWEAKS REAL WINDOWS TEST - $($os.Caption) build $($os.BuildNumber) - PowerShell $($PSVersionTable.PSVersion) - $(Get-Date -Format s)"
+    Say "Machine: $((Get-CimInstance Win32_ComputerSystem).Model); battery: $(@(Get-CimInstance Win32_Battery).Count); displays: $((@(Get-CimInstance Win32_VideoController) | % { "$($_.Name) $($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution) $($_.CurrentRefreshRate)Hz" }) -join '; ')"
+    Say "Adapters: $((@(Get-NetAdapter -Physical -ErrorAction SilentlyContinue) | % { "$($_.Name) [$($_.InterfaceDescription)] $($_.Status)" }) -join '; ')"
+    Remove-Item (Join-Path $env:ProgramData 'LioTweaks') -Recurse -Force -ErrorAction SilentlyContinue
+
+    . $engine
+    $ErrorActionPreference = 'Stop'
+    Initialize-LioNative
+
+    # ---------------- 1. Account detection ----------------
+    Say ''; Say '[1] Account + admin detection'
+    Initialize-LioContext
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    Check (Test-LioAdmin) 'running as administrator is detected'
+    Check ($script:Ctx.Sid -eq $me) "player account = desktop owner ($($script:Ctx.UserName))"
+    Check ($script:Ctx.ProfilePath -and (Test-Path $script:Ctx.ProfilePath)) "profile folder found ($($script:Ctx.ProfilePath))"
+    Check ($script:BackupFile -match [regex]::Escape($me)) 'backup file is per-account'
+    $sid = $script:Ctx.Sid; $prof = $script:Ctx.ProfilePath
+
+    # ---------------- 2. Native Windows calls ----------------
+    Say ''; Say '[2] Native Windows calls'
+    $disp = @(Get-LioDisplays)
+    Check ($disp.Count -ge 1) ("display read: " + (($disp | % { "$($_.Device) $($_.Width)x$($_.Height) $($_.CurrentHz)Hz max $($_.MaxHz)Hz" }) -join '; '))
+    if ($disp.Count) { $code = Set-LioDisplayHz $disp[0].Device $disp[0].CurrentHz; Check ($code -eq 0) "display mode change API works (set same rate, code $code)" }
+    $ov = Get-LioPowerOverlay
+    Say "        power mode API: current overlay = $ov; Modern Standby = $(Test-LioModernStandby)"
+    if ($ov) {
+        $ok1 = Set-LioPowerOverlay 'ded574b5-45a0-4f42-8737-46345c09c238'; $now = Get-LioPowerOverlay
+        [void](Set-LioPowerOverlay $ov); $back = Get-LioPowerOverlay
+        Check ($back -eq $ov) "power mode API: set to Best performance -> read '$now' (accepted: $ok1) -> restored '$back'"
+    }
+
+    # ---------------- 3. Full optimization (same account, Fortnite installed) ----------------
+    Say ''; Say '[3] ULTIMATE OPTIMIZATION - same account, Fortnite installed (UTF-16 settings file)'
+    $fnExe = New-FakeFortnite $prof -Utf16
+    $catalog = Get-LioCatalog
+    $before = Get-Snapshot $sid $prof $catalog
+    $tw = Get-LioTweaks @('fps', 'input', 'network')
+    ($tw | Where-Object Id -eq 'dns-cloudflare').Selected = $true
+    Invoke-LioScan $tw
+    foreach ($t in $tw) { Say ("        scan  {0,-24} {1,-11} {2}" -f $t.Id, $t.State, $t.Detail) }
+    Check (@($tw | Where-Object State -eq 'Unknown').Count -eq 0) 'every tweak could be checked'
+    $rp = New-LioRestorePoint; Say "        restore point: $($rp.Ok) - $($rp.Detail)"
+    Check ((Read-Real 'Machine' $null 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' 'SystemRestorePointCreationFrequency') -eq $before['reg:Machine:SystemRestoreFreq']) 'restore-point frequency setting put back'
+    $sum = Invoke-LioApply $tw $null
+    foreach ($t in $tw) { Say ("        apply {0,-24} {1,-8} {2}" -f $t.Id, $t.Result, $t.Detail) }
+    Say "        summary: applied $($sum.Applied), optimal $($sum.Optimal), skipped $($sum.Skipped), failed $($sum.Failed), restart $($sum.Restart)"
+    foreach ($t in @($tw | Where-Object Result -eq 'Applied')) { Check (Test-ReallyApplied $t $sid $prof $fnExe) "$($t.Id): Applied AND independently confirmed in Windows" }
+    foreach ($t in @($tw | Where-Object Result -eq 'Failed')) { Check ($t.Detail.Length -gt 15) "$($t.Id): failure has an explanation -> $($t.Detail)" }
+    Check (@($tw | Where-Object { $_.Selected -and -not $_.Result }).Count -eq 0) 'every selected tweak got a result'
+    $ini = Join-Path $prof 'AppData\Local\FortniteGame\Saved\Config\WindowsClient\GameUserSettings.ini'
+    $bytes = [IO.File]::ReadAllBytes($ini)
+    Check ($bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) 'Fortnite file kept its UTF-16 encoding'
+    Check ((Get-Content $ini) -contains 'PreferredRHI=dx12' -and (Get-Content $ini) -contains 'sg.TextureQuality=3') 'Fortnite: rendering mode and textures untouched (Smooth preset)'
+    Check (-not (Read-Real 'User' $sid 'Software\Microsoft\GameBar' 'AutoGameModeEnabled').StartsWith('<')) 'per-user settings written to HKEY_USERS\<player SID>'
+    if ($sum.Restart) { Check (@(Get-LioRestartPending).Count -ge 1) "restart reminder saved: $((Get-LioRestartPending) -join ', ')" }
+
+    Say ''; Say '[4] Re-scan and second run (nothing should be applied twice)'
+    $tw2 = Get-LioTweaks @('fps', 'input', 'network'); ($tw2 | Where-Object Id -eq 'dns-cloudflare').Selected = $true
+    Invoke-LioScan $tw2
+    foreach ($t in @($tw | Where-Object Result -eq 'Applied' | Where-Object { $_.Id -notin 'temp-clean', 'flush-dns' })) {
+        $s2 = ($tw2 | Where-Object Id -eq $t.Id).State
+        Check ($s2 -eq 'Optimal') "$($t.Id): shows Already optimal after applying (state $s2)"
+    }
+    $plansBefore = ((powercfg /list) -join ' ' | Select-String -AllMatches 'GUID').Matches.Count
+    $sum2 = Invoke-LioApply $tw2 $null
+    $plansAfter = ((powercfg /list) -join ' ' | Select-String -AllMatches 'GUID').Matches.Count
+    Check ($sum2.Failed -eq 0) "second run: no failures (applied $($sum2.Applied), optimal $($sum2.Optimal))"
+    Check ($plansBefore -eq $plansAfter) 'second run: no duplicate power plans'
+
+    Say ''; Say '[5] UNDO ALL in a NEW PowerShell process (like reopening the app later)'
+    $undoOut = Invoke-Fresh @'
+Initialize-LioContext
+$all = Get-LioTweaks @('fps','input','network')
+$s = Invoke-LioUndo $all $null
+foreach ($t in $all) { if ($t.Result) { "        undo  {0,-24} {1,-8} {2}" -f $t.Id, $t.Result, $t.Detail } }
+"        UNDO restored=$($s.Restored) failed=$($s.Failed)"
+'@
+    $undoOut.Trim() -split "`r?`n" | ForEach-Object { Say $_ }
+    Check ($undoOut -match 'failed=0') 'undo: no failures'
+    $after = Get-Snapshot $sid $prof $catalog
+    Compare-Snapshot $before $after 'after Undo All'
+    Check (-not (Test-Path (Join-Path $script:LioRoot "backup-$sid.json")) -or ((Get-Content (Join-Path $script:LioRoot "backup-$sid.json") -Raw).Trim() -in '{}', '')) 'backup is empty after a full undo'
+
+    # ---------------- 6. Fortnite NOT installed ----------------
+    Say ''; Say '[6] Fortnite not installed'
+    Remove-FakeFortnite $prof
+    Read-LioBackup
+    $tw3 = Get-LioTweaks @('fps'); Invoke-LioScan $tw3
+    $g = $tw3 | Where-Object Id -eq 'fortnite-gpu'; $f = $tw3 | Where-Object Id -eq 'fortnite-settings'
+    Check ($g.State -eq 'Unsupported' -and -not $g.Selected) "fortnite-gpu: Not available + unticked ($($g.Detail))"
+    Check ($f.State -eq 'Unsupported' -and -not $f.Selected) "fortnite-settings: Not available + unticked ($($f.Detail))"
+    $f.Selected = $true; $g.Selected = $true   # even if a user ticks them anyway
+    $s3 = Invoke-LioApply $tw3 $null
+    Check ($g.Result -eq 'Skipped' -and $f.Result -eq 'Skipped') 'ticked anyway -> Skipped, not an error'
+    Check ($s3.Failed -eq 0) "no failures without Fortnite (applied $($s3.Applied))"
+    [void](Invoke-LioUndo (Get-LioTweaks @('fps', 'input', 'network')) $null)
+
+    # ---------------- 7. Blocked settings must be reported as Failed ----------------
+    Say ''; Say '[7] Blocked settings (permission denied) are reported as Failed with a reason'
+    $gbPath = "Registry::HKEY_USERS\$sid\Software\Microsoft\GameBar"
+    if (-not (Test-Path $gbPath)) { New-Item $gbPath -Force | Out-Null }
+    $acl = Get-Acl $gbPath
+    $deny = New-Object System.Security.AccessControl.RegistryAccessRule('Everyone', 'SetValue,CreateSubKey,Delete', 'Deny')
+    $acl.AddAccessRule($deny); Set-Acl $gbPath $acl
+    $tw4 = Get-LioTweaks @('fps'); Invoke-LioScan $tw4; [void](Invoke-LioApply $tw4 $null)
+    $gm = $tw4 | Where-Object Id -eq 'game-mode'
+    Check ($gm.Result -eq 'Failed') "game-mode: blocked write reported as Failed -> $($gm.Detail)"
+    Check ($gm.Result -ne 'Applied') 'blocked write is NEVER reported as Applied'
+    $acl = Get-Acl $gbPath; [void]$acl.RemoveAccessRule($deny); Set-Acl $gbPath $acl
+    $u4 = Invoke-LioUndo (Get-LioTweaks @('fps', 'input', 'network')) $null
+    Check ($u4.Failed -eq 0) 'undo after the blocked test works'
+
+    # ---------------- 8. Different Windows account (standard user, admin typed the password) ----------------
+    Say ''; Say '[8] Different account: player is a standard user, admin approved the prompt'
+    $pw = ConvertTo-SecureString ('Lio!' + [guid]::NewGuid().ToString('N').Substring(0, 12)) -AsPlainText -Force
+    $user = New-LocalUser -Name 'liogamer' -Password $pw -AccountNeverExpires -Description 'Lio Tweaks test'
+    $gsid = $user.SID.Value
+    $gprof = 'C:\LioTestProfiles\liogamer'; New-Item -ItemType Directory $gprof -Force | Out-Null
+    Copy-Item 'C:\Users\Default\NTUSER.DAT' (Join-Path $gprof 'NTUSER.DAT') -Force
+    & reg.exe load "HKU\$gsid" (Join-Path $gprof 'NTUSER.DAT') | Out-Null
+    try {
+        $adminBefore = Get-Snapshot $sid $prof $catalog
+        $gBefore = Get-Snapshot $gsid $gprof $catalog
+        $script:Ctx.Sid = $gsid; $script:Ctx.ProfilePath = $gprof; $script:Ctx.SameUser = $false; $script:Ctx.UserName = 'liogamer'
+        $script:BackupFile = Join-Path $script:LioRoot "backup-$gsid.json"; Read-LioBackup
+        $tw5 = Get-LioTweaks @('input'); Invoke-LioScan $tw5; $s5 = Invoke-LioApply $tw5 $null
+        foreach ($t in $tw5) { Say ("        apply {0,-24} {1,-8} {2}" -f $t.Id, $t.Result, $t.Detail) }
+        Check ((Read-Real 'User' $gsid 'Control Panel\Mouse' 'MouseSpeed') -eq 'String:0') "mouse setting landed in the PLAYER's account ($gsid)"
+        Check ((Read-Real 'User' $gsid 'System\GameConfigStore' 'GameDVR_Enabled') -eq 'DWord:0') "Game DVR setting landed in the PLAYER's account"
+        Check ((Read-Real 'User' $sid 'Control Panel\Mouse' 'MouseSpeed') -eq $adminBefore['reg:User:Control Panel\Mouse\MouseSpeed']) "admin's own mouse setting NOT changed"
+        Check ((Read-Real 'User' $sid 'System\GameConfigStore' 'GameDVR_Enabled') -eq $adminBefore['reg:User:System\GameConfigStore\GameDVR_Enabled']) "admin's own Game DVR NOT changed"
+        Check ($s5.Restart) 'other-account changes ask for restart/sign-in'
+        Check (Test-Path (Join-Path $script:LioRoot "backup-$gsid.json")) "player's backup kept separately"
+        $u5 = Invoke-LioUndo (Get-LioTweaks @('fps', 'input', 'network')) $null
+        Check ($u5.Failed -eq 0) 'player undo: no failures'
+        $gAfter = Get-Snapshot $gsid $gprof $catalog
+        $gB = [ordered]@{}; $gA = [ordered]@{}; foreach ($k in $gBefore.Keys) { if ($k -like 'reg:User:*') { $gB[$k] = $gBefore[$k]; $gA[$k] = $gAfter[$k] } }
+        Compare-Snapshot $gB $gA "player's account after Undo"
+    } finally {
+        [gc]::Collect(); [gc]::WaitForPendingFinalizers(); Start-Sleep 1
+        & reg.exe unload "HKU\$gsid" | Out-Null
+    }
+
+    # Standard (non-admin) user launching the app: must refuse clearly, not crash
+    Say ''; Say '[9] Standard user without admin rights'
+    $probe = Join-Path 'C:\LioTestProfiles' 'probe.ps1'
+    Set-Content $probe -Encoding UTF8 -Value ". '$engine'; if (Test-LioAdmin) { 'ADMIN' } else { 'NOT-ADMIN' }"
+    Get-Acl 'C:\LioTestProfiles' | Out-Null
+    $acl = Get-Acl 'C:\LioTestProfiles'; $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule('Users', 'ReadAndExecute,Write', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))); Set-Acl 'C:\LioTestProfiles' $acl
+    $acl2 = Get-Acl $AppDir; $acl2.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule('Users', 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))); Set-Acl $AppDir $acl2
+    try {
+        $cred = New-Object System.Management.Automation.PSCredential('liogamer', $pw)
+        $outFile = 'C:\LioTestProfiles\std.txt'
+        $p = Start-Process powershell.exe -Credential $cred -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "& { . '$probe' | Set-Content '$outFile'; & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File '$(Join-Path $AppDir 'LioApp.ps1')' -NoElevate -SelfTest | Add-Content '$outFile'; Add-Content '$outFile' ('EXIT ' + `$LASTEXITCODE) }") -WorkingDirectory 'C:\LioTestProfiles' -PassThru -Wait -WindowStyle Hidden -LoadUserProfile
+        $std = Get-Content $outFile -Raw
+        Say "        standard user output: $($std -replace "`r?`n", ' | ')"
+        Check ($std -match 'NOT-ADMIN') 'standard user is detected as not admin'
+        Check ($std -match 'needs administrator' -and $std -match 'EXIT 2') 'app refuses with a clear message (exit code 2), no crash'
+    } catch { Check $false "could not run as standard user: $($_.Exception.Message)" }
+    Remove-LocalUser -Name 'liogamer' -ErrorAction SilentlyContinue
+
+} catch {
+    Check $false "TEST SCRIPT ERROR: $($_.Exception.Message) at $($_.InvocationInfo.PositionMessage)"
+} finally {
+    Remove-FakeFortnite $env:USERPROFILE
+    Say ''; Say "RESULT: PASSED $script:Passes  FAILED $script:Fails"
+    Save-Out
+}
+if ($script:Fails) { exit 1 }

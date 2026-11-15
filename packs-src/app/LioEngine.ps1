@@ -27,7 +27,8 @@ $script:LioRoot = Join-Path $env:ProgramData 'LioTweaks'
 $script:BackupFile = Join-Path $script:LioRoot 'backup.json'
 $script:StateFile = Join-Path $script:LioRoot 'state.json'
 $script:Backup = $null
-$script:Ctx = @{ Sid = $null; UserName = $null; ProfilePath = $null; SameUser = $true; Options = @{ FortnitePreset = 'smooth'; UseCloudflareDns = $false } }
+$script:EngineDir = $PSScriptRoot
+$script:Ctx = @{ Sid = $null; UserName = $null; ProfilePath = $null; SameUser = $true; Build = 22631; Options = @{ FortnitePreset = 'smooth'; UseCloudflareDns = $false } }
 
 # =====================================================================
 #  Wrappers around Windows (kept small so they can be tested)
@@ -192,7 +193,11 @@ function Initialize-LioContext {
     $me = [Security.Principal.WindowsIdentity]::GetCurrent()
     $sid = $me.User.Value; $name = $me.Name
     try {
-        $explorer = Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | Select-Object -First 1
+        # The desktop (explorer.exe) in OUR session belongs to the person sitting at the PC.
+        # When a standard user types an admin password, this app runs as the admin but in
+        # the player's session - so their explorer.exe tells us whose settings to change.
+        $session = (Get-Process -Id $PID).SessionId
+        $explorer = Get-CimInstance Win32_Process -Filter "Name='explorer.exe' AND SessionId=$session" | Select-Object -First 1
         if ($explorer) {
             $owner = Invoke-CimMethod -InputObject $explorer -MethodName GetOwnerSid
             $ownerName = Invoke-CimMethod -InputObject $explorer -MethodName GetOwner
@@ -206,6 +211,10 @@ function Initialize-LioContext {
     $script:Ctx.UserName = $name
     $script:Ctx.ProfilePath = $profilePath
     $script:Ctx.SameUser = ($sid -eq $me.User.Value)
+    $script:Ctx.Build = 0
+    try { $script:Ctx.Build = [int](Get-CimInstance Win32_OperatingSystem).BuildNumber } catch { }
+    # One backup per Windows account, so two players on one PC never mix up their originals
+    $script:BackupFile = Join-Path $script:LioRoot "backup-$sid.json"
     Read-LioBackup
 }
 function Get-LioUserPath($Sub) { return "Registry::HKEY_USERS\$($script:Ctx.Sid)\$Sub" }
@@ -270,15 +279,23 @@ function Invoke-LioRegTweakApply($T) {
     return @{ Ok = $true; Detail = $T.Done }
 }
 function Invoke-LioRegTweakUndo($T, $Entry) {
+    $bad = @()
     foreach ($v in @($Entry.Values)) {
         $path = Resolve-LioRegPath $v.Scope $v.Sub
-        if ($v.Existed) {
-            $val = $v.Value
-            if ($v.Kind -eq 'DWord') { $val = [int64]$val; if ($val -gt [int32]::MaxValue) { $val = [int32]($val - 4294967296) } }
-            Set-LioReg $path $v.Name $v.Kind $val
-        } else { Remove-LioReg $path $v.Name }
+        try {
+            if ($v.Existed) {
+                $val = $v.Value
+                if ($v.Kind -eq 'DWord') { $val = [int64]$val; if ($val -gt [int32]::MaxValue) { $val = [int32]($val - 4294967296) } }
+                Set-LioReg $path $v.Name $v.Kind $val
+                if (-not (Test-LioValueEqual (Get-LioReg $path $v.Name) $v.Kind $val)) { $bad += "$($v.Name) did not go back" }
+            } else {
+                Remove-LioReg $path $v.Name
+                if ((Get-LioReg $path $v.Name).Exists) { $bad += "$($v.Name) could not be removed" }
+            }
+        } catch { $bad += "$($v.Name): $($_.Exception.Message)" }
     }
-    return @{ Ok = $true; Detail = 'Original values restored.' }
+    if ($bad.Count) { return @{ Ok = $false; Detail = 'Could not restore: ' + ($bad -join '; ') } }
+    return @{ Ok = $true; Detail = 'Original values restored (checked).' }
 }
 
 # =====================================================================
@@ -297,7 +314,8 @@ function Test-LioOnBattery {
 
 $script:PowerTweak = @{
     Detect = {
-        if (Test-LioModernStandby) {
+        $pb = Get-LioBackupEntry 'power-plan'
+        if ((Test-LioModernStandby) -or ($pb -and $pb.Type -eq 'overlay')) {
             $o = Get-LioPowerOverlay
             if ($o -and $o.ToLower() -eq $script:OverlayBest) { return @{ State = 'Optimal'; Detail = 'Power mode is already Best performance.' } }
             return @{ State = 'NotApplied'; Detail = 'Windows power mode is not on Best performance, so the CPU and GPU may hold back.' }
@@ -310,19 +328,8 @@ $script:PowerTweak = @{
         return @{ State = 'NotApplied'; Detail = 'A power-saving plan is active, so the CPU can slow down while gaming.' }
     }
     Apply = {
-        if (Test-LioModernStandby) {
-            $prev = Get-LioPowerOverlay
-            if (-not $prev) { return @{ Ok = $false; Detail = 'This version of Windows does not allow changing power mode automatically. Set it in Settings > System > Power > Power mode.' } }
-            Set-LioBackupEntry 'power-plan' @{ Type = 'overlay'; Previous = $prev }
-            [void](Set-LioPowerOverlay $script:OverlayBest)
-            $now = Get-LioPowerOverlay
-            if ($now -and $now.ToLower() -eq $script:OverlayBest) {
-                $msg = 'Power mode set to Best performance.'
-                if (Test-LioOnBattery) { $msg += ' Plug in your charger - laptops limit performance on battery.' }
-                return @{ Ok = $true; Detail = $msg }
-            }
-            return @{ Ok = $false; Detail = 'Windows did not accept the power mode change. Set it in Settings > System > Power > Power mode.' }
-        }
+        $pb = Get-LioBackupEntry 'power-plan'
+        if ((Test-LioModernStandby) -or ($pb -and $pb.Type -eq 'overlay')) { return (Invoke-LioOverlayApply) }
         $prev = Get-LioActivePlan
         $b = Get-LioBackupEntry 'power-plan'
         $target = $null
@@ -332,7 +339,12 @@ $script:PowerTweak = @{
                 $out = (Invoke-Powercfg -duplicatescheme $base) -join ' '
                 if ($out -match $script:GuidRx) { $target = $Matches[0].ToLower(); break }
             }
-            if (-not $target) { return @{ Ok = $false; Detail = 'This PC has no high-performance power plan available.' } }
+            if (-not $target) {
+                # No performance plan on this PC (many laptops): use Windows power mode instead
+                $o = Invoke-LioOverlayApply
+                if ($o.Ok) { return $o }
+                return @{ Ok = $false; Detail = 'This PC has no high-performance power plan, and ' + $o.Detail }
+            }
             [void](Invoke-Powercfg /changename $target 'Lio Tweaks Performance' 'Created by Lio Tweaks. Undo removes it.')
             if ($b) {
                 if ($b -is [hashtable]) { $b['Created'] = $target } else { $b | Add-Member -NotePropertyName Created -NotePropertyValue $target -Force }
@@ -350,11 +362,35 @@ $script:PowerTweak = @{
     }
     Undo = {
         param($E)
-        if ($E.Type -eq 'overlay') { [void](Set-LioPowerOverlay $E.Previous); return @{ Ok = $true; Detail = 'Previous power mode restored.' } }
+        if ($E.Type -eq 'overlay') {
+            [void](Set-LioPowerOverlay $E.Previous)
+            $now = Get-LioPowerOverlay
+            if ($now -and $now.ToLower() -eq ([string]$E.Previous).ToLower()) { return @{ Ok = $true; Detail = 'Previous power mode restored (checked).' } }
+            return @{ Ok = $false; Detail = 'Windows did not switch the power mode back. Set it in Settings > System > Power > Power mode.' }
+        }
         if ($E.Previous -and (Test-LioPlanExists $E.Previous)) { [void](Invoke-Powercfg /setactive $E.Previous) }
+        elseif ($E.Created -and (Get-LioActivePlan) -eq ([string]$E.Created).ToLower()) { [void](Invoke-Powercfg /setactive '381b4222-f694-41f0-9685-ff5bb260df2e') }  # original gone: fall back to Balanced
         if ($E.Created -and (Test-LioPlanExists $E.Created)) { [void](Invoke-Powercfg /delete $E.Created) }
-        return @{ Ok = $true; Detail = 'Previous power plan restored; Lio Tweaks plan removed.' }
+        $active = Get-LioActivePlan
+        if ($E.Created -and (Test-LioPlanExists $E.Created)) { return @{ Ok = $false; Detail = 'The Lio Tweaks power plan could not be removed.' } }
+        if ($E.Previous -and $active -ne ([string]$E.Previous).ToLower() -and (Test-LioPlanExists $E.Previous)) { return @{ Ok = $false; Detail = 'Windows did not switch back to your previous power plan.' } }
+        return @{ Ok = $true; Detail = 'Previous power plan restored and the Lio Tweaks plan removed (checked).' }
     }
+}
+
+function Invoke-LioOverlayApply {
+    $prev = Get-LioPowerOverlay
+    if (-not $prev) { return @{ Ok = $false; Detail = 'this version of Windows does not let apps change power mode. Set it yourself in Settings > System > Power > Power mode > Best performance.' } }
+    Set-LioBackupEntry 'power-plan' @{ Type = 'overlay'; Previous = $prev }
+    [void](Set-LioPowerOverlay $script:OverlayBest)
+    $now = Get-LioPowerOverlay
+    if ($now -and $now.ToLower() -eq $script:OverlayBest) {
+        $msg = 'Windows power mode set to Best performance (checked).'
+        if (Test-LioOnBattery) { $msg += ' You are on battery: this sets the battery power mode. Plug in and run Lio Tweaks again to set the plugged-in mode too.' }
+        else { $msg += ' Set for when plugged in - laptops still slow down on battery.' }
+        return @{ Ok = $true; Detail = $msg }
+    }
+    return @{ Ok = $false; Detail = 'Windows did not accept the power mode change. Set it in Settings > System > Power > Power mode > Best performance.' }
 }
 
 # USB selective suspend (keeps mice/keyboards/controllers awake)
@@ -392,8 +428,11 @@ $script:UsbTweak = @{
             [void](Invoke-Powercfg /setacvalueindex $E.Plan $script:UsbSub $script:UsbSet ([int]$E.Ac))
             [void](Invoke-Powercfg /setdcvalueindex $E.Plan $script:UsbSub $script:UsbSet ([int]$E.Dc))
             if ((Get-LioActivePlan) -eq $E.Plan) { [void](Invoke-Powercfg /setactive $E.Plan) }
+            $v = Get-LioUsbSuspend $E.Plan
+            if ($v.Ac -ne [int]$E.Ac -or $v.Dc -ne [int]$E.Dc) { return @{ Ok = $false; Detail = 'Windows did not put the USB power setting back.' } }
+            return @{ Ok = $true; Detail = 'USB power setting restored (checked).' }
         }
-        return @{ Ok = $true; Detail = 'USB power setting restored.' }
+        return @{ Ok = $true; Detail = 'USB setting was on the Lio Tweaks power plan, which Undo removed.' }
     }
 }
 
@@ -427,8 +466,18 @@ $script:RefreshTweak = @{
     }
     Undo = {
         param($E)
-        foreach ($p in @($E.Displays)) { try { [void](Set-LioDisplayHz $p.Device $p.Hz) } catch { } }
-        return @{ Ok = $true; Detail = 'Previous refresh rate restored.' }
+        $bad = @()
+        foreach ($p in @($E.Displays)) {
+            $cur = @(Get-LioDisplays) | Where-Object { $_.Device -eq $p.Device } | Select-Object -First 1
+            if (-not $cur) { continue }   # that monitor is unplugged now
+            if ($cur.CurrentHz -ne [int]$p.Hz) {
+                try { [void](Set-LioDisplayHz $p.Device $p.Hz) } catch { }
+                $cur = @(Get-LioDisplays) | Where-Object { $_.Device -eq $p.Device } | Select-Object -First 1
+                if ($cur.CurrentHz -ne [int]$p.Hz) { $bad += "$($p.Hz)Hz" }
+            }
+        }
+        if ($bad.Count) { return @{ Ok = $false; Detail = "Could not set the display back to $($bad -join ', '). Change it in Settings > System > Display > Advanced display." } }
+        return @{ Ok = $true; Detail = 'Previous refresh rate restored (checked).' }
     }
 }
 
@@ -436,11 +485,18 @@ $script:RefreshTweak = @{
 #  Windows "Optimizations for windowed games" (lower latency in borderless)
 # =====================================================================
 $script:DxSub = 'Software\Microsoft\DirectX\UserGpuPreferences'
+function Test-LioStringRestored($Path, $Name, $E) {
+    $now = Get-LioReg $Path $Name
+    if ($E.Existed -and $now.Exists -and [string]$now.Value -eq [string]$E.Value) { return @{ Ok = $true; Detail = 'Original setting restored (checked).' } }
+    if (-not $E.Existed -and -not $now.Exists) { return @{ Ok = $true; Detail = 'Original setting restored (checked).' } }
+    return @{ Ok = $false; Detail = 'The setting did not go back to its original value.' }
+}
 function ConvertFrom-LioDxString($s) { $h = [ordered]@{}; foreach ($part in ([string]$s -split ';')) { if ($part -match '^\s*([^=]+)=(.*)$') { $h[$Matches[1].Trim()] = $Matches[2].Trim() } }; return $h }
 function ConvertTo-LioDxString($h) { return (($h.Keys | ForEach-Object { "$_=$($h[$_])" }) -join ';') + ';' }
 
 $script:WindowedTweak = @{
     Detect = {
+        if ($script:Ctx.Build -and $script:Ctx.Build -lt 22000) { return @{ State = 'Unsupported'; Detail = 'Windows 11 feature - not available on Windows 10.' } }
         $have = Get-LioReg (Get-LioUserPath $script:DxSub) 'DirectXUserGlobalSettings'
         $h = ConvertFrom-LioDxString $have.Value
         if ($h['SwapEffectUpgradeEnable'] -eq '1') { return @{ State = 'Optimal'; Detail = 'Already on.' } }
@@ -461,7 +517,7 @@ $script:WindowedTweak = @{
         param($E)
         $path = Get-LioUserPath $script:DxSub
         if ($E.Existed) { Set-LioReg $path 'DirectXUserGlobalSettings' 'String' $E.Value } else { Remove-LioReg $path 'DirectXUserGlobalSettings' }
-        return @{ Ok = $true; Detail = 'Restored.' }
+        return (Test-LioStringRestored $path 'DirectXUserGlobalSettings' $E)
     }
 }
 
@@ -512,7 +568,7 @@ $script:FortniteGpuTweak = @{
         param($E)
         $path = Get-LioUserPath $script:DxSub
         if ($E.Existed) { Set-LioReg $path $E.Exe 'String' $E.Value } else { Remove-LioReg $path $E.Exe }
-        return @{ Ok = $true; Detail = 'Restored.' }
+        return (Test-LioStringRestored $path $E.Exe $E)
     }
 }
 
@@ -569,7 +625,7 @@ $script:FortniteSettingsTweak = @{
         $cfg = Get-LioFortniteConfig
         if (-not (Test-Path $cfg)) { return @{ Ok = $false; Skip = $true; Detail = 'Fortnite settings file not found - launch Fortnite once first.' } }
         if (Test-LioFortniteRunning) { return @{ Ok = $false; Skip = $true; Detail = 'Close Fortnite (and the Fortnite launcher), then click Optimize again.' } }
-        $backupCopy = Join-Path $script:LioRoot 'Fortnite-GameUserSettings.backup.ini'
+        $backupCopy = Join-Path $script:LioRoot "Fortnite-GameUserSettings-$($script:Ctx.Sid).backup.ini"
         if (-not (Get-LioBackupEntry 'fortnite-settings')) { Copy-Item -Path $cfg -Destination $backupCopy -Force }
         Set-LioBackupEntry 'fortnite-settings' @{ Type = 'file'; File = $cfg; Copy = $backupCopy }
         $item = Get-Item -Path $cfg
@@ -577,7 +633,12 @@ $script:FortniteSettingsTweak = @{
         if ($wasReadOnly) { $item.IsReadOnly = $false }
         $t = Get-LioFortniteTargets
         $r = Set-LioIniValues (Get-Content -Path $cfg) $t
-        [System.IO.File]::WriteAllLines($cfg, $r.Lines, (New-Object System.Text.UTF8Encoding($false)))
+        # Keep the file's original text encoding (Fortnite writes plain text, sometimes UTF-16)
+        $head = [System.IO.File]::ReadAllBytes($cfg) | Select-Object -First 3
+        $enc = New-Object System.Text.UTF8Encoding($false)
+        if ($head.Count -ge 2 -and $head[0] -eq 0xFF -and $head[1] -eq 0xFE) { $enc = New-Object System.Text.UnicodeEncoding($false, $true) }
+        elseif ($head.Count -ge 3 -and $head[0] -eq 0xEF -and $head[1] -eq 0xBB -and $head[2] -eq 0xBF) { $enc = New-Object System.Text.UTF8Encoding($true) }
+        [System.IO.File]::WriteAllText($cfg, (($r.Lines -join "`r`n") + "`r`n"), $enc)
         if ($wasReadOnly) { (Get-Item -Path $cfg).IsReadOnly = $true }
         $check = Read-LioIniValues (Get-Content -Path $cfg) @($t.Keys)
         $bad = @($t.Keys | Where-Object { $check.ContainsKey($_) -and $check[$_] -ne $t[$_] })
@@ -592,52 +653,71 @@ $script:FortniteSettingsTweak = @{
     Undo = {
         param($E)
         if (Test-LioFortniteRunning) { return @{ Ok = $false; Detail = 'Close Fortnite first, then click Undo again.' } }
-        if (Test-Path $E.Copy) { Copy-Item -Path $E.Copy -Destination $E.File -Force; return @{ Ok = $true; Detail = 'Your original Fortnite settings were restored.' } }
-        return @{ Ok = $false; Detail = 'Backup copy of Fortnite settings not found.' }
+        if (-not (Test-Path $E.Copy)) { return @{ Ok = $false; Detail = "Backup copy of Fortnite settings not found ($($E.Copy))." } }
+        if (Test-Path $E.File) { $i = Get-Item $E.File; if ($i.IsReadOnly) { $i.IsReadOnly = $false } }
+        Copy-Item -Path $E.Copy -Destination $E.File -Force
+        if ((Get-FileHash $E.Copy).Hash -eq (Get-FileHash $E.File).Hash) { return @{ Ok = $true; Detail = 'Your original Fortnite settings file was restored (checked).' } }
+        return @{ Ok = $false; Detail = 'The Fortnite settings file could not be restored.' }
     }
 }
 
 # =====================================================================
 #  Network
 # =====================================================================
+function Get-LioNicPower {
+    # Every connected physical adapter with its power-saving state: Enabled / Disabled / Unsupported
+    foreach ($x in @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })) {
+        $state = 'Unsupported'
+        try { $state = [string](Get-NetAdapterPowerManagement -Name $x.Name -ErrorAction Stop).AllowComputerToTurnOffDevice } catch { }
+        if ($state -notin @('Enabled', 'Disabled')) { $state = 'Unsupported' }
+        [pscustomobject]@{ Name = $x.Name; State = $state }
+    }
+}
 $script:NicPowerTweak = @{
     Detect = {
-        $a = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
+        $a = @(Get-LioNicPower)
         if (-not $a.Count) { return @{ State = 'Unsupported'; Detail = 'No connected network adapter.' } }
-        $on = @($a | Where-Object { try { (Get-NetAdapterPowerManagement -Name $_.Name -ErrorAction Stop).AllowComputerToTurnOffDevice -eq 'Enabled' } catch { $false } })
-        if ($on.Count) { return @{ State = 'NotApplied'; Detail = 'Windows is allowed to power down your network adapter to save energy, which can cause lag spikes.' } }
+        if (-not @($a | Where-Object { $_.State -ne 'Unsupported' }).Count) { return @{ State = 'Unsupported'; Detail = 'Your network adapter does not have this power setting.' } }
+        if (@($a | Where-Object { $_.State -eq 'Enabled' }).Count) { return @{ State = 'NotApplied'; Detail = 'Windows is allowed to power down your network adapter to save energy, which can cause lag spikes or drops.' } }
         return @{ State = 'Optimal'; Detail = 'Network adapter power saving is already off.' }
     }
     Apply = {
-        $a = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
-        $prev = @(); $msgs = @(); $ok = $true
-        foreach ($x in $a) {
+        $a = @(Get-LioNicPower)
+        Set-LioBackupEntry 'nic-power' @{ Type = 'nic'; Adapters = @($a | ForEach-Object { @{ Name = $_.Name; Allow = $_.State } }) }
+        $msgs = @(); $ok = $true
+        foreach ($x in @($a | Where-Object { $_.State -eq 'Enabled' })) {
             try {
-                $pm = Get-NetAdapterPowerManagement -Name $x.Name -ErrorAction Stop
-                $prev += @{ Name = $x.Name; Allow = [string]$pm.AllowComputerToTurnOffDevice }
-                if ($pm.AllowComputerToTurnOffDevice -eq 'Enabled') {
-                    Set-NetAdapterPowerManagement -Name $x.Name -AllowComputerToTurnOffDevice Disabled -ErrorAction Stop
-                    if ((Get-NetAdapterPowerManagement -Name $x.Name).AllowComputerToTurnOffDevice -eq 'Disabled') { $msgs += "'$($x.Name)' power saving off" }
-                    else { $ok = $false; $msgs += "'$($x.Name)' did not change" }
-                }
-            } catch { $msgs += "'$($x.Name)' does not support this setting" }
+                # -NoRestart: don't drop the internet while the app is running; it takes effect after restart
+                Set-NetAdapterPowerManagement -Name $x.Name -AllowComputerToTurnOffDevice Disabled -NoRestart -ErrorAction Stop
+                $now = [string](Get-NetAdapterPowerManagement -Name $x.Name -ErrorAction Stop).AllowComputerToTurnOffDevice
+                if ($now -eq 'Disabled') { $msgs += "'$($x.Name)' power saving off (checked; active after restart)" }
+                else { $ok = $false; $msgs += "'$($x.Name)' did not change (Windows still reports '$now')" }
+            } catch { $ok = $false; $msgs += "'$($x.Name)': $($_.Exception.Message)" }
         }
-        Set-LioBackupEntry 'nic-power' @{ Type = 'nic'; Adapters = $prev }
         if (-not $msgs.Count) { $msgs += 'Nothing to change.' }
         return @{ Ok = $ok; Detail = ($msgs -join '; ') }
     }
     Undo = {
         param($E)
-        foreach ($p in @($E.Adapters)) { if ($p.Allow -eq 'Enabled') { try { Set-NetAdapterPowerManagement -Name $p.Name -AllowComputerToTurnOffDevice Enabled -ErrorAction Stop } catch { } } }
-        return @{ Ok = $true; Detail = 'Network adapter power settings restored.' }
+        $bad = @()
+        foreach ($p in @($E.Adapters)) {
+            if ($p.Allow -ne 'Enabled') { continue }
+            try {
+                Set-NetAdapterPowerManagement -Name $p.Name -AllowComputerToTurnOffDevice Enabled -NoRestart -ErrorAction Stop
+                if ([string](Get-NetAdapterPowerManagement -Name $p.Name -ErrorAction Stop).AllowComputerToTurnOffDevice -ne 'Enabled') { $bad += $p.Name }
+            } catch { if (Get-NetAdapter -Name $p.Name -ErrorAction SilentlyContinue) { $bad += $p.Name } }   # adapter removed since = nothing to restore
+        }
+        if ($bad.Count) { return @{ Ok = $false; Detail = 'Could not restore power setting on: ' + ($bad -join ', ') } }
+        return @{ Ok = $true; Detail = 'Network adapter power settings restored (checked; active after restart).' }
     }
 }
 
+function Get-LioDnsOf($Index) { return (@((Get-DnsClientServerAddress -InterfaceIndex $Index -AddressFamily IPv4 -ErrorAction Stop).ServerAddresses) -join ',') }
 $script:DnsTweak = @{
     Detect = {
         $a = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
         if (-not $a.Count) { return @{ State = 'Unsupported'; Detail = 'No connected network adapter.' } }
-        $all = @($a | Where-Object { (@(Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4).ServerAddresses -join ',') -eq '1.1.1.1,1.0.0.1' })
+        $all = @($a | Where-Object { (Get-LioDnsOf $_.ifIndex) -eq '1.1.1.1,1.0.0.1' })
         if ($all.Count -eq $a.Count) { return @{ State = 'Optimal'; Detail = 'Already using Cloudflare DNS.' } }
         return @{ State = 'NotApplied'; Detail = 'Optional: faster, reliable DNS lookups. Does not lower in-game ping.' }
     }
@@ -646,24 +726,37 @@ $script:DnsTweak = @{
         $prev = @()
         foreach ($x in $a) {
             $static = ''
-            try { $static = (Get-ItemProperty -LiteralPath (Get-LioMachinePath "SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$($x.InterfaceGuid)") -Name NameServer -ErrorAction Stop).NameServer } catch { }
-            $prev += @{ Guid = [string]$x.InterfaceGuid; Static = $static }
-            Set-DnsClientServerAddress -InterfaceIndex $x.ifIndex -ServerAddresses @('1.1.1.1', '1.0.0.1')
+            try { $static = [string](Get-ItemProperty -LiteralPath (Get-LioMachinePath "SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$($x.InterfaceGuid)") -Name NameServer -ErrorAction Stop).NameServer } catch { }
+            $prev += @{ Guid = [string]$x.InterfaceGuid; Name = $x.Name; Static = $static }
         }
         Set-LioBackupEntry 'dns-cloudflare' @{ Type = 'dns'; Adapters = $prev }
-        ipconfig /flushdns | Out-Null
-        return @{ Ok = $true; Detail = 'DNS set to Cloudflare (1.1.1.1 / 1.0.0.1).' }
+        $bad = @()
+        foreach ($x in $a) {
+            try { Set-DnsClientServerAddress -InterfaceIndex $x.ifIndex -ServerAddresses @('1.1.1.1', '1.0.0.1') -ErrorAction Stop } catch { }
+            if ((Get-LioDnsOf $x.ifIndex) -ne '1.1.1.1,1.0.0.1') { $bad += $x.Name }
+        }
+        [void](ipconfig /flushdns)
+        if ($bad.Count) { return @{ Ok = $false; Detail = 'DNS did not change on: ' + ($bad -join ', ') } }
+        return @{ Ok = $true; Detail = 'DNS set to Cloudflare (1.1.1.1 / 1.0.0.1) (checked).' }
     }
     Undo = {
         param($E)
+        $bad = @()
         foreach ($p in @($E.Adapters)) {
             $x = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { [string]$_.InterfaceGuid -eq $p.Guid } | Select-Object -First 1
             if (-not $x) { continue }
-            if ([string]::IsNullOrWhiteSpace($p.Static)) { Set-DnsClientServerAddress -InterfaceIndex $x.ifIndex -ResetServerAddresses }
-            else { Set-DnsClientServerAddress -InterfaceIndex $x.ifIndex -ServerAddresses ($p.Static -split '[,\s]+' | Where-Object { $_ }) }
+            $want = @(([string]$p.Static) -split '[,\s]+' | Where-Object { $_ })
+            try {
+                if (-not $want.Count) { Set-DnsClientServerAddress -InterfaceIndex $x.ifIndex -ResetServerAddresses -ErrorAction Stop }
+                else { Set-DnsClientServerAddress -InterfaceIndex $x.ifIndex -ServerAddresses $want -ErrorAction Stop }
+            } catch { }
+            $nowStatic = ''
+            try { $nowStatic = [string](Get-ItemProperty -LiteralPath (Get-LioMachinePath "SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$($p.Guid)") -Name NameServer -ErrorAction Stop).NameServer } catch { }
+            if ((@($nowStatic -split '[,\s]+' | Where-Object { $_ }) -join ',') -ne ($want -join ',')) { $bad += $x.Name }
         }
-        ipconfig /flushdns | Out-Null
-        return @{ Ok = $true; Detail = 'Previous DNS settings restored.' }
+        [void](ipconfig /flushdns)
+        if ($bad.Count) { return @{ Ok = $false; Detail = 'DNS could not be restored on: ' + ($bad -join ', ') } }
+        return @{ Ok = $true; Detail = 'Previous DNS settings restored (checked).' }
     }
 }
 
@@ -671,24 +764,72 @@ $script:DnsTweak = @{
 #  Cleanup actions (no undo needed - nothing important is removed)
 # =====================================================================
 $script:TempTweak = @{
-    Detect = { return @{ State = 'NotApplied'; Detail = 'Clears leftover temporary files (frees disk space; does not change FPS).' } }
+    Detect = { return @{ State = 'NotApplied'; Detail = 'Clears old temporary files (frees disk space; does not change FPS).' } }
     Apply = {
-        $dirs = @((Join-Path $script:Ctx.ProfilePath 'AppData\Local\Temp'), (Join-Path $env:SystemRoot 'Temp')) | Where-Object { Test-Path $_ }
-        $freed = 0
+        $dirs = @((Join-Path $script:Ctx.ProfilePath 'AppData\Local\Temp'), (Join-Path $env:SystemRoot 'Temp')) | Where-Object { Test-Path -LiteralPath $_ }
+        $cutoff = (Get-Date).AddDays(-1)   # only files older than a day, so running installers are never touched
+        $freed = 0; $skipped = 0
         foreach ($d in $dirs) {
-            foreach ($f in Get-ChildItem -Path $d -Force -ErrorAction SilentlyContinue) {
+            foreach ($f in Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue) {
+                if ($f.LastWriteTime -gt $cutoff) { continue }
+                if ($script:EngineDir -and $script:EngineDir.StartsWith($f.FullName, [StringComparison]::OrdinalIgnoreCase)) { continue }   # never delete Lio Tweaks itself
                 $size = 0
-                try { $size = (Get-ChildItem -Path $f.FullName -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum } catch { }
-                if ($f.PSIsContainer -eq $false) { $size = $f.Length }
-                try { Remove-Item -Path $f.FullName -Recurse -Force -ErrorAction Stop; $freed += $size } catch { }
+                if ($f.PSIsContainer) { try { $size = [int64](Get-ChildItem -LiteralPath $f.FullName -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum } catch { } }
+                else { $size = $f.Length }
+                try { Remove-Item -LiteralPath $f.FullName -Recurse -Force -ErrorAction Stop; $freed += $size } catch { $skipped++ }
             }
         }
-        return @{ Ok = $true; NoUndo = $true; Detail = ('{0:N0} MB of temporary files cleaned (files in use were skipped).' -f ($freed / 1MB)) }
+        $msg = ('{0:N1} MB of old temporary files cleaned' -f ($freed / 1MB))
+        if ($skipped) { $msg += " ($skipped in-use item(s) skipped)" }
+        return @{ Ok = $true; NoUndo = $true; Detail = $msg + '.' }
     }
 }
 $script:FlushDnsTweak = @{
     Detect = { return @{ State = 'NotApplied'; Detail = 'Clears old network lookups that can cause connection problems.' } }
-    Apply = { $o = (ipconfig /flushdns) -join ' '; return @{ Ok = $true; NoUndo = $true; Detail = 'DNS cache flushed.' } }
+    Apply = {
+        try { Clear-DnsClientCache -ErrorAction Stop; return @{ Ok = $true; NoUndo = $true; Detail = 'DNS cache cleared (Windows confirmed).' } }
+        catch { return @{ Ok = $false; Detail = "Windows could not clear the DNS cache: $($_.Exception.Message)" } }
+    }
+}
+
+# Sticky / Filter / Toggle Keys: only switch off the shortcut pop-up (the "hotkey" bit).
+# If someone actually uses one of these accessibility features, it stays ON.
+$script:AccessKeys = @(
+    @{ Sub = 'Control Panel\Accessibility\StickyKeys'; Default = 510 },
+    @{ Sub = 'Control Panel\Accessibility\Keyboard Response'; Default = 126 },
+    @{ Sub = 'Control Panel\Accessibility\ToggleKeys'; Default = 62 }
+)
+function Get-LioAccessFlags($K) { $v = Get-LioReg (Get-LioUserPath $K.Sub) 'Flags'; $n = 0; if ($v.Exists -and [int]::TryParse([string]$v.Value, [ref]$n)) { return @{ Exists = $true; Raw = $v.Value; Kind = $v.Kind; Num = $n } }; return @{ Exists = $v.Exists; Raw = $v.Value; Kind = $v.Kind; Num = $K.Default } }
+$script:AccessTweak = @{
+    Detect = {
+        $on = @($script:AccessKeys | Where-Object { ((Get-LioAccessFlags $_).Num -band 4) -ne 0 })
+        if ($on.Count) { return @{ State = 'NotApplied'; Detail = 'Pressing Shift 5 times (or holding Shift) in a game can open a Sticky/Filter Keys pop-up and minimize the game.' } }
+        return @{ State = 'Optimal'; Detail = 'Shortcut pop-ups are already off.' }
+    }
+    Apply = {
+        $orig = @(); foreach ($k in $script:AccessKeys) { $f = Get-LioAccessFlags $k; $orig += @{ Sub = $k.Sub; Existed = $f.Exists; Kind = $f.Kind; Value = $f.Raw } }
+        Set-LioBackupEntry 'accessibility-popups' @{ Type = 'access'; Saved = $orig }
+        $bad = @()
+        foreach ($k in $script:AccessKeys) {
+            $f = Get-LioAccessFlags $k
+            $want = [string]($f.Num -band (-bnot 4))
+            try { Set-LioReg (Get-LioUserPath $k.Sub) 'Flags' 'String' $want } catch { $bad += "$($k.Sub): $($_.Exception.Message)"; continue }
+            if ([string](Get-LioReg (Get-LioUserPath $k.Sub) 'Flags').Value -ne $want) { $bad += "$($k.Sub) did not change" }
+        }
+        if ($bad.Count) { return @{ Ok = $false; Detail = ($bad -join '; ') } }
+        return @{ Ok = $true; Detail = 'Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).' }
+    }
+    Undo = {
+        param($E)
+        $bad = @()
+        foreach ($v in @($E.Saved)) {
+            $path = Get-LioUserPath $v.Sub
+            if ($v.Existed) { Set-LioReg $path 'Flags' $(if ($v.Kind) { $v.Kind } else { 'String' }) $v.Value; if ([string](Get-LioReg $path 'Flags').Value -ne [string]$v.Value) { $bad += $v.Sub } }
+            else { Remove-LioReg $path 'Flags'; if ((Get-LioReg $path 'Flags').Exists) { $bad += $v.Sub } }
+        }
+        if ($bad.Count) { return @{ Ok = $false; Detail = 'Could not restore: ' + ($bad -join ', ') } }
+        return @{ Ok = $true; Detail = 'Original accessibility settings restored (checked).' }
+    }
 }
 
 # =====================================================================
@@ -709,7 +850,7 @@ function Get-LioCatalog {
         @{ Id = 'game-mode'; Name = 'Game Mode on'; Packs = 'fps', 'input'; Recommended = $true; Restart = $false
            Why = 'Game Mode tells Windows to prioritize your game and pause background updates.'; Done = 'Game Mode turned on.'
            Reg = @(@('User', 'Software\Microsoft\GameBar', 'AutoGameModeEnabled', 'DWord', 1), @('User', 'Software\Microsoft\GameBar', 'AllowAutoGameMode', 'DWord', 1)) }
-        @{ Id = 'gpu-scheduling'; Name = 'Hardware-accelerated GPU scheduling'; Packs = 'fps'; Recommended = $true; Restart = $true
+        @{ Id = 'gpu-scheduling'; Name = 'Hardware-accelerated GPU scheduling'; Packs = 'fps'; Recommended = $true; Restart = $true; MinBuild = 19041
            Why = 'Lets your graphics card manage its own memory (supported cards, Windows 10 2004+).'; Done = 'GPU scheduling turned on (after restart, on supported graphics cards).'
            Reg = @(, @('Machine', 'SYSTEM\CurrentControlSet\Control\GraphicsDrivers', 'HwSchMode', 'DWord', 2)) }
         @{ Id = 'visual-effects'; Name = 'Snappier Windows (fewer animations)'; Packs = 'fps'; Recommended = $true; Restart = $true
@@ -734,10 +875,8 @@ function Get-LioCatalog {
            Why = 'Shortest delay before a held key repeats.'; Done = 'Keyboard repeat set to fastest.'
            Reg = @(@('User', 'Control Panel\Keyboard', 'KeyboardDelay', 'String', '0'), @('User', 'Control Panel\Keyboard', 'KeyboardSpeed', 'String', '31'))
            After = { Update-LioKeyboardLive } }
-        @{ Id = 'accessibility-popups'; Name = 'Sticky Keys pop-ups off'; Packs = 'input'; Recommended = $true; Restart = $false
-           Why = 'Stops Sticky/Filter/Toggle Keys pop-ups from interrupting games (the features stay available).'; Done = 'Sticky Keys, Filter Keys and Toggle Keys shortcut pop-ups turned off.'
-           Reg = @(@('User', 'Control Panel\Accessibility\StickyKeys', 'Flags', 'String', '506'), @('User', 'Control Panel\Accessibility\Keyboard Response', 'Flags', 'String', '122'), @('User', 'Control Panel\Accessibility\ToggleKeys', 'Flags', 'String', '58')) }
-        @{ Id = 'nic-power'; Name = 'Network adapter power saving off'; Packs = 'network'; Recommended = $true; Restart = $false; Custom = $script:NicPowerTweak }
+        @{ Id = 'accessibility-popups'; Name = 'Sticky Keys pop-ups off'; Packs = 'input'; Recommended = $true; Restart = $false; Custom = $script:AccessTweak }
+        @{ Id = 'nic-power'; Name = 'Network adapter power saving off'; Packs = 'network'; Recommended = $true; Restart = $true; Custom = $script:NicPowerTweak }
         @{ Id = 'delivery-optimization'; Name = 'Windows Update background uploading off'; Packs = 'network'; Recommended = $true; Restart = $false
            Why = 'Stops Windows sharing updates with other PCs over your connection.'; Done = 'Windows Update peer-to-peer uploading turned off.'
            Reg = @(, @('Machine', 'SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization', 'DODownloadMode', 'DWord', 0)) }
@@ -769,7 +908,8 @@ function Get-LioTweaks([string[]]$Packs) {
 function Invoke-LioScan($Tweaks) {
     foreach ($t in $Tweaks) {
         try {
-            $r = if ($t.Custom) { & $t.Custom.Detect } else { Get-LioRegTweakState $t }
+            if ($t.MinBuild -and $script:Ctx.Build -and $script:Ctx.Build -lt $t.MinBuild) { $r = @{ State = 'Unsupported'; Detail = 'Needs a newer version of Windows (update Windows to use this).' } }
+            else { $r = if ($t.Custom) { & $t.Custom.Detect } else { Get-LioRegTweakState $t } }
             $t.State = $r.State; $t.Detail = $r.Detail
             if ($r.State -eq 'Unsupported') { $t.Selected = $false }
         } catch { $t.State = 'Unknown'; $t.Detail = "Could not check: $($_.Exception.Message)" }
@@ -777,16 +917,25 @@ function Invoke-LioScan($Tweaks) {
 }
 
 function New-LioRestorePoint {
+    if (-not (Get-Command Checkpoint-Computer -ErrorAction SilentlyContinue)) {
+        return @{ Ok = $false; Detail = 'Restore points are not available on this edition of Windows. Your settings are still backed up for Undo.' }
+    }
     $key = Get-LioMachinePath 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
     $old = Get-LioReg $key 'SystemRestorePointCreationFrequency'
+    $started = Get-Date
     try {
         Set-LioReg $key 'SystemRestorePointCreationFrequency' 'DWord' 0    # allow a restore point even if Windows made one today
         $warn = $null
-        Checkpoint-Computer -Description 'Before Lio Tweaks' -RestorePointType 'MODIFY_SETTINGS' -WarningAction SilentlyContinue -WarningVariable warn
-        if ($warn) { return @{ Ok = $false; Detail = 'Restore point not created (System Protection is off on this PC). Your settings are still backed up for Undo.' } }
-        return @{ Ok = $true; Detail = 'Windows restore point created.' }
+        Checkpoint-Computer -Description 'Before Lio Tweaks' -RestorePointType 'MODIFY_SETTINGS' -WarningAction SilentlyContinue -WarningVariable warn -ErrorAction Stop
+        # Verify: the restore point must really exist
+        $rp = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Where-Object { $_.Description -eq 'Before Lio Tweaks' -and $_.ConvertToDateTime($_.CreationTime) -ge $started.AddMinutes(-2) })
+        if ($rp.Count) { return @{ Ok = $true; Detail = 'Windows restore point created (checked).' } }
+        $why = if ($warn) { [string]$warn[0] } else { 'Windows did not create it' }
+        return @{ Ok = $false; Detail = "Restore point not created ($why). Your settings are still backed up for Undo." }
     } catch {
-        return @{ Ok = $false; Detail = 'Restore point not created (System Protection is off on this PC). Your settings are still backed up for Undo.' }
+        $why = $_.Exception.Message
+        if ($why -match 'disabled|turned off|0x80042306|service') { $why = 'System Protection is turned off on this PC' }
+        return @{ Ok = $false; Detail = "Restore point not created ($why). Your settings are still backed up for Undo." }
     } finally {
         try { if ($old.Exists) { Set-LioReg $key 'SystemRestorePointCreationFrequency' $old.Kind $old.Value } else { Remove-LioReg $key 'SystemRestorePointCreationFrequency' } } catch { }
     }
@@ -810,15 +959,20 @@ function Invoke-LioApply($Tweaks, [scriptblock]$OnProgress) {
                     if ($t.After) { & $t.After }
                     $t.Result = 'Applied'; $t.State = 'Optimal'; $sum.Applied++
                     if ($t.Restart) { $sum.Restart = $true; $sum.RestartFor += $t.Name }
+                    elseif ($t.After -and -not $script:Ctx.SameUser) {
+                        # Live refresh only works for the signed-in admin; another account picks it up at next sign-in
+                        $t.Detail += ' Takes effect after you restart or sign out and back in.'
+                        $sum.Restart = $true; $sum.RestartFor += $t.Name
+                    }
                 } elseif ($r.Skip) { $t.Result = 'Skipped'; $sum.Skipped++ }
                 else { $t.Result = 'Failed'; $sum.Failed++ }
             }
         } catch {
-            $t.Result = 'Failed'; $t.Detail = "Error: $($_.Exception.Message)"; $sum.Failed++
+            $t.Result = 'Failed'; $t.Detail = "Unexpected error while applying: $($_.Exception.Message) (nothing else was changed for this item; Undo can restore it)"; $sum.Failed++
         }
         if ($OnProgress) { & $OnProgress $t 'done' }
     }
-    Save-LioState @{ LastApply = (Get-Date).ToString('o'); RestartPending = [bool]$sum.Restart; RestartFor = @($sum.RestartFor) }
+    Add-LioRestartReasons @($sum.RestartFor)
     return $sum
 }
 
@@ -836,16 +990,22 @@ function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
                 $t.Result = 'Restored'; $t.Detail = $r.Detail; $sum.Restored++
                 if ($t.Restart) { $sum.Restart = $true }
             } else { $t.Result = 'Failed'; $t.Detail = $r.Detail; $sum.Failed++ }
-        } catch { $t.Result = 'Failed'; $t.Detail = "Error: $($_.Exception.Message)"; $sum.Failed++ }
+        } catch { $t.Result = 'Failed'; $t.Detail = "Unexpected error while undoing: $($_.Exception.Message) (the backup is kept, so you can try Undo again)"; $sum.Failed++ }
         if ($OnProgress) { & $OnProgress $t 'done' }
     }
-    if ($sum.Restart) { Save-LioState @{ LastApply = (Get-Date).ToString('o'); RestartPending = $true; RestartFor = @('Undo') } }
+    if ($sum.Restart) { Add-LioRestartReasons @('Undo') }
     return $sum
 }
 
 # =====================================================================
 #  Restart tracking
 # =====================================================================
+function Add-LioRestartReasons($Reasons) {
+    $Reasons = @($Reasons | Where-Object { $_ })
+    if (-not $Reasons.Count) { return }
+    $all = @(Get-LioRestartPending) + $Reasons | Where-Object { $_ } | Select-Object -Unique   # keep reasons from earlier runs until the PC restarts
+    Save-LioState @{ LastApply = (Get-Date).ToString('o'); RestartPending = $true; RestartFor = @($all) }
+}
 function Save-LioState($S) { $S | ConvertTo-Json -Depth 4 | Set-Content -Path $script:StateFile -Encoding UTF8 }
 function Get-LioRestartPending {
     if (-not (Test-Path $script:StateFile)) { return $null }

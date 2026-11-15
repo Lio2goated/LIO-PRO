@@ -2,25 +2,45 @@
   LIO TWEAKS OPTIMIZER - app window
   Open it, click the big button, restart when asked. That's it.
 #>
-param([switch]$NoElevate)
+param([switch]$NoElevate, [switch]$SelfTest)
 
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
-function Show-Fatal($msg) { [void][System.Windows.Forms.MessageBox]::Show($msg, 'Lio Tweaks', 'OK', 'Error') }
+# Hide the black console window behind the app (the launcher shows it only if something goes wrong)
+try {
+    Add-Type -Name LioWin -Namespace LioCon -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow(); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'
+    if (-not $SelfTest) { [void][LioCon.LioWin]::ShowWindow([LioCon.LioWin]::GetConsoleWindow(), 0) }
+} catch { }
+
+$script:SelfTestAnswers = @()
+function Show-Fatal($msg) {
+    if ($SelfTest) { Write-Output "FATAL: $msg"; return }
+    [void][System.Windows.Forms.MessageBox]::Show($msg, 'Lio Tweaks', 'OK', 'Error')
+}
+# All pop-ups go through here so they are logged (and answered automatically in self-test mode)
+function Show-Ask($text, $caption, $buttons = 'OK', $icon = 'Information', $selfTestAnswer = 'OK') {
+    if (Get-Command Write-Log -ErrorAction SilentlyContinue) { Write-Log "POPUP [$caption] $($text -replace "`r?`n", ' | ')" }
+    if ($SelfTest) { $script:SelfTestAnswers += "$caption => $selfTestAnswer"; return $selfTestAnswer }
+    return [string][System.Windows.Forms.MessageBox]::Show($text, $caption, $buttons, $icon)
+}
 
 try {
     . (Join-Path $here 'LioEngine.ps1')
 
     if (-not (Test-LioAdmin)) {
-        if (-not $NoElevate) {
-            Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', "`"$($MyInvocation.MyCommand.Path)`"")
+        if (-not $NoElevate -and -not $SelfTest) {
+            try {
+                Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', "`"$($MyInvocation.MyCommand.Path)`"") -ErrorAction Stop
+            } catch {
+                Show-Fatal "Lio Tweaks needs administrator permission to change Windows settings.`n`nRun it again and click Yes when Windows asks. On a family or school PC, ask the person with the administrator password to type it in - Lio Tweaks will still optimize YOUR account."
+            }
             return
         }
         Show-Fatal 'Lio Tweaks needs administrator permission to optimize Windows. Please click Yes when Windows asks.'
-        return
+        exit 2
     }
 
     $packInfo = @{ pack = 'ultimate'; title = 'Ultimate Bundle'; packs = @('fps', 'input', 'network') }
@@ -31,14 +51,36 @@ try {
     $logDir = Join-Path $script:LioRoot 'logs'
     if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
     $logFile = Join-Path $logDir ("lio-{0}.txt" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
-    function Write-Log($t) { Add-Content -Path $logFile -Value ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $t) }
-    Write-Log "Lio Tweaks $script:LioVersion - $($packInfo.title) - user $($script:Ctx.UserName) (same as admin: $($script:Ctx.SameUser))"
+    function Write-Log($t) { try { Add-Content -Path $logFile -Value ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $t) } catch { } }
+    Write-Log "Lio Tweaks $script:LioVersion - $($packInfo.title)"
+    Write-Log "Optimizing account: $($script:Ctx.UserName) ($($script:Ctx.Sid)); approved by: $([Security.Principal.WindowsIdentity]::GetCurrent().Name); same account: $($script:Ctx.SameUser)"
+    try {
+        $os = Get-CimInstance Win32_OperatingSystem; $cs = Get-CimInstance Win32_ComputerSystem
+        $gpu = (@(Get-CimInstance Win32_VideoController | ForEach-Object { "$($_.Name) (driver $($_.DriverVersion))" }) -join '; ')
+        $kind = if (@(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue).Count) { 'laptop (battery found)' } else { 'desktop (no battery)' }
+        Write-Log "PC: $($os.Caption) build $($os.BuildNumber); $($cs.Manufacturer) $($cs.Model); $kind; Modern Standby: $(Test-LioModernStandby)"
+        Write-Log "Graphics: $gpu"
+        Write-Log "Displays: $((@(Get-LioDisplays) | ForEach-Object { "$($_.Width)x$($_.Height) $($_.CurrentHz)Hz (max $($_.MaxHz)Hz)" }) -join '; ')"
+        Write-Log "Fortnite: $(if ($fx = Get-LioFortniteExe) { $fx } else { 'not installed' })"
+    } catch { Write-Log "PC info: could not read everything ($($_.Exception.Message))" }
 
     $tweaks = Get-LioTweaks $packInfo.packs
 } catch {
     Show-Fatal "Lio Tweaks could not start:`n$($_.Exception.Message)"
-    return
+    exit 1
 }
+
+# Runs a button's work; any unexpected error is logged and shown instead of silently stopping the app
+function Invoke-Safely([string]$what, [scriptblock]$work) {
+    try { & $work }
+    catch {
+        Write-Log "ERROR during ${what}: $($_.Exception.Message) at $($_.InvocationInfo.PositionMessage -replace "`r?`n", ' ')"
+        try { Set-Busy $false } catch { }
+        [void](Show-Ask "Something went wrong during $what`:`n$($_.Exception.Message)`n`nClick Open Log and send the newest file to Lio Tweaks support." 'Lio Tweaks - error' 'OK' 'Error')
+        if ($SelfTest) { $script:SelfTestErrors += "${what}: $($_.Exception.Message)" }
+    }
+}
+$script:SelfTestErrors = @()
 
 # ---------------------------------------------------------------------
 #  Look & feel
@@ -211,99 +253,136 @@ function Show-TextWindow($caption, $text) {
 # ---------------------------------------------------------------------
 #  Actions
 # ---------------------------------------------------------------------
-$btnOptimize.Add_Click({
+function Invoke-Optimize {
     Sync-Selection
-    $chosen = @($tweaks | Where-Object { $_.Selected })
-    if (-not $chosen.Count) { [void][System.Windows.Forms.MessageBox]::Show('Tick at least one optimization first.', 'Lio Tweaks'); return }
     if ($fnCombo) { $script:Ctx.Options.FortnitePreset = @('smooth', 'maxfps', 'keep')[$fnCombo.SelectedIndex] }
     if ($dnsBox) { ($tweaks | Where-Object { $_.Id -eq 'dns-cloudflare' }) | ForEach-Object { $_.Selected = $dnsBox.Checked } }
-    if (Test-LioFortniteRunning) {
-        $ans = [System.Windows.Forms.MessageBox]::Show("Fortnite is open. Close it now so its settings can be optimized?`n`nClick No to skip the Fortnite settings this time.", 'Lio Tweaks', 'YesNo', 'Question')
-        if ($ans -eq 'Yes') { [void][System.Windows.Forms.MessageBox]::Show('Close Fortnite, then click OK.', 'Lio Tweaks') }
+    $chosen = @($tweaks | Where-Object { $_.Selected })
+    if (-not $chosen.Count) { [void](Show-Ask 'Tick at least one optimization first.' 'Lio Tweaks'); return }
+    if ((Test-LioFortniteRunning) -and @($chosen | Where-Object { $_.Id -eq 'fortnite-settings' }).Count) {
+        [void](Show-Ask "Fortnite is open, so its settings can't be changed right now.`n`nClose Fortnite first if you want them optimized - otherwise everything else will still be applied and Fortnite settings will show as Skipped." 'Lio Tweaks' 'OK' 'Information')
     }
     Set-Busy $true
+    Write-Log "OPTIMIZE: $($chosen.Count) selected; Fortnite preset: $($script:Ctx.Options.FortnitePreset)"
     $summary.Text = 'Creating a Windows restore point (can take up to a minute)...'; [System.Windows.Forms.Application]::DoEvents()
     $rp = New-LioRestorePoint
     Write-Log "Restore point: $($rp.Detail)"
-    $progress.Maximum = [math]::Max(1, @($tweaks | Where-Object { $_.Selected }).Count); $progress.Value = 0
+    $progress.Maximum = [math]::Max(1, $chosen.Count); $progress.Value = 0
     $summary.Text = 'Optimizing... please wait.'
     $sum = Invoke-LioApply $tweaks {
         param($t, $phase)
         Update-Row $t $phase
         if ($phase -eq 'done') {
             if ($progress.Value -lt $progress.Maximum) { $progress.Value++ }
-            Write-Log ("{0}: {1} - {2}" -f $t.Result, $t.Name, $t.Detail)
+            Write-Log ("{0}: {1} - {2}" -f $t.Result.ToUpper(), $t.Name, $t.Detail)
         }
     }
     Set-Busy $false
+    $script:LastApply = $sum
     $text = "$CHECK Done!  $($sum.Applied) applied, $($sum.Optimal) already optimal"
     if ($sum.Skipped) { $text += ", $($sum.Skipped) skipped" }
-    if ($sum.Failed) { $text += ", $($sum.Failed) failed (see the list for why)" }
+    if ($sum.Failed) { $text += ", $($sum.Failed) FAILED (see the list for why)" }
     $text += ".  $($rp.Detail)"
     $summary.Text = $text; $summary.ForeColor = $(if ($sum.Failed) { $C.Warn } else { $C.Ok })
-    Write-Log $text
-    if ($sum.Restart) {
-        Show-RestartBanner $sum.RestartFor
-        $ans = [System.Windows.Forms.MessageBox]::Show("Optimization complete!`n`nRestart your PC now to finish applying:`n - $(@($sum.RestartFor) -join "`n - ")`n`nSave any open work first.", 'Lio Tweaks - restart required', 'YesNo', 'Information')
-        if ($ans -eq 'Yes') { Restart-LioComputer; $form.Close() }
+    Write-Log "RESULT: $text"
+    $failNote = if ($sum.Failed) { "`n`n$($sum.Failed) item(s) could not be applied - the list shows why. Nothing was reported as done unless Windows confirmed it." } else { '' }
+    if ($sum.Restart -or (Get-LioRestartPending)) {
+        $reasons = @(Get-LioRestartPending); if (-not $reasons.Count) { $reasons = @($sum.RestartFor) }
+        Show-RestartBanner $reasons
+        $ans = Show-Ask "Optimization complete!$failNote`n`nRestart your PC now to finish applying:`n - $($reasons -join "`n - ")`n`nSave any open work first." 'Lio Tweaks - restart required' 'YesNo' 'Information' 'No'
+        if ($ans -eq 'Yes') { Write-Log 'User chose Restart now'; Restart-LioComputer; $form.Close() }
     } else {
-        [void][System.Windows.Forms.MessageBox]::Show("Optimization complete! $($sum.Applied) applied, $($sum.Optimal) already optimal.`n`nNo restart needed - start your game.", 'Lio Tweaks', 'OK', 'Information')
+        [void](Show-Ask "Optimization complete! $($sum.Applied) applied, $($sum.Optimal) already optimal.$failNote`n`nNo restart needed - start your game." 'Lio Tweaks' 'OK' 'Information')
     }
-})
+}
 
-$btnUndo.Add_Click({
-    $ans = [System.Windows.Forms.MessageBox]::Show('Put every setting Lio Tweaks changed back to how it was?', 'Lio Tweaks - Undo All', 'YesNo', 'Question')
-    if ($ans -ne 'Yes') { return }
+function Invoke-UndoAll([switch]$NoConfirm) {
+    if (-not $NoConfirm) {
+        $ans = Show-Ask 'Put every setting Lio Tweaks changed back to how it was?' 'Lio Tweaks - Undo All' 'YesNo' 'Question' 'Yes'
+        if ($ans -ne 'Yes') { return }
+    }
     Set-Busy $true
+    Write-Log 'UNDO ALL started'
     $all = Get-LioTweaks @('fps', 'input', 'network')   # undo anything any pack changed
-    $sum = Invoke-LioUndo $all { param($t, $phase) $m = $tweaks | Where-Object { $_.Id -eq $t.Id }; if ($m) { $m.Result = $t.Result; $m.Detail = $t.Detail; Update-Row $m $phase }; if ($phase -eq 'done') { Write-Log "Undo $($t.Result): $($t.Name) - $($t.Detail)" } }
+    $sum = Invoke-LioUndo $all {
+        param($t, $phase)
+        $m = $tweaks | Where-Object { $_.Id -eq $t.Id }
+        if ($m) { $m.Result = $t.Result; $m.Detail = $t.Detail; Update-Row $m $phase }
+        if ($phase -eq 'done') { Write-Log ("UNDO {0}: {1} - {2}" -f $t.Result.ToUpper(), $t.Name, $t.Detail) }
+    }
+    $script:LastUndo = $sum
     foreach ($t in $tweaks) { $t.Result = '' }
     Invoke-LioScan $tweaks
-    foreach ($t in $tweaks) { if ($sum.Restored -and (@($all | Where-Object { $_.Id -eq $t.Id -and $_.Result -eq 'Restored' }).Count)) { $t.Result = 'Restored' }; Update-Row $t 'done' }
+    foreach ($t in $tweaks) {
+        $u = $all | Where-Object { $_.Id -eq $t.Id } | Select-Object -First 1
+        if ($u -and $u.Result -in @('Restored', 'Failed')) { $t.Result = $u.Result; $t.Detail = $u.Detail }
+        Update-Row $t 'done'
+    }
     Set-Busy $false
-    $summary.Text = "$UNDO Undo complete: $($sum.Restored) setting group(s) restored" + $(if ($sum.Failed) { ", $($sum.Failed) could not be restored" } else { '' }) + '.'
-    if ($sum.Restored -eq 0) { $summary.Text = 'Nothing to undo - Lio Tweaks has not changed anything on this PC yet.' }
+    $summary.Text = "$UNDO Undo complete: $($sum.Restored) setting group(s) restored" + $(if ($sum.Failed) { ", $($sum.Failed) could NOT be restored (see the list)" } else { '' }) + '.'
+    if ($sum.Restored -eq 0 -and $sum.Failed -eq 0) { $summary.Text = 'Nothing to undo - Lio Tweaks has not changed anything for this Windows account.' }
+    Write-Log "UNDO RESULT: $($summary.Text)"
     if ($sum.Restart) {
-        Show-RestartBanner @('Undo')
-        $a2 = [System.Windows.Forms.MessageBox]::Show('Restart now to finish undoing?', 'Lio Tweaks', 'YesNo', 'Question')
+        Show-RestartBanner @(Get-LioRestartPending)
+        $a2 = Show-Ask 'Restart now to finish undoing?' 'Lio Tweaks' 'YesNo' 'Question' 'No'
         if ($a2 -eq 'Yes') { Restart-LioComputer; $form.Close() }
     }
-})
+}
 
-$btnCheck.Add_Click({
+$btnOptimize.Add_Click({ Invoke-Safely 'optimization' { Invoke-Optimize } })
+$btnUndo.Add_Click({ Invoke-Safely 'Undo All' { Invoke-UndoAll } })
+
+$btnCheck.Add_Click({ Invoke-Safely 'PC Check' {
     Set-Busy $true; $summary.Text = 'Checking your PC...'; [System.Windows.Forms.Application]::DoEvents()
     $items = Get-LioPcCheck
     Set-Busy $false; $summary.Text = 'PC Check finished.'
     $txt = "LIO TWEAKS - PC CHECK`r`n`r`nThese are things Lio Tweaks found that are worth fixing yourself:`r`n`r`n"
     foreach ($i in $items) { $mark = switch ($i.Level) { 'ok' { "[$CHECK] " } 'warn' { '[!] ' } default { '[i] ' } }; $txt += "$mark$($i.Text)`r`n`r`n" }
-    Show-TextWindow 'Lio Tweaks - PC Check' $txt
-})
+    Write-Log "PC CHECK: $(($items | ForEach-Object { $_.Text }) -join ' | ')"
+    if (-not $SelfTest) { Show-TextWindow 'Lio Tweaks - PC Check' $txt }
+} })
 
-$btnNet.Add_Click({
+$btnNet.Add_Click({ Invoke-Safely 'connection test' {
     Set-Busy $true; $summary.Text = 'Testing your connection (about 20 seconds)...'; [System.Windows.Forms.Application]::DoEvents()
     $r = Measure-LioConnection
     Set-Busy $false; $summary.Text = $r.Text
     Write-Log "Connection test: $($r.Text)"
-})
+} })
 
 $btnLog.Add_Click({ Start-Process explorer.exe $logDir })
 $btnRestart.Add_Click({
-    $ans = [System.Windows.Forms.MessageBox]::Show('Restart your PC now? Save any open work first.', 'Lio Tweaks', 'YesNo', 'Question')
+    $ans = Show-Ask 'Restart your PC now? Save any open work first.' 'Lio Tweaks' 'YesNo' 'Question' 'No'
     if ($ans -eq 'Yes') { Restart-LioComputer; $form.Close() }
 })
 
-$form.Add_Shown({
+$form.Add_Shown({ Invoke-Safely 'the first scan' {
     Set-Busy $true
     Build-List
     $summary.Text = 'Checking your PC...'; [System.Windows.Forms.Application]::DoEvents()
     Invoke-LioScan $tweaks
-    foreach ($t in $tweaks) { $rows[$t.Id].Checked = [bool]$t.Selected; Update-Row $t 'done' }
+    foreach ($t in $tweaks) { $rows[$t.Id].Checked = [bool]$t.Selected; Update-Row $t 'done'; Write-Log ("SCAN {0}: {1} - {2}" -f $t.State, $t.Name, $t.Detail) }
     $todo = @($tweaks | Where-Object { $_.State -eq 'NotApplied' -and $_.Selected }).Count
     $summary.Text = $(if ($todo) { "Found $todo thing(s) to optimize. Click the big button to fix them." } else { 'Your PC is already optimized. You can still run PC Check for more tips.' })
     $pending = Get-LioRestartPending
     if ($pending) { Show-RestartBanner $pending }
     if (-not ($packInfo.packs -contains 'network')) { $btnNet.Visible = $false }
     Set-Busy $false
-})
+
+    if ($SelfTest) {
+        # Unattended run used for testing on real Windows: press every button like a user would
+        $btnOptimize.PerformClick()
+        $btnCheck.PerformClick()
+        $btnOptimize.PerformClick()   # second run: should find everything already optimal
+        $btnUndo.PerformClick()
+        $out = [ordered]@{
+            Apply = $script:LastApply; Undo = $script:LastUndo; Errors = @($script:SelfTestErrors); Popups = @($script:SelfTestAnswers)
+            Rows = @($tweaks | ForEach-Object { [ordered]@{ Id = $_.Id; State = $_.State; Result = $_.Result; Detail = $_.Detail; Row = $rows[$_.Id].SubItems[1].Text } })
+            Log = $logFile
+        }
+        $out | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $logDir 'selftest.json') -Encoding UTF8
+        $form.Close()
+    }
+} })
 
 [void]$form.ShowDialog()
+exit 0
