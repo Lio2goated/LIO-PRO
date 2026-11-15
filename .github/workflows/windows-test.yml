@@ -33,13 +33,13 @@ jobs:
           $r = "results/app-${{ matrix.os }}.txt"
           foreach ($dir in "C:\LioPack\Lio Tweaks - Ultimate Bundle", "C:\LioPackFps\Lio Tweaks - FPS Boost Pack") {
             Remove-Item "$env:ProgramData\LioTweaks\logs" -Recurse -Force -ErrorAction SilentlyContinue
-            "=== $dir" | Add-Content $r
-            $p = Start-Process cmd.exe -ArgumentList "/c `"`"$dir\Lio Tweaks Optimizer.bat`" -SelfTest < NUL`"" -PassThru -NoNewWindow
+            "=== $dir" | Add-Content $r -Encoding UTF8
+            $p = Start-Process cmd.exe -ArgumentList "/c `"`"$dir\Lio Tweaks Optimizer.bat`" -SelfTest < NUL`"" -PassThru -NoNewWindow; $null = $p.Handle
             if (-not $p.WaitForExit(600000)) { "TIMEOUT - app did not finish in 10 minutes" | Add-Content $r; $p.Kill() }
-            "launcher exit code: $($p.ExitCode)" | Add-Content $r
+            "launcher exit code: $($p.ExitCode)" | Add-Content $r -Encoding UTF8
             $st = Join-Path $env:ProgramData 'LioTweaks\logs\selftest.json'
             if (Test-Path $st) { Get-Content $st -Raw | Add-Content $r } else { "NO selftest.json" | Add-Content $r }
-            Get-ChildItem "$env:ProgramData\LioTweaks\logs\lio-*.txt" | ForEach-Object { "--- log $($_.Name)"; Get-Content $_.FullName } | Add-Content $r
+            Get-ChildItem "$env:ProgramData\LioTweaks\logs\lio-*.txt" | ForEach-Object { "--- log $($_.Name)"; Get-Content $_.FullName } | Add-Content $r -Encoding UTF8
           }
       - uses: actions/upload-artifact@v4
         if: always()
