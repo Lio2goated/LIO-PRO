@@ -760,8 +760,19 @@ function Invoke-LioCcSelfTest {
     $i = 0
     foreach ($k in 'macros', 'pc', 'perf', 'fortnite', 'settings') { $i++; Select-LioCcSection $k; [System.Windows.Forms.Application]::DoEvents(); T "section-$k" ($script:CcSections[$k].Visible) "section $k opens"; Save-LioShot "$tag$i-$k" }
     T 'host' $script:CC.IsHost 'this window runs the shortcuts'
-    $ids = @($script:CcMacroList.Items | ForEach-Object { $_.Tag })
-    T 'macro-list-rows' ($ids.Count -eq @($script:CC.Settings.Macros).Count -and @($ids | Select-Object -Unique).Count -eq $ids.Count) "list rows $($ids.Count), shortcuts $(@($script:CC.Settings.Macros).Count): $((@($script:CcMacroList.Items | ForEach-Object { $_.Text })) -join ', ')"
+    $lv = $script:CcMacroList; $rowsTxt = @(); $tags = @()
+    for ($ix = 0; $ix -lt $lv.Items.Count; $ix++) { $it = $lv.Items[$ix]; $rowsTxt += "$($it.Text) = $($it.SubItems[1].Text)"; $tags += [string]$it.Tag }
+    $want = @($script:CC.Settings.Macros | ForEach-Object { [string]$_.Id })
+    T 'macro-list-rows' ($lv.Items.Count -eq $want.Count -and (($tags -join ',') -eq ($want -join ','))) "rows $($lv.Items.Count) / shortcuts $($want.Count): $($rowsTxt -join ' | ')"
+    # Tick the 2nd shortcut in the list exactly like a user, then untick it
+    $m2 = $script:CC.Settings.Macros[1]
+    $lv.Items[1].Checked = $true; [System.Windows.Forms.Application]::DoEvents()
+    $m2 = $script:CC.Settings.Macros | Where-Object { $_.Id -eq $want[1] } | Select-Object -First 1
+    $reg2 = -not [LioCC.HotkeyWindow]::IsFree((Get-LioMods $m2.Mods), (Get-LioVk $m2.Key))
+    T 'tick-turns-on' ($m2.Enabled -and $reg2) "ticked $(Format-LioCombo $m2): enabled $($m2.Enabled), registered in Windows $reg2"
+    $lv.Items[1].Checked = $false; [System.Windows.Forms.Application]::DoEvents()
+    $m2 = $script:CC.Settings.Macros | Where-Object { $_.Id -eq $want[1] } | Select-Object -First 1
+    T 'untick-turns-off' (-not $m2.Enabled -and [LioCC.HotkeyWindow]::IsFree((Get-LioMods $m2.Mods), (Get-LioVk $m2.Key))) "unticked $(Format-LioCombo $m2)"
 
     # Performance
     Select-LioCcSection 'perf'; Start-Sleep -Milliseconds 600; Update-LioPerfUi -Full
