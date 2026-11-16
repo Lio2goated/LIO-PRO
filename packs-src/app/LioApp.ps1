@@ -236,8 +236,12 @@ $btnCheck = New-Btn 'PC Check' 24 562 130 36 $false;          $btnCheck.Anchor =
 $btnNet = New-Btn 'Test Connection' 164 562 150 36 $false;     $btnNet.Anchor = 'Bottom, Left'
 $btnUndo = New-Btn "$UNDO  Undo All" 324 562 130 36 $false;    $btnUndo.Anchor = 'Bottom, Left'
 $btnLog = New-Btn 'Open Log' 464 562 110 36 $false;            $btnLog.Anchor = 'Bottom, Left'
+$btnReport = New-Btn 'Save report' 584 562 130 36 $false;      $btnReport.Anchor = 'Bottom, Left'
+$tip = New-Object System.Windows.Forms.ToolTip
+$tip.SetToolTip($btnLog, 'Opens the folder with Lio Tweaks log files')
+$tip.SetToolTip($btnReport, 'Saves one file on your Desktop to send to Lio Tweaks support (your account and PC name are removed)')
 $btnRestart = New-Btn 'Restart Now' 789 562 150 36 $false;     $btnRestart.Anchor = 'Bottom, Right'; $btnRestart.Enabled = $false
-$script:OptPanel.Controls.AddRange(@($btnCheck, $btnNet, $btnUndo, $btnLog, $btnRestart))
+$script:OptPanel.Controls.AddRange(@($btnCheck, $btnNet, $btnUndo, $btnLog, $btnReport, $btnRestart))
 
 # ---------------------------------------------------------------------
 #  List rendering
@@ -283,7 +287,7 @@ function Build-List {
 }
 function Sync-Selection { foreach ($t in $tweaks) { $t.Selected = [bool]$rows[$t.Id].Checked } }
 function Set-Busy($busy) {
-    foreach ($b in @($btnOptimize, $btnCheck, $btnNet, $btnUndo, $btnLog)) { $b.Enabled = -not $busy }
+    foreach ($b in @($btnOptimize, $btnCheck, $btnNet, $btnUndo, $btnLog, $btnReport)) { $b.Enabled = -not $busy }
     $list.Enabled = -not $busy
     $form.Cursor = $(if ($busy) { [System.Windows.Forms.Cursors]::WaitCursor } else { [System.Windows.Forms.Cursors]::Default })
 }
@@ -340,7 +344,7 @@ function Invoke-Optimize {
     $text += ".  $($rp.Detail)"
     $summary.Text = $text; $summary.ForeColor = $(if ($sum.Failed) { $C.Warn } else { $C.Ok })
     Write-Log "RESULT: $text"
-    if ($packInfo.packs -contains 'fps') { try { foreach ($i in @(Get-LioFpsCheck)) { Write-Log "FPS CHECK [$($i.Level)]: $($i.Text)" } } catch { } }
+    if ($packInfo.packs -contains 'fps') { try { foreach ($i in @(Get-LioFpsCheck -NoLive)) { Write-Log "FPS CHECK [$($i.Level)]: $($i.Text)" } } catch { } }
     $failNote = if ($sum.Failed) { "`n`n$($sum.Failed) item(s) could not be applied - the list shows why. Nothing was reported as done unless Windows confirmed it." } else { '' }
     if ($sum.Restart -or (Get-LioRestartPending)) {
         $reasons = @(Get-LioRestartPending); if (-not $reasons.Count) { $reasons = @($sum.RestartFor) }
@@ -389,13 +393,23 @@ $btnOptimize.Add_Click({ Invoke-Safely 'optimization' { Invoke-Optimize } })
 $btnUndo.Add_Click({ Invoke-Safely 'Undo All' { Invoke-UndoAll } })
 
 $btnCheck.Add_Click({ Invoke-Safely 'PC Check' {
-    Set-Busy $true; $summary.Text = 'Checking your PC...'; [System.Windows.Forms.Application]::DoEvents()
+    Set-Busy $true
+    $summary.Text = $(if (Test-LioFortniteRunning) { 'Checking your PC and measuring Fortnite load (about 10 seconds)...' } else { 'Checking your PC...' }); [System.Windows.Forms.Application]::DoEvents()
     $items = @(Get-LioPcCheck)
-    if ($packInfo.packs -contains 'fps') { $items += @{ Level = 'info'; Text = '--- WHAT LIMITS FORTNITE FPS ON THIS PC (read-only) ---' }; $items += @(Get-LioFpsCheck) }
-    Set-Busy $false; $summary.Text = 'PC Check finished.'
-    $txt = "LIO TWEAKS - PC CHECK`r`n`r`nThese are things Lio Tweaks found that are worth fixing yourself:`r`n`r`n"
-    foreach ($i in $items) { $mark = switch ($i.Level) { 'ok' { "[$CHECK] " } 'warn' { '[!] ' } default { '[i] ' } }; $txt += "$mark$($i.Text)`r`n`r`n" }
+    $fps = @(); if ($packInfo.packs -contains 'fps') { $fps = @(Get-LioFpsCheck) }
+    Set-Busy $false; $summary.Text = 'PC Check finished. It only reads settings - nothing was changed.'
+    $mark = { param($lvl) switch ($lvl) { 'ok' { "[$CHECK] " } 'warn' { '[!] ' } 'check' { '[?] ' } default { '[i] ' } } }
+    $txt = "LIO TWEAKS - PC CHECK`r`nThis check only reads your settings. It does not change anything.`r`n`r`n"
+    if ($fps.Count) {
+        $txt += "=== WHAT LIMITS FORTNITE FPS ON THIS PC ===`r`n`r`n"
+        foreach ($i in $fps) { $txt += "$(& $mark $i.Level)$($i.Text)`r`n`r`n" }
+        $txt += "[!] = likely holding FPS back   [?] = check yourself (Lio Tweaks can't read it)   [$CHECK] = fine`r`n`r`n"
+    }
+    $txt += "=== GENERAL PC CHECK ===`r`n`r`n"
+    foreach ($i in $items) { $txt += "$(& $mark $i.Level)$($i.Text)`r`n`r`n" }
+    $txt += "=== LOGS ===`r`nLog files are in: $logDir`r`nClick 'Save report' to put one file on your Desktop that you can send to Lio Tweaks support.`r`n"
     Write-Log "PC CHECK: $(($items | ForEach-Object { $_.Text }) -join ' | ')"
+    foreach ($i in $fps) { Write-Log "FPS CHECK [$($i.Level)]: $($i.Text)" }
     if (-not $SelfTest) { Show-TextWindow 'Lio Tweaks - PC Check' $txt }
 } })
 
@@ -406,7 +420,17 @@ $btnNet.Add_Click({ Invoke-Safely 'connection test' {
     Write-Log "Connection test: $($r.Text)"
 } })
 
-$btnLog.Add_Click({ Start-Process explorer.exe $logDir })
+$btnLog.Add_Click({ Invoke-Safely 'opening the log folder' { Start-Process explorer.exe "`"$logDir`"" } })
+$btnReport.Add_Click({ Invoke-Safely 'saving the report' {
+    Set-Busy $true; $summary.Text = 'Saving a report for Lio Tweaks support...'; [System.Windows.Forms.Application]::DoEvents()
+    $desk = if ($script:Ctx.SameUser) { [Environment]::GetFolderPath('Desktop') } else { Join-Path $script:Ctx.ProfilePath 'Desktop' }
+    $file = New-LioSupportReport $logDir $packInfo.packs $desk
+    Set-Busy $false; $summary.Text = "Report saved: $file"
+    Write-Log "Support report saved: $file"
+    $script:LastReport = $file
+    if (-not $SelfTest) { try { Start-Process explorer.exe "/select,`"$file`"" } catch { } }
+    [void](Show-Ask "Report saved:`n$file`n`nSend this file to Lio Tweaks support (Discord: https://discord.gg/meK8HTgKV). Your Windows account name, account ID and PC name were removed from it." 'Lio Tweaks' 'OK' 'Information')
+} })
 $btnRestart.Add_Click({
     $ans = Show-Ask 'Restart your PC now? Save any open work first.' 'Lio Tweaks' 'YesNo' 'Question' 'No'
     if ($ans -eq 'Yes') { Restart-LioComputer; Close-LioApp }
@@ -460,6 +484,7 @@ $form.Add_Shown({ Invoke-Safely 'the first scan' {
         if ($script:IsAdmin) {
             $btnOptimize.PerformClick()
             $btnCheck.PerformClick()
+            $btnReport.PerformClick()
             $btnOptimize.PerformClick()   # second run: should find everything already optimal
             $btnUndo.PerformClick()
         }
@@ -467,6 +492,7 @@ $form.Add_Shown({ Invoke-Safely 'the first scan' {
         if ($script:HasCC) { try { $cc = Invoke-LioCcSelfTest } catch { $script:SelfTestErrors += "Control Center self-test: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)" } }
         $out = [ordered]@{
             Admin = $script:IsAdmin; TrayMode = [bool]$Tray; HasControlCenter = $script:HasCC
+            Report = $script:LastReport
             Apply = $script:LastApply; Undo = $script:LastUndo; Errors = @($script:SelfTestErrors); Popups = @($script:SelfTestAnswers)
             Rows = @($tweaks | ForEach-Object { [ordered]@{ Id = $_.Id; State = $_.State; Result = $_.Result; Detail = $_.Detail; Row = $(if ($rows[$_.Id]) { $rows[$_.Id].SubItems[1].Text }) } })
             ControlCenter = $cc

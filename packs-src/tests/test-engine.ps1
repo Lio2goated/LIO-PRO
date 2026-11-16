@@ -314,6 +314,48 @@ $fpsItems = @(Get-LioFpsCheck)
 Check (($fpsItems | ForEach-Object Text) -join ' ' -match 'frame cap') "FPS limits check runs and reports the frame cap ($($fpsItems.Count) items)"
 Remove-Item (Join-Path $man 'ABC2.item'), $cfg -ErrorAction SilentlyContinue
 
+# PC Check / FPS check are READ-ONLY: walk every function they call and refuse anything that changes something
+$engAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '../app/LioEngine.ps1'), [ref]$null, [ref]$null)
+$fnDefs = @{}; foreach ($f in $engAst.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) { $fnDefs[$f.Name] = $f }
+$badVerbs = 'Set', 'Remove', 'Clear', 'Copy', 'Move', 'Rename', 'Start', 'Stop', 'Restart', 'Enable', 'Disable', 'Register', 'Unregister', 'Install', 'Uninstall', 'Update', 'Out', 'Export', 'Add', 'Write', 'Save', 'Protect', 'Invoke', 'Checkpoint', 'Reset', 'Push', 'Send'
+$okCmds = 'Start-Sleep', 'Invoke-Powercfg', 'Invoke-LioNative', 'Invoke-CimMethod', 'Add-Type'   # Add-Type only loads Lio Tweaks' own helper code into memory
+$badMembers = 'WriteAllText', 'WriteAllLines', 'WriteAllBytes', 'Delete', 'SetValue', 'DeleteValue', 'Kill', 'SetFrequency', 'SetOverlay', 'SetUserAcMode', 'SetAccessControl', 'CreateSubKey'
+$seen = @{}; $todo = New-Object System.Collections.Queue; foreach ($n in 'Get-LioPcCheck', 'Get-LioFpsCheck', 'Get-LioLiveLoad', 'New-LioFpsItem') { $todo.Enqueue($n) }
+$violations = @()
+while ($todo.Count) {
+    $n = $todo.Dequeue(); if ($seen[$n]) { continue }; $seen[$n] = $true
+    $f = $fnDefs[$n]; if (-not $f) { continue }
+    foreach ($c in $f.FindAll({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+        $cn = $c.GetCommandName(); if (-not $cn) { continue }
+        if ($fnDefs.ContainsKey($cn)) { $todo.Enqueue($cn) }
+        $verb = ($cn -split '-')[0]
+        if ($cn -notin $okCmds -and $verb -in $badVerbs) { $violations += "$n calls $cn" }
+        if ($cn -eq 'Invoke-Powercfg' -and ($c.Extent.Text -match '/set|/change|/delete|-duplicate|/import')) { $violations += "$n changes power settings" }
+        if ($cn -eq 'Invoke-CimMethod' -and $c.Extent.Text -notmatch 'GetOwner') { $violations += "$n calls a CIM method" }
+    }
+    foreach ($m in $f.FindAll({ $args[0] -is [System.Management.Automation.Language.InvokeMemberExpressionAst] }, $true)) { if ([string]$m.Member -in $badMembers) { $violations += "$n calls .$($m.Member)()" } }
+}
+Check ($violations.Count -eq 0) ("PC Check / FPS check are read-only ($($seen.Count) functions walked): " + ($violations -join '; '))
+
+# The FPS check names the frame cap as the most likely limit when it sits at/below the screen rate
+New-Item -ItemType Directory $cfgDir -Force | Out-Null
+Set-Content $cfg "[/Script/FortniteGame.FortGameUserSettings]`nbUseVSync=False`nFrameRateLimit=60.000000`n[ScalabilityGroups]`nsg.ShadowQuality=3"
+$h0 = (Get-FileHash $cfg).Hash
+$fc = @(Get-LioFpsCheck)
+Check ($fc[0].Area -eq 'MOST LIKELY LIMIT' -and $fc[0].Text -match 'frame cap \(60 FPS\)') "most likely limit: $($fc[0].Text)"
+Check (@($fc | Where-Object { $_.Text -match 'What to do:' }).Count -ge 3) 'items explain what to do'
+Check ((Get-FileHash $cfg).Hash -eq $h0) 'FPS check did not touch the Fortnite settings file'
+Remove-Item $cfg
+
+# Support report: one file, personal names removed
+$rd = Join-Path $root 'report'; New-Item -ItemType Directory $rd -Force | Out-Null
+$lg = Join-Path $script:LioRoot 'logs'; New-Item -ItemType Directory $lg -Force | Out-Null
+Set-Content (Join-Path $lg 'lio-20261116-120000.txt') "[12:00:00] Optimizing account: PC\gamer (S-1-5-21-111-1001); profile $profile; host $env:COMPUTERNAME"
+$rep = New-LioSupportReport $lg @('fps') $rd
+$rt = Get-Content $rep -Raw
+Check ((Test-Path $rep) -and $rt -match 'SUPPORT REPORT' -and $rt -match 'WHAT LIMITS FORTNITE FPS') "support report saved ($([IO.Path]::GetFileName($rep)))"
+Check ($rt -notmatch 'S-1-5-21-111-1001' -and $rt -notmatch '\bgamer\b' -and $rt -notmatch [regex]::Escape($profile)) 'report has no account ID, account name or profile path'
+
 # Pack filtering
 Check ((Get-LioTweaks @('network')).Count -eq 5) 'network pack has 5'
 Check (-not ((Get-LioTweaks @('input')).Id -contains 'fortnite-settings')) 'input pack excludes fortnite'

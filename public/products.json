@@ -4,7 +4,7 @@
     "name": "FPS Boost Pack",
     "price": 9.99,
     "icon": "🚀",
-    "tagline": "One-click app that fixes the settings that actually hold games back — and shows you each result.",
+    "tagline": "One-click app that checks and fixes common Windows and Fortnite settings that can hold games back - shows every result and what limits your FPS. Results vary; no FPS gain is guaranteed.",
     "features": [
       "Monitor set to its highest refresh rate (fixes 144Hz screens stuck at 60Hz)",
       "High-performance power mode (laptops: Best performance)",
@@ -12,6 +12,7 @@
       "Fortnite settings: V-Sync & motion blur off, graphics presets, frame cap raised to your monitor's rate (never lowered)",
       "Windows optimizations for windowed/borderless games",
       "Game DVR off, Game Mode on, GPU scheduling, fewer animations, no Windows pop-ups",
+      "PC Check: shows what limits Fortnite FPS on your PC (read-only)",
       "Every change verified, backed up, and undoable"
     ],
     "filename": "Lio-Tweaks-FPS-Boost-Pack.zip",
@@ -23,7 +24,7 @@
     "name": "Input Delay Pack",
     "price": 7.99,
     "icon": "🎯",
-    "tagline": "Sharper, more consistent mouse, keyboard and controller response.",
+    "tagline": "Windows settings for more consistent mouse, keyboard and controller response. Results vary by PC.",
     "features": [
       "Monitor set to its highest refresh rate",
       "USB devices stay awake (no sleep delay)",
@@ -41,9 +42,9 @@
     "name": "Network & Ping Pack",
     "price": 7.99,
     "icon": "📶",
-    "tagline": "Stops Windows causing lag spikes in the background, plus a real connection test.",
+    "tagline": "Turns off Windows settings that can cause background lag spikes, plus a real connection test. It can't lower your ping to game servers.",
     "features": [
-      "Network adapter power saving off (prevents adapter sleep lag spikes)",
+      "Network adapter power saving off (Windows can't put the adapter to sleep mid-game)",
       "Windows Update background uploading off",
       "Multimedia network throttling off, DNS cache flush",
       "Connection test: ping, jitter and packet loss",
@@ -65,7 +66,7 @@
       "Input Delay Pack",
       "Network & Ping Pack",
       "One-click Ultimate Optimization + Undo All",
-      "PC Check: driver age, RAM, disk, Wi-Fi, battery, heavy apps",
+      "PC Check: what limits your Fortnite FPS, plus driver age, RAM, disk, Wi-Fi, battery, heavy apps",
       "Restore point + restart reminder"
     ],
     "includes": [

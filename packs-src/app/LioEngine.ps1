@@ -1232,57 +1232,144 @@ function Get-LioPcCheck {
 }
 
 # =====================================================================
-#  FPS limits check (read-only): what is most likely capping Fortnite FPS on this PC
+#  FPS limits check - READ ONLY. It only reads settings and counters; it never changes anything.
+#  Each item: Level (warn/ok/info/check), Area, Text = what was found -> what it means -> what to do.
 # =====================================================================
-function Get-LioFpsCheck {
-    $items = @()
-    $add = { param($lvl, $txt) $script:__fps += , @{ Level = $lvl; Text = $txt } }
-    $script:__fps = @()
-    $laptop = $false
-    try { $laptop = @(Get-CimInstance Win32_Battery -ErrorAction Stop).Count -gt 0 } catch { }
-    # Fortnite's own settings
+function New-LioFpsItem($Level, $Area, $Found, $Means, $Fix) {
+    $t = "$($Area): $Found"
+    if ($Means) { $t += " - $Means" }
+    if ($Fix) { $t += " What to do: $Fix" }
+    return @{ Level = $Level; Area = $Area; Text = $t }
+}
+# Live reading while Fortnite runs: graphics card and processor load over a few seconds (read-only counters)
+function Get-LioLiveLoad([int]$Seconds = 6) {
+    if (-not (Test-LioFortniteRunning)) { return $null }
+    $gpu = @(); $cpu = @(); $core = @()
+    for ($i = 0; $i -lt $Seconds; $i++) {
+        try {
+            $e = @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction Stop | Where-Object { $_.Name -like '*engtype_3D' })
+            $by = @{}; foreach ($x in $e) { $l = if ($x.Name -match 'luid_0x[0-9A-Fa-f]+_0x[0-9A-Fa-f]+') { $Matches[0] } else { 'gpu' }; $by[$l] = [int]$by[$l] + [int]$x.UtilizationPercentage }
+            if ($by.Count) { $gpu += [math]::Min(100, ($by.Values | Measure-Object -Maximum).Maximum) }
+        } catch { }
+        try {
+            $p = @(Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -ErrorAction Stop)
+            $cpu += [int]($p | Where-Object Name -eq '_Total').PercentProcessorTime
+            $core += [int](($p | Where-Object Name -ne '_Total' | Measure-Object PercentProcessorTime -Maximum).Maximum)
+        } catch { }
+        Start-Sleep -Milliseconds 700
+    }
+    $avg = { param($a) if ($a.Count) { [int](($a | Measure-Object -Average).Average) } else { -1 } }
+    return @{ Gpu = (& $avg $gpu); Cpu = (& $avg $cpu); Core = (& $avg $core); Samples = [math]::Max($gpu.Count, $cpu.Count) }
+}
+function Get-LioFpsCheck([switch]$NoLive) {
+    $r = New-Object System.Collections.Generic.List[object]
+    $laptop = $false; try { $laptop = @(Get-CimInstance Win32_Battery -ErrorAction Stop).Count -gt 0 } catch { }
+    $onBattery = $false; if ($laptop) { try { $onBattery = Test-LioOnBattery } catch { } }
+    $maxHz = 0; $curHz = 0
+    try { $d = @(Get-LioDisplays); $maxHz = ($d | Measure-Object MaxHz -Maximum).Maximum; $curHz = ($d | Measure-Object CurrentHz -Maximum).Maximum } catch { }
+    $cap = $null; $vsync = $false; $heavy = @(); $onIgpu = $false
+
+    # 1. Fortnite's own settings
     $cfg = Get-LioFortniteConfig
     if (Test-Path $cfg) {
-        $keys = 'FrameRateLimit', 'bUseVSync', 'PreferredRHI', 'FullscreenMode', 'sg.ResolutionQuality', 'sg.ViewDistanceQuality', 'sg.AntiAliasingQuality', 'sg.ShadowQuality', 'sg.GlobalIlluminationQuality', 'sg.ReflectionQuality', 'sg.PostProcessQuality', 'sg.TextureQuality', 'sg.EffectsQuality', 'sg.FoliageQuality', 'sg.ShadingQuality'
+        $keys = 'FrameRateLimit', 'bUseVSync', 'PreferredRHI', 'sg.ResolutionQuality', 'sg.ViewDistanceQuality', 'sg.AntiAliasingQuality', 'sg.ShadowQuality', 'sg.GlobalIlluminationQuality', 'sg.ReflectionQuality', 'sg.PostProcessQuality', 'sg.TextureQuality', 'sg.EffectsQuality', 'sg.FoliageQuality', 'sg.ShadingQuality'
         $v = Read-LioIniValues (Get-Content -Path $cfg) $keys
         $cap = 0; if ($v['FrameRateLimit']) { $cap = [int][double]$v['FrameRateLimit'] }
-        if ($cap -gt 0) { & $add 'warn' "Fortnite frame cap: $cap FPS. If your FPS counter sits at exactly $cap, this cap is the limit - not your PC. Change it in Fortnite > Settings > Video > Frame Rate Limit." }
-        else { & $add 'ok' 'Fortnite frame cap: unlimited.' }
-        if ($v['bUseVSync'] -eq 'True') { & $add 'warn' "Fortnite V-Sync is ON: FPS cannot go above your screen's refresh rate." }
-        $epic = @($keys | Where-Object { $_ -like 'sg.*' -and $_ -notin 'sg.ResolutionQuality', 'sg.TextureQuality' -and $v[$_] -eq '3' })
-        $high = @($keys | Where-Object { $_ -like 'sg.*' -and $_ -notin 'sg.ResolutionQuality', 'sg.TextureQuality' -and $v[$_] -eq '2' })
-        if ($epic.Count -or $high.Count) { & $add 'warn' "Fortnite graphics: $($epic.Count) setting(s) on Epic and $($high.Count) on High ($((($epic + $high) | ForEach-Object { $_ -replace '^sg\.|Quality$', '' }) -join ', ')). On a laptop these cost the most FPS." }
-        else { & $add 'ok' 'Fortnite graphics: no heavy settings on High or Epic.' }
-        if ($v['sg.ResolutionQuality'] -and [double]$v['sg.ResolutionQuality'] -lt 100) { & $add 'info' "Fortnite 3D resolution: $([int][double]$v['sg.ResolutionQuality'])%." }
-        if ($v['PreferredRHI']) { & $add 'info' "Fortnite rendering mode setting: $($v['PreferredRHI']). On laptops that struggle, Fortnite's own 'Performance' rendering mode (Settings > Video > Rendering Mode) usually gives the biggest FPS change - it lowers visuals, so it's your choice; Lio Tweaks never changes it." }
-        & $add 'info' 'Also check in Fortnite > Settings > Video: Hardware Ray Tracing and Nanite should be OFF on a laptop - they are among the heaviest settings.'
-    } else { & $add 'info' 'Fortnite settings file not found (launch Fortnite once).' }
-    # Which graphics card Fortnite is set to use
+        if ($cap -gt 0) { $r.Add((New-LioFpsItem 'warn' 'Fortnite frame cap' "$cap FPS." "Fortnite will never go above $cap FPS. If your FPS counter sits at exactly $cap, this cap is the limit - not your PC, and no Windows setting can raise it." "Fortnite > Settings > Video > Frame Rate Limit (set it to your screen's rate or Unlimited). Lio Tweaks never lowers this cap.")) }
+        else { $r.Add((New-LioFpsItem 'ok' 'Fortnite frame cap' 'Unlimited.' 'Fortnite itself is not capping FPS.' $null)) }
+        $vsync = ($v['bUseVSync'] -eq 'True')
+        if ($vsync) { $r.Add((New-LioFpsItem 'warn' 'Fortnite V-Sync' 'On.' "FPS cannot go above your screen's refresh rate ($curHz Hz)." 'Fortnite > Settings > Video > V-Sync Off (Lio Tweaks Optimize also turns it off).')) }
+        else { $r.Add((New-LioFpsItem 'ok' 'Fortnite V-Sync' 'Off.' $null $null)) }
+        $heavy = @($keys | Where-Object { $_ -like 'sg.*' -and $_ -notin 'sg.ResolutionQuality', 'sg.TextureQuality' -and $v[$_] -in '2', '3' } | ForEach-Object { $_ -replace '^sg\.|Quality$', '' })
+        if ($heavy.Count) { $r.Add((New-LioFpsItem 'warn' 'Fortnite graphics' "$($heavy.Count) heavy setting(s) on High or Epic: $($heavy -join ', ')." 'These cost the most FPS when the graphics card is the limit.' "Choose the Smooth or Max FPS preset in Lio Tweaks and click Optimize, or lower them in Fortnite.")) }
+        else { $r.Add((New-LioFpsItem 'ok' 'Fortnite graphics' 'No heavy settings on High or Epic.' 'Lowering graphics further will change little.' $null)) }
+        if ($v['sg.ResolutionQuality'] -and [double]$v['sg.ResolutionQuality'] -lt 100) { $r.Add((New-LioFpsItem 'info' 'Fortnite 3D resolution' "$([int][double]$v['sg.ResolutionQuality'])%." 'The game is already rendered below your screen resolution.' $null)) }
+        $r.Add((New-LioFpsItem 'info' 'Fortnite rendering mode' "$(if ($v['PreferredRHI']) { $v['PreferredRHI'] } else { 'not set' })." "Fortnite's own 'Performance' rendering mode usually changes FPS the most on laptops that struggle, but it lowers visuals." 'Your choice: Fortnite > Settings > Video > Rendering Mode. Lio Tweaks never changes it.'))
+        $r.Add((New-LioFpsItem 'check' 'Ray tracing / Nanite' 'Lio Tweaks cannot read these.' 'Hardware Ray Tracing and Nanite are among the heaviest settings.' 'Check they are Off in Fortnite > Settings > Video.'))
+    } else { $r.Add((New-LioFpsItem 'info' 'Fortnite settings' 'Settings file not found.' 'Fortnite has not been started on this Windows account yet.' 'Launch Fortnite once, then run PC Check again.')) }
+
+    # 2. Which graphics chip Fortnite uses
     try {
         $gpus = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic Display|Remote|Virtual|Hyper-V' })
         if ($gpus.Count -ge 2) {
             $exe = Get-LioFortniteExe
             $pref = if ($exe) { (ConvertFrom-LioDxString (Get-LioReg (Get-LioUserPath $script:DxSub) $exe).Value)['GpuPreference'] } else { $null }
-            $txt = "Two graphics chips: $(($gpus | ForEach-Object Name) -join ' + '). "
-            $txt += if ($pref -eq '2') { 'Windows is set to run Fortnite on the high-performance one.' } else { 'Fortnite is NOT set to the high-performance graphics card (run Optimize).' }
-            & $add $(if ($pref -eq '2') { 'ok' } else { 'warn' }) $txt
-            & $add 'info' 'To confirm while playing: Task Manager > Performance - the NVIDIA/AMD GPU (usually GPU 1) should be busy, not the Intel/AMD built-in one.'
-        } elseif ($gpus.Count -eq 1) { & $add 'info' "One active graphics chip: $($gpus[0].Name). (Laptops with a MUX switch in 'dGPU only' mode show just the NVIDIA/AMD card - that's fine.)" }
+            $onIgpu = ($pref -ne '2')
+            if ($onIgpu) { $r.Add((New-LioFpsItem 'warn' 'Graphics chip' "Two chips ($(($gpus | ForEach-Object Name) -join ' + ')); Fortnite is NOT set to the high-performance one." 'Fortnite may run on the much weaker built-in chip.' 'Click Optimize (FPS or Ultimate pack), or Settings > System > Display > Graphics > Fortnite > High performance.')) }
+            else { $r.Add((New-LioFpsItem 'ok' 'Graphics chip' "Two chips ($(($gpus | ForEach-Object Name) -join ' + ')); Windows runs Fortnite on the high-performance one." $null 'Confirm while playing: Task Manager > Performance - the NVIDIA/AMD GPU should be busy.')) }
+        } elseif ($gpus.Count -eq 1) { $r.Add((New-LioFpsItem 'info' 'Graphics chip' "$($gpus[0].Name)." "Only one chip is active, so there's nothing to switch (laptops in 'dGPU only'/MUX mode show just the NVIDIA/AMD card)." $null)) }
     } catch { }
-    # Power
+
+    # 3. Power
     if ($laptop) {
-        if (Test-LioOnBattery) { & $add 'warn' "ON BATTERY: Windows, the laptop and NVIDIA (Battery Boost caps FPS, often at 30-60) all limit performance on battery. Plug in the charger before testing FPS." }
-        else { & $add 'ok' 'Plugged in.' }
-        $mode = try { Get-LioUserPowerMode } catch { $null }; if (-not $mode) { $mode = try { Get-LioPowerOverlay } catch { $null } }
-        if ($mode) { & $add $(if ($mode.ToLower() -eq $script:OverlayBest) { 'ok' } else { 'warn' }) "Windows power mode: $(switch ($mode.ToLower()) { $script:OverlayBest { 'Best performance' } '00000000-0000-0000-0000-000000000000' { 'Balanced' } '961cc777-2547-4f9d-8174-7d86181b8a7a' { 'Best power efficiency' } default { $mode } })." }
+        if ($onBattery) { $r.Add((New-LioFpsItem 'warn' 'Power' 'Running on battery.' 'Windows, the laptop and NVIDIA (Battery Boost, often a 30-60 FPS cap) all hold back performance on battery.' 'Plug in the charger before playing or testing FPS.')) }
+        else { $r.Add((New-LioFpsItem 'ok' 'Power' 'Plugged in.' $null $null)) }
+        $mode = $null; try { $mode = Get-LioUserPowerMode } catch { }; if (-not $mode) { try { $mode = Get-LioPowerOverlay } catch { } }
+        if ($mode) {
+            $name = switch ($mode.ToLower()) { $script:OverlayBest { 'Best performance' } '00000000-0000-0000-0000-000000000000' { 'Balanced' } '961cc777-2547-4f9d-8174-7d86181b8a7a' { 'Best power efficiency' } default { $mode } }
+            $best = ($mode.ToLower() -eq $script:OverlayBest)
+            $r.Add((New-LioFpsItem $(if ($best) { 'ok' } else { 'warn' }) 'Windows power mode' "$name." $(if ($best) { $null } else { 'Windows may slow the processor and graphics to save power.' }) $(if ($best) { $null } else { 'Click Optimize, or Settings > System > Power > Power mode > Best performance.' })))
+        }
         $maker = try { (Get-CimInstance Win32_ComputerSystem).Manufacturer } catch { '' }
-        $tool = switch -Regex ($maker) { 'ASUS' { 'Armoury Crate (Turbo/Performance + Ultimate GPU mode)' } 'LENOVO' { 'Lenovo Legion Space / Vantage (Performance mode, Fn+Q)' } 'HP' { 'OMEN Gaming Hub (Performance mode)' } 'Micro-Star|MSI' { 'MSI Center (Extreme Performance)' } 'Dell|Alienware' { 'Alienware Command Center (Performance)' } 'Acer' { 'PredatorSense / NitroSense (Turbo/Performance)' } 'Razer' { 'Razer Synapse (Performance)' } 'GIGABYTE|AORUS' { 'Gigabyte Control Center (Turbo)' } default { "the laptop maker's control app" } }
-        & $add 'warn' "Gaming laptops have their own performance mode that Windows cannot change. Set $tool while plugged in - this often matters more than any Windows setting."
+        $tool = switch -Regex ($maker) { 'ASUS' { 'Armoury Crate (Turbo/Performance, GPU mode Ultimate/Standard)' } 'LENOVO' { 'Legion Space / Lenovo Vantage (Performance, Fn+Q)' } 'HP' { 'OMEN Gaming Hub (Performance)' } 'Micro-Star|MSI' { 'MSI Center (Extreme Performance)' } 'Dell|Alienware' { 'Alienware Command Center (Performance)' } 'Acer' { 'PredatorSense / NitroSense (Turbo)' } 'Razer' { 'Razer Synapse (Performance)' } 'GIGABYTE|AORUS' { 'Gigabyte Control Center (Turbo)' } default { "the laptop maker's control app" } }
+        $r.Add((New-LioFpsItem 'check' 'Laptop performance mode' 'Lio Tweaks cannot read or change this.' "Gaming laptops have their own fan/power mode that Windows can't override - in Silent or Balanced it caps performance." "Set $tool while plugged in."))
+        $r.Add((New-LioFpsItem 'check' 'NVIDIA Battery Boost / Max Frame Rate' 'Lio Tweaks cannot read these.' 'Either one caps FPS at a fixed number.' 'NVIDIA App > Graphics > Max Frame Rate: Off; NVIDIA App > System > Battery Boost: Off (if you test on battery).'))
+    } else {
+        $r.Add((New-LioFpsItem 'check' 'NVIDIA / AMD frame limit' 'Lio Tweaks cannot read these.' 'A Max Frame Rate (NVIDIA) or Frame Rate Target Control (AMD) caps FPS at a fixed number.' 'Check NVIDIA App > Graphics or AMD Software > Gaming > Graphics.'))
     }
-    # Display
-    try { foreach ($d in @(Get-LioDisplays)) { & $add $(if ($d.CurrentHz -lt $d.MaxHz) { 'warn' } else { 'ok' }) "Screen: $($d.Width)x$($d.Height) at $($d.CurrentHz)Hz (max $($d.MaxHz)Hz). With V-Sync or a frame cap at this rate, FPS stays at this number." } } catch { }
-    $items = $script:__fps
-    return $items
+
+    # 4. Screen
+    if ($maxHz) {
+        if ($curHz -lt $maxHz) { $r.Add((New-LioFpsItem 'warn' 'Screen' "$curHz Hz, but it supports $maxHz Hz." 'With V-Sync or a matching frame cap, FPS is held at this number.' 'Click Optimize, or Settings > System > Display > Advanced display.')) }
+        else { $r.Add((New-LioFpsItem 'ok' 'Screen' "$curHz Hz (its maximum)." "You only SEE up to $curHz frames per second; more FPS mainly lowers input delay." $null)) }
+    }
+
+    # 5. Live reading while Fortnite is running
+    $live = if ($NoLive) { $null } else { Get-LioLiveLoad }
+    if ($live -and $live.Samples) {
+        if ($live.Gpu -ge 90) { $r.Add((New-LioFpsItem 'warn' 'Live load (Fortnite running)' "Graphics card $($live.Gpu)%, processor $($live.Cpu)% (busiest core $($live.Core)%)." 'The graphics card is the limit. Only lower Fortnite graphics, 3D resolution or rendering mode will raise FPS.' 'Smooth / Max FPS preset, then test again.')) }
+        elseif ($live.Gpu -ge 0) { $r.Add((New-LioFpsItem 'warn' 'Live load (Fortnite running)' "Graphics card only $($live.Gpu)%, processor $($live.Cpu)% (busiest core $($live.Core)%)." 'The graphics card is NOT the limit: a frame cap/V-Sync, the processor, or a power/laptop mode is holding FPS back. Lowering graphics will change little.' 'Check the frame cap, V-Sync, power and laptop mode items above.')) }
+    } else { $r.Add((New-LioFpsItem 'info' 'Live load' 'Not measured (Fortnite is not running).' 'With Fortnite open, PC Check also measures whether the graphics card or something else is the limit.' 'Start a match or replay, press Alt+Tab, click PC Check.')) }
+
+    # Most likely limit, first
+    $top = if ($onBattery) { 'Running on battery - plug in.' }
+           elseif ($cap -gt 0 -and $maxHz -and $cap -le $maxHz) { "Fortnite's frame cap ($cap FPS)." }
+           elseif ($vsync) { 'V-Sync in Fortnite.' }
+           elseif ($onIgpu) { 'Fortnite may be running on the built-in graphics chip.' }
+           elseif ($live -and $live.Gpu -ge 90 -and $heavy.Count) { 'Graphics card at full load with heavy Fortnite settings.' }
+           elseif ($live -and $live.Gpu -ge 0 -and $live.Gpu -lt 90) { 'Not the graphics card: processor, a frame limit in NVIDIA/AMD software, or the laptop performance mode.' }
+           elseif ($heavy.Count) { 'Heavy Fortnite graphics settings (if the graphics card is the limit).' }
+           else { 'Nothing obvious found. Run PC Check while Fortnite is open for a live reading.' }
+    $r.Insert(0, (New-LioFpsItem 'info' 'MOST LIKELY LIMIT' $top 'Details below. This check only reads settings - it changes nothing.' $null))
+    return $r.ToArray()
+}
+
+# Support report: one file with PC Check, FPS check and recent logs. Account name, account ID, PC name and
+# profile path are replaced so it is safe to share. This is the only thing here that writes a file.
+function Protect-LioReportText([string]$text) {
+    $meName = try { [Security.Principal.WindowsIdentity]::GetCurrent().Name } catch { '' }
+    $names = @($env:COMPUTERNAME, $env:USERNAME, ($meName -split '\\')[-1], ([string]$script:Ctx.UserName -split '\\')[-1]) | Where-Object { $_ -and $_.Length -ge 2 } | Select-Object -Unique
+    foreach ($p in @($script:Ctx.ProfilePath, $env:USERPROFILE) | Where-Object { $_ } | Select-Object -Unique) { $text = $text -replace [regex]::Escape($p), '<your profile>' }
+    $text = $text -replace 'S-1-5-21-[\d-]+', '<account id>'
+    foreach ($n in $names) { $text = $text -replace ('(?i)\b' + [regex]::Escape($n) + '\b'), '<name>' }
+    return $text
+}
+function New-LioSupportReport($LogDir, $Packs, $Folder) {
+    $l = New-Object System.Collections.Generic.List[string]
+    $l.Add("LIO TWEAKS SUPPORT REPORT - version $script:LioVersion - $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
+    $l.Add('Your Windows account name, account ID, PC name and profile folder were removed from this file.')
+    $l.Add('')
+    $l.Add('=== PC CHECK'); foreach ($i in @(Get-LioPcCheck)) { $l.Add("[$($i.Level)] $($i.Text)") }
+    if (@($Packs) -contains 'fps') { $l.Add(''); $l.Add('=== WHAT LIMITS FORTNITE FPS'); foreach ($i in @(Get-LioFpsCheck)) { $l.Add("[$($i.Level)] $($i.Text)") } }
+    foreach ($f in @(Get-ChildItem -LiteralPath $LogDir -Filter 'lio-*.txt' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 3)) {
+        $l.Add(''); $l.Add("=== LOG $($f.Name)")
+        foreach ($x in @(Get-Content -LiteralPath $f.FullName -Tail 600 -ErrorAction SilentlyContinue)) { $l.Add($x) }
+    }
+    $text = Protect-LioReportText ($l -join "`r`n")
+    if (-not (Test-Path -LiteralPath $Folder)) { $Folder = $LogDir }
+    $file = Join-Path $Folder ("Lio Tweaks report {0}.txt" -f (Get-Date -Format 'yyyy-MM-dd HHmm'))
+    [System.IO.File]::WriteAllText($file, $text, (New-Object System.Text.UTF8Encoding($true)))
+    return $file
 }
 
 # Connection test: average ping, jitter and packet loss
