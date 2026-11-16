@@ -1,0 +1,167 @@
+﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2025 Datacenter build 26100 - PowerShell 5.1.26100.33648 - 2026-11-16T01:13:12
+Machine: Virtual Machine; battery: 0; displays: Microsoft Hyper-V Video 1024x768 1Hz
+Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
+
+[1] Account + admin detection
+  PASS  running as administrator is detected
+  PASS  player account = desktop owner (runnervmm7ud1\runneradmin)
+  PASS  profile folder found (C:\Users\runneradmin)
+  PASS  backup file is per-account
+
+[2] Native Windows calls
+  PASS  display read: \\.\DISPLAY1 1024x768 64Hz max 64Hz
+  PASS  display mode change API works (set same rate, code 0)
+        power mode API: current overlay = 00000000-0000-0000-0000-000000000000; Modern Standby = True
+  PASS  power mode API: set to Best performance -> read '00000000-0000-0000-0000-000000000000' (accepted: True) -> restored '00000000-0000-0000-0000-000000000000'
+
+[3] ULTIMATE OPTIMIZATION - same account, Fortnite installed (UTF-16 settings file)
+        scan  refresh-rate             Optimal     Every display is already at its highest refresh rate (64Hz).
+        scan  power-plan               NotApplied  Windows power mode is not on Best performance, so the CPU and GPU may hold back.
+        scan  fortnite-gpu             NotApplied  On laptops, Fortnite can end up on the weaker built-in graphics.
+        scan  fortnite-settings        NotApplied  Fortnite has 6 setting(s) that cost performance (V-Sync, motion blur, frame cap or heavy graphics).
+        scan  windowed-opt             NotApplied  Borderless/windowed games can use a faster, lower-latency display mode (Windows 11).
+        scan  game-dvr                 NotApplied  Xbox Game Bar can record gameplay in the background, using CPU, GPU and disk.
+        scan  game-mode                NotApplied  Game Mode tells Windows to prioritize your game and pause background updates.
+        scan  gpu-scheduling           NotApplied  Lets your graphics card manage its own memory (supported cards, Windows 10 2004+).
+        scan  visual-effects           NotApplied  Window animations and transparency add delay to the desktop.
+        scan  windows-tips             NotApplied  Stops Windows suggestion pop-ups and background "finish setting up" nags.
+        scan  temp-clean               NotApplied  Clears old temporary files (frees disk space; does not change FPS).
+        scan  usb-suspend              NotApplied  Windows can put USB devices to sleep, which can cause a short delay or disconnect.
+        scan  mouse-accel              NotApplied  Makes cursor movement consistent. Most shooters already use raw mouse input.
+        scan  keyboard-repeat          NotApplied  Shortest delay before a held key repeats.
+        scan  accessibility-popups     NotApplied  Pressing Shift 5 times (or holding Shift) in a game can open a Sticky/Filter Keys pop-up and minimize the game.
+        scan  nic-power                NotApplied  Windows is allowed to power down your network adapter to save energy, which can cause lag spikes or drops.
+        scan  delivery-optimization    NotApplied  Stops Windows sharing updates with other PCs over your connection.
+        scan  network-throttling       NotApplied  Windows can limit network traffic while media plays.
+        scan  flush-dns                NotApplied  Clears old network lookups that can cause connection problems.
+        scan  dns-cloudflare           NotApplied  Optional: faster, reliable DNS lookups. Does not lower in-game ping.
+  PASS  every tweak could be checked
+        restore point: False - Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+  PASS  restore-point frequency setting put back
+        apply refresh-rate             Optimal  Every display is already at its highest refresh rate (64Hz).
+        apply power-plan               Applied  Windows power mode set to Best performance (checked). Applies when plugged in - laptops still slow down on battery.
+        apply fortnite-gpu             Applied  Fortnite set to use the high-performance graphics card.
+        apply fortnite-settings        Applied  Fortnite: V-Sync off, motion blur off, frame cap 64 FPS (matches your monitor), heavy effects lowered (Smooth preset). (3 setting(s) not in your file were left alone.)
+        apply windowed-opt             Applied  Optimizations for windowed games turned on (takes effect next time you start a game).
+        apply game-dvr                 Applied  Background recording (Game DVR) turned off.
+        apply game-mode                Applied  Game Mode turned on.
+        apply gpu-scheduling           Applied  GPU scheduling turned on (after restart, on supported graphics cards).
+        apply visual-effects           Applied  Animations and transparency reduced; menus open faster.
+        apply windows-tips             Applied  Tips, suggestions and setup nags turned off.
+        apply temp-clean               Applied  287.2 MB of old temporary files cleaned.
+        apply usb-suspend              Applied  USB selective suspend turned off.
+        apply mouse-accel              Applied  Enhance pointer precision turned off.
+        apply keyboard-repeat          Applied  Keyboard repeat set to fastest.
+        apply accessibility-popups     Applied  Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
+        apply nic-power                Applied  'Ethernet 4' power saving off (checked; active after restart)
+        apply delivery-optimization    Applied  Windows Update peer-to-peer uploading turned off.
+        apply network-throttling       Applied  Network throttling turned off (after restart).
+        apply flush-dns                Applied  DNS cache cleared (Windows confirmed).
+        apply dns-cloudflare           Applied  DNS set to Cloudflare (1.1.1.1 / 1.0.0.1) (checked).
+        summary: applied 19, optimal 1, skipped 0, failed 0, restart True
+  PASS  power-plan: Applied AND independently confirmed in Windows
+  PASS  fortnite-gpu: Applied AND independently confirmed in Windows
+  PASS  fortnite-settings: Applied AND independently confirmed in Windows
+  PASS  windowed-opt: Applied AND independently confirmed in Windows
+  PASS  game-dvr: Applied AND independently confirmed in Windows
+  PASS  game-mode: Applied AND independently confirmed in Windows
+  PASS  gpu-scheduling: Applied AND independently confirmed in Windows
+  PASS  visual-effects: Applied AND independently confirmed in Windows
+  PASS  windows-tips: Applied AND independently confirmed in Windows
+  PASS  temp-clean: Applied AND independently confirmed in Windows
+  PASS  usb-suspend: Applied AND independently confirmed in Windows
+  PASS  mouse-accel: Applied AND independently confirmed in Windows
+  PASS  keyboard-repeat: Applied AND independently confirmed in Windows
+  PASS  accessibility-popups: Applied AND independently confirmed in Windows
+  PASS  nic-power: Applied AND independently confirmed in Windows
+  PASS  delivery-optimization: Applied AND independently confirmed in Windows
+  PASS  network-throttling: Applied AND independently confirmed in Windows
+  PASS  flush-dns: Applied AND independently confirmed in Windows
+  PASS  dns-cloudflare: Applied AND independently confirmed in Windows
+        NOTE: failed on this machine (expected only for things this VM can't do): 
+  PASS  every selected tweak got a result
+  PASS  Fortnite file kept its UTF-16 encoding
+  PASS  Fortnite: rendering mode and textures untouched (Smooth preset)
+  PASS  per-user settings written to HKEY_USERS\<player SID>
+  PASS  restart reminder saved: Hardware-accelerated GPU scheduling, Snappier Windows (fewer animations), Network adapter power saving off, Multimedia network throttling off
+
+[4] Re-scan and second run (nothing should be applied twice)
+  PASS  power-plan: shows Already optimal after applying (state Optimal)
+  PASS  fortnite-gpu: shows Already optimal after applying (state Optimal)
+  PASS  fortnite-settings: shows Already optimal after applying (state Optimal)
+  PASS  windowed-opt: shows Already optimal after applying (state Optimal)
+  PASS  game-dvr: shows Already optimal after applying (state Optimal)
+  PASS  game-mode: shows Already optimal after applying (state Optimal)
+  PASS  gpu-scheduling: shows Already optimal after applying (state Optimal)
+  PASS  visual-effects: shows Already optimal after applying (state Optimal)
+  PASS  windows-tips: shows Already optimal after applying (state Optimal)
+  PASS  usb-suspend: shows Already optimal after applying (state Optimal)
+  PASS  mouse-accel: shows Already optimal after applying (state Optimal)
+  PASS  keyboard-repeat: shows Already optimal after applying (state Optimal)
+  PASS  accessibility-popups: shows Already optimal after applying (state Optimal)
+  PASS  nic-power: shows Already optimal after applying (state Optimal)
+  PASS  delivery-optimization: shows Already optimal after applying (state Optimal)
+  PASS  network-throttling: shows Already optimal after applying (state Optimal)
+  PASS  dns-cloudflare: shows Already optimal after applying (state Optimal)
+  PASS  second run: no new failures (applied 2, optimal 18) 
+  PASS  second run: no duplicate power plans
+
+[5] UNDO ALL in a NEW PowerShell process (like reopening the app later)
+undo  power-plan               Restored Previous power mode restored (checked).
+        undo  fortnite-gpu             Restored Original setting restored (checked).
+        undo  fortnite-settings        Restored Your original Fortnite settings file was restored (checked).
+        undo  windowed-opt             Restored Original setting restored (checked).
+        undo  game-dvr                 Restored Original values restored (checked).
+        undo  game-mode                Restored Original values restored (checked).
+        undo  gpu-scheduling           Restored Original values restored (checked).
+        undo  visual-effects           Restored Original values restored (checked).
+        undo  windows-tips             Restored Original values restored (checked).
+        undo  usb-suspend              Restored USB power setting restored (checked).
+        undo  mouse-accel              Restored Original values restored (checked).
+        undo  keyboard-repeat          Restored Original values restored (checked).
+        undo  accessibility-popups     Restored Original accessibility settings restored (checked).
+        undo  nic-power                Restored Network adapter power settings restored (checked; active after restart).
+        undo  delivery-optimization    Restored Original values restored (checked).
+        undo  network-throttling       Restored Original values restored (checked).
+        undo  dns-cloudflare           Restored Previous DNS settings restored (checked).
+        UNDO restored=17 failed=0
+  PASS  undo: no failures
+  PASS  after Undo All - every setting identical to before (37 settings compared)
+  PASS  backup cleared after a full undo
+
+[6] Fortnite not installed
+  PASS  fortnite-gpu: Not available + unticked (Fortnite is not installed through the Epic Games Launcher on this PC.)
+  PASS  fortnite-settings: Not available + unticked (Fortnite settings file not found - launch Fortnite once, then run Lio Tweaks again.)
+  PASS  ticked anyway -> Skipped, not an error
+  PASS  no new failures without Fortnite (applied 8) 
+
+[7] Blocked settings (permission denied) are reported as Failed with a reason
+  PASS  game-mode: blocked write reported as Failed -> AutoGameModeEnabled: Requested registry access is not allowed.; AllowAutoGameMode: Requested registry access is not allowed.
+  PASS  blocked write is NEVER reported as Applied
+  PASS  permission restored after the blocked test
+  PASS  undo after the blocked test works
+
+[8] Different account: player is a standard user, admin approved the prompt
+        apply refresh-rate             Optimal  Every display is already at its highest refresh rate (64Hz).
+        apply windowed-opt             Applied  Optimizations for windowed games turned on (takes effect next time you start a game).
+        apply game-dvr                 Applied  Background recording (Game DVR) turned off.
+        apply game-mode                Applied  Game Mode turned on.
+        apply usb-suspend              Applied  USB selective suspend turned off.
+        apply mouse-accel              Applied  Enhance pointer precision turned off. Takes effect after you restart or sign out and back in.
+        apply keyboard-repeat          Applied  Keyboard repeat set to fastest. Takes effect after you restart or sign out and back in.
+        apply accessibility-popups     Applied  Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
+  PASS  mouse setting landed in the PLAYER's account (S-1-5-21-3289802278-1561746829-1498425070-1003)
+  PASS  Game DVR setting landed in the PLAYER's account
+  PASS  admin's own mouse setting NOT changed
+  PASS  admin's own Game DVR NOT changed
+  PASS  other-account changes ask for restart/sign-in
+  PASS  player's backup kept separately
+  PASS  player undo: no failures (7 restored)
+  PASS  player's account after Undo - every setting identical to before (21 settings compared)
+
+[9] Standard user without admin rights
+        standard user output: NOT-ADMIN | FATAL: Lio Tweaks needs administrator permission to optimize Windows. Please click Yes when Windows asks. | EXIT 2 | 
+  PASS  standard user is detected as not admin
+  PASS  app refuses with a clear message (exit code 2), no crash
+
+RESULT: PASSED 73  FAILED 0
