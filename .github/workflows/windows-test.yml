@@ -86,6 +86,12 @@ jobs:
           if (Test-Path $st) { Get-Content $st -Raw | Add-Content $r -Encoding UTF8 } else { "NO selftest-tray.json" | Add-Content $r }
           Get-ChildItem "$env:ProgramData\LioTweaks\logs\lio-*.txt" | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { "--- log $($_.Name)"; Get-Content $_.FullName } | Add-Content $r -Encoding UTF8
           Get-Content C:\LioTestKeys\sender.log -ErrorAction SilentlyContinue | Add-Content $r
+      - name: Collect window pictures
+        if: always()
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory "results/shots-${{ matrix.os }}" -Force | Out-Null
+          Copy-Item C:\LioTestKeys\shots\*.png "results/shots-${{ matrix.os }}/" -ErrorAction SilentlyContinue
       - name: Defender detections during all tests
         if: always()
         shell: powershell
