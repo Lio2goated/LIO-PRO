@@ -1,6 +1,6 @@
-﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-15T22:00:20
+﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-16T02:18:10
 Machine: Virtual Machine; battery: 0; displays: Microsoft Hyper-V Video 1024x768 1Hz
-Adapters: Ethernet 4 [Microsoft Azure Network Adapter] Up; Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
+Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
 
 [1] Account + admin detection
   PASS  running as administrator is detected
@@ -25,12 +25,12 @@ Adapters: Ethernet 4 [Microsoft Azure Network Adapter] Up; Ethernet 3 [Microsoft
         scan  gpu-scheduling           NotApplied  Lets your graphics card manage its own memory (supported cards, Windows 10 2004+).
         scan  visual-effects           NotApplied  Window animations and transparency add delay to the desktop.
         scan  windows-tips             NotApplied  Stops Windows suggestion pop-ups and background "finish setting up" nags.
-        scan  temp-clean               NotApplied  Clears old temporary files (frees disk space; does not change FPS).
+        scan  temp-clean               Optimal     Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
         scan  usb-suspend              NotApplied  Windows can put USB devices to sleep, which can cause a short delay or disconnect.
         scan  mouse-accel              NotApplied  Makes cursor movement consistent. Most shooters already use raw mouse input.
         scan  keyboard-repeat          NotApplied  Shortest delay before a held key repeats.
         scan  accessibility-popups     NotApplied  Pressing Shift 5 times (or holding Shift) in a game can open a Sticky/Filter Keys pop-up and minimize the game.
-        scan  nic-power                NotApplied  Windows is allowed to power down your network adapter to save energy, which can cause lag spikes or drops.
+        scan  nic-power                Unsupported Your network adapter does not have this power setting.
         scan  delivery-optimization    NotApplied  Stops Windows sharing updates with other PCs over your connection.
         scan  network-throttling       NotApplied  Windows can limit network traffic while media plays.
         scan  flush-dns                NotApplied  Clears old network lookups that can cause connection problems.
@@ -48,17 +48,17 @@ Adapters: Ethernet 4 [Microsoft Azure Network Adapter] Up; Ethernet 3 [Microsoft
         apply gpu-scheduling           Applied  GPU scheduling turned on (after restart, on supported graphics cards).
         apply visual-effects           Applied  Animations and transparency reduced; menus open faster.
         apply windows-tips             Applied  Tips, suggestions and setup nags turned off.
-        apply temp-clean               Applied  207.4 MB of old temporary files cleaned.
+        apply temp-clean               Optimal  Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
         apply usb-suspend              Applied  USB selective suspend turned off.
         apply mouse-accel              Applied  Enhance pointer precision turned off.
         apply keyboard-repeat          Applied  Keyboard repeat set to fastest.
         apply accessibility-popups     Applied  Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
-        apply nic-power                Applied  'Ethernet 4' power saving off (checked; active after restart)
+        apply nic-power                         Your network adapter does not have this power setting.
         apply delivery-optimization    Applied  Windows Update peer-to-peer uploading turned off.
         apply network-throttling       Applied  Network throttling turned off (after restart).
         apply flush-dns                Applied  DNS cache cleared (Windows confirmed).
         apply dns-cloudflare           Applied  DNS set to Cloudflare (1.1.1.1 / 1.0.0.1) (checked).
-        summary: applied 17, optimal 2, skipped 0, failed 0, restart True
+        summary: applied 15, optimal 3, skipped 0, failed 0, restart True
   PASS  fortnite-gpu: Applied AND independently confirmed in Windows
   PASS  fortnite-settings: Applied AND independently confirmed in Windows
   PASS  game-dvr: Applied AND independently confirmed in Windows
@@ -66,12 +66,10 @@ Adapters: Ethernet 4 [Microsoft Azure Network Adapter] Up; Ethernet 3 [Microsoft
   PASS  gpu-scheduling: Applied AND independently confirmed in Windows
   PASS  visual-effects: Applied AND independently confirmed in Windows
   PASS  windows-tips: Applied AND independently confirmed in Windows
-  PASS  temp-clean: Applied AND independently confirmed in Windows
   PASS  usb-suspend: Applied AND independently confirmed in Windows
   PASS  mouse-accel: Applied AND independently confirmed in Windows
   PASS  keyboard-repeat: Applied AND independently confirmed in Windows
   PASS  accessibility-popups: Applied AND independently confirmed in Windows
-  PASS  nic-power: Applied AND independently confirmed in Windows
   PASS  delivery-optimization: Applied AND independently confirmed in Windows
   PASS  network-throttling: Applied AND independently confirmed in Windows
   PASS  flush-dns: Applied AND independently confirmed in Windows
@@ -81,7 +79,7 @@ Adapters: Ethernet 4 [Microsoft Azure Network Adapter] Up; Ethernet 3 [Microsoft
   PASS  Fortnite file kept its UTF-16 encoding
   PASS  Fortnite: rendering mode and textures untouched (Smooth preset)
   PASS  per-user settings written to HKEY_USERS\<player SID>
-  PASS  restart reminder saved: Hardware-accelerated GPU scheduling, Snappier Windows (fewer animations), Network adapter power saving off, Multimedia network throttling off
+  PASS  restart reminder saved: Hardware-accelerated GPU scheduling, Snappier Windows (fewer animations), Multimedia network throttling off
 
 [4] Re-scan and second run (nothing should be applied twice)
   PASS  fortnite-gpu: shows Already optimal after applying (state Optimal)
@@ -95,11 +93,10 @@ Adapters: Ethernet 4 [Microsoft Azure Network Adapter] Up; Ethernet 3 [Microsoft
   PASS  mouse-accel: shows Already optimal after applying (state Optimal)
   PASS  keyboard-repeat: shows Already optimal after applying (state Optimal)
   PASS  accessibility-popups: shows Already optimal after applying (state Optimal)
-  PASS  nic-power: shows Already optimal after applying (state Optimal)
   PASS  delivery-optimization: shows Already optimal after applying (state Optimal)
   PASS  network-throttling: shows Already optimal after applying (state Optimal)
   PASS  dns-cloudflare: shows Already optimal after applying (state Optimal)
-  PASS  second run: no new failures (applied 2, optimal 17) 
+  PASS  second run: no new failures (applied 1, optimal 17) 
   PASS  second run: no duplicate power plans
 
 [5] UNDO ALL in a NEW PowerShell process (like reopening the app later)
@@ -114,13 +111,12 @@ undo  fortnite-gpu             Restored Original setting restored (checked).
         undo  mouse-accel              Restored Original values restored (checked).
         undo  keyboard-repeat          Restored Original values restored (checked).
         undo  accessibility-popups     Restored Original accessibility settings restored (checked).
-        undo  nic-power                Restored Network adapter power settings restored (checked; active after restart).
         undo  delivery-optimization    Restored Original values restored (checked).
         undo  network-throttling       Restored Original values restored (checked).
         undo  dns-cloudflare           Restored Previous DNS settings restored (checked).
-        UNDO restored=15 failed=0
+        UNDO restored=14 failed=0
   PASS  undo: no failures
-  PASS  after Undo All - every setting identical to before (37 settings compared)
+  PASS  after Undo All - every setting identical to before (34 settings compared)
   PASS  backup cleared after a full undo
 
 [6] Fortnite not installed
@@ -154,8 +150,22 @@ undo  fortnite-gpu             Restored Original setting restored (checked).
   PASS  player's account after Undo - every setting identical to before (21 settings compared)
 
 [9] Standard user without admin rights
-        standard user output: NOT-ADMIN | FATAL: Lio Tweaks needs administrator permission to optimize Windows. Please click Yes when Windows asks. | EXIT 2 | 
+        standard user output: NOT-ADMIN | WRITE-DENIED | BACKUP-DENIED | FATAL: Lio Tweaks needs administrator permission to optimize Windows. Please click Yes when Windows asks. | EXIT 2 | 
   PASS  standard user is detected as not admin
+  PASS  standard user cannot add files to C:\ProgramData\LioTweaks
+  PASS  standard user cannot edit the backups Undo uses
   PASS  app refuses with a clear message (exit code 2), no crash
 
-RESULT: PASSED 69  FAILED 0
+[10] Cleanup safety + protected backups
+  PASS  C:\ProgramData\LioTweaks: only administrators and Windows can change it
+        scan: NotApplied - 5 old Lio Tweaks file(s): logs older than 30 days, test leftovers or Fortnite backup copies no longer needed. Never touches your other files.
+        apply: Removed 5 old Lio Tweaks file(s) (0.0 KB) - only Lio Tweaks' own logs and backup copies. To clear Windows temporary files, use Settings > System > Storage > Temporary files.
+  PASS  old Lio Tweaks logs cleaned: 14 -> 10 (newest 10 kept)
+  PASS  an unrelated file inside the Lio logs folder is kept
+  PASS  a file in the user Temp folder is never touched
+  PASS  a link disguised as an old log is skipped, and its target survives
+  PASS  orphaned Fortnite backup copy removed
+  PASS  tampered backup: Undo did NOT create the extra registry key
+  PASS  tampered backup entries refused and reported (FAILED=2)
+
+RESULT: PASSED 76  FAILED 0

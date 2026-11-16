@@ -1,6 +1,6 @@
-﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2025 Datacenter build 26100 - PowerShell 5.1.26100.33648 - 2026-11-15T22:00:11
+﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2025 Datacenter build 26100 - PowerShell 5.1.26100.33648 - 2026-11-16T02:18:16
 Machine: Virtual Machine; battery: 0; displays: Microsoft Hyper-V Video 1024x768 1Hz
-Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
+Adapters: Ethernet 4 [Mellanox ConnectX-4 Lx Virtual Ethernet Adapter] Up; Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
 
 [1] Account + admin detection
   PASS  running as administrator is detected
@@ -25,7 +25,7 @@ Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Mi
         scan  gpu-scheduling           NotApplied  Lets your graphics card manage its own memory (supported cards, Windows 10 2004+).
         scan  visual-effects           NotApplied  Window animations and transparency add delay to the desktop.
         scan  windows-tips             NotApplied  Stops Windows suggestion pop-ups and background "finish setting up" nags.
-        scan  temp-clean               NotApplied  Clears old temporary files (frees disk space; does not change FPS).
+        scan  temp-clean               Optimal     Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
         scan  usb-suspend              NotApplied  Windows can put USB devices to sleep, which can cause a short delay or disconnect.
         scan  mouse-accel              NotApplied  Makes cursor movement consistent. Most shooters already use raw mouse input.
         scan  keyboard-repeat          NotApplied  Shortest delay before a held key repeats.
@@ -48,7 +48,7 @@ Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Mi
         apply gpu-scheduling           Applied  GPU scheduling turned on (after restart, on supported graphics cards).
         apply visual-effects           Applied  Animations and transparency reduced; menus open faster.
         apply windows-tips             Applied  Tips, suggestions and setup nags turned off.
-        apply temp-clean               Applied  287.2 MB of old temporary files cleaned.
+        apply temp-clean               Optimal  Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
         apply usb-suspend              Applied  USB selective suspend turned off.
         apply mouse-accel              Applied  Enhance pointer precision turned off.
         apply keyboard-repeat          Applied  Keyboard repeat set to fastest.
@@ -58,7 +58,7 @@ Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Mi
         apply network-throttling       Applied  Network throttling turned off (after restart).
         apply flush-dns                Applied  DNS cache cleared (Windows confirmed).
         apply dns-cloudflare           Applied  DNS set to Cloudflare (1.1.1.1 / 1.0.0.1) (checked).
-        summary: applied 19, optimal 1, skipped 0, failed 0, restart True
+        summary: applied 18, optimal 2, skipped 0, failed 0, restart True
   PASS  power-plan: Applied AND independently confirmed in Windows
   PASS  fortnite-gpu: Applied AND independently confirmed in Windows
   PASS  fortnite-settings: Applied AND independently confirmed in Windows
@@ -68,7 +68,6 @@ Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Mi
   PASS  gpu-scheduling: Applied AND independently confirmed in Windows
   PASS  visual-effects: Applied AND independently confirmed in Windows
   PASS  windows-tips: Applied AND independently confirmed in Windows
-  PASS  temp-clean: Applied AND independently confirmed in Windows
   PASS  usb-suspend: Applied AND independently confirmed in Windows
   PASS  mouse-accel: Applied AND independently confirmed in Windows
   PASS  keyboard-repeat: Applied AND independently confirmed in Windows
@@ -103,7 +102,7 @@ Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Mi
   PASS  delivery-optimization: shows Already optimal after applying (state Optimal)
   PASS  network-throttling: shows Already optimal after applying (state Optimal)
   PASS  dns-cloudflare: shows Already optimal after applying (state Optimal)
-  PASS  second run: no new failures (applied 2, optimal 18) 
+  PASS  second run: no new failures (applied 1, optimal 19) 
   PASS  second run: no duplicate power plans
 
 [5] UNDO ALL in a NEW PowerShell process (like reopening the app later)
@@ -160,8 +159,22 @@ undo  power-plan               Restored Previous power mode restored (checked).
   PASS  player's account after Undo - every setting identical to before (21 settings compared)
 
 [9] Standard user without admin rights
-        standard user output: NOT-ADMIN | FATAL: Lio Tweaks needs administrator permission to optimize Windows. Please click Yes when Windows asks. | EXIT 2 | 
+        standard user output: NOT-ADMIN | WRITE-DENIED | BACKUP-DENIED | FATAL: Lio Tweaks needs administrator permission to optimize Windows. Please click Yes when Windows asks. | EXIT 2 | 
   PASS  standard user is detected as not admin
+  PASS  standard user cannot add files to C:\ProgramData\LioTweaks
+  PASS  standard user cannot edit the backups Undo uses
   PASS  app refuses with a clear message (exit code 2), no crash
 
-RESULT: PASSED 73  FAILED 0
+[10] Cleanup safety + protected backups
+  PASS  C:\ProgramData\LioTweaks: only administrators and Windows can change it
+        scan: NotApplied - 5 old Lio Tweaks file(s): logs older than 30 days, test leftovers or Fortnite backup copies no longer needed. Never touches your other files.
+        apply: Removed 5 old Lio Tweaks file(s) (0.0 KB) - only Lio Tweaks' own logs and backup copies. To clear Windows temporary files, use Settings > System > Storage > Temporary files.
+  PASS  old Lio Tweaks logs cleaned: 14 -> 10 (newest 10 kept)
+  PASS  an unrelated file inside the Lio logs folder is kept
+  PASS  a file in the user Temp folder is never touched
+  PASS  a link disguised as an old log is skipped, and its target survives
+  PASS  orphaned Fortnite backup copy removed
+  PASS  tampered backup: Undo did NOT create the extra registry key
+  PASS  tampered backup entries refused and reported (FAILED=2)
+
+RESULT: PASSED 82  FAILED 0
