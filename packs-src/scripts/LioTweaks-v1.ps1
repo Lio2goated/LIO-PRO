@@ -227,13 +227,7 @@ function Invoke-FpsApply($B) {
         Write-Info 'Laptop detected: the performance plan uses more battery. Keep the charger plugged in while gaming.'
     }
 
-    # Temporary files cleanup (safe; Windows recreates what it needs)
-    $before = (Get-ChildItem -Path $env:TEMP -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
-    Get-ChildItem -Path $env:TEMP -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-    $after = (Get-ChildItem -Path $env:TEMP -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
-    $freed = [math]::Round((($before - $after) / 1MB), 1)
-    if ($freed -lt 0) { $freed = 0 }
-    Write-Ok "Temporary files cleaned ($freed MB freed; files in use were left alone)"
+    # (Temporary-file cleanup removed: Lio Tweaks never deletes files it did not create.)
 }
 
 function Invoke-FpsUndo($B) {
@@ -379,6 +373,10 @@ Write-Title "LIO TWEAKS  -  $(if ($Pack -eq 'all') { 'Ultimate Bundle' } else { 
 if ($env:OS -ne 'Windows_NT') { Write-Host '  This pack only runs on Windows.' -ForegroundColor Red; exit 1 }
 if (-not (Test-Admin)) {
     Write-Host '  Please run the .bat file instead (it asks Windows for permission).' -ForegroundColor Red
+    exit 1
+}
+if ($Mode -eq 'Apply') {
+    Write-Host '  This old version (v1) can only UNDO its earlier changes. To optimize, open "Lio Tweaks Optimizer.bat".' -ForegroundColor Yellow
     exit 1
 }
 

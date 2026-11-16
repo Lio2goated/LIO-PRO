@@ -217,8 +217,29 @@ function Update-LioKeyboardLive {
 # =====================================================================
 #  Which Windows account is the player? (fixes the "wrong account" bug)
 # =====================================================================
+function Protect-LioFolder {
+    # Backups are used by Undo, which runs as administrator, so only administrators (and Windows itself)
+    # may change this folder. Everyone else can read it. SIDs are used so this works in every language.
+    try {
+        if (-not (Test-Path $script:LioRoot)) { New-Item -ItemType Directory -Path $script:LioRoot -Force | Out-Null }
+        [void](Invoke-LioNative 'icacls.exe' @($script:LioRoot, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-32-545:(OI)(CI)RX', '/Q'))
+        [void](Invoke-LioNative 'icacls.exe' @((Join-Path $script:LioRoot '*'), '/reset', '/T', '/C', '/Q'))
+        [void](Invoke-LioNative 'icacls.exe' @($script:LioRoot, '/setowner', '*S-1-5-32-544', '/T', '/C', '/Q'))
+    } catch { }
+}
+function Test-LioFolderProtected {
+    try {
+        $acl = Get-Acl -LiteralPath $script:LioRoot
+        foreach ($r in $acl.Access) {
+            $sid = try { $r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { '' }
+            if ($sid -in @('S-1-5-18', 'S-1-5-32-544')) { continue }
+            if ($r.AccessControlType -eq 'Allow' -and ($r.FileSystemRights -band 0x116)) { return $false }   # write / append / delete
+        }
+        return $true
+    } catch { return $false }
+}
 function Initialize-LioContext {
-    if (-not (Test-Path $script:LioRoot)) { New-Item -ItemType Directory -Path $script:LioRoot -Force | Out-Null }
+    if (Test-LioAdmin) { Protect-LioFolder }
     $me = [Security.Principal.WindowsIdentity]::GetCurrent()
     $sid = $me.User.Value; $name = $me.Name
     try {
@@ -311,6 +332,9 @@ function Invoke-LioRegTweakApply($T) {
 function Invoke-LioRegTweakUndo($T, $Entry) {
     $bad = @()
     foreach ($v in @($Entry.Values)) {
+        # Only values that belong to this tweak, with ordinary value types, are ever written back
+        $known = @($T.Reg | Where-Object { $_[0] -eq $v.Scope -and $_[1] -eq $v.Sub -and $_[2] -eq $v.Name }).Count -gt 0
+        if (-not $known -or ($v.Existed -and $v.Kind -notin @('DWord', 'String', 'ExpandString', 'QWord'))) { $bad += "ignored an unexpected backup entry ($($v.Sub)\$($v.Name))"; continue }
         $path = Resolve-LioRegPath $v.Scope $v.Sub
         try {
             if ($v.Existed) {
@@ -827,25 +851,55 @@ $script:DnsTweak = @{
 # =====================================================================
 #  Cleanup actions (no undo needed - nothing important is removed)
 # =====================================================================
+# Lio Tweaks' own leftovers ONLY. Nothing outside Lio Tweaks' two folders is ever looked at.
+#   C:\ProgramData\LioTweaks\logs      lio-YYYYMMDD-HHMMSS.txt older than 30 days (the newest 10 are always kept),
+#                                      selftest*.json (left by Lio Tweaks' automated tests)
+#   C:\ProgramData\LioTweaks           Fortnite-GameUserSettings-<account>.backup.ini that no backup needs any more
+#   %LOCALAPPDATA%\LioTweaks           old v1 log files log-*-*-*.txt older than 30 days (v1 backups are kept)
+# Only files directly in those folders, whose names match exactly, are deleted. No subfolders, no shortcuts/links.
+function Get-LioCleanupFiles {
+    $out = @()
+    $cut = (Get-Date).AddDays(-30)
+    $plain = { param($f) -not $f.PSIsContainer -and -not ($f.Attributes -band [IO.FileAttributes]::ReparsePoint) }
+    $inDir = { param($f, $dir) [string]::Equals([IO.Path]::GetDirectoryName($f.FullName), $dir, [StringComparison]::OrdinalIgnoreCase) }
+    $logs = Join-Path $script:LioRoot 'logs'
+    if (Test-Path -LiteralPath $logs) {
+        $all = @(Get-ChildItem -LiteralPath $logs -File -Force -ErrorAction SilentlyContinue | Where-Object { (& $plain $_) -and (& $inDir $_ $logs) })
+        $lio = @($all | Where-Object { $_.Name -match '^lio-\d{8}-\d{6}\.txt$' } | Sort-Object LastWriteTime -Descending)
+        $out += @($lio | Select-Object -Skip 10 | Where-Object { $_.LastWriteTime -lt $cut } | ForEach-Object { @{ File = $_; Why = 'log older than 30 days' } })
+        $out += @($all | Where-Object { $_.Name -match '^selftest(-tray)?\.json$' } | ForEach-Object { @{ File = $_; Why = 'test result file' } })
+    }
+    if (Test-Path -LiteralPath $script:LioRoot) {
+        $needed = ''
+        foreach ($bf in @(Get-ChildItem -LiteralPath $script:LioRoot -Filter 'backup-*.json' -File -ErrorAction SilentlyContinue)) { $needed += (Get-Content -LiteralPath $bf.FullName -Raw -ErrorAction SilentlyContinue) }
+        $out += @(Get-ChildItem -LiteralPath $script:LioRoot -File -Force -ErrorAction SilentlyContinue |
+            Where-Object { (& $plain $_) -and (& $inDir $_ $script:LioRoot) -and $_.Name -match '^Fortnite-GameUserSettings-S-[\d-]+\.backup\.ini$' -and $needed -notlike "*$($_.Name)*" } |
+            ForEach-Object { @{ File = $_; Why = 'Fortnite backup copy no longer needed (already undone)' } })
+    }
+    $v1 = Join-Path $script:Ctx.ProfilePath 'AppData\Local\LioTweaks'
+    if (Test-Path -LiteralPath $v1) {
+        $out += @(Get-ChildItem -LiteralPath $v1 -File -Force -ErrorAction SilentlyContinue |
+            Where-Object { (& $plain $_) -and (& $inDir $_ $v1) -and $_.Name -match '^log-(fps|input|network|all)-(apply|undo)-\d{8}-\d{6}\.txt$' -and $_.LastWriteTime -lt $cut } |
+            ForEach-Object { @{ File = $_; Why = 'old v1 log' } })
+    }
+    return $out
+}
 $script:TempTweak = @{
-    Detect = { return @{ State = 'NotApplied'; Detail = 'Clears old temporary files (frees disk space; does not change FPS).' } }
+    Detect = {
+        $f = @(Get-LioCleanupFiles)
+        if (-not $f.Count) { return @{ State = 'Optimal'; Detail = 'Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.' } }
+        return @{ State = 'NotApplied'; Detail = "$($f.Count) old Lio Tweaks file(s): logs older than 30 days, test leftovers or Fortnite backup copies no longer needed. Never touches your other files." }
+    }
     Apply = {
-        $dirs = @((Join-Path $script:Ctx.ProfilePath 'AppData\Local\Temp'), (Join-Path $env:SystemRoot 'Temp')) | Where-Object { Test-Path -LiteralPath $_ }
-        $cutoff = (Get-Date).AddDays(-1)   # only files older than a day, so running installers are never touched
-        $freed = 0; $skipped = 0
-        foreach ($d in $dirs) {
-            foreach ($f in Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue) {
-                if ($f.LastWriteTime -gt $cutoff) { continue }
-                if ($script:EngineDir -and $script:EngineDir.StartsWith($f.FullName, [StringComparison]::OrdinalIgnoreCase)) { continue }   # never delete Lio Tweaks itself
-                $size = 0
-                if ($f.PSIsContainer) { try { $size = [int64](Get-ChildItem -LiteralPath $f.FullName -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum } catch { } }
-                else { $size = $f.Length }
-                try { Remove-Item -LiteralPath $f.FullName -Recurse -Force -ErrorAction Stop; $freed += $size } catch { $skipped++ }
-            }
+        $removed = 0; $kept = 0; $bytes = 0
+        foreach ($x in @(Get-LioCleanupFiles)) {
+            try { $len = $x.File.Length; Remove-Item -LiteralPath $x.File.FullName -Force -ErrorAction Stop; $removed++; $bytes += $len; Write-Verbose "removed $($x.File.FullName) ($($x.Why))" }
+            catch { $kept++ }
         }
-        $msg = ('{0:N1} MB of old temporary files cleaned' -f ($freed / 1MB))
-        if ($skipped) { $msg += " ($skipped in-use item(s) skipped)" }
-        return @{ Ok = $true; NoUndo = $true; Detail = $msg + '.' }
+        $msg = "Removed $removed old Lio Tweaks file(s) ($('{0:N1}' -f ($bytes / 1KB)) KB) - only Lio Tweaks' own logs and backup copies"
+        if ($kept) { $msg += "; $kept in use were left alone" }
+        $msg += '. To clear Windows temporary files, use Settings > System > Storage > Temporary files.'
+        return @{ Ok = $true; NoUndo = $true; Detail = $msg }
     }
 }
 $script:FlushDnsTweak = @{
@@ -929,7 +983,7 @@ function Get-LioCatalog {
                    @('User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SystemPaneSuggestionsEnabled', 'DWord', 0),
                    @('User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SoftLandingEnabled', 'DWord', 0),
                    @('User', 'Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement', 'ScoobeSystemSettingEnabled', 'DWord', 0)) }
-        @{ Id = 'temp-clean'; Name = 'Temporary files cleanup'; Packs = 'fps'; Recommended = $true; Restart = $false; Custom = $script:TempTweak }
+        @{ Id = 'temp-clean'; Name = 'Lio Tweaks cleanup (own old files only)'; Packs = 'fps'; Recommended = $true; Restart = $false; Custom = $script:TempTweak }
         @{ Id = 'usb-suspend'; Name = 'USB devices stay awake'; Packs = 'input'; Recommended = $true; Restart = $false; Custom = $script:UsbTweak }
         @{ Id = 'mouse-accel'; Name = 'Mouse acceleration off (desktop)'; Packs = 'input'; Recommended = $true; Restart = $false
            Why = 'Makes cursor movement consistent. Most shooters already use raw mouse input.'; Done = 'Enhance pointer precision turned off.'
@@ -1015,7 +1069,7 @@ function Invoke-LioApply($Tweaks, [scriptblock]$OnProgress) {
                 $t.State = $s.State; $t.Detail = $s.Detail
             }
             if ($t.State -eq 'Unsupported') { $t.Result = 'Skipped'; $sum.Skipped++ }
-            elseif ($t.State -eq 'Optimal' -and $t.Id -notin @('temp-clean', 'flush-dns')) { $t.Result = 'Optimal'; $sum.Optimal++ }
+            elseif ($t.State -eq 'Optimal' -and $t.Id -notin @('flush-dns')) { $t.Result = 'Optimal'; $sum.Optimal++ }
             else {
                 $r = if ($t.Custom) { & $t.Custom.Apply } else { Invoke-LioRegTweakApply $t }
                 $t.Detail = $r.Detail
@@ -1040,6 +1094,33 @@ function Invoke-LioApply($Tweaks, [scriptblock]$OnProgress) {
     return $sum
 }
 
+$script:GuidOnly = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+# Checks a backup entry before Undo uses it, so a damaged or edited backup can never make
+# Undo (which runs as administrator) change anything outside what the tweak itself changes.
+function Test-LioSafeUndo($T, $E) {
+    $g = { param($x) ([string]::IsNullOrEmpty([string]$x)) -or ([string]$x -match $script:GuidOnly) }
+    switch ($T.Id) {
+        'power-plan' { if (-not ((& $g $E.Previous) -and (& $g $E.Created) -and (& $g $E.PreviousUser))) { return 'power plan IDs are not valid' } }
+        'usb-suspend' { if (-not ((& $g $E.Plan) -and [int]$E.Ac -in 0..3 -and [int]$E.Dc -in 0..3)) { return 'USB setting values are not valid' } }
+        'refresh-rate' { foreach ($d in @($E.Displays)) { if ([string]$d.Device -notmatch '^\\\\\.\\DISPLAY\d+$' -or [int]$d.Hz -lt 23 -or [int]$d.Hz -gt 1000) { return 'display values are not valid' } } }
+        'fortnite-gpu' { if ([string]$E.Exe -notmatch '[\\/]FortniteClient-Win64-Shipping\.exe$') { return 'Fortnite path is not valid' } }
+        'fortnite-settings' {
+            $okFile = ([string]$E.File -match '[\\/]AppData[\\/]Local[\\/]FortniteGame[\\/]Saved[\\/]Config[\\/]WindowsClient[\\/]GameUserSettings\.ini$') -and ([string]$E.File).StartsWith($script:Ctx.ProfilePath + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
+            $okCopy = ([IO.Path]::GetDirectoryName([string]$E.Copy) -eq $script:LioRoot) -and ([IO.Path]::GetFileName([string]$E.Copy) -match '^Fortnite-GameUserSettings-S-[\d-]+\.backup\.ini$')
+            if (-not ($okFile -and $okCopy)) { return 'Fortnite file locations are not valid' }
+        }
+        'accessibility-popups' { foreach ($v in @($E.Saved)) { if ($v.Sub -notin @($script:AccessKeys | ForEach-Object { $_.Sub }) -or ($v.Existed -and [string]$v.Value -notmatch '^\d{1,5}$')) { return 'accessibility values are not valid' } } }
+        'nic-power' { foreach ($a in @($E.Adapters)) { if ([string]$a.Guid -notmatch '^\{[0-9a-fA-F-]{36}\}$' -or ($a.Existed -and [string]$a.Value -notmatch '^\d{1,10}$')) { return 'network adapter values are not valid' } } }
+        'dns-cloudflare' { foreach ($a in @($E.Adapters)) { foreach ($ip in @(([string]$a.Static) -split '[,\s]+' | Where-Object { $_ })) { $x = $null; if (-not [System.Net.IPAddress]::TryParse($ip, [ref]$x)) { return 'DNS values are not valid' } } } }
+    }
+    return $null
+}
+function Test-LioSafeCreatedKey($k) {
+    $subs = @(foreach ($t in Get-LioCatalog) { foreach ($r in @($t.Reg)) { if ($r) { $r[1] } } }) + @($script:DxSub) + @($script:AccessKeys | ForEach-Object { $_.Sub })
+    $roots = @("Registry::HKEY_USERS\$($script:Ctx.Sid)\", 'Registry::HKEY_LOCAL_MACHINE\')
+    foreach ($root in $roots) { foreach ($sub in $subs) { if ([string]$k -ieq ($root + $sub)) { return $true } } }
+    return $false
+}
 function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
     $sum = [ordered]@{ Restored = 0; Failed = 0; Restart = $false }
     foreach ($t in $Tweaks) {
@@ -1047,7 +1128,9 @@ function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
         if (-not $e) { continue }
         if ($OnProgress) { & $OnProgress $t 'working' }
         try {
-            $r = if ($t.Custom) { & $t.Custom.Undo $e } else { Invoke-LioRegTweakUndo $t $e }
+            $why = Test-LioSafeUndo $t $e
+            $r = if ($why) { @{ Ok = $false; Detail = "Backup not used - $why. Nothing was changed for this item." } }
+                 elseif ($t.Custom) { & $t.Custom.Undo $e } else { Invoke-LioRegTweakUndo $t $e }
             if ($r.Ok) {
                 Remove-LioBackupEntry $t.Id
                 if ($t.After) { & $t.After }
@@ -1062,6 +1145,7 @@ function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
     $keys = @($script:Backup['_createdKeys']) | Where-Object { $_ }
     $left = @()
     foreach ($k in ($keys | Sort-Object Length -Descending)) {
+        if (-not (Test-LioSafeCreatedKey $k)) { continue }   # only folders Lio Tweaks itself creates
         try {
             if (Test-Path -LiteralPath $k) {
                 $item = Get-Item -LiteralPath $k
