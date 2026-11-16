@@ -57,7 +57,7 @@ function Get-LioReg($Path, $Name) {
 function Set-LioReg($Path, $Name, $Kind, $Value) {
     if (-not (Test-Path -LiteralPath $Path)) {
         New-Item -Path $Path -Force | Out-Null
-        if ($script:Backup -ne $null) {
+        if ($null -ne $script:Backup) {
             $list = @($script:Backup['_createdKeys']) | Where-Object { $_ }
             if ($list -notcontains $Path) { $script:Backup['_createdKeys'] = @($list) + $Path; Save-LioBackup }
         }
