@@ -1,0 +1,13 @@
+PSScriptAnalyzer 1.25.0
+== packs-src/app/LioEngine.ps1 : 1 finding(s) (errors: 0)
+  [Warning] PSPossibleIncorrectComparisonWithNull line 60: $null should be on the left side of equality comparisons.
+== packs-src/app/LioApp.ps1 : 0 finding(s) (errors: 0)
+== packs-src/app/LioControlCenter.ps1 : 0 finding(s) (errors: 0)
+== packs-src/scripts/LioTweaks-v1.ps1 : 0 finding(s) (errors: 0)
+== security rules only (all files)
+PSScriptAnalyzer could not run: Cannot convert 'System.Object[]' to the type 'System.String' required by parameter 'Path'. Specified method is not supported.
+== Defender scan (home-PC settings) of the four zips
+  Lio-Tweaks-FPS-Boost-Pack.zip: clean
+  Lio-Tweaks-Input-Delay-Pack.zip: clean
+  Lio-Tweaks-Network-Ping-Pack.zip: clean
+  Lio-Tweaks-Ultimate-Bundle.zip: clean
