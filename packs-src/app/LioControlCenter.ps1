@@ -197,20 +197,25 @@ function Save-LioCcSettings {
 # =====================================================================
 #  Safe actions (the only things a shortcut can do)
 # =====================================================================
-function Start-LioThing($target, $arg) {
-    try { if ($arg) { Start-Process -FilePath $target -ArgumentList $arg } else { Start-Process -FilePath $target }; return $true }
-    catch { Write-Log "Control Center: could not open $target ($($_.Exception.Message))"; return $false }
+# Everything the Control Center opens is handed to the Windows shell (explorer.exe), so it starts with the
+# signed-in person's normal rights - never with Lio Tweaks' administrator rights.
+function Start-LioThing($target) {
+    if (-not $target) { return $false }
+    $t = [string]$target
+    if ($t -match '^[A-Za-z0-9.-]+\.exe$') { $full = Join-Path $env:SystemRoot "System32\$t"; if (Test-Path $full) { $t = $full } }
+    try {
+        Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList "`"$t`""
+        return $true
+    } catch { Write-Log "Control Center: could not open $t ($($_.Exception.Message))"; return $false }
 }
+# Installed apps are opened through their own Start menu shortcut
 function Get-LioAppPath($id) {
-    switch ($id) {
-        'epic' {
-            foreach ($p in @("${env:ProgramFiles(x86)}\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe", "$env:ProgramFiles\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe")) { if ($p -and (Test-Path $p)) { return $p } }
-        }
-        'steam' {
-            try { $s = (Get-ItemProperty -LiteralPath (Get-LioUserPath 'Software\Valve\Steam') -ErrorAction Stop).SteamExe; if ($s -and (Test-Path $s)) { return $s } } catch { }
-            foreach ($p in @("${env:ProgramFiles(x86)}\Steam\steam.exe")) { if ($p -and (Test-Path $p)) { return $p } }
-        }
-        'discord' { $p = Join-Path $script:Ctx.ProfilePath 'AppData\Local\Discord\Update.exe'; if (Test-Path $p) { return $p } }
+    $names = @{ epic = 'Epic Games Launcher.lnk'; steam = 'Steam.lnk'; discord = 'Discord.lnk' }
+    if (-not $names.ContainsKey($id)) { return $null }
+    foreach ($root in @((Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs'), (Join-Path $script:Ctx.ProfilePath 'AppData\Roaming\Microsoft\Windows\Start Menu\Programs'))) {
+        if (-not (Test-Path -LiteralPath $root)) { continue }
+        $hit = Get-ChildItem -LiteralPath $root -Filter $names[$id] -Recurse -Depth 2 -File -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($hit) { return $hit.FullName }
     }
     return $null
 }
@@ -237,8 +242,8 @@ function Step-LioBrightness($delta) { $b = Get-LioBrightness; if ($b -lt 0) { re
 
 $script:CcActions = [ordered]@{
     'open-taskmgr'   = @{ Label = 'Open Task Manager'; Desc = 'Opens Task Manager to see or close running apps.'; Run = { Start-LioThing 'taskmgr.exe' } }
-    'open-explorer'  = @{ Label = 'Open File Explorer'; Desc = 'Opens a File Explorer window.'; Run = { Start-LioThing 'explorer.exe' } }
-    'open-downloads' = @{ Label = 'Open Downloads folder'; Desc = 'Opens your Downloads folder.'; Run = { Start-LioThing 'explorer.exe' 'shell:Downloads' } }
+    'open-explorer'  = @{ Label = 'Open File Explorer'; Desc = 'Opens a File Explorer window.'; Run = { Start-LioThing 'shell:MyComputerFolder' } }
+    'open-downloads' = @{ Label = 'Open Downloads folder'; Desc = 'Opens your Downloads folder.'; Run = { Start-LioThing 'shell:Downloads' } }
     'open-calc'      = @{ Label = 'Open Calculator'; Desc = 'Opens Windows Calculator.'; Run = { Start-LioThing 'calc.exe' } }
     'open-notepad'   = @{ Label = 'Open Notepad'; Desc = 'Opens Notepad.'; Run = { Start-LioThing 'notepad.exe' } }
     'screenshot'     = @{ Label = 'Screenshot (Snipping Tool)'; Desc = "Opens Windows' screen snip so you can capture part of the screen."; Run = { Start-LioThing 'ms-screenclip:' } }
@@ -532,9 +537,9 @@ function Initialize-LioControlCenter {
 
     [void](New-LioLabel $p 'Open apps' 12 248 200 22 11 $true)
     $apps = @(
-        @('File Explorer', { Start-LioThing 'explorer.exe' }, $null), @('Task Manager', { Start-LioThing 'taskmgr.exe' }, $null), @('Calculator', { Start-LioThing 'calc.exe' }, $null),
-        @('Notepad', { Start-LioThing 'notepad.exe' }, $null), @('Snipping Tool', { Start-LioThing 'ms-screenclip:' }, $null), @('Downloads', { Start-LioThing 'explorer.exe' 'shell:Downloads' }, $null),
-        @('Epic Games', { Start-LioThing (Get-LioAppPath 'epic') }, 'epic'), @('Steam', { Start-LioThing (Get-LioAppPath 'steam') }, 'steam'), @('Discord', { Start-LioThing (Get-LioAppPath 'discord') '--processStart Discord.exe' }, 'discord')
+        @('File Explorer', { Start-LioThing 'shell:MyComputerFolder' }, $null), @('Task Manager', { Start-LioThing 'taskmgr.exe' }, $null), @('Calculator', { Start-LioThing 'calc.exe' }, $null),
+        @('Notepad', { Start-LioThing 'notepad.exe' }, $null), @('Snipping Tool', { Start-LioThing 'ms-screenclip:' }, $null), @('Downloads', { Start-LioThing 'shell:Downloads' }, $null),
+        @('Epic Games', { Start-LioThing (Get-LioAppPath 'epic') }, 'epic'), @('Steam', { Start-LioThing (Get-LioAppPath 'steam') }, 'steam'), @('Discord', { Start-LioThing (Get-LioAppPath 'discord') }, 'discord')
     )
     $x = 12; $y = 274; $n = 0
     foreach ($a in $apps) {
@@ -827,7 +832,9 @@ function Invoke-LioCcSelfTest {
     $before = @(Get-Process notepad -ErrorAction SilentlyContinue).Id
     $okOpen = Start-LioThing 'notepad.exe'; Start-Sleep 2
     $new = @(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id })
+    $parents = @($new | ForEach-Object { (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction SilentlyContinue).ParentProcessId })
     T 'open-app' ($okOpen -and $new.Count -ge 1) "Notepad opened ($($new.Count) new)"
+    T 'open-app-not-from-lio' (@($parents | Where-Object { $_ -eq $PID }).Count -eq 0) "Notepad's parent process: $($parents -join ',') (Lio Tweaks is $PID) - started by the Windows shell, not with Lio Tweaks' rights"
     $new | Stop-Process -Force -ErrorAction SilentlyContinue
 
     # Shortcuts: register, press with a real key press, Fortnite pause, resume
@@ -851,6 +858,29 @@ function Invoke-LioCcSelfTest {
     $p2 = $script:CC.Pressed
     if (Wait-LioKeySender 3) { T 'hotkey-fires-again' ($script:CC.Pressed -eq $p2 + 1) "pressed count $p2 -> $($script:CC.Pressed)" }
     Remove-Item $fake -Force -ErrorAction SilentlyContinue
+
+    # Every shortcut on, then each Fortnite program name in turn: all must pause, then all must come back
+    foreach ($m in $script:CC.Settings.Macros) { $m.Enabled = $true }
+    Save-LioCcSettings; Update-LioHotkeys
+    $onIds = @($script:CC.Registered.Keys)
+    $onCombos = @($script:CC.Settings.Macros | Where-Object { $_.Enabled -and $script:CC.Registered.ContainsKey((Get-LioHkId $_)) })
+    T 'all-shortcuts-on' ($onCombos.Count -ge 5) "$($onCombos.Count) of $(@($script:CC.Settings.Macros).Count) shortcuts registered with Windows (others are used by this PC already): $(($onCombos | ForEach-Object { Format-LioCombo $_ }) -join ', ')"
+    foreach ($name in $script:CcFortniteNames) {
+        $fk = Join-Path $env:TEMP "$name.exe"; Copy-Item (Join-Path $env:SystemRoot 'System32\PING.EXE') $fk -Force
+        $fpx = Start-Process $fk -ArgumentList '-n 60 127.0.0.1' -WindowStyle Minimized -PassThru
+        Start-Sleep -Milliseconds 800; Invoke-LioWatchTick
+        $free = @($onCombos | Where-Object { [LioCC.HotkeyWindow]::IsFree((Get-LioMods $_.Mods), (Get-LioVk $_.Key)) }).Count
+        T "fortnite-mode-$name-pauses-all" ($script:CC.Fortnite -and $script:CC.Registered.Count -eq 0 -and $free -eq $onCombos.Count) "$name running: Lio Tweaks holds $($script:CC.Registered.Count) shortcut(s); Windows reports $free of $($onCombos.Count) released"
+        try { $fpx.Kill(); $fpx.WaitForExit(3000) | Out-Null } catch { }
+        Start-Sleep -Milliseconds 300; Invoke-LioWatchTick
+        $back = @($onCombos | Where-Object { -not [LioCC.HotkeyWindow]::IsFree((Get-LioMods $_.Mods), (Get-LioVk $_.Key)) }).Count
+        T "fortnite-mode-$name-resumes-all" (-not $script:CC.Fortnite -and $back -eq $onCombos.Count) "$name closed: $back of $($onCombos.Count) shortcuts active again"
+        Remove-Item $fk -Force -ErrorAction SilentlyContinue
+    }
+    T 'fortnite-mode-read-only' (-not ($script:CcSource + (Get-Command Test-LioFortniteOpen).Definition -match 'OpenProcess|ReadProcessMemory|WriteProcessMemory|CreateRemoteThread|VirtualAllocEx|SendInput|keybd_event|mouse_event')) 'Fortnite Mode only lists program names: no process opening, memory access, injection or input simulation'
+    foreach ($m in $script:CC.Settings.Macros) { if ($m.Id -ne 'selftest') { $m.Enabled = $false } }
+    Save-LioCcSettings; Update-LioHotkeys
+
     # Turn one off from the list (like unticking it)
     ($script:CC.Settings.Macros | Where-Object { $_.Id -eq 'selftest' }).Enabled = $false; Update-LioHotkeys
     T 'hotkey-off' ([LioCC.HotkeyWindow]::IsFree($mods, $vk)) 'unticked shortcut released'

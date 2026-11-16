@@ -276,7 +276,7 @@ foreach ($t in $all) { if ($t.Result) { "        undo  {0,-24} {1,-8} {2}" -f $t
     # Standard (non-admin) user launching the app: must refuse clearly, not crash
     Say ''; Say '[9] Standard user without admin rights'
     $probe = Join-Path 'C:\LioTestProfiles' 'probe.ps1'
-    Set-Content $probe -Encoding UTF8 -Value ". '$engine'; if (Test-LioAdmin) { 'ADMIN' } else { 'NOT-ADMIN' }"
+    Set-Content $probe -Encoding UTF8 -Value ". '$engine'; if (Test-LioAdmin) { 'ADMIN' } else { 'NOT-ADMIN' }; try { Set-Content -Path (Join-Path `$env:ProgramData 'LioTweaks\evil.txt') -Value x -ErrorAction Stop; 'WRITE-OK' } catch { 'WRITE-DENIED' }; try { Add-Content -Path (Join-Path `$env:ProgramData 'LioTweaks\backup-$sid.json') -Value x -ErrorAction Stop; 'BACKUP-EDITED' } catch { 'BACKUP-DENIED' }"
     Get-Acl 'C:\LioTestProfiles' | Out-Null
     $acl = Get-Acl 'C:\LioTestProfiles'; $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule('Users', 'ReadAndExecute,Write', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))); Set-Acl 'C:\LioTestProfiles' $acl
     $acl2 = Get-Acl $AppDir; $acl2.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule('Users', 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))); Set-Acl $AppDir $acl2
@@ -287,10 +287,46 @@ foreach ($t in $all) { if ($t.Result) { "        undo  {0,-24} {1,-8} {2}" -f $t
         $std = Get-Content $outFile -Raw
         Say "        standard user output: $($std -replace "`r?`n", ' | ')"
         Check ($std -match 'NOT-ADMIN') 'standard user is detected as not admin'
+        Check ($std -match 'WRITE-DENIED') "standard user cannot add files to C:\ProgramData\LioTweaks"
+        Check ($std -match 'BACKUP-DENIED') 'standard user cannot edit the backups Undo uses'
         Check ($std -match 'needs administrator' -and $std -match 'EXIT 2') 'app refuses with a clear message (exit code 2), no crash'
     } catch { Check $false "could not run as standard user: $($_.Exception.Message)" }
     Remove-LocalUser -Name 'liogamer' -ErrorAction SilentlyContinue
 
+
+    # ---------------- 10. Cleanup only touches Lio Tweaks' own files; security checks ----------------
+    Say ''; Say '[10] Cleanup safety + protected backups'
+    $script:Ctx.Sid = $sid; $script:Ctx.ProfilePath = $prof; $script:Ctx.SameUser = $true
+    $script:BackupFile = Join-Path $script:LioRoot "backup-$sid.json"; Read-LioBackup
+    Check (Test-LioFolderProtected) 'C:\ProgramData\LioTweaks: only administrators and Windows can change it'
+    $logs = Join-Path $script:LioRoot 'logs'; New-Item -ItemType Directory $logs -Force | Out-Null
+    $dec = 'C:\LioDecoy'; New-Item -ItemType Directory $dec -Force | Out-Null; Set-Content "$dec\target.txt" 'must survive'
+    for ($i = 1; $i -le 14; $i++) { $f = Join-Path $logs ("lio-201901{0:D2}-120000.txt" -f $i); Set-Content $f 'old'; (Get-Item $f).LastWriteTime = (Get-Date).AddDays(-60) }
+    Set-Content "$logs\important-notes.txt" 'user file'; (Get-Item "$logs\important-notes.txt").LastWriteTime = (Get-Date).AddDays(-200)
+    $tempDecoy = Join-Path $prof 'AppData\Local\Temp\my-old-download.txt'; Set-Content $tempDecoy 'user temp file'; (Get-Item $tempDecoy).LastWriteTime = (Get-Date).AddDays(-200)
+    $link = Join-Path $logs 'lio-20180101-000000.txt'; New-Item -ItemType SymbolicLink -Path $link -Target "$dec\target.txt" -Force | Out-Null
+    Set-Content (Join-Path $script:LioRoot 'Fortnite-GameUserSettings-S-1-5-21-0-0-0-1234.backup.ini') 'orphan'
+    $before = @(Get-ChildItem $logs -Filter 'lio-*.txt' | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) }).Count
+    $tc = Get-LioTweaks @('fps') | Where-Object Id -eq 'temp-clean'; Invoke-LioScan @($tc); Say "        scan: $($tc.State) - $($tc.Detail)"
+    $r = & $tc.Custom.Apply; Say "        apply: $($r.Detail)"
+    $after = @(Get-ChildItem $logs -Filter 'lio-*.txt' | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) }).Count
+    Check ($after -eq [math]::Min(10, $before) -or ($before -le 10 -and $after -eq $before)) "old Lio Tweaks logs cleaned: $before -> $after (newest 10 kept)"
+    Check (Test-Path "$logs\important-notes.txt") 'an unrelated file inside the Lio logs folder is kept'
+    Check (Test-Path $tempDecoy) 'a file in the user Temp folder is never touched'
+    Check ((Test-Path $link) -and (Test-Path "$dec\target.txt")) 'a link disguised as an old log is skipped, and its target survives'
+    Check (-not (Test-Path (Join-Path $script:LioRoot 'Fortnite-GameUserSettings-S-1-5-21-0-0-0-1234.backup.ini'))) 'orphaned Fortnite backup copy removed'
+    Remove-Item $link, "$logs\important-notes.txt", $tempDecoy -Force -ErrorAction SilentlyContinue; Remove-Item $dec -Recurse -Force -ErrorAction SilentlyContinue
+    # Tampered backups must not make Undo (running as admin) write anything else
+    $tw10 = Get-LioTweaks @('fps'); Invoke-LioScan $tw10; [void](Invoke-LioApply $tw10 $null)
+    $raw = Get-Content $script:BackupFile -Raw | ConvertFrom-Json
+    $raw.'game-dvr'.Values += [pscustomobject]@{ Scope = 'Machine'; Sub = 'SOFTWARE\LioEvilTest'; Name = 'Debugger'; Existed = $true; Kind = 'String'; Value = 'evil.exe' }
+    $raw | Add-Member -NotePropertyName 'fortnite-settings' -NotePropertyValue ([pscustomobject]@{ Type = 'file'; File = 'C:\Windows\win.ini'; Copy = 'C:\Windows\Temp\x.ini' }) -Force
+    $raw | ConvertTo-Json -Depth 8 | Set-Content $script:BackupFile -Encoding UTF8
+    $uo = Invoke-Fresh "Initialize-LioContext; `$s = Invoke-LioUndo (Get-LioTweaks @('fps','input','network')) `$null; foreach (`$t in Get-LioTweaks @('fps')) { }; 'FAILED=' + `$s.Failed"
+    Check (-not (Test-Path 'HKLM:\SOFTWARE\LioEvilTest')) 'tampered backup: Undo did NOT create the extra registry key'
+    Check ((Get-FileHash 'C:\Windows\win.ini').Hash -eq (Get-FileHash 'C:\Windows\win.ini').Hash -and $uo -match 'FAILED=[1-9]') "tampered backup entries refused and reported ($(($uo -split "`n" | Select-String 'FAILED=') -join ''))"
+    Remove-Item 'HKLM:\SOFTWARE\LioEvilTest' -Recurse -Force -ErrorAction SilentlyContinue
+    [void](Invoke-Fresh "Initialize-LioContext; [void](Invoke-LioUndo (Get-LioTweaks @('fps','input','network')) `$null)")
 } catch {
     Check $false "TEST SCRIPT ERROR: $($_.Exception.Message) at $($_.InvocationInfo.PositionMessage)"
 } finally {

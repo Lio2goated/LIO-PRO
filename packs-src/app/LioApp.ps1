@@ -58,7 +58,8 @@ try {
         $script:Ctx.Sid = $me.User.Value; $script:Ctx.UserName = $me.Name; $script:Ctx.ProfilePath = $env:USERPROFILE; $script:Ctx.SameUser = $true
         $script:BackupFile = Join-Path $script:LioRoot "backup-$($script:Ctx.Sid).json"; Read-LioBackup
     }
-    $logDir = Join-Path $script:LioRoot 'logs'
+    # Administrators log to C:\ProgramData\LioTweaks\logs (protected). Without admin rights (tray mode) logs go to the user's own folder.
+    $logDir = if ($script:IsAdmin) { Join-Path $script:LioRoot 'logs' } else { Join-Path $env:LOCALAPPDATA 'LioTweaks\logs' }
     if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
     $logFile = Join-Path $logDir ("lio-{0}.txt" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
     function Write-Log($t) { try { Add-Content -Path $logFile -Encoding UTF8 -Value ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $t) } catch { } }

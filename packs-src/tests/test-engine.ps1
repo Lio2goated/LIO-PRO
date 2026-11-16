@@ -54,7 +54,7 @@ function Get-LioDisplays { foreach ($d in $script:DISP) { [pscustomobject]$d } }
 function Set-LioDisplayHz($Device, $Hz) { foreach ($d in $script:DISP) { if ($d.Device -eq $Device) { $d.CurrentHz = [int]$Hz } }; return 0 }
 
 $script:NIC = @{ 'Ethernet' = 'Enabled' }
-function Get-NetAdapter { param([switch]$Physical, $ErrorAction) [pscustomobject]@{ Name = 'Ethernet'; Status = 'Up'; ifIndex = 7; InterfaceGuid = '{AAA}'; MediaType = '802.3'; InterfaceDescription = 'Realtek' } }
+function Get-NetAdapter { param([switch]$Physical, $ErrorAction) [pscustomobject]@{ Name = 'Ethernet'; Status = 'Up'; ifIndex = 7; InterfaceGuid = '{4F1A2B3C-1111-2222-3333-444455556666}'; MediaType = '802.3'; InterfaceDescription = 'Realtek' } }
 function Get-NetAdapterPowerManagement { param($Name, $ErrorAction) [pscustomobject]@{ AllowComputerToTurnOffDevice = $script:NIC[$Name] } }
 function Set-NetAdapterPowerManagement { param($Name, $AllowComputerToTurnOffDevice, [switch]$NoRestart, $ErrorAction) $script:NIC[$Name] = [string]$AllowComputerToTurnOffDevice }
 $script:DNS = @('192.168.1.1')
@@ -101,6 +101,7 @@ Set-Content $cfg $origIni
 
 # Context: player account differs from the admin who approved
 $script:Ctx.Sid = 'S-1-5-21-111-1001'; $script:Ctx.UserName = 'PC\gamer'; $script:Ctx.ProfilePath = $profile; $script:Ctx.SameUser = $false
+$script:BackupFile = Join-Path $script:LioRoot "backup-$($script:Ctx.Sid).json"
 Read-LioBackup
 function Get-CimInstance { param($ClassName, $Filter, $ErrorAction) if ($ClassName -eq 'Win32_OperatingSystem') { [pscustomobject]@{ LastBootUpTime = $script:BootTime } } }
 $script:BootTime = (Get-Date).AddHours(-3)
@@ -114,6 +115,11 @@ Set-LioReg (Get-LioUserPath 'Control Panel\Desktop') 'MenuShowDelay' 'String' '4
 Set-LioReg (Get-LioMachinePath 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile') 'NetworkThrottlingIndex' 'DWord' 10
 Set-LioReg (Get-LioUserPath 'Software\Microsoft\DirectX\UserGpuPreferences') 'DirectXUserGlobalSettings' 'String' 'VRROptimizeEnable=0;'
 Set-LioReg (Get-LioUserPath 'Control Panel\Accessibility\StickyKeys') 'Flags' 'String' '511'   # Sticky Keys turned ON by this user
+$logsDir = Join-Path $script:LioRoot 'logs'; New-Item -ItemType Directory $logsDir -Force | Out-Null
+for ($i = 1; $i -le 15; $i++) { $f = Join-Path $logsDir ("lio-202501{0:D2}-120000.txt" -f $i); Set-Content $f 'old log'; (Get-Item $f).LastWriteTime = (Get-Date).AddDays(-40 - $i) }
+foreach ($i in 1, 2) { Set-Content (Join-Path $logsDir ("lio-2026111{0}-120000.txt" -f $i)) 'recent log' }
+Set-Content (Join-Path $logsDir 'my-notes.txt') 'not a Lio file'; (Get-Item (Join-Path $logsDir 'my-notes.txt')).LastWriteTime = (Get-Date).AddDays(-90)
+Set-Content (Join-Path $script:LioRoot 'Fortnite-GameUserSettings-S-1-5-21-999-1002.backup.ini') 'orphan'
 $snapshot = $script:REG.Clone()
 
 # ---------------- run ----------------
@@ -154,15 +160,19 @@ Check (($script:DNS -join ',') -eq '1.1.1.1,1.0.0.1') 'dns cloudflare'
 $ini = Get-Content $cfg
 Check ($ini -contains 'bUseVSync=False' -and $ini -contains 'bMotionBlur=False' -and $ini -contains 'FrameRateLimit=144.000000') 'fortnite vsync/blur/cap'
 Check ($ini -contains 'sg.ShadowQuality=0' -and $ini -contains 'sg.TextureQuality=3' -and $ini -contains 'PreferredRHI=dx12') 'fortnite smooth preset keeps textures + RHI'
-Check (-not (Test-Path (Join-Path $profile 'AppData\Local\Temp\junk.tmp'))) 'old temp cleaned'
-Check (Test-Path (Join-Path $profile 'AppData\Local\Temp\fresh.tmp')) 'recent temp file kept'
+Check (Test-Path (Join-Path $profile 'AppData\Local\Temp\junk.tmp')) 'user Temp files are never touched (old file kept)'
+Check (Test-Path (Join-Path $profile 'AppData\Local\Temp\fresh.tmp')) 'user Temp files are never touched (new file kept)'
+Check (@(Get-ChildItem $logsDir -Filter 'lio-*.txt').Count -eq 10) "old Lio logs cleaned, newest 10 kept ($(@(Get-ChildItem $logsDir -Filter 'lio-*.txt').Count) left)"
+Check (Test-Path (Join-Path $logsDir 'my-notes.txt')) 'unrelated file in the logs folder kept'
+Check (-not (Test-Path (Join-Path $script:LioRoot 'Fortnite-GameUserSettings-S-1-5-21-999-1002.backup.ini'))) 'orphaned Fortnite backup copy removed'
+Check (Test-Path $script:Backup['fortnite-settings'].Copy) 'Fortnite backup copy still needed for Undo is kept'
 
 # Re-run: everything should be "already optimal", nothing duplicated
 $tw2 = Get-LioTweaks @('fps', 'input', 'network'); ($tw2 | Where-Object Id -eq 'dns-cloudflare').Selected = $true
 Invoke-LioScan $tw2
 $plans = $script:PC.Plans.Count
 $sum2 = Invoke-LioApply $tw2 $null
-Check ($sum2.Failed -eq 0 -and $sum2.Applied -eq 2) "second run only re-runs cleanups (applied $($sum2.Applied), optimal $($sum2.Optimal))"
+Check ($sum2.Failed -eq 0 -and $sum2.Applied -eq 1) "second run only re-runs the DNS flush (applied $($sum2.Applied), optimal $($sum2.Optimal))"
 Check ($script:PC.Plans.Count -eq $plans) 'no duplicate power plans'
 
 # Restart detection clears after reboot
@@ -272,6 +282,18 @@ Check ((($t6 | Where-Object Id -eq 'fortnite-gpu').State -eq 'Unsupported') -and
 $s6 = Invoke-LioApply $t6 $null
 Check ($s6.Failed -eq 0) 'no fortnite -> no failures'
 [void](Invoke-LioUndo $t6 $null)
+
+# Tampered backup: Undo must refuse entries that don't belong to the tweak
+$tw12 = Get-LioTweaks @('fps'); Invoke-LioScan $tw12; [void](Invoke-LioApply $tw12 $null)
+$dvr = $script:Backup['game-dvr']
+$evil = [ordered]@{ Scope = 'Machine'; Sub = 'SOFTWARE\LioEvil'; Name = 'Debugger'; Existed = $true; Kind = 'String'; Value = 'evil.exe' }
+$dvr.Values = @($dvr.Values) + $evil
+$script:Backup['fortnite-settings'] = @{ Type = 'file'; File = 'C:\Windows\win.ini'; Copy = (Join-Path $script:LioRoot 'x.ini') }
+Save-LioBackup; Read-LioBackup
+$u12 = Invoke-LioUndo (Get-LioTweaks @('fps', 'input', 'network')) $null
+Check (-not (Get-LioReg (Get-LioMachinePath 'SOFTWARE\LioEvil') 'Debugger').Exists) 'tampered backup: extra registry value is NOT written'
+Check ($u12.Failed -ge 2) "tampered backup entries reported as failed ($($u12.Failed))"
+$script:Backup = @{}; Save-LioBackup
 
 # Pack filtering
 Check ((Get-LioTweaks @('network')).Count -eq 5) 'network pack has 5'
