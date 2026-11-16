@@ -23,6 +23,8 @@ jobs:
           Expand-Archive packs-src/dist/Lio-Tweaks-FPS-Boost-Pack.zip -DestinationPath C:\LioPackFps -Force
           New-Item -ItemType Directory results -Force | Out-Null
       - name: Turn on Defender like a home PC (real-time, behavior monitoring, cloud; samples never sent)
+        # Server 2022 test VMs lose contact with GitHub when full Defender scanning is on (runner starved); Defender is checked on 2025
+        if: matrix.os == 'windows-2025'
         timeout-minutes: 6
         shell: powershell
         run: |
