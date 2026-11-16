@@ -327,6 +327,46 @@ foreach ($t in $all) { if ($t.Result) { "        undo  {0,-24} {1,-8} {2}" -f $t
     Check ((Get-FileHash 'C:\Windows\win.ini').Hash -eq (Get-FileHash 'C:\Windows\win.ini').Hash -and $uo -match 'FAILED=[1-9]') "tampered backup entries refused and reported ($(($uo -split "`n" | Select-String 'FAILED=') -join ''))"
     Remove-Item 'HKLM:\SOFTWARE\LioEvilTest' -Recurse -Force -ErrorAction SilentlyContinue
     [void](Invoke-Fresh "Initialize-LioContext; [void](Invoke-LioUndo (Get-LioTweaks @('fps','input','network')) `$null)")
+
+    # ---------------- 11. PC Check / FPS check change nothing; frame cap never lowered; support report ----------------
+    Say ''; Say '[11] FPS diagnosis: read-only check, frame cap rules, support report'
+    $script:Ctx.Sid = $sid; $script:Ctx.ProfilePath = $prof; $script:Ctx.SameUser = $true
+    $script:BackupFile = Join-Path $script:LioRoot "backup-$sid.json"; Read-LioBackup
+    $fnExe3 = New-FakeFortnite $prof
+    $ini3 = Join-Path $prof 'AppData\Local\FortniteGame\Saved\Config\WindowsClient\GameUserSettings.ini'
+    $fakeDir = 'C:\LioFakeGame'; New-Item -ItemType Directory $fakeDir -Force | Out-Null
+    $fakeExe = Join-Path $fakeDir 'FortniteClient-Win64-Shipping.exe'; Copy-Item "$env:SystemRoot\System32\PING.EXE" $fakeExe -Force
+    $fakeProc = Start-Process $fakeExe -ArgumentList '-n 120 127.0.0.1' -WindowStyle Hidden -PassThru
+    $snapA = Get-Snapshot $sid $prof $catalog; $iniA = (Get-FileHash $ini3).Hash
+    $lioA = @(Get-ChildItem $script:LioRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n"
+    $pc = @(Get-LioPcCheck); $fc = @(Get-LioFpsCheck)
+    $snapB = Get-Snapshot $sid $prof $catalog; $iniB = (Get-FileHash $ini3).Hash
+    $lioB = @(Get-ChildItem $script:LioRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n"
+    foreach ($i in $fc) { Say ("        fps [{0}] {1}" -f $i.Level, $i.Text) }
+    Compare-Snapshot $snapA $snapB 'PC Check + FPS check (with Fortnite running)'
+    Check ($iniA -eq $iniB) 'FPS check did not change the Fortnite settings file'
+    Check ($lioA -eq $lioB) 'FPS check did not write any Lio Tweaks file'
+    Check ($fc[0].Area -eq 'MOST LIKELY LIMIT') "starts with the most likely limit: $($fc[0].Text)"
+    $liveItem = @($fc | Where-Object { $_.Area -like 'Live load*' })
+    Check ($liveItem.Count -eq 1 -and $liveItem[0].Area -eq 'Live load (Fortnite running)') "live reading taken while 'Fortnite' runs: $(($liveItem | ForEach-Object Text) -join '')"
+    Check (@($fc | Where-Object { $_.Text -match 'What to do:' }).Count -ge 3) 'items say what to do'
+    try { $fakeProc.Kill() } catch { }; Start-Sleep 1; Remove-Item $fakeDir -Recurse -Force -ErrorAction SilentlyContinue
+    $maxHz = (@(Get-LioDisplays) | Measure-Object MaxHz -Maximum).Maximum
+    foreach ($case in @(@('0.000000', '0.000000'), @('500.000000', '500.000000'), @('30.000000', ('{0}.000000' -f $maxHz)))) {
+        $c = (Get-Content $ini3) -replace '^FrameRateLimit=.*$', "FrameRateLimit=$($case[0])"; [IO.File]::WriteAllLines($ini3, $c)
+        $tf = Get-LioTweaks @('fps') | Where-Object Id -eq 'fortnite-settings'; Invoke-LioScan @($tf); [void](Invoke-LioApply @($tf) $null)
+        $got = (Read-LioIniValues (Get-Content $ini3) @('FrameRateLimit'))['FrameRateLimit']
+        Check ($got -eq $case[1]) "frame cap $($case[0]) -> $got (expected $($case[1]); screen max $maxHz Hz)"
+        [void](Invoke-LioUndo @($tf) $null)
+    }
+    $rd = 'C:\LioTestReport'; New-Item -ItemType Directory $rd -Force | Out-Null
+    $rep = New-LioSupportReport (Join-Path $script:LioRoot 'logs') @('fps') $rd
+    $rt = Get-Content $rep -Raw
+    $acct = ([Security.Principal.WindowsIdentity]::GetCurrent().Name -split '\\')[-1]
+    Check ((Test-Path $rep) -and $rt -match 'WHAT LIMITS FORTNITE FPS') "support report saved: $rep ($([math]::Round((Get-Item $rep).Length / 1KB)) KB)"
+    Check ($rt -notmatch [regex]::Escape($acct) -and $rt -notmatch [regex]::Escape($env:COMPUTERNAME) -and $rt -notmatch 'S-1-5-21-\d') "report contains no account name ($acct), PC name ($env:COMPUTERNAME) or account ID"
+    Remove-Item $rd -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-FakeFortnite $prof
 } catch {
     Check $false "TEST SCRIPT ERROR: $($_.Exception.Message) at $($_.InvocationInfo.PositionMessage)"
 } finally {
