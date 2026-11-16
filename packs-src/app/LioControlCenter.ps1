@@ -865,8 +865,11 @@ function Invoke-LioCcSelfTest {
         if (Test-Path 'C:\LioTestKeys') {
             $bat = 'C:\LioTestKeys\whoami-level.cmd'; $outf = 'C:\LioTestKeys\whoami-level.txt'; Remove-Item $outf -ErrorAction SilentlyContinue
             Set-Content $bat "@whoami /groups | findstr /i ""Mandatory Level"" > ""$outf""" -Encoding ASCII
-            [void](Start-LioThing $bat); $w2 = (Get-Date).AddSeconds(10); while ((Get-Date) -lt $w2 -and -not (Test-Path $outf)) { Start-Sleep -Milliseconds 250 }
-            $lvl = if (Test-Path $outf) { ((Get-Content $outf -Raw) -replace '\s+', ' ').Trim() } else { 'no result' }
+            [void](Start-LioThing $bat); $w2 = (Get-Date).AddSeconds(15)
+            while ((Get-Date) -lt $w2 -and -not ((Test-Path $outf) -and (Get-Item $outf).Length -gt 0)) { Start-Sleep -Milliseconds 250 }
+            Start-Sleep -Milliseconds 300
+            $txt = if (Test-Path $outf) { [string](@(Get-Content $outf -ErrorAction SilentlyContinue) -join ' ') } else { '' }
+            $lvl = if ($txt -match 'Mandatory Label\\(\w+) Mandatory Level') { "$($Matches[1]) (Medium = normal rights, High = admin rights)" } elseif ($txt) { $txt } else { 'no result' }
             $lua = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue).EnableLUA
             T 'open-app-rights-info' $true "rights of an app opened from the admin window: $lvl (UAC EnableLUA=$lua; with UAC off Windows gives every admin program High - real-PC check C6)"
         }
