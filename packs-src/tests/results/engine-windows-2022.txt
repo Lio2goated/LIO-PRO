@@ -1,6 +1,6 @@
-﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-16T11:30:01
+﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-16T21:55:17
 Machine: Virtual Machine; battery: 0; displays: Microsoft Hyper-V Video 1024x768 1Hz
-Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up; Ethernet 4 [Mellanox ConnectX-4 Lx Virtual Ethernet Adapter] Up
+Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
 
 [1] Account + admin detection
   PASS  running as administrator is detected
@@ -41,7 +41,7 @@ Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up; Ethernet 4 [Mell
         apply refresh-rate             Optimal  Every display is already at its highest refresh rate (64Hz).
         apply power-plan               Optimal  A high-performance power plan is already active.
         apply fortnite-gpu             Applied  Fortnite set to use the high-performance graphics card.
-        apply fortnite-settings        Applied  Fortnite: V-Sync off, motion blur off, frame cap 64 FPS (matches your monitor), heavy effects lowered (Smooth preset). (3 setting(s) not in your file were left alone.)
+        apply fortnite-settings        Applied  Fortnite: V-Sync off, motion blur off, frame cap raised to 64 FPS (your monitor's maximum), heavy effects lowered (Smooth preset). (3 setting(s) not in your file were left alone.)
         apply windowed-opt                      Windows 11 feature - not available on Windows 10.
         apply game-dvr                 Applied  Background recording (Game DVR) turned off.
         apply game-mode                Applied  Game Mode turned on.

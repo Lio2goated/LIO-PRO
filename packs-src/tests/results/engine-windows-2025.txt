@@ -1,6 +1,6 @@
-﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2025 Datacenter build 26100 - PowerShell 5.1.26100.33648 - 2026-11-16T11:30:11
+﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2025 Datacenter build 26100 - PowerShell 5.1.26100.33648 - 2026-11-16T21:55:24
 Machine: Virtual Machine; battery: 0; displays: Microsoft Hyper-V Video 1024x768 1Hz
-Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
+Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up; Ethernet 4 [Mellanox ConnectX-4 Lx Virtual Ethernet Adapter] Up
 
 [1] Account + admin detection
   PASS  running as administrator is detected
@@ -41,7 +41,7 @@ Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Mi
         apply refresh-rate             Optimal  Every display is already at its highest refresh rate (64Hz).
         apply power-plan               Applied  Windows power mode set to Best performance (checked). Applies when plugged in - laptops still slow down on battery.
         apply fortnite-gpu             Applied  Fortnite set to use the high-performance graphics card.
-        apply fortnite-settings        Applied  Fortnite: V-Sync off, motion blur off, frame cap 64 FPS (matches your monitor), heavy effects lowered (Smooth preset). (3 setting(s) not in your file were left alone.)
+        apply fortnite-settings        Applied  Fortnite: V-Sync off, motion blur off, frame cap raised to 64 FPS (your monitor's maximum), heavy effects lowered (Smooth preset). (3 setting(s) not in your file were left alone.)
         apply windowed-opt             Applied  Optimizations for windowed games turned on (takes effect next time you start a game).
         apply game-dvr                 Applied  Background recording (Game DVR) turned off.
         apply game-mode                Applied  Game Mode turned on.
