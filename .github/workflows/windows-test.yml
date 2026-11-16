@@ -123,7 +123,7 @@ jobs:
               $res | ForEach-Object { "  [$($_.Severity)] $($_.RuleName) line $($_.Line): $($_.Message)" } | Add-Content $r
             }
             "== security rules only (all files)" | Add-Content $r
-            $sec = @(Invoke-ScriptAnalyzer -Path packs-src/app, packs-src/scripts -Recurse -IncludeRule PSAvoidUsingInvokeExpression, PSAvoidUsingPlainTextForPassword, PSAvoidUsingConvertToSecureStringWithPlainText, PSAvoidUsingUsernameAndPasswordParams, PSUsePSCredentialType, PSAvoidUsingComputerNameHardcoded, PSAvoidUsingAllowUnencryptedAuthentication, PSAvoidUsingBrokenHashAlgorithms)
+            $sec = @(foreach ($sf in Get-ChildItem packs-src/app, packs-src/scripts -Filter *.ps1 -File) { Invoke-ScriptAnalyzer -Path $sf.FullName -IncludeRule PSAvoidUsingInvokeExpression, PSAvoidUsingPlainTextForPassword, PSAvoidUsingConvertToSecureStringWithPlainText, PSAvoidUsingUsernameAndPasswordParams, PSUsePSCredentialType, PSAvoidUsingComputerNameHardcoded, PSAvoidUsingAllowUnencryptedAuthentication, PSAvoidUsingBrokenHashAlgorithms })
             "  security findings: $($sec.Count)" | Add-Content $r
             $sec | ForEach-Object { "  [$($_.Severity)] $($_.RuleName) $($_.ScriptName) line $($_.Line): $($_.Message)" } | Add-Content $r
           } catch { "PSScriptAnalyzer could not run: $($_.Exception.Message)" | Add-Content $r }
