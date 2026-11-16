@@ -344,7 +344,10 @@ function Get-LioRunCommand {
 function Set-LioStartWithWindows([bool]$on) {
     $key = Get-LioUserPath $script:CcRunKey
     try {
-        if ($on) { New-ItemProperty -LiteralPath $key -Name $script:CcRunName -PropertyType String -Value (Get-LioRunCommand) -Force | Out-Null }
+        if ($on) {
+            if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }   # brand-new accounts may not have a startup list yet
+            New-ItemProperty -LiteralPath $key -Name $script:CcRunName -PropertyType String -Value (Get-LioRunCommand) -Force | Out-Null
+        }
         else { Remove-ItemProperty -LiteralPath $key -Name $script:CcRunName -ErrorAction SilentlyContinue }
         $now = (Get-LioReg $key $script:CcRunName)
         $ok = if ($on) { $now.Exists -and [string]$now.Value -eq (Get-LioRunCommand) } else { -not $now.Exists }
