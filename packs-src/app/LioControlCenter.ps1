@@ -857,6 +857,28 @@ function Invoke-LioCcSelfTest {
     $script:CC.Settings.Macros = @($script:CC.Settings.Macros | Where-Object { $_.Id -ne 'selftest' }); Save-LioCcSettings; Update-LioHotkeys
     T 'all-off-by-default' ($script:CC.Registered.Count -eq 0) "registered after test: $($script:CC.Registered.Count)"
 
+    # Buttons, used exactly like a user: Add shortcut, Pause all / Resume, Remove selected
+    Select-LioCcSection 'macros'
+    foreach ($k in 'Ctrl', 'Alt', 'Shift', 'Win') { $script:CcMod[$k].Checked = ($k -in 'Ctrl', 'Alt', 'Shift') }
+    $script:CcKeyBox.SelectedItem = 'F10'; $script:CcActionBox.SelectedIndex = @($script:CcActions.Keys).IndexOf('open-notepad')
+    $n0 = @($script:CC.Settings.Macros).Count
+    $btn = @($script:CcSections['macros'].Controls | Where-Object { $_ -is [System.Windows.Forms.Button] })
+    ($btn | Where-Object { $_.Text -eq 'Add shortcut' }).PerformClick(); for ($w = 0; $w -lt 5; $w++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
+    $added = $script:CC.Settings.Macros | Where-Object { $_.Key -eq 'F10' -and $_.Action -eq 'open-notepad' } | Select-Object -First 1
+    $m10 = Get-LioMods @('Ctrl', 'Alt', 'Shift'); $v10 = Get-LioVk 'F10'
+    T 'button-add' ($added -and $added.Enabled -and @($script:CC.Settings.Macros).Count -eq $n0 + 1 -and -not [LioCC.HotkeyWindow]::IsFree($m10, $v10) -and $script:CcMacroList.Items.Count -eq $n0 + 1) "added Ctrl+Alt+Shift+F10 -> Open Notepad, on in Windows: $(-not [LioCC.HotkeyWindow]::IsFree($m10, $v10))"
+    ($btn | Where-Object { $_.Text -eq 'Add shortcut' }).PerformClick()
+    T 'button-add-duplicate-blocked' (@($script:CC.Settings.Macros).Count -eq $n0 + 1) 'adding the same shortcut twice is refused'
+    $script:CcPauseBtn.PerformClick(); [System.Windows.Forms.Application]::DoEvents()
+    T 'button-pause' ($script:CC.UserPaused -and $script:CC.Registered.Count -eq 0 -and [LioCC.HotkeyWindow]::IsFree($m10, $v10)) "paused: all shortcuts released ($($script:CcMacroStatus.Text))"
+    $script:CcPauseBtn.PerformClick(); [System.Windows.Forms.Application]::DoEvents()
+    T 'button-resume' (-not $script:CC.UserPaused -and -not [LioCC.HotkeyWindow]::IsFree($m10, $v10)) 'resumed: shortcut back on'
+    $script:CcMacroList.SelectedItems.Clear()
+    foreach ($it in $script:CcMacroList.Items) { if ([string]$it.Tag -eq [string]$added.Id) { $it.Selected = $true } }
+    ($btn | Where-Object { $_.Text -eq 'Remove selected' }).PerformClick(); for ($w = 0; $w -lt 5; $w++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
+    T 'button-remove' (@($script:CC.Settings.Macros).Count -eq $n0 -and [LioCC.HotkeyWindow]::IsFree($m10, $v10) -and $script:CcMacroList.Items.Count -eq $n0) 'removed it from the list and from Windows'
+    Save-LioShot "${tag}6-macros-final"
+
     # Settings
     $okOn = Set-LioStartWithWindows $true
     $run = Get-LioReg (Get-LioUserPath $script:CcRunKey) $script:CcRunName
