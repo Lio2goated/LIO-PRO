@@ -663,20 +663,37 @@ function Sync-LioCcUi {
     } finally { $script:CcSetLoading = $false }
     Update-LioMacroUi
 }
+function Get-LioMacroRowState($m) {
+    $a = $script:CcActions[$m.Action]
+    $state = if ($m['Problem']) { $m.Problem } elseif (-not $m.Enabled) { 'Off' } elseif ($script:CC.Registered.ContainsKey((Get-LioHkId $m))) { 'On - ' + $(if ($a) { $a.Desc } else { 'test shortcut' }) } elseif ($script:CC.Fortnite) { 'Paused (Fortnite is running)' } elseif ($script:CC.UserPaused) { 'Paused' } elseif (-not $script:CC.IsHost) { 'On (handled by the Lio Tweaks tray app)' } else { 'Off' }
+    $color = if ($m['Problem']) { $C.Bad } elseif ($state -like 'On*') { $C.Ok } elseif ($state -like 'Paused*') { $C.Warn } else { $C.Muted }
+    return @{ Label = $(if ($a) { $a.Label } else { $m.Action }); State = $state; Color = $color }
+}
 function Update-LioMacroUi {
     $script:CcLoadingList = $true
     try {
-        $lv = $script:CcMacroList; $lv.BeginUpdate(); $lv.Items.Clear()
-        foreach ($m in $script:CC.Settings.Macros) {
-            $a = $script:CcActions[$m.Action]
-            $it = New-Object System.Windows.Forms.ListViewItem((Format-LioCombo $m)); $it.Tag = $m.Id; $it.Checked = [bool]$m.Enabled
-            [void]$it.SubItems.Add($(if ($a) { $a.Label } else { $m.Action }))
-            $state = if ($m['Problem']) { $m.Problem } elseif (-not $m.Enabled) { 'Off' } elseif ($script:CC.Registered.ContainsKey((Get-LioHkId $m))) { 'On - ' + $(if ($a) { $a.Desc } else { 'test shortcut' }) } elseif ($script:CC.Fortnite) { 'Paused (Fortnite is running)' } elseif ($script:CC.UserPaused) { 'Paused' } elseif (-not $script:CC.IsHost) { 'On (handled by the Lio Tweaks tray app)' } else { 'Off' }
-            [void]$it.SubItems.Add($state)
-            $it.UseItemStyleForSubItems = $false; $it.SubItems[2].ForeColor = $(if ($m['Problem']) { $C.Bad } elseif ($state -like 'On*') { $C.Ok } elseif ($state -like 'Paused*') { $C.Warn } else { $C.Muted })
-            [void]$lv.Items.Add($it)
+        $lv = $script:CcMacroList
+        $macros = @($script:CC.Settings.Macros)
+        $same = ($lv.Items.Count -eq $macros.Count)
+        if ($same) { for ($ix = 0; $ix -lt $macros.Count; $ix++) { if ([string]$lv.Items[$ix].Tag -ne [string]$macros[$ix].Id) { $same = $false; break } } }
+        if ($same) {
+            # Update rows in place (safe to call while Windows is still handling a tick in the list)
+            for ($ix = 0; $ix -lt $macros.Count; $ix++) {
+                $m = $macros[$ix]; $it = $lv.Items[$ix]; $st = Get-LioMacroRowState $m
+                if ($it.Checked -ne [bool]$m.Enabled) { $it.Checked = [bool]$m.Enabled }
+                $it.Text = (Format-LioCombo $m); $it.SubItems[1].Text = $st.Label; $it.SubItems[2].Text = $st.State; $it.SubItems[2].ForeColor = $st.Color
+            }
+        } else {
+            $lv.BeginUpdate(); $lv.Items.Clear()
+            foreach ($m in $macros) {
+                $st = Get-LioMacroRowState $m
+                $it = New-Object System.Windows.Forms.ListViewItem((Format-LioCombo $m)); $it.Tag = [string]$m.Id; $it.Checked = [bool]$m.Enabled
+                [void]$it.SubItems.Add($st.Label); [void]$it.SubItems.Add($st.State)
+                $it.UseItemStyleForSubItems = $false; $it.SubItems[2].ForeColor = $st.Color
+                [void]$lv.Items.Add($it)
+            }
+            $lv.EndUpdate()
         }
-        $lv.EndUpdate()
     } finally { $script:CcLoadingList = $false }
     $on = @($script:CC.Settings.Macros | Where-Object { $_.Enabled }).Count
     if ($script:CC.Fortnite) { $script:CcMacroStatus.ForeColor = $C.Warn; $script:CcMacroStatus.Text = 'Fortnite is running - all shortcuts are paused.' }
