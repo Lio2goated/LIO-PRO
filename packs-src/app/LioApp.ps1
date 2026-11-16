@@ -9,6 +9,12 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
+# Any unexpected error inside a button or timer is logged instead of freezing the app behind a crash dialog
+[System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException)
+[System.Windows.Forms.Application]::add_ThreadException({ param($s, $e)
+    try { if (Get-Command Write-Log -ErrorAction SilentlyContinue) { Write-Log "UNEXPECTED ERROR: $($e.Exception.Message)" } } catch { }
+    $script:SelfTestErrors += "unexpected: $($e.Exception.Message)"
+})
 
 # Lio Tweaks never hides its windows: the launcher's console stays visible while the app runs.
 
@@ -46,6 +52,12 @@ try {
     if (Test-Path $pj) { $j = Get-Content $pj -Raw | ConvertFrom-Json; $packInfo = @{ pack = $j.pack; title = $j.title; packs = @($j.packs) } }
 
     Initialize-LioContext
+    if (-not $script:IsAdmin) {
+        # Without admin rights Windows only lets Lio Tweaks change the account it runs as, so that is the account it uses
+        $me = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $script:Ctx.Sid = $me.User.Value; $script:Ctx.UserName = $me.Name; $script:Ctx.ProfilePath = $env:USERPROFILE; $script:Ctx.SameUser = $true
+        $script:BackupFile = Join-Path $script:LioRoot "backup-$($script:Ctx.Sid).json"; Read-LioBackup
+    }
     $logDir = Join-Path $script:LioRoot 'logs'
     if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
     $logFile = Join-Path $logDir ("lio-{0}.txt" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -408,8 +420,16 @@ if (-not $script:IsAdmin) {
 }
 
 if ($script:HasCC) {
-    . (Join-Path $here 'LioControlCenter.ps1')
-    Initialize-LioControlCenter
+    try {
+        . (Join-Path $here 'LioControlCenter.ps1')
+        Initialize-LioControlCenter
+    } catch {
+        Write-Log "Control Center could not start: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)"
+        $script:SelfTestErrors += "Control Center start: $($_.Exception.Message)"
+        [void](Show-Ask "Lio Control Center could not start:`n$($_.Exception.Message)`n`nThe optimizer still works. Click Open Log and send the newest file to Lio Tweaks support." 'Lio Tweaks' 'OK' 'Warning')
+        $script:HasCC = $false
+        if ($script:TabBtns['cc']) { $script:TabBtns['cc'].Visible = $false }
+    }
 }
 Select-LioTab $(if ($Tray -and $script:HasCC) { 'cc' } else { 'opt' })
 
