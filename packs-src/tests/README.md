@@ -10,19 +10,17 @@ builds it). The workflow builds the real zips, extracts the Ultimate Bundle, run
 `test-windows.ps1`, then opens the app through `Lio Tweaks Optimizer.bat -SelfTest`, which
 clicks Optimize, PC Check, Optimize again and Undo All. Results are committed to `results/`.
 
-Last run (2026-11-16, build 1248041) on Windows Server 2022 and 2025 test machines - see `results/`:
-- Optimizer engine test: Server 2022 76/76 passed, Server 2025 82/82 passed (some checks only apply to the Windows 11 core).
-- All four packs through the real launcher: exit code 0 (Ultimate, FPS Boost, Input Delay, Network & Ping).
-- Lio Control Center self-test: 107 of 108 passed per machine. 1 FAILED: "open-app" in tray mode, in a test setup where
-  a second standard account runs inside the admin's desktop session (Notepad did not appear within 2 s). Must be checked
-  on a real PC (checklist C6 + C9).
-- Fingerprints: every file in every pack matches SAFETY AND TRANSPARENCY.txt; Control Center only in Ultimate; engine identical.
-- PSScriptAnalyzer 1.25.0: 0 findings, 0 security findings. Microsoft Defender (home-PC settings on Server 2025): 0 detections,
-  all four zips clean.
-- Simulated test (`test-engine.ps1`): 65/65.
+Last run (2026-11-16, code at fb168bb = build aacc899) on Windows Server 2022 and 2025 test machines - see `results/`:
+- Optimizer engine test: Server 2022 78/78 passed, Server 2025 82/82 passed.
+- All four packs through the real launcher: exit code 0.
+- Lio Control Center self-test (normal + tray mode): 111/111 passed on each machine. The earlier tray-mode
+  Notepad failure is fixed (tray mode opens apps directly as the signed-in user).
+- Limit: apps opened from the admin optimizer window came out with High rights on these machines because their
+  Windows shell itself runs with admin rights. On a normal PC this must be checked (checklist C6, C16).
+- Fingerprints: every file in every pack matches SAFETY AND TRANSPARENCY.txt; Control Center only in Ultimate.
+- PSScriptAnalyzer 1.25.0: 0 findings. Microsoft Defender: 0 detections, all four zips clean.
 
-NOT yet done: real gaming PC testing (real GPU, speakers, laptop brightness, real Fortnite, restart with Start with Windows,
-background CPU). See the "Real Gaming PC Test Checklist" document.
+NOT yet done: any test on a real gaming PC. See the "Real Gaming PC Test Checklist" document.
 
 What it covers: every tweak applied and confirmed with separate Windows APIs; second run
 applies nothing twice; Undo All in a new process restores every setting exactly; a second
