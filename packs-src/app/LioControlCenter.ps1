@@ -197,14 +197,36 @@ function Save-LioCcSettings {
 # =====================================================================
 #  Safe actions (the only things a shortcut can do)
 # =====================================================================
-# Everything the Control Center opens is handed to the Windows shell (explorer.exe), so it starts with the
-# signed-in person's normal rights - never with Lio Tweaks' administrator rights.
+# Apps and settings must always open with the signed-in person's NORMAL rights, never with administrator rights:
+#  - Lio Tweaks without admin rights (tray mode / Start with Windows): open directly - it already has normal rights.
+#  - Lio Tweaks as admin, same account as the desktop: hand it to the Windows shell (explorer.exe), which opens it
+#    with that person's normal rights.
+#  - Lio Tweaks as ANOTHER account's admin (someone else typed the admin password): the shell belongs to a different
+#    account and cannot take the request, so nothing is opened - and it is never opened with admin rights instead.
+function Get-LioLaunchMode {
+    if (-not $script:IsAdmin) { return 'direct' }
+    if ($script:Ctx.SameUser) { return 'shell' }
+    return 'blocked'
+}
 function Start-LioThing($target) {
     if (-not $target) { return $false }
     $t = [string]$target
     if ($t -match '^[A-Za-z0-9.-]+\.exe$') { $full = Join-Path $env:SystemRoot "System32\$t"; if (Test-Path $full) { $t = $full } }
+    $mode = Get-LioLaunchMode
     try {
-        Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList "`"$t`""
+        switch ($mode) {
+            'direct' { Start-Process -FilePath $t -ErrorAction Stop }
+            'shell'  { Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList "`"$t`"" -ErrorAction Stop }
+            'blocked' {
+                Write-Log "Control Center: did not open $t - Lio Tweaks is running with another account's administrator rights"
+                if (-not $script:CcBlockedTold) {
+                    $script:CcBlockedTold = $true
+                    [void](Show-Ask "Lio Tweaks is running with the administrator rights of a different Windows account (someone else typed the admin password), so it will not open apps or settings for you - they would open as that account.`n`nOpen them from the Start menu instead. To use these buttons and shortcuts, turn on Settings > Start with Windows: the Control Center then runs as you, without admin rights." 'Lio Tweaks' 'OK' 'Information' 'OK')
+                }
+                return $false
+            }
+        }
+        Write-Log "Control Center: opened $t ($mode)"
         return $true
     } catch { Write-Log "Control Center: could not open $t ($($_.Exception.Message))"; return $false }
 }
@@ -829,12 +851,37 @@ function Invoke-LioCcSelfTest {
     } else { T 'volume-no-device' ($script:CcVolLbl.Text -match 'No speakers') "no audio device: UI says '$($script:CcVolLbl.Text)'" }
     $b0 = Get-LioBrightness
     T 'brightness-handled' $true $(if ($b0 -ge 0) { "brightness $b0%" } else { "not supported here: UI says '$($script:CcBriLbl.Text)'" })
+    $mode = Get-LioLaunchMode
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
     $before = @(Get-Process notepad -ErrorAction SilentlyContinue).Id
-    $okOpen = Start-LioThing 'notepad.exe'; Start-Sleep 2
-    $new = @(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id })
-    $parents = @($new | ForEach-Object { (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction SilentlyContinue).ParentProcessId })
-    T 'open-app' ($okOpen -and $new.Count -ge 1) "Notepad opened ($($new.Count) new)"
-    T 'open-app-not-from-lio' (@($parents | Where-Object { $_ -eq $PID }).Count -eq 0) "Notepad's parent process: $($parents -join ',') (Lio Tweaks is $PID) - started by the Windows shell, not with Lio Tweaks' rights"
+    $okOpen = Start-LioThing 'notepad.exe'
+    $new = @(); $end = (Get-Date).AddSeconds(10)
+    while ((Get-Date) -lt $end -and -not $new.Count) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 250; $new = @(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id }) }
+    $info = @($new | ForEach-Object { $w = Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction SilentlyContinue; $o = Invoke-CimMethod -InputObject $w -MethodName GetOwner -ErrorAction SilentlyContinue; [pscustomobject]@{ Parent = $w.ParentProcessId; Owner = "$($o.Domain)\$($o.User)" } })
+    T 'open-app' ($okOpen -and $new.Count -ge 1) "launch mode '$mode': Notepad opened ($($new.Count) new within 10 s; owner $(($info | ForEach-Object Owner) -join ','), parent $(($info | ForEach-Object Parent) -join ','))"
+    if ($mode -eq 'shell') {
+        T 'open-app-not-from-lio' ($new.Count -ge 1 -and @($info | Where-Object { $_.Parent -eq $PID }).Count -eq 0) "admin window: Notepad was started by the Windows shell (parent $(($info | ForEach-Object Parent) -join ',')), not by Lio Tweaks ($PID)"
+        # Integrity level of something opened from the admin window (High = admin rights, Medium = normal rights)
+        if (Test-Path 'C:\LioTestKeys') {
+            $bat = 'C:\LioTestKeys\whoami-level.cmd'; $outf = 'C:\LioTestKeys\whoami-level.txt'; Remove-Item $outf -ErrorAction SilentlyContinue
+            Set-Content $bat "@whoami /groups | findstr /i ""Mandatory Level"" > ""$outf""" -Encoding ASCII
+            [void](Start-LioThing $bat); $w2 = (Get-Date).AddSeconds(10); while ((Get-Date) -lt $w2 -and -not (Test-Path $outf)) { Start-Sleep -Milliseconds 250 }
+            $lvl = if (Test-Path $outf) { ((Get-Content $outf -Raw) -replace '\s+', ' ').Trim() } else { 'no result' }
+            $lua = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue).EnableLUA
+            T 'open-app-rights-info' $true "rights of an app opened from the admin window: $lvl (UAC EnableLUA=$lua; with UAC off Windows gives every admin program High - real-PC check C6)"
+        }
+    } elseif ($mode -eq 'direct') {
+        T 'open-app-normal-rights' ($new.Count -ge 1 -and -not $script:IsAdmin -and @($info | Where-Object { $_.Owner -ne $me }).Count -eq 0) "no-admin window: Notepad runs as $(($info | ForEach-Object Owner) -join ',') (this window: $me, admin: $script:IsAdmin)"
+    }
+    # Another account's admin: must refuse and never open anything
+    $saveAdmin = $script:IsAdmin; $saveSame = $script:Ctx.SameUser
+    $script:IsAdmin = $true; $script:Ctx.SameUser = $false
+    $b2 = @(Get-Process notepad -ErrorAction SilentlyContinue).Id
+    $okBlocked = Start-LioThing 'notepad.exe'; Start-Sleep 2
+    $n2 = @(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $b2 -notcontains $_.Id -and $new.Id -notcontains $_.Id })
+    $script:IsAdmin = $saveAdmin; $script:Ctx.SameUser = $saveSame
+    T 'open-app-other-admin-refused' (-not $okBlocked -and $n2.Count -eq 0) "another account's admin rights: open refused ($(-not $okBlocked)), nothing started ($($n2.Count))"
+    $n2 | Stop-Process -Force -ErrorAction SilentlyContinue
     $new | Stop-Process -Force -ErrorAction SilentlyContinue
 
     # Shortcuts: register, press with a real key press, Fortnite pause, resume
