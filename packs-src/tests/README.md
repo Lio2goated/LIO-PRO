@@ -10,8 +10,8 @@ builds it). The workflow builds the real zips, extracts the Ultimate Bundle, run
 `test-windows.ps1`, then opens the app through `Lio Tweaks Optimizer.bat -SelfTest`, which
 clicks Optimize, PC Check, Optimize again and Undo All. Results are committed to `results/`.
 
-Last run (2026-11-16, code at fb168bb = build aacc899) on Windows Server 2022 and 2025 test machines - see `results/`:
-- Optimizer engine test: Server 2022 78/78 passed, Server 2025 82/82 passed.
+Last run (2026-11-16, FPS diagnosis build, code at 63cfc18) on Windows Server 2022 and 2025 test machines - see `results/`:
+- Optimizer engine test: Server 2022 89/89 passed, Server 2025 93/93 passed (incl. PC Check changes nothing, frame cap never lowered, support report has no names).
 - All four packs through the real launcher: exit code 0.
 - Lio Control Center self-test (normal + tray mode): 111/111 passed on each machine. The earlier tray-mode
   Notepad failure is fixed (tray mode opens apps directly as the signed-in user).

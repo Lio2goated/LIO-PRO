@@ -1,6 +1,6 @@
-﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-16T21:55:17
+﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-16T22:12:18
 Machine: Virtual Machine; battery: 0; displays: Microsoft Hyper-V Video 1024x768 1Hz
-Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
+Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up; Ethernet 4 [Mellanox ConnectX-4 Lx Virtual Ethernet Adapter] Up
 
 [1] Account + admin detection
   PASS  running as administrator is detected
@@ -171,4 +171,26 @@ undo  fortnite-gpu             Restored Original setting restored (checked).
   PASS  tampered backup: Undo did NOT create the extra registry key
   PASS  tampered backup entries refused and reported (FAILED=2)
 
-RESULT: PASSED 78  FAILED 0
+[11] FPS diagnosis: read-only check, frame cap rules, support report
+        fps [info] MOST LIKELY LIMIT: Fortnite's frame cap (60 FPS). - Details below. This check only reads settings - it changes nothing.
+        fps [warn] Fortnite frame cap: 60 FPS. - Fortnite will never go above 60 FPS. If your FPS counter sits at exactly 60, this cap is the limit - not your PC, and no Windows setting can raise it. What to do: Fortnite > Settings > Video > Frame Rate Limit (set it to your screen's rate or Unlimited). Lio Tweaks never lowers this cap.
+        fps [warn] Fortnite V-Sync: On. - FPS cannot go above your screen's refresh rate (64 Hz). What to do: Fortnite > Settings > Video > V-Sync Off (Lio Tweaks Optimize also turns it off).
+        fps [warn] Fortnite graphics: 3 heavy setting(s) on High or Epic: Shadow, PostProcess, Effects. - These cost the most FPS when the graphics card is the limit. What to do: Choose the Smooth or Max FPS preset in Lio Tweaks and click Optimize, or lower them in Fortnite.
+        fps [info] Fortnite rendering mode: dx12. - Fortnite's own 'Performance' rendering mode usually changes FPS the most on laptops that struggle, but it lowers visuals. What to do: Your choice: Fortnite > Settings > Video > Rendering Mode. Lio Tweaks never changes it.
+        fps [check] Ray tracing / Nanite: Lio Tweaks cannot read these. - Hardware Ray Tracing and Nanite are among the heaviest settings. What to do: Check they are Off in Fortnite > Settings > Video.
+        fps [check] NVIDIA / AMD frame limit: Lio Tweaks cannot read these. - A Max Frame Rate (NVIDIA) or Frame Rate Target Control (AMD) caps FPS at a fixed number. What to do: Check NVIDIA App > Graphics or AMD Software > Gaming > Graphics.
+        fps [ok] Screen: 64 Hz (its maximum). - You only SEE up to 64 frames per second; more FPS mainly lowers input delay.
+        fps [warn] Live load (Fortnite running): Graphics card only 0%, processor 1% (busiest core 1%). - The graphics card is NOT the limit: a frame cap/V-Sync, the processor, or a power/laptop mode is holding FPS back. Lowering graphics will change little. What to do: Check the frame cap, V-Sync, power and laptop mode items above.
+  PASS  PC Check + FPS check (with Fortnite running) - every setting identical to before (37 settings compared)
+  PASS  FPS check did not change the Fortnite settings file
+  PASS  FPS check did not write any Lio Tweaks file
+  PASS  starts with the most likely limit: MOST LIKELY LIMIT: Fortnite's frame cap (60 FPS). - Details below. This check only reads settings - it changes nothing.
+  PASS  live reading taken while 'Fortnite' runs: Live load (Fortnite running): Graphics card only 0%, processor 1% (busiest core 1%). - The graphics card is NOT the limit: a frame cap/V-Sync, the processor, or a power/laptop mode is holding FPS back. Lowering graphics will change little. What to do: Check the frame cap, V-Sync, power and laptop mode items above.
+  PASS  items say what to do
+  PASS  frame cap 0.000000 -> 0.000000 (expected 0.000000; screen max 64 Hz)
+  PASS  frame cap 500.000000 -> 500.000000 (expected 500.000000; screen max 64 Hz)
+  PASS  frame cap 30.000000 -> 64.000000 (expected 64.000000; screen max 64 Hz)
+  PASS  support report saved: C:\LioTestReport\Lio Tweaks report 2026-11-16 2213.txt (2 KB)
+  PASS  report contains no account name (runneradmin), PC name (runnervm9zap3) or account ID
+
+RESULT: PASSED 89  FAILED 0
