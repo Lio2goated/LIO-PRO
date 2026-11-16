@@ -12,7 +12,7 @@ jobs:
       matrix:
         os: [windows-2022, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - name: Build packs and extract Ultimate Bundle (exactly what customers download)
@@ -23,6 +23,7 @@ jobs:
           Expand-Archive packs-src/dist/Lio-Tweaks-FPS-Boost-Pack.zip -DestinationPath C:\LioPackFps -Force
           New-Item -ItemType Directory results -Force | Out-Null
       - name: Turn on Defender like a home PC (real-time, behavior monitoring, cloud; samples never sent)
+        timeout-minutes: 6
         shell: powershell
         run: |
           $pre = Get-MpPreference
@@ -39,11 +40,13 @@ jobs:
           $acl = Get-Acl C:\LioTestKeys; $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule('Everyone','Modify','ContainerInherit,ObjectInherit','None','Allow'))); Set-Acl C:\LioTestKeys $acl
           Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$PWD\packs-src\tests\test-keys.ps1" -WindowStyle Minimized
       - name: Engine test on real Windows
+        timeout-minutes: 12
         shell: powershell
         continue-on-error: true
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -AppDir "C:\LioPack\Lio Tweaks - Ultimate Bundle\app" -Out "results/engine-${{ matrix.os }}.txt"
       - name: App self-test through the real launcher (.bat) - Ultimate, then FPS pack
+        timeout-minutes: 16
         shell: powershell
         continue-on-error: true
         run: |
@@ -52,13 +55,14 @@ jobs:
             Remove-Item "$env:ProgramData\LioTweaks\logs" -Recurse -Force -ErrorAction SilentlyContinue
             "=== $dir" | Add-Content $r -Encoding UTF8
             $p = Start-Process cmd.exe -ArgumentList "/c `"`"$dir\Lio Tweaks Optimizer.bat`" -SelfTest < NUL`"" -PassThru -NoNewWindow; $null = $p.Handle
-            if (-not $p.WaitForExit(600000)) { "TIMEOUT - app did not finish in 10 minutes" | Add-Content $r; $p.Kill() }
+            if (-not $p.WaitForExit(420000)) { "TIMEOUT - app did not finish in 7 minutes" | Add-Content $r; $p.Kill(); Get-Process powershell -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $PID } | ForEach-Object { "still running: powershell $($_.Id) $($_.MainWindowTitle)" } | Add-Content $r }
             "launcher exit code: $($p.ExitCode)" | Add-Content $r -Encoding UTF8
             $st = Join-Path $env:ProgramData 'LioTweaks\logs\selftest.json'
             if (Test-Path $st) { Get-Content $st -Raw | Add-Content $r } else { "NO selftest.json" | Add-Content $r }
             Get-ChildItem "$env:ProgramData\LioTweaks\logs\lio-*.txt" | ForEach-Object { "--- log $($_.Name)"; Get-Content $_.FullName } | Add-Content $r -Encoding UTF8
           }
       - name: Tray mode as a standard user (Start with Windows path, no admin)
+        timeout-minutes: 8
         shell: powershell
         continue-on-error: true
         run: |
@@ -73,7 +77,7 @@ jobs:
           try {
             $p = Start-Process powershell.exe -Credential $cred -LoadUserProfile -WorkingDirectory C:\LioTestKeys -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-STA','-File',"`"$dir\app\LioApp.ps1`"",'-Tray','-SelfTest') -PassThru
             $null = $p.Handle
-            if (-not $p.WaitForExit(300000)) { "TIMEOUT tray mode" | Add-Content $r; $p.Kill() }
+            if (-not $p.WaitForExit(240000)) { "TIMEOUT tray mode" | Add-Content $r; $p.Kill() }
             "tray exit code: $($p.ExitCode)" | Add-Content $r
           } catch { "could not start as standard user: $($_.Exception.Message)" | Add-Content $r }
           $st = Join-Path $env:ProgramData 'LioTweaks\logs\selftest-tray.json'
