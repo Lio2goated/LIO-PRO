@@ -471,9 +471,21 @@ function Initialize-LioControlCenter {
     $lv.BackColor = $C.Panel; $lv.ForeColor = $C.Text; $lv.BorderStyle = 'FixedSingle'; $lv.Font = New-Font 9.5 $false
     [void]$lv.Columns.Add('Shortcut', 150); [void]$lv.Columns.Add('What it does', 200); [void]$lv.Columns.Add('Details', 305)
     $p.Controls.Add($lv); $script:CcMacroList = $lv
-    $lv.Add_ItemChecked({ param($s, $e) if ($script:CcLoadingList) { return }; Invoke-Safely 'shortcut on/off' {
-        $m = $script:CC.Settings.Macros | Where-Object { $_.Id -eq $e.Item.Tag } | Select-Object -First 1
-        if ($m) { $m.Enabled = $e.Item.Checked; $m.Remove('Problem'); Save-LioCcSettings; Write-Log "Control Center: $(Format-LioCombo $m) turned $(if ($m.Enabled) { 'on' } else { 'off' })"; Update-LioHotkeys } } })
+    # A tick only records the change; the list itself is refreshed a moment later. Windows also sends
+    # these events while it builds the list on screen, so events that change nothing are ignored.
+    $script:CcDefer = New-Object System.Windows.Forms.Timer; $script:CcDefer.Interval = 50
+    $script:CcDefer.Add_Tick({ $script:CcDefer.Stop(); try { Update-LioHotkeys } catch { Write-Log "Control Center: $($_.Exception.Message)" } })
+    $lv.Add_ItemChecked({ param($s, $e)
+        if ($script:CcLoadingList) { return }
+        try {
+            $m = $script:CC.Settings.Macros | Where-Object { $_.Id -eq [string]$e.Item.Tag } | Select-Object -First 1
+            if (-not $m -or [bool]$m.Enabled -eq [bool]$e.Item.Checked) { return }
+            $m.Enabled = [bool]$e.Item.Checked; if ($m.Contains('Problem')) { $m.Remove('Problem') }
+            Save-LioCcSettings
+            Write-Log "Control Center: $(Format-LioCombo $m) turned $(if ($m.Enabled) { 'on' } else { 'off' })"
+            $script:CcDefer.Stop(); $script:CcDefer.Start()
+        } catch { Write-Log "Control Center: tick error $($_.Exception.Message)" }
+    })
 
     [void](New-LioLabel $p 'Add your own shortcut:' 12 374 200 20 10 $true)
     $script:CcMod = @{}; $x = 12
@@ -783,11 +795,11 @@ function Invoke-LioCcSelfTest {
     T 'macro-list-rows' ($lv.Items.Count -eq $want.Count -and (($tags -join ',') -eq ($want -join ','))) "rows $($lv.Items.Count) / shortcuts $($want.Count): $($rowsTxt -join ' | ')"
     # Tick the 2nd shortcut in the list exactly like a user, then untick it
     $m2 = $script:CC.Settings.Macros[1]
-    $lv.Items[1].Checked = $true; [System.Windows.Forms.Application]::DoEvents()
+    $lv.Items[1].Checked = $true; for ($w = 0; $w -lt 10; $w++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
     $m2 = $script:CC.Settings.Macros | Where-Object { $_.Id -eq $want[1] } | Select-Object -First 1
     $reg2 = -not [LioCC.HotkeyWindow]::IsFree((Get-LioMods $m2.Mods), (Get-LioVk $m2.Key))
     T 'tick-turns-on' ($m2.Enabled -and $reg2) "ticked $(Format-LioCombo $m2): enabled $($m2.Enabled), registered in Windows $reg2"
-    $lv.Items[1].Checked = $false; [System.Windows.Forms.Application]::DoEvents()
+    $lv.Items[1].Checked = $false; for ($w = 0; $w -lt 10; $w++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
     $m2 = $script:CC.Settings.Macros | Where-Object { $_.Id -eq $want[1] } | Select-Object -First 1
     T 'untick-turns-off' (-not $m2.Enabled -and [LioCC.HotkeyWindow]::IsFree((Get-LioMods $m2.Mods), (Get-LioVk $m2.Key))) "unticked $(Format-LioCombo $m2)"
 
