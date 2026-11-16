@@ -295,6 +295,25 @@ Check (-not (Get-LioReg (Get-LioMachinePath 'SOFTWARE\LioEvil') 'Debugger').Exis
 Check ($u12.Failed -ge 2) "tampered backup entries reported as failed ($($u12.Failed))"
 $script:Backup = @{}; Save-LioBackup
 
+# Frame cap is never lowered: unlimited (0) stays unlimited, a higher cap stays, a lower cap is raised to the monitor max
+$fnRoot2 = Join-Path $root 'Epic2'; $exe2Dir = Join-Path $fnRoot2 'FortniteGame\Binaries\Win64'; New-Item -ItemType Directory $exe2Dir -Force | Out-Null
+Set-Content (Join-Path $exe2Dir 'FortniteClient-Win64-Shipping.exe') 'x'
+@{ AppName = 'Fortnite'; DisplayName = 'Fortnite'; InstallLocation = $fnRoot2 } | ConvertTo-Json | Set-Content (Join-Path $man 'ABC2.item')
+New-Item -ItemType Directory $cfgDir -Force | Out-Null
+$script:DISP[0].CurrentHz = 144
+foreach ($case in @(@('0.000000', '0.000000'), @('240.000000', '240.000000'), @('60.000000', '144.000000'))) {
+    Set-Content $cfg ("[/Script/FortniteGame.FortGameUserSettings]`nbUseVSync=True`nbMotionBlur=True`nFrameRateLimit=$($case[0])`n[ScalabilityGroups]`nsg.ShadowQuality=3")
+    $script:Backup = @{}; Save-LioBackup
+    $script:Ctx.Options.FortnitePreset = 'smooth'
+    $tf = Get-LioTweaks @('fps') | Where-Object Id -eq 'fortnite-settings'; Invoke-LioScan @($tf); [void](Invoke-LioApply @($tf) $null)
+    $got = (Read-LioIniValues (Get-Content $cfg) @('FrameRateLimit'))['FrameRateLimit']
+    Check ($got -eq $case[1]) "frame cap $($case[0]) -> $got (expected $($case[1]))"
+    [void](Invoke-LioUndo @($tf) $null)
+}
+$fpsItems = @(Get-LioFpsCheck)
+Check (($fpsItems | ForEach-Object Text) -join ' ' -match 'frame cap') "FPS limits check runs and reports the frame cap ($($fpsItems.Count) items)"
+Remove-Item (Join-Path $man 'ABC2.item'), $cfg -ErrorAction SilentlyContinue
+
 # Pack filtering
 Check ((Get-LioTweaks @('network')).Count -eq 5) 'network pack has 5'
 Check (-not ((Get-LioTweaks @('input')).Id -contains 'fortnite-settings')) 'input pack excludes fortnite'

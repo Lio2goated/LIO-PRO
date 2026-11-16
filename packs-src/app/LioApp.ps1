@@ -340,6 +340,7 @@ function Invoke-Optimize {
     $text += ".  $($rp.Detail)"
     $summary.Text = $text; $summary.ForeColor = $(if ($sum.Failed) { $C.Warn } else { $C.Ok })
     Write-Log "RESULT: $text"
+    if ($packInfo.packs -contains 'fps') { try { foreach ($i in @(Get-LioFpsCheck)) { Write-Log "FPS CHECK [$($i.Level)]: $($i.Text)" } } catch { } }
     $failNote = if ($sum.Failed) { "`n`n$($sum.Failed) item(s) could not be applied - the list shows why. Nothing was reported as done unless Windows confirmed it." } else { '' }
     if ($sum.Restart -or (Get-LioRestartPending)) {
         $reasons = @(Get-LioRestartPending); if (-not $reasons.Count) { $reasons = @($sum.RestartFor) }
@@ -389,7 +390,8 @@ $btnUndo.Add_Click({ Invoke-Safely 'Undo All' { Invoke-UndoAll } })
 
 $btnCheck.Add_Click({ Invoke-Safely 'PC Check' {
     Set-Busy $true; $summary.Text = 'Checking your PC...'; [System.Windows.Forms.Application]::DoEvents()
-    $items = Get-LioPcCheck
+    $items = @(Get-LioPcCheck)
+    if ($packInfo.packs -contains 'fps') { $items += @{ Level = 'info'; Text = '--- WHAT LIMITS FORTNITE FPS ON THIS PC (read-only) ---' }; $items += @(Get-LioFpsCheck) }
     Set-Busy $false; $summary.Text = 'PC Check finished.'
     $txt = "LIO TWEAKS - PC CHECK`r`n`r`nThese are things Lio Tweaks found that are worth fixing yourself:`r`n`r`n"
     foreach ($i in $items) { $mark = switch ($i.Level) { 'ok' { "[$CHECK] " } 'warn' { '[!] ' } default { '[i] ' } }; $txt += "$mark$($i.Text)`r`n`r`n" }

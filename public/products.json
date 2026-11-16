@@ -9,7 +9,7 @@
       "Monitor set to its highest refresh rate (fixes 144Hz screens stuck at 60Hz)",
       "High-performance power mode (laptops: Best performance)",
       "Fortnite: uses your strongest graphics card",
-      "Fortnite settings: V-Sync & motion blur off, frame cap matched to your monitor, graphics presets",
+      "Fortnite settings: V-Sync & motion blur off, graphics presets, frame cap raised to your monitor's rate (never lowered)",
       "Windows optimizations for windowed/borderless games",
       "Game DVR off, Game Mode on, GPU scheduling, fewer animations, no Windows pop-ups",
       "Every change verified, backed up, and undoable"

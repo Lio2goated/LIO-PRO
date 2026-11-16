@@ -652,7 +652,14 @@ function Get-LioFortniteTargets {
         'bUseVSync'     = 'False'
         'bMotionBlur'   = 'False'
     }
-    if ($hz -ge 60) { $t['FrameRateLimit'] = ('{0}.000000' -f $hz) }
+    # Frame cap: only ever RAISED to the monitor's refresh rate. An unlimited cap (0) or a higher cap is left alone,
+    # so Lio Tweaks can never lower anyone's FPS limit.
+    $cur = $null
+    try {
+        $cfg = Get-LioFortniteConfig
+        if (Test-Path $cfg) { $v = (Read-LioIniValues (Get-Content -Path $cfg) @('FrameRateLimit'))['FrameRateLimit']; if ($v) { $cur = [double]$v } }
+    } catch { }
+    if ($hz -ge 60 -and $null -ne $cur -and $cur -gt 0 -and $cur -lt $hz) { $t['FrameRateLimit'] = ('{0}.000000' -f $hz) }
     $preset = $script:FortnitePresets[$script:Ctx.Options.FortnitePreset]
     if ($preset) { foreach ($k in $preset.Keys) { $t[$k] = $preset[$k] } }
     return $t
@@ -711,7 +718,7 @@ $script:FortniteSettingsTweak = @{
         $bad = @($t.Keys | Where-Object { $check.ContainsKey($_) -and $check[$_] -ne $t[$_] })
         if ($bad.Count) { return @{ Ok = $false; Detail = 'Some Fortnite settings did not save: ' + ($bad -join ', ') } }
         $msg = "Fortnite: V-Sync off, motion blur off"
-        if ($t.Contains('FrameRateLimit')) { $msg += ", frame cap $([int][double]$t['FrameRateLimit']) FPS (matches your monitor)" }
+        if ($t.Contains('FrameRateLimit')) { $msg += ", frame cap raised to $([int][double]$t['FrameRateLimit']) FPS (your monitor's maximum)" } else { $msg += ', frame cap left as it was' }
         switch ($script:Ctx.Options.FortnitePreset) { 'smooth' { $msg += ', heavy effects lowered (Smooth preset)' } 'maxfps' { $msg += ', graphics set for maximum FPS' } }
         $msg += '.'
         if ($r.Missing.Count) { $msg += " ($($r.Missing.Count) setting(s) not in your file were left alone.)" }
@@ -1221,6 +1228,60 @@ function Get-LioPcCheck {
                  Sort-Object WorkingSet64 -Descending | Select-Object -First 4
         if ($heavy) { $items += @{ Level = 'info'; Text = 'Using the most memory right now: ' + (($heavy | ForEach-Object { "$($_.ProcessName) ($([math]::Round($_.WorkingSet64 / 1MB)) MB)" }) -join ', ') + '. Close what you do not need before gaming.' } }
     } catch { }
+    return $items
+}
+
+# =====================================================================
+#  FPS limits check (read-only): what is most likely capping Fortnite FPS on this PC
+# =====================================================================
+function Get-LioFpsCheck {
+    $items = @()
+    $add = { param($lvl, $txt) $script:__fps += , @{ Level = $lvl; Text = $txt } }
+    $script:__fps = @()
+    $laptop = $false
+    try { $laptop = @(Get-CimInstance Win32_Battery -ErrorAction Stop).Count -gt 0 } catch { }
+    # Fortnite's own settings
+    $cfg = Get-LioFortniteConfig
+    if (Test-Path $cfg) {
+        $keys = 'FrameRateLimit', 'bUseVSync', 'PreferredRHI', 'FullscreenMode', 'sg.ResolutionQuality', 'sg.ViewDistanceQuality', 'sg.AntiAliasingQuality', 'sg.ShadowQuality', 'sg.GlobalIlluminationQuality', 'sg.ReflectionQuality', 'sg.PostProcessQuality', 'sg.TextureQuality', 'sg.EffectsQuality', 'sg.FoliageQuality', 'sg.ShadingQuality'
+        $v = Read-LioIniValues (Get-Content -Path $cfg) $keys
+        $cap = 0; if ($v['FrameRateLimit']) { $cap = [int][double]$v['FrameRateLimit'] }
+        if ($cap -gt 0) { & $add 'warn' "Fortnite frame cap: $cap FPS. If your FPS counter sits at exactly $cap, this cap is the limit - not your PC. Change it in Fortnite > Settings > Video > Frame Rate Limit." }
+        else { & $add 'ok' 'Fortnite frame cap: unlimited.' }
+        if ($v['bUseVSync'] -eq 'True') { & $add 'warn' "Fortnite V-Sync is ON: FPS cannot go above your screen's refresh rate." }
+        $epic = @($keys | Where-Object { $_ -like 'sg.*' -and $_ -notin 'sg.ResolutionQuality', 'sg.TextureQuality' -and $v[$_] -eq '3' })
+        $high = @($keys | Where-Object { $_ -like 'sg.*' -and $_ -notin 'sg.ResolutionQuality', 'sg.TextureQuality' -and $v[$_] -eq '2' })
+        if ($epic.Count -or $high.Count) { & $add 'warn' "Fortnite graphics: $($epic.Count) setting(s) on Epic and $($high.Count) on High ($((($epic + $high) | ForEach-Object { $_ -replace '^sg\.|Quality$', '' }) -join ', ')). On a laptop these cost the most FPS." }
+        else { & $add 'ok' 'Fortnite graphics: no heavy settings on High or Epic.' }
+        if ($v['sg.ResolutionQuality'] -and [double]$v['sg.ResolutionQuality'] -lt 100) { & $add 'info' "Fortnite 3D resolution: $([int][double]$v['sg.ResolutionQuality'])%." }
+        if ($v['PreferredRHI']) { & $add 'info' "Fortnite rendering mode setting: $($v['PreferredRHI']). On laptops that struggle, Fortnite's own 'Performance' rendering mode (Settings > Video > Rendering Mode) usually gives the biggest FPS change - it lowers visuals, so it's your choice; Lio Tweaks never changes it." }
+        & $add 'info' 'Also check in Fortnite > Settings > Video: Hardware Ray Tracing and Nanite should be OFF on a laptop - they are among the heaviest settings.'
+    } else { & $add 'info' 'Fortnite settings file not found (launch Fortnite once).' }
+    # Which graphics card Fortnite is set to use
+    try {
+        $gpus = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic Display|Remote|Virtual|Hyper-V' })
+        if ($gpus.Count -ge 2) {
+            $exe = Get-LioFortniteExe
+            $pref = if ($exe) { (ConvertFrom-LioDxString (Get-LioReg (Get-LioUserPath $script:DxSub) $exe).Value)['GpuPreference'] } else { $null }
+            $txt = "Two graphics chips: $(($gpus | ForEach-Object Name) -join ' + '). "
+            $txt += if ($pref -eq '2') { 'Windows is set to run Fortnite on the high-performance one.' } else { 'Fortnite is NOT set to the high-performance graphics card (run Optimize).' }
+            & $add $(if ($pref -eq '2') { 'ok' } else { 'warn' }) $txt
+            & $add 'info' 'To confirm while playing: Task Manager > Performance - the NVIDIA/AMD GPU (usually GPU 1) should be busy, not the Intel/AMD built-in one.'
+        } elseif ($gpus.Count -eq 1) { & $add 'info' "One active graphics chip: $($gpus[0].Name). (Laptops with a MUX switch in 'dGPU only' mode show just the NVIDIA/AMD card - that's fine.)" }
+    } catch { }
+    # Power
+    if ($laptop) {
+        if (Test-LioOnBattery) { & $add 'warn' "ON BATTERY: Windows, the laptop and NVIDIA (Battery Boost caps FPS, often at 30-60) all limit performance on battery. Plug in the charger before testing FPS." }
+        else { & $add 'ok' 'Plugged in.' }
+        $mode = try { Get-LioUserPowerMode } catch { $null }; if (-not $mode) { $mode = try { Get-LioPowerOverlay } catch { $null } }
+        if ($mode) { & $add $(if ($mode.ToLower() -eq $script:OverlayBest) { 'ok' } else { 'warn' }) "Windows power mode: $(switch ($mode.ToLower()) { $script:OverlayBest { 'Best performance' } '00000000-0000-0000-0000-000000000000' { 'Balanced' } '961cc777-2547-4f9d-8174-7d86181b8a7a' { 'Best power efficiency' } default { $mode } })." }
+        $maker = try { (Get-CimInstance Win32_ComputerSystem).Manufacturer } catch { '' }
+        $tool = switch -Regex ($maker) { 'ASUS' { 'Armoury Crate (Turbo/Performance + Ultimate GPU mode)' } 'LENOVO' { 'Lenovo Legion Space / Vantage (Performance mode, Fn+Q)' } 'HP' { 'OMEN Gaming Hub (Performance mode)' } 'Micro-Star|MSI' { 'MSI Center (Extreme Performance)' } 'Dell|Alienware' { 'Alienware Command Center (Performance)' } 'Acer' { 'PredatorSense / NitroSense (Turbo/Performance)' } 'Razer' { 'Razer Synapse (Performance)' } 'GIGABYTE|AORUS' { 'Gigabyte Control Center (Turbo)' } default { "the laptop maker's control app" } }
+        & $add 'warn' "Gaming laptops have their own performance mode that Windows cannot change. Set $tool while plugged in - this often matters more than any Windows setting."
+    }
+    # Display
+    try { foreach ($d in @(Get-LioDisplays)) { & $add $(if ($d.CurrentHz -lt $d.MaxHz) { 'warn' } else { 'ok' }) "Screen: $($d.Width)x$($d.Height) at $($d.CurrentHz)Hz (max $($d.MaxHz)Hz). With V-Sync or a frame cap at this rate, FPS stays at this number." } } catch { }
+    $items = $script:__fps
     return $items
 }
 
