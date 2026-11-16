@@ -736,12 +736,26 @@ function Wait-LioKeySender($n) {
     $stop = (Get-Date).AddSeconds(2); while ((Get-Date) -lt $stop) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
     return $true
 }
+function Save-LioShot($name) {
+    # Test machines only: saves a picture of the window so the design can be reviewed
+    if (-not (Test-Path 'C:\LioTestKeys')) { return }
+    try {
+        $dir = 'C:\LioTestKeys\shots'; if (-not (Test-Path $dir)) { New-Item -ItemType Directory $dir | Out-Null }
+        [System.Windows.Forms.Application]::DoEvents()
+        $bmp = New-Object System.Drawing.Bitmap $form.Width, $form.Height
+        $form.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle 0, 0, $form.Width, $form.Height))
+        $bmp.Save((Join-Path $dir "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+    } catch { }
+}
 function Invoke-LioCcSelfTest {
     $r = [ordered]@{}
+    $tag = if ($Tray) { 'tray-' } else { '' }
+    Select-LioTab 'opt'; Save-LioShot "${tag}0-optimize"
     function T($name, $ok, $detail) { $r[$name] = [ordered]@{ Pass = [bool]$ok; Detail = [string]$detail }; Write-Log ("CC TEST {0}: {1} - {2}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $name, $detail) }
     Select-LioTab 'cc'
     T 'cc-tab-visible' ($script:CcPanel.Visible -and -not $script:OptPanel.Visible) 'Control Center tab shown, Optimize tab hidden'
-    foreach ($k in 'macros', 'pc', 'perf', 'fortnite', 'settings') { Select-LioCcSection $k; [System.Windows.Forms.Application]::DoEvents(); T "section-$k" ($script:CcSections[$k].Visible) "section $k opens" }
+    $i = 0
+    foreach ($k in 'macros', 'pc', 'perf', 'fortnite', 'settings') { $i++; Select-LioCcSection $k; [System.Windows.Forms.Application]::DoEvents(); T "section-$k" ($script:CcSections[$k].Visible) "section $k opens"; Save-LioShot "$tag$i-$k" }
     T 'host' $script:CC.IsHost 'this window runs the shortcuts'
 
     # Performance
