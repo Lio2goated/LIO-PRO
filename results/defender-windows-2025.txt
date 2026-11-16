@@ -1,3 +1,0 @@
-Defender: real-time False, behavior False, signatures 1.463.320.0
-=== Detections during the whole test run:
-none
