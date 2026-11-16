@@ -113,6 +113,7 @@ function New-Btn($text, $x, $y, $w, $h, $primary) {
     $b.BackColor = $(if ($primary) { $C.Purple } else { $C.Panel }); $b.ForeColor = $C.Text
     $b.Font = New-Font $(if ($primary) { 15 } else { 9.5 }) $true
     $b.Cursor = [System.Windows.Forms.Cursors]::Hand
+    $b.UseMnemonic = $false   # show '&' as text
     return $b
 }
 
@@ -287,7 +288,9 @@ function Set-Busy($busy) {
 }
 function Show-RestartBanner($reasons) {
     if ($reasons -and @($reasons).Count) {
-        $banner.Text = "  Restart required to finish: $(@($reasons) -join ', ')"
+        $n = @($reasons).Count
+        $banner.Text = "  Restart your PC to finish $n change(s): $(@($reasons) -join ', ')"
+        $banner.AutoEllipsis = $true
         $banner.Visible = $true; $btnRestart.Enabled = $true
         $btnRestart.BackColor = $C.Purple
     }

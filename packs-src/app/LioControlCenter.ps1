@@ -427,9 +427,9 @@ function New-LioLabel($parent, $text, $x, $y, $w, $h, $size = 9.5, $bold = $fals
 function New-LioSection($key, $title, $desc) {
     $p = New-Object System.Windows.Forms.Panel
     $p.Location = New-Object System.Drawing.Point(210, 0); $p.Size = New-Object System.Drawing.Size(($script:CcPanel.Width - 214), $script:CcPanel.Height)
-    $p.Anchor = 'Top, Bottom, Left, Right'; $p.BackColor = $C.Bg; $p.Visible = $false; $p.AutoScroll = $true
+    $p.Anchor = 'Top, Bottom, Left, Right'; $p.BackColor = $C.Bg; $p.Visible = $false; $p.AutoScroll = $true; $p.HorizontalScroll.Maximum = 0; $p.HorizontalScroll.Visible = $false
     [void](New-LioLabel $p $title 10 6 600 34 16 $true $C.Red)
-    [void](New-LioLabel $p $desc 12 42 700 40 9.5 $false $C.Muted)
+    [void](New-LioLabel $p $desc 12 42 680 56 9.5 $false $C.Muted)
     $script:CcPanel.Controls.Add($p); $script:CcSections[$key] = $p
     return $p
 }
@@ -464,12 +464,12 @@ function Initialize-LioControlCenter {
 
     # ---------------- Desktop Macros ----------------
     $p = New-LioSection 'macros' 'Desktop Macros' "Keyboard shortcuts for everyday desktop tasks. They only open Windows apps and settings or change volume and brightness - they never press keys or click inside other programs or games. Tick a shortcut to turn it on. All shortcuts pause automatically while Fortnite is open."
-    $script:CcMacroStatus = New-LioLabel $p '' 12 86 700 22 10 $true $C.Ok
+    $script:CcMacroStatus = New-LioLabel $p '' 12 86 680 22 10 $true $C.Ok
     $lv = New-Object System.Windows.Forms.ListView
     $lv.View = 'Details'; $lv.CheckBoxes = $true; $lv.FullRowSelect = $true; $lv.HeaderStyle = 'Nonclickable'
-    $lv.Location = New-Object System.Drawing.Point(12, 112); $lv.Size = New-Object System.Drawing.Size(700, 250); $lv.Anchor = 'Top, Left, Right'
+    $lv.Location = New-Object System.Drawing.Point(12, 112); $lv.Size = New-Object System.Drawing.Size(680, 250); $lv.Anchor = 'Top, Left, Right'
     $lv.BackColor = $C.Panel; $lv.ForeColor = $C.Text; $lv.BorderStyle = 'FixedSingle'; $lv.Font = New-Font 9.5 $false
-    [void]$lv.Columns.Add('Shortcut', 160); [void]$lv.Columns.Add('What it does', 210); [void]$lv.Columns.Add('Details', 340)
+    [void]$lv.Columns.Add('Shortcut', 150); [void]$lv.Columns.Add('What it does', 200); [void]$lv.Columns.Add('Details', 305)
     $p.Controls.Add($lv); $script:CcMacroList = $lv
     $lv.Add_ItemChecked({ param($s, $e) if ($script:CcLoadingList) { return }; Invoke-Safely 'shortcut on/off' {
         $m = $script:CC.Settings.Macros | Where-Object { $_.Id -eq $e.Item.Tag } | Select-Object -First 1
@@ -478,15 +478,15 @@ function Initialize-LioControlCenter {
     [void](New-LioLabel $p 'Add your own shortcut:' 12 374 200 20 10 $true)
     $script:CcMod = @{}; $x = 12
     foreach ($m in 'Ctrl', 'Alt', 'Shift', 'Win') {
-        $cb = New-Object System.Windows.Forms.CheckBox; $cb.Text = $m; $cb.ForeColor = $C.Text; $cb.Location = New-Object System.Drawing.Point($x, 398); $cb.Size = New-Object System.Drawing.Size(62, 24)
-        $cb.Checked = ($m -in 'Ctrl', 'Alt'); $p.Controls.Add($cb); $script:CcMod[$m] = $cb; $x += 64
+        $cb = New-Object System.Windows.Forms.CheckBox; $cb.Text = $m; $cb.ForeColor = $C.Text; $cb.Location = New-Object System.Drawing.Point($x, 398); $cb.Size = New-Object System.Drawing.Size(58, 24)
+        $cb.Checked = ($m -in 'Ctrl', 'Alt'); $p.Controls.Add($cb); $script:CcMod[$m] = $cb; $x += 58
     }
-    $kc = New-Object System.Windows.Forms.ComboBox; $kc.DropDownStyle = 'DropDownList'; $kc.Location = New-Object System.Drawing.Point(272, 398); $kc.Size = New-Object System.Drawing.Size(90, 24)
+    $kc = New-Object System.Windows.Forms.ComboBox; $kc.DropDownStyle = 'DropDownList'; $kc.Location = New-Object System.Drawing.Point(246, 398); $kc.Size = New-Object System.Drawing.Size(80, 24)
     [void]$kc.Items.AddRange([object[]]$script:CcKeys); $kc.SelectedItem = 'P'; $p.Controls.Add($kc); $script:CcKeyBox = $kc
-    $ac = New-Object System.Windows.Forms.ComboBox; $ac.DropDownStyle = 'DropDownList'; $ac.Location = New-Object System.Drawing.Point(370, 398); $ac.Size = New-Object System.Drawing.Size(230, 24)
+    $ac = New-Object System.Windows.Forms.ComboBox; $ac.DropDownStyle = 'DropDownList'; $ac.Location = New-Object System.Drawing.Point(332, 398); $ac.Size = New-Object System.Drawing.Size(220, 24)
     foreach ($k in $script:CcActions.Keys) { [void]$ac.Items.Add($script:CcActions[$k].Label) }; $ac.SelectedIndex = 0; $p.Controls.Add($ac); $script:CcActionBox = $ac
-    $btnAdd = New-Btn 'Add shortcut' 610 396 122 30 $false; $p.Controls.Add($btnAdd)
-    $script:CcActionDesc = New-LioLabel $p '' 12 430 720 20 9 $false $C.Muted
+    $btnAdd = New-Btn 'Add shortcut' 560 396 120 30 $false; $p.Controls.Add($btnAdd)
+    $script:CcActionDesc = New-LioLabel $p '' 12 430 670 20 9 $false $C.Muted
     $ac.Add_SelectedIndexChanged({ $script:CcActionDesc.Text = $script:CcActions[@($script:CcActions.Keys)[$script:CcActionBox.SelectedIndex]].Desc })
     $script:CcActionDesc.Text = $script:CcActions[@($script:CcActions.Keys)[0]].Desc
     $btnAdd.Add_Click({ Invoke-Safely 'add shortcut' { Add-LioMacroFromUi } })
@@ -527,35 +527,35 @@ function Initialize-LioControlCenter {
     $x = 12; $y = 274; $n = 0
     foreach ($a in $apps) {
         if ($a[2] -and -not (Get-LioAppPath $a[2])) { continue }   # only show apps that are installed
-        $b = New-Btn $a[0] $x $y 140 32 $false; $b.Tag = $a[1]; $b.Add_Click({ Invoke-Safely 'open app' { [void](& $this.Tag) } }); $p.Controls.Add($b)
-        $n++; $x += 148; if ($n % 5 -eq 0) { $x = 12; $y += 38 }
+        $b = New-Btn $a[0] $x $y 160 32 $false; $b.Tag = $a[1]; $b.Add_Click({ Invoke-Safely 'open app' { [void](& $this.Tag) } }); $p.Controls.Add($b)
+        $n++; $x += 168; if ($n % 4 -eq 0) { $x = 12; $y += 38 }
     }
-    $y = [math]::Max($y + 48, 360)
+    $y = $y + 48
     [void](New-LioLabel $p 'Windows settings' 12 $y 200 22 11 $true); $y += 26
     $sets = @(@('Display', 'display'), @('Sound', 'sound'), @('Volume mixer', 'apps-volume'), @('Game Mode', 'gaming-gamemode'), @('Graphics', 'display-advancedgraphics'),
               @('Power & battery', 'powersleep'), @('Network', 'network-status'), @('Bluetooth', 'bluetooth'), @('Windows Update', 'windowsupdate'), @('Startup apps', 'startupapps'), @('Storage', 'storagesense'), @('Notifications', 'notifications'))
     $x = 12; $n = 0
     foreach ($s in $sets) {
-        $b = New-Btn $s[0] $x $y 140 32 $false; $b.Tag = "ms-settings:$($s[1])"; $b.Add_Click({ Invoke-Safely 'open settings' { [void](Start-LioThing $this.Tag) } }); $p.Controls.Add($b)
-        $n++; $x += 148; if ($n % 5 -eq 0) { $x = 12; $y += 38 }
+        $b = New-Btn $s[0] $x $y 160 32 $false; $b.Tag = "ms-settings:$($s[1])"; $b.Add_Click({ Invoke-Safely 'open settings' { [void](Start-LioThing $this.Tag) } }); $p.Controls.Add($b)
+        $n++; $x += 168; if ($n % 4 -eq 0) { $x = 12; $y += 38 }
     }
 
     # ---------------- Performance ----------------
     $p = New-LioSection 'perf' 'Performance' 'Live CPU, memory and graphics card use, free storage and Windows performance information. Readings update every 2 seconds only while this page is open, so the Control Center uses almost no CPU in the background.'
     $script:CcTiles = @{}; $x = 12
     foreach ($t in @(@('cpu', 'CPU'), @('ram', 'Memory (RAM)'), @('gpu', 'Graphics (GPU)'))) {
-        $tile = New-Object System.Windows.Forms.Panel; $tile.Location = New-Object System.Drawing.Point($x, 90); $tile.Size = New-Object System.Drawing.Size(232, 110); $tile.BackColor = $C.Panel
+        $tile = New-Object System.Windows.Forms.Panel; $tile.Location = New-Object System.Drawing.Point($x, 90); $tile.Size = New-Object System.Drawing.Size(218, 110); $tile.BackColor = $C.Panel
         [void](New-LioLabel $tile $t[1] 12 8 200 20 10 $true $C.Muted)
         $v = New-LioLabel $tile '...' 12 30 210 40 22 $true $C.Text
-        $pb = New-Object System.Windows.Forms.ProgressBar; $pb.Location = New-Object System.Drawing.Point(12, 76); $pb.Size = New-Object System.Drawing.Size(206, 10); $tile.Controls.Add($pb)
+        $pb = New-Object System.Windows.Forms.ProgressBar; $pb.Location = New-Object System.Drawing.Point(12, 76); $pb.Size = New-Object System.Drawing.Size(192, 10); $tile.Controls.Add($pb)
         $sub = New-LioLabel $tile '' 12 88 210 18 8.5 $false $C.Muted
-        $p.Controls.Add($tile); $script:CcTiles[$t[0]] = @{ Value = $v; Bar = $pb; Sub = $sub }; $x += 244
+        $p.Controls.Add($tile); $script:CcTiles[$t[0]] = @{ Value = $v; Bar = $pb; Sub = $sub }; $x += 230
     }
     [void](New-LioLabel $p 'Storage' 12 212 200 22 11 $true)
-    $script:CcDisks = New-LioLabel $p '' 12 236 720 60 9.5 $false $C.Text
+    $script:CcDisks = New-LioLabel $p '' 12 236 680 60 9.5 $false $C.Text
     [void](New-LioLabel $p 'Windows performance information' 12 300 400 22 11 $true)
     $tb = New-Object System.Windows.Forms.TextBox; $tb.Multiline = $true; $tb.ReadOnly = $true; $tb.ScrollBars = 'Vertical'
-    $tb.Location = New-Object System.Drawing.Point(12, 326); $tb.Size = New-Object System.Drawing.Size(700, 150); $tb.Anchor = 'Top, Left, Right'
+    $tb.Location = New-Object System.Drawing.Point(12, 326); $tb.Size = New-Object System.Drawing.Size(680, 150); $tb.Anchor = 'Top, Left, Right'
     $tb.BackColor = $C.Panel; $tb.ForeColor = $C.Text; $tb.Font = New-Font 9.5 $false; $tb.BorderStyle = 'FixedSingle'
     $p.Controls.Add($tb); $script:CcInfo = $tb
     $b = New-Btn 'Task Manager' 12 486 140 32 $false; $b.Add_Click({ [void](Start-LioThing 'taskmgr.exe') }); $p.Controls.Add($b)
@@ -564,12 +564,12 @@ function Initialize-LioControlCenter {
 
     # ---------------- Fortnite Mode ----------------
     $p = New-LioSection 'fortnite' 'Fortnite Mode' 'Fortnite Mode is always on. When Fortnite starts, every Lio Tweaks shortcut is switched off automatically, and switched back on when Fortnite closes.'
-    $script:CcFnState = New-LioLabel $p '' 12 92 720 34 15 $true $C.Ok
-    $script:CcFnDetail = New-LioLabel $p '' 12 132 720 44 9.5 $false $C.Muted
+    $script:CcFnState = New-LioLabel $p '' 12 92 680 34 15 $true $C.Ok
+    $script:CcFnDetail = New-LioLabel $p '' 12 132 680 44 9.5 $false $C.Muted
     [void](New-LioLabel $p 'How it works' 12 184 400 22 11 $true)
-    [void](New-LioLabel $p ("- Every 3 seconds, and only while at least one shortcut is on, Lio Tweaks looks at the NAMES of running programs - the same list Task Manager shows.`r`n- Watched names: " + ($script:CcFortniteNames -join ', ') + ".`r`n- While Fortnite runs, Windows is told to release every Lio Tweaks shortcut, so key presses go straight to the game.") 12 208 720 84 9.5 $false $C.Text)
-    [void](New-LioLabel $p 'What Lio Tweaks never does' 12 300 400 22 11 $true)
-    [void](New-LioLabel $p "- Never opens, reads or changes the Fortnite process or its memory, and never injects anything into it.`r`n- Never presses keys, moves the mouse or automates gameplay.`r`n- Never touches Easy Anti-Cheat or BattlEye, and never changes game files." 12 324 720 70 9.5 $false $C.Text)
+    [void](New-LioLabel $p ("- Every 3 seconds, and only while at least one shortcut is on, Lio Tweaks looks at the NAMES of running programs - the same list Task Manager shows.`r`n- Watched names: " + ($script:CcFortniteNames -join ', ') + ".`r`n- While Fortnite runs, Windows is told to release every Lio Tweaks shortcut, so key presses go straight to the game.") 12 208 680 110 9.5 $false $C.Text)
+    [void](New-LioLabel $p 'What Lio Tweaks never does' 12 326 400 22 11 $true)
+    [void](New-LioLabel $p "- Never opens, reads or changes the Fortnite process or its memory, and never injects anything into it.`r`n- Never presses keys, moves the mouse or automates gameplay.`r`n- Never touches Easy Anti-Cheat or BattlEye, and never changes game files." 12 350 680 80 9.5 $false $C.Text)
 
     # ---------------- Settings ----------------
     $p = New-LioSection 'settings' 'Settings' 'Choose how Lio Tweaks runs on your PC. These settings are saved for your Windows account only.'
@@ -581,16 +581,16 @@ function Initialize-LioControlCenter {
         $cb = New-Object System.Windows.Forms.CheckBox; $cb.Text = $s[1]; $cb.Font = New-Font 10.5 $true; $cb.ForeColor = $C.Text
         $cb.Location = New-Object System.Drawing.Point(12, $y); $cb.Size = New-Object System.Drawing.Size(600, 26); $cb.Tag = $s[0]
         $p.Controls.Add($cb); $script:CcSetChecks[$s[0]] = $cb
-        [void](New-LioLabel $p $s[2] 34 ($y + 26) 700 40 9 $false $C.Muted)
+        [void](New-LioLabel $p $s[2] 34 ($y + 26) 650 44 9 $false $C.Muted)
         $cb.Add_CheckedChanged({ if ($script:CcSetLoading) { return }; Invoke-Safely 'settings' { Set-LioCcSetting $this.Tag $this.Checked } })
-        $y += 76
+        $y += 80
     }
     $b = New-Btn 'Restore default settings' 12 ($y + 6) 220 34 $false; $p.Controls.Add($b)
     $b.Add_Click({ Invoke-Safely 'restore defaults' {
         $a = Show-Ask "Restore the Control Center's default settings?`n`nAll shortcuts go back to the default list and are turned off, Start with Windows is turned off. Your PC optimizations are NOT changed (use Undo All on the Optimize tab for that)." 'Lio Tweaks' 'YesNo' 'Question' 'Yes'
         if ($a -eq 'Yes') { Reset-LioCcSettings; [void](Show-Ask 'Default settings restored.' 'Lio Tweaks') } } })
-    [void](New-LioLabel $p "Settings file: $($script:CC.File)" 12 ($y + 50) 720 20 8.5 $false $C.Muted)
-    $script:CcSetStatus = New-LioLabel $p '' 12 ($y + 72) 720 40 9.5 $true $C.Ok
+    [void](New-LioLabel $p "Settings file: $($script:CC.File)" 12 ($y + 50) 680 20 8.5 $false $C.Muted)
+    $script:CcSetStatus = New-LioLabel $p '' 12 ($y + 72) 680 40 9.5 $true $C.Ok
 
     # ---------------- tray + timers ----------------
     $tray = New-Object System.Windows.Forms.NotifyIcon
@@ -612,6 +612,9 @@ function Initialize-LioControlCenter {
     $form.Add_FormClosing({ param($s, $e)
         if (-not $script:CC.Exiting -and -not $script:AppExiting -and $e.CloseReason -eq 'UserClosing' -and $script:CC.Settings.KeepRunning) { $e.Cancel = $true; Send-LioToTray; return }
         Stop-LioControlCenter })
+
+    # Make room under each section's description (descriptions can wrap to three lines)
+    foreach ($sec in $script:CcSections.Values) { foreach ($ctl in @($sec.Controls)) { if ($ctl.Top -ge 80) { $ctl.Top += 18 } } }
 
     $script:CcUi = $true
     Sync-LioCcUi
@@ -757,6 +760,8 @@ function Invoke-LioCcSelfTest {
     $i = 0
     foreach ($k in 'macros', 'pc', 'perf', 'fortnite', 'settings') { $i++; Select-LioCcSection $k; [System.Windows.Forms.Application]::DoEvents(); T "section-$k" ($script:CcSections[$k].Visible) "section $k opens"; Save-LioShot "$tag$i-$k" }
     T 'host' $script:CC.IsHost 'this window runs the shortcuts'
+    $ids = @($script:CcMacroList.Items | ForEach-Object { $_.Tag })
+    T 'macro-list-rows' ($ids.Count -eq @($script:CC.Settings.Macros).Count -and @($ids | Select-Object -Unique).Count -eq $ids.Count) "list rows $($ids.Count), shortcuts $(@($script:CC.Settings.Macros).Count): $((@($script:CcMacroList.Items | ForEach-Object { $_.Text })) -join ', ')"
 
     # Performance
     Select-LioCcSection 'perf'; Start-Sleep -Milliseconds 600; Update-LioPerfUi -Full
