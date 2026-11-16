@@ -27,6 +27,7 @@ launcher exit code: 0
                    "Lio Tweaks - restart required =\u003e No",
                    "Lio Tweaks - Undo All =\u003e Yes",
                    "Lio Tweaks =\u003e No",
+                   "Lio Tweaks =\u003e OK",
                    "Lio Tweaks =\u003e OK"
                ],
     "Rows":  [
@@ -214,11 +215,11 @@ launcher exit code: 0
                                                },
                           "perf-cpu":  {
                                            "Pass":  true,
-                                           "Detail":  "CPU shows 8%"
+                                           "Detail":  "CPU shows 6%"
                                        },
                           "perf-ram":  {
                                            "Pass":  true,
-                                           "Detail":  "RAM shows 33% (2.6 of 8.0 GB in use)"
+                                           "Detail":  "RAM shows 34% (2.7 of 8.0 GB in use)"
                                        },
                           "perf-gpu-reported":  {
                                                     "Pass":  true,
@@ -226,11 +227,11 @@ launcher exit code: 0
                                                 },
                           "perf-storage":  {
                                                "Pass":  true,
-                                               "Detail":  "C:  30 GB free of 150 GB (20% free) - Windows | D:  73 GB free of 75 GB (97% free) - Temporary Storage"
+                                               "Detail":  "C:  28 GB free of 150 GB (19% free) - Windows | D:  110 GB free of 110 GB (100% free) - Temp"
                                            },
                           "perf-info":  {
                                             "Pass":  true,
-                                            "Detail":  "Windows: Microsoft Windows Server 2025 Datacenter (build 26100) | Running since last restart: 0 days 0 h 31 min | Processor: AMD EPYC 7763 64-Core Processor - 1 cores / 2 threads | Memory: 8 GB | Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150) | Display: 1024x768 at 64Hz (max 64Hz) | Power plan: High performance | Game Mode: On | Hardware-accelerated GPU scheduling: Windows default"
+                                            "Detail":  "Windows: Microsoft Windows Server 2025 Datacenter (build 26100) | Running since last restart: 0 days 0 h 4 min | Processor: AMD EPYC 9V74 80-Core Processor - 1 cores / 2 threads | Memory: 8 GB | Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150) | Display: 1024x768 at 64Hz (max 64Hz) | Power plan: High performance | Game Mode: On | Hardware-accelerated GPU scheduling: Windows default"
                                         },
                           "perf-timer-only-when-open":  {
                                                             "Pass":  true,
@@ -250,12 +251,20 @@ launcher exit code: 0
                                                  },
                           "open-app":  {
                                            "Pass":  true,
-                                           "Detail":  "Notepad opened (1 new)"
+                                           "Detail":  "launch mode \u0027shell\u0027: Notepad opened (1 new within 10 s; owner runnervmm7ud1\\runneradmin, parent 8892)"
                                        },
                           "open-app-not-from-lio":  {
                                                         "Pass":  true,
-                                                        "Detail":  "Notepad\u0027s parent process: 928 (Lio Tweaks is 8712) - started by the Windows shell, not with Lio Tweaks\u0027 rights"
+                                                        "Detail":  "admin window: Notepad was started by the Windows shell (parent 8892), not by Lio Tweaks (8980)"
                                                     },
+                          "open-app-rights-info":  {
+                                                       "Pass":  true,
+                                                       "Detail":  "rights of an app opened from the admin window: High (Medium = normal rights, High = admin rights) (UAC EnableLUA=1; with UAC off Windows gives every admin program High - real-PC check C6)"
+                                                   },
+                          "open-app-other-admin-refused":  {
+                                                               "Pass":  true,
+                                                               "Detail":  "another account\u0027s admin rights: open refused (True), nothing started (0)"
+                                                           },
                           "hotkey-registered":  {
                                                     "Pass":  true,
                                                     "Detail":  "Windows reports Ctrl+Alt+Shift+F11 as taken by Lio Tweaks"
@@ -389,173 +398,179 @@ launcher exit code: 0
                                                     "Detail":  "Optimize tab still works"
                                                 }
                       },
-    "Log":  "C:\\ProgramData\\LioTweaks\\logs\\lio-20261116-021913.txt"
+    "Log":  "C:\\ProgramData\\LioTweaks\\logs\\lio-20261116-113105.txt"
 }
 
---- log lio-20261116-021913.txt
-[02:19:13] Lio Tweaks 2.0.0 - Ultimate Bundle
-[02:19:13] Optimizing account: runnervmm7ud1\runneradmin (S-1-5-21-3289802278-1561746829-1498425070-500); approved by: runnervmm7ud1\runneradmin; same account: True
-[02:19:14] PC: Microsoft Windows Server 2025 Datacenter build 26100; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: True
-[02:19:14] Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150)
-[02:19:14] Displays: 1024x768 64Hz (max 64Hz)
-[02:19:14] Fortnite: not installed
-[02:19:16] Control Center: started (runs the shortcuts: True); settings C:\Users\runneradmin\AppData\Roaming\LioTweaks\control-center.json
-[02:19:19] SCAN Optimal: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
-[02:19:19] SCAN NotApplied: High-performance power mode - Windows power mode is not on Best performance, so the CPU and GPU may hold back.
-[02:19:19] SCAN Unsupported: Fortnite uses your strongest graphics card - Fortnite is not installed through the Epic Games Launcher on this PC.
-[02:19:19] SCAN Unsupported: Fortnite performance settings - Fortnite settings file not found - launch Fortnite once, then run Lio Tweaks again.
-[02:19:19] SCAN NotApplied: Optimizations for windowed & borderless games - Borderless/windowed games can use a faster, lower-latency display mode (Windows 11).
-[02:19:20] SCAN NotApplied: Background game recording off - Xbox Game Bar can record gameplay in the background, using CPU, GPU and disk.
-[02:19:20] SCAN NotApplied: Game Mode on - Game Mode tells Windows to prioritize your game and pause background updates.
-[02:19:20] SCAN NotApplied: Hardware-accelerated GPU scheduling - Lets your graphics card manage its own memory (supported cards, Windows 10 2004+).
-[02:19:20] SCAN NotApplied: Snappier Windows (fewer animations) - Window animations and transparency add delay to the desktop.
-[02:19:20] SCAN NotApplied: Windows tips & suggestion pop-ups off - Stops Windows suggestion pop-ups and background "finish setting up" nags.
-[02:19:20] SCAN Optimal: Lio Tweaks cleanup (own old files only) - Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
-[02:19:20] SCAN NotApplied: USB devices stay awake - Windows can put USB devices to sleep, which can cause a short delay or disconnect.
-[02:19:20] SCAN NotApplied: Mouse acceleration off (desktop) - Makes cursor movement consistent. Most shooters already use raw mouse input.
-[02:19:20] SCAN NotApplied: Fastest keyboard repeat - Shortest delay before a held key repeats.
-[02:19:20] SCAN NotApplied: Sticky Keys pop-ups off - Pressing Shift 5 times (or holding Shift) in a game can open a Sticky/Filter Keys pop-up and minimize the game.
-[02:19:20] SCAN NotApplied: Network adapter power saving off - Windows is allowed to power down your network adapter to save energy, which can cause lag spikes or drops.
-[02:19:20] SCAN NotApplied: Windows Update background uploading off - Stops Windows sharing updates with other PCs over your connection.
-[02:19:20] SCAN NotApplied: Multimedia network throttling off - Windows can limit network traffic while media plays.
-[02:19:20] SCAN NotApplied: DNS cache flush - Clears old network lookups that can cause connection problems.
-[02:19:20] SCAN NotApplied: Cloudflare DNS (optional) - Optional: faster, reliable DNS lookups. Does not lower in-game ping.
-[02:19:20] OPTIMIZE: 17 selected; Fortnite preset: smooth
-[02:19:21] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:19:21] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
-[02:19:22] APPLIED: High-performance power mode - Windows power mode set to Best performance (checked). Applies when plugged in - laptops still slow down on battery.
-[02:19:22] APPLIED: Optimizations for windowed & borderless games - Optimizations for windowed games turned on (takes effect next time you start a game).
-[02:19:22] APPLIED: Background game recording off - Background recording (Game DVR) turned off.
-[02:19:22] APPLIED: Game Mode on - Game Mode turned on.
-[02:19:22] APPLIED: Hardware-accelerated GPU scheduling - GPU scheduling turned on (after restart, on supported graphics cards).
-[02:19:22] APPLIED: Snappier Windows (fewer animations) - Animations and transparency reduced; menus open faster.
-[02:19:23] APPLIED: Windows tips & suggestion pop-ups off - Tips, suggestions and setup nags turned off.
-[02:19:23] OPTIMAL: Lio Tweaks cleanup (own old files only) - Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
-[02:19:23] APPLIED: USB devices stay awake - USB selective suspend turned off.
-[02:19:23] APPLIED: Mouse acceleration off (desktop) - Enhance pointer precision turned off.
-[02:19:24] APPLIED: Fastest keyboard repeat - Keyboard repeat set to fastest.
-[02:19:24] APPLIED: Sticky Keys pop-ups off - Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
-[02:19:24] APPLIED: Network adapter power saving off - 'Ethernet 4' power saving off (checked; active after restart)
-[02:19:24] APPLIED: Windows Update background uploading off - Windows Update peer-to-peer uploading turned off.
-[02:19:24] APPLIED: Multimedia network throttling off - Network throttling turned off (after restart).
-[02:19:24] APPLIED: DNS cache flush - DNS cache cleared (Windows confirmed).
-[02:19:24] RESULT: ✔ Done!  15 applied, 2 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:19:24] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
-[02:19:25] PC CHECK: Microsoft Hyper-V Video: Windows' basic display driver is in use. Install your graphics card's driver (NVIDIA App, AMD Software or Intel) - without it games run very poorly. | 8 GB of RAM. 16 GB is recommended for modern games - close browsers and other apps before playing. | Drive C: has 20% free space. | Using the most memory right now: StartMenuExperienceHost (130 MB), SearchHost (109 MB), Runner.Worker (93 MB), WaAppAgent (86 MB). Close what you do not need before gaming.
-[02:19:25] OPTIMIZE: 17 selected; Fortnite preset: smooth
-[02:19:26] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:19:26] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
-[02:19:26] OPTIMAL: High-performance power mode - Windows power mode set to Best performance (checked). Applies when plugged in - laptops still slow down on battery.
-[02:19:26] OPTIMAL: Optimizations for windowed & borderless games - Optimizations for windowed games turned on (takes effect next time you start a game).
-[02:19:26] OPTIMAL: Background game recording off - Background recording (Game DVR) turned off.
-[02:19:26] OPTIMAL: Game Mode on - Game Mode turned on.
-[02:19:26] OPTIMAL: Hardware-accelerated GPU scheduling - GPU scheduling turned on (after restart, on supported graphics cards).
-[02:19:27] OPTIMAL: Snappier Windows (fewer animations) - Animations and transparency reduced; menus open faster.
-[02:19:27] OPTIMAL: Windows tips & suggestion pop-ups off - Tips, suggestions and setup nags turned off.
-[02:19:27] OPTIMAL: Lio Tweaks cleanup (own old files only) - Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
-[02:19:27] OPTIMAL: USB devices stay awake - USB selective suspend turned off.
-[02:19:27] OPTIMAL: Mouse acceleration off (desktop) - Enhance pointer precision turned off.
-[02:19:27] OPTIMAL: Fastest keyboard repeat - Keyboard repeat set to fastest.
-[02:19:27] OPTIMAL: Sticky Keys pop-ups off - Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
-[02:19:27] OPTIMAL: Network adapter power saving off - 'Ethernet 4' power saving off (checked; active after restart)
-[02:19:27] OPTIMAL: Windows Update background uploading off - Windows Update peer-to-peer uploading turned off.
-[02:19:27] OPTIMAL: Multimedia network throttling off - Network throttling turned off (after restart).
-[02:19:27] APPLIED: DNS cache flush - DNS cache cleared (Windows confirmed).
-[02:19:27] RESULT: ✔ Done!  1 applied, 16 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:19:27] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
-[02:19:27] POPUP [Lio Tweaks - Undo All] Put every setting Lio Tweaks changed back to how it was?
-[02:19:27] UNDO ALL started
-[02:19:28] UNDO RESTORED: High-performance power mode - Previous power mode restored (checked).
-[02:19:28] UNDO FAILED: Fortnite performance settings - Backup not used - Fortnite file locations are not valid. Nothing was changed for this item.
-[02:19:28] UNDO RESTORED: Optimizations for windowed & borderless games - Original setting restored (checked).
-[02:19:28] UNDO FAILED: Background game recording off - Could not restore: ignored an unexpected backup entry (SOFTWARE\LioEvilTest\Debugger)
-[02:19:28] UNDO RESTORED: Game Mode on - Original values restored (checked).
-[02:19:28] UNDO RESTORED: Hardware-accelerated GPU scheduling - Original values restored (checked).
-[02:19:28] UNDO RESTORED: Snappier Windows (fewer animations) - Original values restored (checked).
-[02:19:28] UNDO RESTORED: Windows tips & suggestion pop-ups off - Original values restored (checked).
-[02:19:29] UNDO RESTORED: USB devices stay awake - USB power setting restored (checked).
-[02:19:29] UNDO RESTORED: Mouse acceleration off (desktop) - Original values restored (checked).
-[02:19:29] UNDO RESTORED: Fastest keyboard repeat - Original values restored (checked).
-[02:19:29] UNDO RESTORED: Sticky Keys pop-ups off - Original accessibility settings restored (checked).
-[02:19:29] UNDO RESTORED: Network adapter power saving off - Network adapter power settings restored (checked; active after restart).
-[02:19:29] UNDO RESTORED: Windows Update background uploading off - Original values restored (checked).
-[02:19:29] UNDO RESTORED: Multimedia network throttling off - Original values restored (checked).
-[02:19:30] UNDO RESULT: ↩ Undo complete: 13 setting group(s) restored, 2 could NOT be restored (see the list).
-[02:19:30] POPUP [Lio Tweaks] Restart now to finish undoing?
-[02:19:30] CC TEST PASS: cc-tab-visible - Control Center tab shown, Optimize tab hidden
-[02:19:30] CC TEST PASS: section-macros - section macros opens
-[02:19:32] CC TEST PASS: section-pc - section pc opens
-[02:19:43] CC TEST PASS: section-perf - section perf opens
-[02:19:43] CC TEST PASS: section-fortnite - section fortnite opens
-[02:19:43] CC TEST PASS: section-settings - section settings opens
-[02:19:43] CC TEST PASS: host - this window runs the shortcuts
-[02:19:43] CC TEST PASS: macro-list-rows - rows 9 / shortcuts 9: Ctrl + Alt + T = Open Task Manager | Ctrl + Alt + E = Open File Explorer | Ctrl + Alt + D = Open Downloads folder | Ctrl + Alt + C = Open Calculator | Ctrl + Alt + S = Screenshot (Snipping Tool) | Ctrl + Alt + Up = Volume up 5% | Ctrl + Alt + Down = Volume down 5% | Ctrl + Alt + M = Mute / unmute | Ctrl + Alt + O = Open Lio Control Center
-[02:19:43] Control Center: Ctrl + Alt + E turned on
-[02:19:43] CC TEST PASS: tick-turns-on - ticked Ctrl + Alt + E: enabled True, registered in Windows True
-[02:19:43] Control Center: Ctrl + Alt + E turned off
-[02:19:44] CC TEST PASS: untick-turns-off - unticked Ctrl + Alt + E
-[02:19:47] CC TEST PASS: perf-cpu - CPU shows 8%
-[02:19:47] CC TEST PASS: perf-ram - RAM shows 33% (2.6 of 8.0 GB in use)
-[02:19:47] CC TEST PASS: perf-gpu-reported - GPU shows 0% (3D engine use)
-[02:19:47] CC TEST PASS: perf-storage - C:  30 GB free of 150 GB (20% free) - Windows | D:  73 GB free of 75 GB (97% free) - Temporary Storage
-[02:19:47] CC TEST PASS: perf-info - Windows: Microsoft Windows Server 2025 Datacenter (build 26100) | Running since last restart: 0 days 0 h 31 min | Processor: AMD EPYC 7763 64-Core Processor - 1 cores / 2 threads | Memory: 8 GB | Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150) | Display: 1024x768 at 64Hz (max 64Hz) | Power plan: High performance | Game Mode: On | Hardware-accelerated GPU scheduling: Windows default
-[02:19:47] CC TEST PASS: perf-timer-only-when-open - perf timer running on Performance page
-[02:19:47] CC TEST PASS: perf-timer-stops - perf timer stopped when leaving the page
-[02:19:47] CC TEST PASS: volume-no-device - no audio device: UI says 'No speakers or headphones found.'
-[02:19:47] CC TEST PASS: brightness-handled - not supported here: UI says 'Not supported on this screen (use the monitor's own buttons).'
-[02:19:50] CC TEST PASS: open-app - Notepad opened (1 new)
-[02:19:50] CC TEST PASS: open-app-not-from-lio - Notepad's parent process: 928 (Lio Tweaks is 8712) - started by the Windows shell, not with Lio Tweaks' rights
-[02:19:50] CC TEST PASS: hotkey-registered - Windows reports Ctrl+Alt+Shift+F11 as taken by Lio Tweaks
-[02:19:52] CC TEST PASS: hotkey-fires - pressed count 0 -> 1
-[02:19:53] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
-[02:19:53] CC TEST PASS: fortnite-detected - Fortnite process name detected
-[02:19:53] CC TEST PASS: fortnite-pauses-all - registered shortcuts while Fortnite runs: 0; Windows says the key is free: True
-[02:19:56] CC TEST PASS: no-action-while-fortnite - pressed count stayed 1 -> 1
-[02:19:56] CC TEST PASS: ui-shows-fortnite - Fortnite is running - all shortcuts are paused.
-[02:19:57] Fortnite Mode: Fortnite closed - shortcuts turned back on
-[02:19:57] CC TEST PASS: fortnite-closed-resume - shortcut registered again after Fortnite closed
-[02:19:59] CC TEST PASS: hotkey-fires-again - pressed count 1 -> 2
-[02:19:59] CC TEST PASS: all-shortcuts-on - 10 of 10 shortcuts registered with Windows (others are used by this PC already): Ctrl + Alt + T, Ctrl + Alt + E, Ctrl + Alt + D, Ctrl + Alt + C, Ctrl + Alt + S, Ctrl + Alt + Up, Ctrl + Alt + Down, Ctrl + Alt + M, Ctrl + Alt + O, Ctrl + Alt + Shift + F11
-[02:20:00] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
-[02:20:00] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping-pauses-all - FortniteClient-Win64-Shipping running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
-[02:20:01] Fortnite Mode: Fortnite closed - shortcuts turned back on
-[02:20:01] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping-resumes-all - FortniteClient-Win64-Shipping closed: 10 of 10 shortcuts active again
-[02:20:02] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
-[02:20:02] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_EAC_EOS-pauses-all - FortniteClient-Win64-Shipping_EAC_EOS running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
-[02:20:02] Fortnite Mode: Fortnite closed - shortcuts turned back on
-[02:20:02] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_EAC_EOS-resumes-all - FortniteClient-Win64-Shipping_EAC_EOS closed: 10 of 10 shortcuts active again
-[02:20:03] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
-[02:20:03] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_BE-pauses-all - FortniteClient-Win64-Shipping_BE running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
-[02:20:03] Fortnite Mode: Fortnite closed - shortcuts turned back on
-[02:20:03] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_BE-resumes-all - FortniteClient-Win64-Shipping_BE closed: 10 of 10 shortcuts active again
-[02:20:04] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
-[02:20:04] CC TEST PASS: fortnite-mode-FortniteLauncher-pauses-all - FortniteLauncher running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
-[02:20:04] Fortnite Mode: Fortnite closed - shortcuts turned back on
-[02:20:04] CC TEST PASS: fortnite-mode-FortniteLauncher-resumes-all - FortniteLauncher closed: 10 of 10 shortcuts active again
-[02:20:04] CC TEST PASS: fortnite-mode-read-only - Fortnite Mode only lists program names: no process opening, memory access, injection or input simulation
-[02:20:04] CC TEST PASS: hotkey-off - unticked shortcut released
-[02:20:05] CC TEST PASS: all-off-by-default - registered after test: 0
-[02:20:05] Control Center: added shortcut Ctrl + Alt + Shift + F10 -> open-notepad
-[02:20:05] CC TEST PASS: button-add - added Ctrl+Alt+Shift+F10 -> Open Notepad, on in Windows: True
-[02:20:05] POPUP [Lio Tweaks] Ctrl + Alt + Shift + F10 is already in your list.
-[02:20:05] CC TEST PASS: button-add-duplicate-blocked - adding the same shortcut twice is refused
-[02:20:05] CC TEST PASS: button-pause - paused: all shortcuts released (All shortcuts are paused. Click Resume to turn them back on.)
-[02:20:05] CC TEST PASS: button-resume - resumed: shortcut back on
-[02:20:05] CC TEST PASS: button-remove - removed it from the list and from Windows
-[02:20:05] Control Center: Start with Windows ON - checked
-[02:20:05] CC TEST PASS: start-with-windows-on - Run entry: "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Minimized -File "C:\LioPack\Lio Tweaks - Ultimate Bundle\app\LioApp.ps1" -Tray
-[02:20:05] Control Center: Start with Windows OFF - checked
-[02:20:05] CC TEST PASS: start-with-windows-off - Run entry removed
-[02:20:06] Control Center: moved to the system tray
-[02:20:06] CC TEST PASS: minimize-to-tray - in tray: True; window visible: False
-[02:20:08] CC TEST PASS: restore-from-tray - window back
-[02:20:09] Control Center: moved to the system tray
-[02:20:09] CC TEST PASS: keep-running-on-close - X hid the window to the tray, shortcuts engine still alive
-[02:20:11] Control Center: Start with Windows OFF - checked
-[02:20:11] Control Center: default settings restored
-[02:20:11] CC TEST PASS: restore-defaults - defaults restored
-[02:20:11] CC TEST PASS: no-macro-sends-keys - Control Center code has no key/mouse simulation
-[02:20:11] CC TEST PASS: optimize-tab-back - Optimize tab still works
+--- log lio-20261116-113105.txt
+[11:31:05] Lio Tweaks 2.0.0 - Ultimate Bundle
+[11:31:05] Optimizing account: runnervmm7ud1\runneradmin (S-1-5-21-3289802278-1561746829-1498425070-500); approved by: runnervmm7ud1\runneradmin; same account: True
+[11:31:05] PC: Microsoft Windows Server 2025 Datacenter build 26100; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: True
+[11:31:05] Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150)
+[11:31:05] Displays: 1024x768 64Hz (max 64Hz)
+[11:31:05] Fortnite: not installed
+[11:31:07] Control Center: started (runs the shortcuts: True); settings C:\Users\runneradmin\AppData\Roaming\LioTweaks\control-center.json
+[11:31:10] SCAN Optimal: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[11:31:10] SCAN NotApplied: High-performance power mode - Windows power mode is not on Best performance, so the CPU and GPU may hold back.
+[11:31:10] SCAN Unsupported: Fortnite uses your strongest graphics card - Fortnite is not installed through the Epic Games Launcher on this PC.
+[11:31:10] SCAN Unsupported: Fortnite performance settings - Fortnite settings file not found - launch Fortnite once, then run Lio Tweaks again.
+[11:31:10] SCAN NotApplied: Optimizations for windowed & borderless games - Borderless/windowed games can use a faster, lower-latency display mode (Windows 11).
+[11:31:10] SCAN NotApplied: Background game recording off - Xbox Game Bar can record gameplay in the background, using CPU, GPU and disk.
+[11:31:10] SCAN NotApplied: Game Mode on - Game Mode tells Windows to prioritize your game and pause background updates.
+[11:31:10] SCAN NotApplied: Hardware-accelerated GPU scheduling - Lets your graphics card manage its own memory (supported cards, Windows 10 2004+).
+[11:31:10] SCAN NotApplied: Snappier Windows (fewer animations) - Window animations and transparency add delay to the desktop.
+[11:31:10] SCAN NotApplied: Windows tips & suggestion pop-ups off - Stops Windows suggestion pop-ups and background "finish setting up" nags.
+[11:31:10] SCAN Optimal: Lio Tweaks cleanup (own old files only) - Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
+[11:31:11] SCAN NotApplied: USB devices stay awake - Windows can put USB devices to sleep, which can cause a short delay or disconnect.
+[11:31:11] SCAN NotApplied: Mouse acceleration off (desktop) - Makes cursor movement consistent. Most shooters already use raw mouse input.
+[11:31:11] SCAN NotApplied: Fastest keyboard repeat - Shortest delay before a held key repeats.
+[11:31:11] SCAN NotApplied: Sticky Keys pop-ups off - Pressing Shift 5 times (or holding Shift) in a game can open a Sticky/Filter Keys pop-up and minimize the game.
+[11:31:11] SCAN NotApplied: Network adapter power saving off - Windows is allowed to power down your network adapter to save energy, which can cause lag spikes or drops.
+[11:31:11] SCAN NotApplied: Windows Update background uploading off - Stops Windows sharing updates with other PCs over your connection.
+[11:31:11] SCAN NotApplied: Multimedia network throttling off - Windows can limit network traffic while media plays.
+[11:31:11] SCAN NotApplied: DNS cache flush - Clears old network lookups that can cause connection problems.
+[11:31:11] SCAN NotApplied: Cloudflare DNS (optional) - Optional: faster, reliable DNS lookups. Does not lower in-game ping.
+[11:31:11] OPTIMIZE: 17 selected; Fortnite preset: smooth
+[11:31:12] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:31:12] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[11:31:13] APPLIED: High-performance power mode - Windows power mode set to Best performance (checked). Applies when plugged in - laptops still slow down on battery.
+[11:31:13] APPLIED: Optimizations for windowed & borderless games - Optimizations for windowed games turned on (takes effect next time you start a game).
+[11:31:13] APPLIED: Background game recording off - Background recording (Game DVR) turned off.
+[11:31:13] APPLIED: Game Mode on - Game Mode turned on.
+[11:31:13] APPLIED: Hardware-accelerated GPU scheduling - GPU scheduling turned on (after restart, on supported graphics cards).
+[11:31:13] APPLIED: Snappier Windows (fewer animations) - Animations and transparency reduced; menus open faster.
+[11:31:13] APPLIED: Windows tips & suggestion pop-ups off - Tips, suggestions and setup nags turned off.
+[11:31:13] OPTIMAL: Lio Tweaks cleanup (own old files only) - Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
+[11:31:13] APPLIED: USB devices stay awake - USB selective suspend turned off.
+[11:31:14] APPLIED: Mouse acceleration off (desktop) - Enhance pointer precision turned off.
+[11:31:14] APPLIED: Fastest keyboard repeat - Keyboard repeat set to fastest.
+[11:31:14] APPLIED: Sticky Keys pop-ups off - Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
+[11:31:14] APPLIED: Network adapter power saving off - 'Ethernet 4' power saving off (checked; active after restart)
+[11:31:14] APPLIED: Windows Update background uploading off - Windows Update peer-to-peer uploading turned off.
+[11:31:14] APPLIED: Multimedia network throttling off - Network throttling turned off (after restart).
+[11:31:14] APPLIED: DNS cache flush - DNS cache cleared (Windows confirmed).
+[11:31:14] RESULT: ✔ Done!  15 applied, 2 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:31:14] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
+[11:31:15] PC CHECK: Microsoft Hyper-V Video: Windows' basic display driver is in use. Install your graphics card's driver (NVIDIA App, AMD Software or Intel) - without it games run very poorly. | 8 GB of RAM. 16 GB is recommended for modern games - close browsers and other apps before playing. | Drive C: has 19% free space. | Using the most memory right now: StartMenuExperienceHost (130 MB), SearchHost (109 MB), Runner.Worker (98 MB), WindowsTerminal (85 MB). Close what you do not need before gaming.
+[11:31:15] OPTIMIZE: 17 selected; Fortnite preset: smooth
+[11:31:16] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:31:16] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[11:31:16] OPTIMAL: High-performance power mode - Windows power mode set to Best performance (checked). Applies when plugged in - laptops still slow down on battery.
+[11:31:16] OPTIMAL: Optimizations for windowed & borderless games - Optimizations for windowed games turned on (takes effect next time you start a game).
+[11:31:16] OPTIMAL: Background game recording off - Background recording (Game DVR) turned off.
+[11:31:16] OPTIMAL: Game Mode on - Game Mode turned on.
+[11:31:16] OPTIMAL: Hardware-accelerated GPU scheduling - GPU scheduling turned on (after restart, on supported graphics cards).
+[11:31:16] OPTIMAL: Snappier Windows (fewer animations) - Animations and transparency reduced; menus open faster.
+[11:31:16] OPTIMAL: Windows tips & suggestion pop-ups off - Tips, suggestions and setup nags turned off.
+[11:31:16] OPTIMAL: Lio Tweaks cleanup (own old files only) - Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
+[11:31:16] OPTIMAL: USB devices stay awake - USB selective suspend turned off.
+[11:31:16] OPTIMAL: Mouse acceleration off (desktop) - Enhance pointer precision turned off.
+[11:31:17] OPTIMAL: Fastest keyboard repeat - Keyboard repeat set to fastest.
+[11:31:17] OPTIMAL: Sticky Keys pop-ups off - Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
+[11:31:17] OPTIMAL: Network adapter power saving off - 'Ethernet 4' power saving off (checked; active after restart)
+[11:31:17] OPTIMAL: Windows Update background uploading off - Windows Update peer-to-peer uploading turned off.
+[11:31:17] OPTIMAL: Multimedia network throttling off - Network throttling turned off (after restart).
+[11:31:17] APPLIED: DNS cache flush - DNS cache cleared (Windows confirmed).
+[11:31:17] RESULT: ✔ Done!  1 applied, 16 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:31:17] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
+[11:31:17] POPUP [Lio Tweaks - Undo All] Put every setting Lio Tweaks changed back to how it was?
+[11:31:17] UNDO ALL started
+[11:31:18] UNDO RESTORED: High-performance power mode - Previous power mode restored (checked).
+[11:31:18] UNDO FAILED: Fortnite performance settings - Backup not used - Fortnite file locations are not valid. Nothing was changed for this item.
+[11:31:18] UNDO RESTORED: Optimizations for windowed & borderless games - Original setting restored (checked).
+[11:31:18] UNDO FAILED: Background game recording off - Could not restore: ignored an unexpected backup entry (SOFTWARE\LioEvilTest\Debugger)
+[11:31:18] UNDO RESTORED: Game Mode on - Original values restored (checked).
+[11:31:18] UNDO RESTORED: Hardware-accelerated GPU scheduling - Original values restored (checked).
+[11:31:18] UNDO RESTORED: Snappier Windows (fewer animations) - Original values restored (checked).
+[11:31:18] UNDO RESTORED: Windows tips & suggestion pop-ups off - Original values restored (checked).
+[11:31:19] UNDO RESTORED: USB devices stay awake - USB power setting restored (checked).
+[11:31:19] UNDO RESTORED: Mouse acceleration off (desktop) - Original values restored (checked).
+[11:31:19] UNDO RESTORED: Fastest keyboard repeat - Original values restored (checked).
+[11:31:19] UNDO RESTORED: Sticky Keys pop-ups off - Original accessibility settings restored (checked).
+[11:31:19] UNDO RESTORED: Network adapter power saving off - Network adapter power settings restored (checked; active after restart).
+[11:31:19] UNDO RESTORED: Windows Update background uploading off - Original values restored (checked).
+[11:31:19] UNDO RESTORED: Multimedia network throttling off - Original values restored (checked).
+[11:31:19] UNDO RESULT: ↩ Undo complete: 13 setting group(s) restored, 2 could NOT be restored (see the list).
+[11:31:19] POPUP [Lio Tweaks] Restart now to finish undoing?
+[11:31:20] CC TEST PASS: cc-tab-visible - Control Center tab shown, Optimize tab hidden
+[11:31:20] CC TEST PASS: section-macros - section macros opens
+[11:31:21] CC TEST PASS: section-pc - section pc opens
+[11:31:32] CC TEST PASS: section-perf - section perf opens
+[11:31:32] CC TEST PASS: section-fortnite - section fortnite opens
+[11:31:32] CC TEST PASS: section-settings - section settings opens
+[11:31:32] CC TEST PASS: host - this window runs the shortcuts
+[11:31:32] CC TEST PASS: macro-list-rows - rows 9 / shortcuts 9: Ctrl + Alt + T = Open Task Manager | Ctrl + Alt + E = Open File Explorer | Ctrl + Alt + D = Open Downloads folder | Ctrl + Alt + C = Open Calculator | Ctrl + Alt + S = Screenshot (Snipping Tool) | Ctrl + Alt + Up = Volume up 5% | Ctrl + Alt + Down = Volume down 5% | Ctrl + Alt + M = Mute / unmute | Ctrl + Alt + O = Open Lio Control Center
+[11:31:32] Control Center: Ctrl + Alt + E turned on
+[11:31:32] CC TEST PASS: tick-turns-on - ticked Ctrl + Alt + E: enabled True, registered in Windows True
+[11:31:32] Control Center: Ctrl + Alt + E turned off
+[11:31:33] CC TEST PASS: untick-turns-off - unticked Ctrl + Alt + E
+[11:31:36] CC TEST PASS: perf-cpu - CPU shows 6%
+[11:31:36] CC TEST PASS: perf-ram - RAM shows 34% (2.7 of 8.0 GB in use)
+[11:31:36] CC TEST PASS: perf-gpu-reported - GPU shows 0% (3D engine use)
+[11:31:36] CC TEST PASS: perf-storage - C:  28 GB free of 150 GB (19% free) - Windows | D:  110 GB free of 110 GB (100% free) - Temp
+[11:31:36] CC TEST PASS: perf-info - Windows: Microsoft Windows Server 2025 Datacenter (build 26100) | Running since last restart: 0 days 0 h 4 min | Processor: AMD EPYC 9V74 80-Core Processor - 1 cores / 2 threads | Memory: 8 GB | Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150) | Display: 1024x768 at 64Hz (max 64Hz) | Power plan: High performance | Game Mode: On | Hardware-accelerated GPU scheduling: Windows default
+[11:31:36] CC TEST PASS: perf-timer-only-when-open - perf timer running on Performance page
+[11:31:36] CC TEST PASS: perf-timer-stops - perf timer stopped when leaving the page
+[11:31:36] CC TEST PASS: volume-no-device - no audio device: UI says 'No speakers or headphones found.'
+[11:31:36] CC TEST PASS: brightness-handled - not supported here: UI says 'Not supported on this screen (use the monitor's own buttons).'
+[11:31:37] Control Center: opened C:\Windows\System32\notepad.exe (shell)
+[11:31:38] CC TEST PASS: open-app - launch mode 'shell': Notepad opened (1 new within 10 s; owner runnervmm7ud1\runneradmin, parent 8892)
+[11:31:38] CC TEST PASS: open-app-not-from-lio - admin window: Notepad was started by the Windows shell (parent 8892), not by Lio Tweaks (8980)
+[11:31:38] Control Center: opened C:\LioTestKeys\whoami-level.cmd (shell)
+[11:31:39] CC TEST PASS: open-app-rights-info - rights of an app opened from the admin window: High (Medium = normal rights, High = admin rights) (UAC EnableLUA=1; with UAC off Windows gives every admin program High - real-PC check C6)
+[11:31:39] Control Center: did not open C:\Windows\System32\notepad.exe - Lio Tweaks is running with another account's administrator rights
+[11:31:39] POPUP [Lio Tweaks] Lio Tweaks is running with the administrator rights of a different Windows account (someone else typed the admin password), so it will not open apps or settings for you - they would open as that account. |  | Open them from the Start menu instead. To use these buttons and shortcuts, turn on Settings > Start with Windows: the Control Center then runs as you, without admin rights.
+[11:31:41] CC TEST PASS: open-app-other-admin-refused - another account's admin rights: open refused (True), nothing started (0)
+[11:31:41] CC TEST PASS: hotkey-registered - Windows reports Ctrl+Alt+Shift+F11 as taken by Lio Tweaks
+[11:31:44] CC TEST PASS: hotkey-fires - pressed count 0 -> 1
+[11:31:45] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
+[11:31:45] CC TEST PASS: fortnite-detected - Fortnite process name detected
+[11:31:45] CC TEST PASS: fortnite-pauses-all - registered shortcuts while Fortnite runs: 0; Windows says the key is free: True
+[11:31:47] CC TEST PASS: no-action-while-fortnite - pressed count stayed 1 -> 1
+[11:31:47] CC TEST PASS: ui-shows-fortnite - Fortnite is running - all shortcuts are paused.
+[11:31:48] Fortnite Mode: Fortnite closed - shortcuts turned back on
+[11:31:48] CC TEST PASS: fortnite-closed-resume - shortcut registered again after Fortnite closed
+[11:31:51] CC TEST PASS: hotkey-fires-again - pressed count 1 -> 2
+[11:31:51] CC TEST PASS: all-shortcuts-on - 10 of 10 shortcuts registered with Windows (others are used by this PC already): Ctrl + Alt + T, Ctrl + Alt + E, Ctrl + Alt + D, Ctrl + Alt + C, Ctrl + Alt + S, Ctrl + Alt + Up, Ctrl + Alt + Down, Ctrl + Alt + M, Ctrl + Alt + O, Ctrl + Alt + Shift + F11
+[11:31:52] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
+[11:31:52] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping-pauses-all - FortniteClient-Win64-Shipping running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
+[11:31:52] Fortnite Mode: Fortnite closed - shortcuts turned back on
+[11:31:52] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping-resumes-all - FortniteClient-Win64-Shipping closed: 10 of 10 shortcuts active again
+[11:31:53] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
+[11:31:53] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_EAC_EOS-pauses-all - FortniteClient-Win64-Shipping_EAC_EOS running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
+[11:31:54] Fortnite Mode: Fortnite closed - shortcuts turned back on
+[11:31:54] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_EAC_EOS-resumes-all - FortniteClient-Win64-Shipping_EAC_EOS closed: 10 of 10 shortcuts active again
+[11:31:54] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
+[11:31:54] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_BE-pauses-all - FortniteClient-Win64-Shipping_BE running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
+[11:31:55] Fortnite Mode: Fortnite closed - shortcuts turned back on
+[11:31:55] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_BE-resumes-all - FortniteClient-Win64-Shipping_BE closed: 10 of 10 shortcuts active again
+[11:31:56] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
+[11:31:56] CC TEST PASS: fortnite-mode-FortniteLauncher-pauses-all - FortniteLauncher running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
+[11:31:56] Fortnite Mode: Fortnite closed - shortcuts turned back on
+[11:31:56] CC TEST PASS: fortnite-mode-FortniteLauncher-resumes-all - FortniteLauncher closed: 10 of 10 shortcuts active again
+[11:31:56] CC TEST PASS: fortnite-mode-read-only - Fortnite Mode only lists program names: no process opening, memory access, injection or input simulation
+[11:31:56] CC TEST PASS: hotkey-off - unticked shortcut released
+[11:31:56] CC TEST PASS: all-off-by-default - registered after test: 0
+[11:31:56] Control Center: added shortcut Ctrl + Alt + Shift + F10 -> open-notepad
+[11:31:56] CC TEST PASS: button-add - added Ctrl+Alt+Shift+F10 -> Open Notepad, on in Windows: True
+[11:31:56] POPUP [Lio Tweaks] Ctrl + Alt + Shift + F10 is already in your list.
+[11:31:56] CC TEST PASS: button-add-duplicate-blocked - adding the same shortcut twice is refused
+[11:31:56] CC TEST PASS: button-pause - paused: all shortcuts released (All shortcuts are paused. Click Resume to turn them back on.)
+[11:31:56] CC TEST PASS: button-resume - resumed: shortcut back on
+[11:31:57] CC TEST PASS: button-remove - removed it from the list and from Windows
+[11:31:57] Control Center: Start with Windows ON - checked
+[11:31:57] CC TEST PASS: start-with-windows-on - Run entry: "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Minimized -File "C:\LioPack\Lio Tweaks - Ultimate Bundle\app\LioApp.ps1" -Tray
+[11:31:57] Control Center: Start with Windows OFF - checked
+[11:31:57] CC TEST PASS: start-with-windows-off - Run entry removed
+[11:31:57] Control Center: moved to the system tray
+[11:31:59] CC TEST PASS: minimize-to-tray - in tray: True; window visible: False
+[11:32:00] CC TEST PASS: restore-from-tray - window back
+[11:32:02] Control Center: moved to the system tray
+[11:32:02] CC TEST PASS: keep-running-on-close - X hid the window to the tray, shortcuts engine still alive
+[11:32:02] Control Center: Start with Windows OFF - checked
+[11:32:02] Control Center: default settings restored
+[11:32:02] CC TEST PASS: restore-defaults - defaults restored
+[11:32:02] CC TEST PASS: no-macro-sends-keys - Control Center code has no key/mouse simulation
+[11:32:02] CC TEST PASS: optimize-tab-back - Optimize tab still works
 === C:\LioPackFps\Lio Tweaks - FPS Boost Pack
 launcher exit code: 0
 {
@@ -666,66 +681,66 @@ launcher exit code: 0
                  }
              ],
     "ControlCenter":  null,
-    "Log":  "C:\\ProgramData\\LioTweaks\\logs\\lio-20261116-022014.txt"
+    "Log":  "C:\\ProgramData\\LioTweaks\\logs\\lio-20261116-113204.txt"
 }
 
---- log lio-20261116-022014.txt
-[02:20:14] Lio Tweaks 2.0.0 - FPS Boost Pack
-[02:20:14] Optimizing account: runnervmm7ud1\runneradmin (S-1-5-21-3289802278-1561746829-1498425070-500); approved by: runnervmm7ud1\runneradmin; same account: True
-[02:20:14] PC: Microsoft Windows Server 2025 Datacenter build 26100; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: True
-[02:20:14] Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150)
-[02:20:15] Displays: 1024x768 64Hz (max 64Hz)
-[02:20:15] Fortnite: not installed
-[02:20:16] SCAN Optimal: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
-[02:20:16] SCAN NotApplied: High-performance power mode - Windows power mode is not on Best performance, so the CPU and GPU may hold back.
-[02:20:16] SCAN Unsupported: Fortnite uses your strongest graphics card - Fortnite is not installed through the Epic Games Launcher on this PC.
-[02:20:16] SCAN Unsupported: Fortnite performance settings - Fortnite settings file not found - launch Fortnite once, then run Lio Tweaks again.
-[02:20:16] SCAN NotApplied: Optimizations for windowed & borderless games - Borderless/windowed games can use a faster, lower-latency display mode (Windows 11).
-[02:20:16] SCAN NotApplied: Background game recording off - Xbox Game Bar can record gameplay in the background, using CPU, GPU and disk.
-[02:20:16] SCAN NotApplied: Game Mode on - Game Mode tells Windows to prioritize your game and pause background updates.
-[02:20:16] SCAN NotApplied: Hardware-accelerated GPU scheduling - Lets your graphics card manage its own memory (supported cards, Windows 10 2004+).
-[02:20:16] SCAN NotApplied: Snappier Windows (fewer animations) - Window animations and transparency add delay to the desktop.
-[02:20:16] SCAN NotApplied: Windows tips & suggestion pop-ups off - Stops Windows suggestion pop-ups and background "finish setting up" nags.
-[02:20:16] SCAN Optimal: Lio Tweaks cleanup (own old files only) - Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
-[02:20:16] OPTIMIZE: 9 selected; Fortnite preset: smooth
-[02:20:17] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:20:18] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
-[02:20:19] APPLIED: High-performance power mode - Windows power mode set to Best performance (checked). Applies when plugged in - laptops still slow down on battery.
-[02:20:19] APPLIED: Optimizations for windowed & borderless games - Optimizations for windowed games turned on (takes effect next time you start a game).
-[02:20:19] APPLIED: Background game recording off - Background recording (Game DVR) turned off.
-[02:20:19] APPLIED: Game Mode on - Game Mode turned on.
-[02:20:19] APPLIED: Hardware-accelerated GPU scheduling - GPU scheduling turned on (after restart, on supported graphics cards).
-[02:20:19] APPLIED: Snappier Windows (fewer animations) - Animations and transparency reduced; menus open faster.
-[02:20:19] APPLIED: Windows tips & suggestion pop-ups off - Tips, suggestions and setup nags turned off.
-[02:20:20] OPTIMAL: Lio Tweaks cleanup (own old files only) - Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
-[02:20:20] RESULT: ✔ Done!  7 applied, 2 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:20:20] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
-[02:20:24] PC CHECK: Microsoft Hyper-V Video: Windows' basic display driver is in use. Install your graphics card's driver (NVIDIA App, AMD Software or Intel) - without it games run very poorly. | 8 GB of RAM. 16 GB is recommended for modern games - close browsers and other apps before playing. | Drive C: has 20% free space. | Using the most memory right now: StartMenuExperienceHost (130 MB), SearchHost (109 MB), WaAppAgent (86 MB), WindowsTerminal (85 MB). Close what you do not need before gaming.
-[02:20:24] OPTIMIZE: 9 selected; Fortnite preset: smooth
-[02:20:25] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:20:25] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
-[02:20:25] OPTIMAL: High-performance power mode - Windows power mode set to Best performance (checked). Applies when plugged in - laptops still slow down on battery.
-[02:20:25] OPTIMAL: Optimizations for windowed & borderless games - Optimizations for windowed games turned on (takes effect next time you start a game).
-[02:20:25] OPTIMAL: Background game recording off - Background recording (Game DVR) turned off.
-[02:20:25] OPTIMAL: Game Mode on - Game Mode turned on.
-[02:20:25] OPTIMAL: Hardware-accelerated GPU scheduling - GPU scheduling turned on (after restart, on supported graphics cards).
-[02:20:26] OPTIMAL: Snappier Windows (fewer animations) - Animations and transparency reduced; menus open faster.
-[02:20:26] OPTIMAL: Windows tips & suggestion pop-ups off - Tips, suggestions and setup nags turned off.
-[02:20:26] OPTIMAL: Lio Tweaks cleanup (own old files only) - Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
-[02:20:26] RESULT: ✔ Done!  0 applied, 9 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:20:26] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
-[02:20:26] POPUP [Lio Tweaks - Undo All] Put every setting Lio Tweaks changed back to how it was?
-[02:20:26] UNDO ALL started
-[02:20:26] UNDO RESTORED: High-performance power mode - Previous power mode restored (checked).
-[02:20:26] UNDO FAILED: Fortnite performance settings - Backup not used - Fortnite file locations are not valid. Nothing was changed for this item.
-[02:20:27] UNDO RESTORED: Optimizations for windowed & borderless games - Original setting restored (checked).
-[02:20:27] UNDO FAILED: Background game recording off - Could not restore: ignored an unexpected backup entry (SOFTWARE\LioEvilTest\Debugger)
-[02:20:27] UNDO RESTORED: Game Mode on - Original values restored (checked).
-[02:20:27] UNDO RESTORED: Hardware-accelerated GPU scheduling - Original values restored (checked).
-[02:20:27] UNDO RESTORED: Snappier Windows (fewer animations) - Original values restored (checked).
-[02:20:27] UNDO RESTORED: Windows tips & suggestion pop-ups off - Original values restored (checked).
-[02:20:28] UNDO RESULT: ↩ Undo complete: 6 setting group(s) restored, 2 could NOT be restored (see the list).
-[02:20:28] POPUP [Lio Tweaks] Restart now to finish undoing?
+--- log lio-20261116-113204.txt
+[11:32:04] Lio Tweaks 2.0.0 - FPS Boost Pack
+[11:32:04] Optimizing account: runnervmm7ud1\runneradmin (S-1-5-21-3289802278-1561746829-1498425070-500); approved by: runnervmm7ud1\runneradmin; same account: True
+[11:32:04] PC: Microsoft Windows Server 2025 Datacenter build 26100; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: True
+[11:32:05] Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150)
+[11:32:06] Displays: 1024x768 64Hz (max 64Hz)
+[11:32:06] Fortnite: not installed
+[11:32:07] SCAN Optimal: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[11:32:07] SCAN NotApplied: High-performance power mode - Windows power mode is not on Best performance, so the CPU and GPU may hold back.
+[11:32:07] SCAN Unsupported: Fortnite uses your strongest graphics card - Fortnite is not installed through the Epic Games Launcher on this PC.
+[11:32:07] SCAN Unsupported: Fortnite performance settings - Fortnite settings file not found - launch Fortnite once, then run Lio Tweaks again.
+[11:32:07] SCAN NotApplied: Optimizations for windowed & borderless games - Borderless/windowed games can use a faster, lower-latency display mode (Windows 11).
+[11:32:07] SCAN NotApplied: Background game recording off - Xbox Game Bar can record gameplay in the background, using CPU, GPU and disk.
+[11:32:07] SCAN NotApplied: Game Mode on - Game Mode tells Windows to prioritize your game and pause background updates.
+[11:32:07] SCAN NotApplied: Hardware-accelerated GPU scheduling - Lets your graphics card manage its own memory (supported cards, Windows 10 2004+).
+[11:32:07] SCAN NotApplied: Snappier Windows (fewer animations) - Window animations and transparency add delay to the desktop.
+[11:32:07] SCAN NotApplied: Windows tips & suggestion pop-ups off - Stops Windows suggestion pop-ups and background "finish setting up" nags.
+[11:32:07] SCAN Optimal: Lio Tweaks cleanup (own old files only) - Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
+[11:32:08] OPTIMIZE: 9 selected; Fortnite preset: smooth
+[11:32:09] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:32:09] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[11:32:09] APPLIED: High-performance power mode - Windows power mode set to Best performance (checked). Applies when plugged in - laptops still slow down on battery.
+[11:32:09] APPLIED: Optimizations for windowed & borderless games - Optimizations for windowed games turned on (takes effect next time you start a game).
+[11:32:09] APPLIED: Background game recording off - Background recording (Game DVR) turned off.
+[11:32:09] APPLIED: Game Mode on - Game Mode turned on.
+[11:32:09] APPLIED: Hardware-accelerated GPU scheduling - GPU scheduling turned on (after restart, on supported graphics cards).
+[11:32:10] APPLIED: Snappier Windows (fewer animations) - Animations and transparency reduced; menus open faster.
+[11:32:10] APPLIED: Windows tips & suggestion pop-ups off - Tips, suggestions and setup nags turned off.
+[11:32:10] OPTIMAL: Lio Tweaks cleanup (own old files only) - Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
+[11:32:10] RESULT: ✔ Done!  7 applied, 2 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:32:10] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
+[11:32:12] PC CHECK: Microsoft Hyper-V Video: Windows' basic display driver is in use. Install your graphics card's driver (NVIDIA App, AMD Software or Intel) - without it games run very poorly. | 8 GB of RAM. 16 GB is recommended for modern games - close browsers and other apps before playing. | Drive C: has 19% free space. | Using the most memory right now: StartMenuExperienceHost (130 MB), SearchHost (109 MB), WindowsTerminal (88 MB), WaAppAgent (85 MB). Close what you do not need before gaming.
+[11:32:12] OPTIMIZE: 9 selected; Fortnite preset: smooth
+[11:32:13] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:32:13] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[11:32:13] OPTIMAL: High-performance power mode - Windows power mode set to Best performance (checked). Applies when plugged in - laptops still slow down on battery.
+[11:32:13] OPTIMAL: Optimizations for windowed & borderless games - Optimizations for windowed games turned on (takes effect next time you start a game).
+[11:32:13] OPTIMAL: Background game recording off - Background recording (Game DVR) turned off.
+[11:32:13] OPTIMAL: Game Mode on - Game Mode turned on.
+[11:32:13] OPTIMAL: Hardware-accelerated GPU scheduling - GPU scheduling turned on (after restart, on supported graphics cards).
+[11:32:13] OPTIMAL: Snappier Windows (fewer animations) - Animations and transparency reduced; menus open faster.
+[11:32:13] OPTIMAL: Windows tips & suggestion pop-ups off - Tips, suggestions and setup nags turned off.
+[11:32:13] OPTIMAL: Lio Tweaks cleanup (own old files only) - Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.
+[11:32:13] RESULT: ✔ Done!  0 applied, 9 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:32:13] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
+[11:32:13] POPUP [Lio Tweaks - Undo All] Put every setting Lio Tweaks changed back to how it was?
+[11:32:13] UNDO ALL started
+[11:32:14] UNDO RESTORED: High-performance power mode - Previous power mode restored (checked).
+[11:32:14] UNDO FAILED: Fortnite performance settings - Backup not used - Fortnite file locations are not valid. Nothing was changed for this item.
+[11:32:14] UNDO RESTORED: Optimizations for windowed & borderless games - Original setting restored (checked).
+[11:32:14] UNDO FAILED: Background game recording off - Could not restore: ignored an unexpected backup entry (SOFTWARE\LioEvilTest\Debugger)
+[11:32:14] UNDO RESTORED: Game Mode on - Original values restored (checked).
+[11:32:14] UNDO RESTORED: Hardware-accelerated GPU scheduling - Original values restored (checked).
+[11:32:14] UNDO RESTORED: Snappier Windows (fewer animations) - Original values restored (checked).
+[11:32:14] UNDO RESTORED: Windows tips & suggestion pop-ups off - Original values restored (checked).
+[11:32:14] UNDO RESULT: ↩ Undo complete: 6 setting group(s) restored, 2 could NOT be restored (see the list).
+[11:32:14] POPUP [Lio Tweaks] Restart now to finish undoing?
 === C:\LioPackInput\Lio Tweaks - Input Delay Pack
 launcher exit code: 0
 {
@@ -814,60 +829,60 @@ launcher exit code: 0
                  }
              ],
     "ControlCenter":  null,
-    "Log":  "C:\\ProgramData\\LioTweaks\\logs\\lio-20261116-022030.txt"
+    "Log":  "C:\\ProgramData\\LioTweaks\\logs\\lio-20261116-113216.txt"
 }
 
---- log lio-20261116-022030.txt
-[02:20:30] Lio Tweaks 2.0.0 - Input Delay Pack
-[02:20:30] Optimizing account: runnervmm7ud1\runneradmin (S-1-5-21-3289802278-1561746829-1498425070-500); approved by: runnervmm7ud1\runneradmin; same account: True
-[02:20:30] PC: Microsoft Windows Server 2025 Datacenter build 26100; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: True
-[02:20:30] Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150)
-[02:20:30] Displays: 1024x768 64Hz (max 64Hz)
-[02:20:30] Fortnite: not installed
-[02:20:31] SCAN Optimal: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
-[02:20:31] SCAN NotApplied: Optimizations for windowed & borderless games - Borderless/windowed games can use a faster, lower-latency display mode (Windows 11).
-[02:20:31] SCAN NotApplied: Background game recording off - Xbox Game Bar can record gameplay in the background, using CPU, GPU and disk.
-[02:20:31] SCAN NotApplied: Game Mode on - Game Mode tells Windows to prioritize your game and pause background updates.
-[02:20:31] SCAN NotApplied: USB devices stay awake - Windows can put USB devices to sleep, which can cause a short delay or disconnect.
-[02:20:31] SCAN NotApplied: Mouse acceleration off (desktop) - Makes cursor movement consistent. Most shooters already use raw mouse input.
-[02:20:31] SCAN NotApplied: Fastest keyboard repeat - Shortest delay before a held key repeats.
-[02:20:31] SCAN NotApplied: Sticky Keys pop-ups off - Pressing Shift 5 times (or holding Shift) in a game can open a Sticky/Filter Keys pop-up and minimize the game.
-[02:20:31] OPTIMIZE: 8 selected; Fortnite preset: smooth
-[02:20:32] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:20:32] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
-[02:20:32] APPLIED: Optimizations for windowed & borderless games - Optimizations for windowed games turned on (takes effect next time you start a game).
-[02:20:32] APPLIED: Background game recording off - Background recording (Game DVR) turned off.
-[02:20:32] APPLIED: Game Mode on - Game Mode turned on.
-[02:20:33] APPLIED: USB devices stay awake - USB selective suspend turned off.
-[02:20:33] APPLIED: Mouse acceleration off (desktop) - Enhance pointer precision turned off.
-[02:20:33] APPLIED: Fastest keyboard repeat - Keyboard repeat set to fastest.
-[02:20:33] APPLIED: Sticky Keys pop-ups off - Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
-[02:20:33] RESULT: ✔ Done!  7 applied, 1 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:20:33] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
-[02:20:36] PC CHECK: Microsoft Hyper-V Video: Windows' basic display driver is in use. Install your graphics card's driver (NVIDIA App, AMD Software or Intel) - without it games run very poorly. | 8 GB of RAM. 16 GB is recommended for modern games - close browsers and other apps before playing. | Drive C: has 20% free space. | Using the most memory right now: StartMenuExperienceHost (130 MB), SearchHost (109 MB), WaAppAgent (86 MB), WindowsTerminal (85 MB). Close what you do not need before gaming.
-[02:20:36] OPTIMIZE: 8 selected; Fortnite preset: smooth
-[02:20:37] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:20:37] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
-[02:20:37] OPTIMAL: Optimizations for windowed & borderless games - Optimizations for windowed games turned on (takes effect next time you start a game).
-[02:20:37] OPTIMAL: Background game recording off - Background recording (Game DVR) turned off.
-[02:20:37] OPTIMAL: Game Mode on - Game Mode turned on.
-[02:20:37] OPTIMAL: USB devices stay awake - USB selective suspend turned off.
-[02:20:37] OPTIMAL: Mouse acceleration off (desktop) - Enhance pointer precision turned off.
-[02:20:37] OPTIMAL: Fastest keyboard repeat - Keyboard repeat set to fastest.
-[02:20:37] OPTIMAL: Sticky Keys pop-ups off - Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
-[02:20:37] RESULT: ✔ Done!  0 applied, 8 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:20:37] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
-[02:20:37] POPUP [Lio Tweaks - Undo All] Put every setting Lio Tweaks changed back to how it was?
-[02:20:37] UNDO ALL started
-[02:20:37] UNDO FAILED: Fortnite performance settings - Backup not used - Fortnite file locations are not valid. Nothing was changed for this item.
-[02:20:37] UNDO RESTORED: Optimizations for windowed & borderless games - Original setting restored (checked).
-[02:20:37] UNDO FAILED: Background game recording off - Could not restore: ignored an unexpected backup entry (SOFTWARE\LioEvilTest\Debugger)
-[02:20:37] UNDO RESTORED: Game Mode on - Original values restored (checked).
-[02:20:38] UNDO RESTORED: USB devices stay awake - USB power setting restored (checked).
-[02:20:38] UNDO RESTORED: Mouse acceleration off (desktop) - Original values restored (checked).
-[02:20:38] UNDO RESTORED: Fastest keyboard repeat - Original values restored (checked).
-[02:20:38] UNDO RESTORED: Sticky Keys pop-ups off - Original accessibility settings restored (checked).
-[02:20:38] UNDO RESULT: ↩ Undo complete: 6 setting group(s) restored, 2 could NOT be restored (see the list).
+--- log lio-20261116-113216.txt
+[11:32:16] Lio Tweaks 2.0.0 - Input Delay Pack
+[11:32:16] Optimizing account: runnervmm7ud1\runneradmin (S-1-5-21-3289802278-1561746829-1498425070-500); approved by: runnervmm7ud1\runneradmin; same account: True
+[11:32:16] PC: Microsoft Windows Server 2025 Datacenter build 26100; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: True
+[11:32:16] Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150)
+[11:32:16] Displays: 1024x768 64Hz (max 64Hz)
+[11:32:16] Fortnite: not installed
+[11:32:17] SCAN Optimal: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[11:32:17] SCAN NotApplied: Optimizations for windowed & borderless games - Borderless/windowed games can use a faster, lower-latency display mode (Windows 11).
+[11:32:17] SCAN NotApplied: Background game recording off - Xbox Game Bar can record gameplay in the background, using CPU, GPU and disk.
+[11:32:17] SCAN NotApplied: Game Mode on - Game Mode tells Windows to prioritize your game and pause background updates.
+[11:32:17] SCAN NotApplied: USB devices stay awake - Windows can put USB devices to sleep, which can cause a short delay or disconnect.
+[11:32:17] SCAN NotApplied: Mouse acceleration off (desktop) - Makes cursor movement consistent. Most shooters already use raw mouse input.
+[11:32:17] SCAN NotApplied: Fastest keyboard repeat - Shortest delay before a held key repeats.
+[11:32:17] SCAN NotApplied: Sticky Keys pop-ups off - Pressing Shift 5 times (or holding Shift) in a game can open a Sticky/Filter Keys pop-up and minimize the game.
+[11:32:17] OPTIMIZE: 8 selected; Fortnite preset: smooth
+[11:32:18] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:32:18] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[11:32:18] APPLIED: Optimizations for windowed & borderless games - Optimizations for windowed games turned on (takes effect next time you start a game).
+[11:32:18] APPLIED: Background game recording off - Background recording (Game DVR) turned off.
+[11:32:18] APPLIED: Game Mode on - Game Mode turned on.
+[11:32:19] APPLIED: USB devices stay awake - USB selective suspend turned off.
+[11:32:19] APPLIED: Mouse acceleration off (desktop) - Enhance pointer precision turned off.
+[11:32:19] APPLIED: Fastest keyboard repeat - Keyboard repeat set to fastest.
+[11:32:19] APPLIED: Sticky Keys pop-ups off - Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
+[11:32:19] RESULT: ✔ Done!  7 applied, 1 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:32:19] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
+[11:32:20] PC CHECK: Microsoft Hyper-V Video: Windows' basic display driver is in use. Install your graphics card's driver (NVIDIA App, AMD Software or Intel) - without it games run very poorly. | 8 GB of RAM. 16 GB is recommended for modern games - close browsers and other apps before playing. | Drive C: has 19% free space. | Using the most memory right now: StartMenuExperienceHost (130 MB), SearchHost (109 MB), WindowsTerminal (88 MB), WaAppAgent (85 MB). Close what you do not need before gaming.
+[11:32:20] OPTIMIZE: 8 selected; Fortnite preset: smooth
+[11:32:21] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:32:21] OPTIMAL: Monitor at its highest refresh rate - Every display is already at its highest refresh rate (64Hz).
+[11:32:21] OPTIMAL: Optimizations for windowed & borderless games - Optimizations for windowed games turned on (takes effect next time you start a game).
+[11:32:21] OPTIMAL: Background game recording off - Background recording (Game DVR) turned off.
+[11:32:21] OPTIMAL: Game Mode on - Game Mode turned on.
+[11:32:21] OPTIMAL: USB devices stay awake - USB selective suspend turned off.
+[11:32:21] OPTIMAL: Mouse acceleration off (desktop) - Enhance pointer precision turned off.
+[11:32:21] OPTIMAL: Fastest keyboard repeat - Keyboard repeat set to fastest.
+[11:32:21] OPTIMAL: Sticky Keys pop-ups off - Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
+[11:32:21] RESULT: ✔ Done!  0 applied, 8 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:32:21] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
+[11:32:22] POPUP [Lio Tweaks - Undo All] Put every setting Lio Tweaks changed back to how it was?
+[11:32:22] UNDO ALL started
+[11:32:22] UNDO FAILED: Fortnite performance settings - Backup not used - Fortnite file locations are not valid. Nothing was changed for this item.
+[11:32:22] UNDO RESTORED: Optimizations for windowed & borderless games - Original setting restored (checked).
+[11:32:22] UNDO FAILED: Background game recording off - Could not restore: ignored an unexpected backup entry (SOFTWARE\LioEvilTest\Debugger)
+[11:32:22] UNDO RESTORED: Game Mode on - Original values restored (checked).
+[11:32:22] UNDO RESTORED: USB devices stay awake - USB power setting restored (checked).
+[11:32:22] UNDO RESTORED: Mouse acceleration off (desktop) - Original values restored (checked).
+[11:32:22] UNDO RESTORED: Fastest keyboard repeat - Original values restored (checked).
+[11:32:22] UNDO RESTORED: Sticky Keys pop-ups off - Original accessibility settings restored (checked).
+[11:32:22] UNDO RESULT: ↩ Undo complete: 6 setting group(s) restored, 2 could NOT be restored (see the list).
 === C:\LioPackNet\Lio Tweaks - Network & Ping Pack
 launcher exit code: 0
 {
@@ -936,47 +951,47 @@ launcher exit code: 0
                  }
              ],
     "ControlCenter":  null,
-    "Log":  "C:\\ProgramData\\LioTweaks\\logs\\lio-20261116-022040.txt"
+    "Log":  "C:\\ProgramData\\LioTweaks\\logs\\lio-20261116-113223.txt"
 }
 
---- log lio-20261116-022040.txt
-[02:20:40] Lio Tweaks 2.0.0 - Network & Ping Pack
-[02:20:40] Optimizing account: runnervmm7ud1\runneradmin (S-1-5-21-3289802278-1561746829-1498425070-500); approved by: runnervmm7ud1\runneradmin; same account: True
-[02:20:40] PC: Microsoft Windows Server 2025 Datacenter build 26100; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: True
-[02:20:40] Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150)
-[02:20:40] Displays: 1024x768 64Hz (max 64Hz)
-[02:20:40] Fortnite: not installed
-[02:20:42] SCAN NotApplied: Network adapter power saving off - Windows is allowed to power down your network adapter to save energy, which can cause lag spikes or drops.
-[02:20:42] SCAN NotApplied: Windows Update background uploading off - Stops Windows sharing updates with other PCs over your connection.
-[02:20:42] SCAN NotApplied: Multimedia network throttling off - Windows can limit network traffic while media plays.
-[02:20:43] SCAN NotApplied: DNS cache flush - Clears old network lookups that can cause connection problems.
-[02:20:43] SCAN NotApplied: Cloudflare DNS (optional) - Optional: faster, reliable DNS lookups. Does not lower in-game ping.
-[02:20:43] OPTIMIZE: 4 selected; Fortnite preset: smooth
-[02:20:44] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:20:44] APPLIED: Network adapter power saving off - 'Ethernet 4' power saving off (checked; active after restart)
-[02:20:44] APPLIED: Windows Update background uploading off - Windows Update peer-to-peer uploading turned off.
-[02:20:44] APPLIED: Multimedia network throttling off - Network throttling turned off (after restart).
-[02:20:44] APPLIED: DNS cache flush - DNS cache cleared (Windows confirmed).
-[02:20:44] RESULT: ✔ Done!  4 applied, 0 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:20:44] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
-[02:20:45] PC CHECK: Microsoft Hyper-V Video: Windows' basic display driver is in use. Install your graphics card's driver (NVIDIA App, AMD Software or Intel) - without it games run very poorly. | 8 GB of RAM. 16 GB is recommended for modern games - close browsers and other apps before playing. | Drive C: has 20% free space. | Using the most memory right now: StartMenuExperienceHost (130 MB), SearchHost (109 MB), WaAppAgent (86 MB), WindowsTerminal (85 MB). Close what you do not need before gaming.
-[02:20:45] OPTIMIZE: 4 selected; Fortnite preset: smooth
-[02:20:46] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:20:46] OPTIMAL: Network adapter power saving off - 'Ethernet 4' power saving off (checked; active after restart)
-[02:20:46] OPTIMAL: Windows Update background uploading off - Windows Update peer-to-peer uploading turned off.
-[02:20:46] OPTIMAL: Multimedia network throttling off - Network throttling turned off (after restart).
-[02:20:46] APPLIED: DNS cache flush - DNS cache cleared (Windows confirmed).
-[02:20:46] RESULT: ✔ Done!  1 applied, 3 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
-[02:20:46] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
-[02:20:46] POPUP [Lio Tweaks - Undo All] Put every setting Lio Tweaks changed back to how it was?
-[02:20:46] UNDO ALL started
-[02:20:46] UNDO FAILED: Fortnite performance settings - Backup not used - Fortnite file locations are not valid. Nothing was changed for this item.
-[02:20:46] UNDO FAILED: Background game recording off - Could not restore: ignored an unexpected backup entry (SOFTWARE\LioEvilTest\Debugger)
-[02:20:46] UNDO RESTORED: Network adapter power saving off - Network adapter power settings restored (checked; active after restart).
-[02:20:46] UNDO RESTORED: Windows Update background uploading off - Original values restored (checked).
-[02:20:46] UNDO RESTORED: Multimedia network throttling off - Original values restored (checked).
-[02:20:47] UNDO RESULT: ↩ Undo complete: 3 setting group(s) restored, 2 could NOT be restored (see the list).
-[02:20:47] POPUP [Lio Tweaks] Restart now to finish undoing?
+--- log lio-20261116-113223.txt
+[11:32:23] Lio Tweaks 2.0.0 - Network & Ping Pack
+[11:32:23] Optimizing account: runnervmm7ud1\runneradmin (S-1-5-21-3289802278-1561746829-1498425070-500); approved by: runnervmm7ud1\runneradmin; same account: True
+[11:32:23] PC: Microsoft Windows Server 2025 Datacenter build 26100; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: True
+[11:32:23] Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150)
+[11:32:24] Displays: 1024x768 64Hz (max 64Hz)
+[11:32:24] Fortnite: not installed
+[11:32:26] SCAN NotApplied: Network adapter power saving off - Windows is allowed to power down your network adapter to save energy, which can cause lag spikes or drops.
+[11:32:26] SCAN NotApplied: Windows Update background uploading off - Stops Windows sharing updates with other PCs over your connection.
+[11:32:26] SCAN NotApplied: Multimedia network throttling off - Windows can limit network traffic while media plays.
+[11:32:26] SCAN NotApplied: DNS cache flush - Clears old network lookups that can cause connection problems.
+[11:32:26] SCAN NotApplied: Cloudflare DNS (optional) - Optional: faster, reliable DNS lookups. Does not lower in-game ping.
+[11:32:26] OPTIMIZE: 4 selected; Fortnite preset: smooth
+[11:32:27] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:32:27] APPLIED: Network adapter power saving off - 'Ethernet 4' power saving off (checked; active after restart)
+[11:32:27] APPLIED: Windows Update background uploading off - Windows Update peer-to-peer uploading turned off.
+[11:32:27] APPLIED: Multimedia network throttling off - Network throttling turned off (after restart).
+[11:32:27] APPLIED: DNS cache flush - DNS cache cleared (Windows confirmed).
+[11:32:27] RESULT: ✔ Done!  4 applied, 0 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:32:27] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
+[11:32:28] PC CHECK: Microsoft Hyper-V Video: Windows' basic display driver is in use. Install your graphics card's driver (NVIDIA App, AMD Software or Intel) - without it games run very poorly. | 8 GB of RAM. 16 GB is recommended for modern games - close browsers and other apps before playing. | Drive C: has 19% free space. | Using the most memory right now: StartMenuExperienceHost (130 MB), SearchHost (109 MB), WindowsTerminal (88 MB), WaAppAgent (85 MB). Close what you do not need before gaming.
+[11:32:28] OPTIMIZE: 4 selected; Fortnite preset: smooth
+[11:32:29] Restore point: Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:32:29] OPTIMAL: Network adapter power saving off - 'Ethernet 4' power saving off (checked; active after restart)
+[11:32:29] OPTIMAL: Windows Update background uploading off - Windows Update peer-to-peer uploading turned off.
+[11:32:29] OPTIMAL: Multimedia network throttling off - Network throttling turned off (after restart).
+[11:32:29] APPLIED: DNS cache flush - DNS cache cleared (Windows confirmed).
+[11:32:29] RESULT: ✔ Done!  1 applied, 3 already optimal.  Restore point not created (This functionality is not supported on this operating system.). Your settings are still backed up for Undo.
+[11:32:29] POPUP [Lio Tweaks - restart required] Optimization complete! |  | Restart your PC now to finish applying: |  - Hardware-accelerated GPU scheduling |  - Snappier Windows (fewer animations) |  - Network adapter power saving off |  - Multimedia network throttling off |  - Undoing earlier changes |  - Mouse acceleration off (desktop) |  - Fastest keyboard repeat |  | Save any open work first.
+[11:32:29] POPUP [Lio Tweaks - Undo All] Put every setting Lio Tweaks changed back to how it was?
+[11:32:29] UNDO ALL started
+[11:32:29] UNDO FAILED: Fortnite performance settings - Backup not used - Fortnite file locations are not valid. Nothing was changed for this item.
+[11:32:29] UNDO FAILED: Background game recording off - Could not restore: ignored an unexpected backup entry (SOFTWARE\LioEvilTest\Debugger)
+[11:32:29] UNDO RESTORED: Network adapter power saving off - Network adapter power settings restored (checked; active after restart).
+[11:32:29] UNDO RESTORED: Windows Update background uploading off - Original values restored (checked).
+[11:32:29] UNDO RESTORED: Multimedia network throttling off - Original values restored (checked).
+[11:32:29] UNDO RESULT: ↩ Undo complete: 3 setting group(s) restored, 2 could NOT be restored (see the list).
+[11:32:29] POPUP [Lio Tweaks] Restart now to finish undoing?
 === TRAY MODE, standard user
 tray exit code: 0
 {
@@ -989,6 +1004,7 @@ tray exit code: 0
 
                ],
     "Popups":  [
+                   "Lio Tweaks =\u003e OK",
                    "Lio Tweaks =\u003e OK"
                ],
     "Rows":  [
@@ -1216,11 +1232,11 @@ tray exit code: 0
                                                },
                           "perf-cpu":  {
                                            "Pass":  true,
-                                           "Detail":  "CPU shows 9%"
+                                           "Detail":  "CPU shows 7%"
                                        },
                           "perf-ram":  {
                                            "Pass":  true,
-                                           "Detail":  "RAM shows 37% (3.0 of 8.0 GB in use)"
+                                           "Detail":  "RAM shows 36% (2.9 of 8.0 GB in use)"
                                        },
                           "perf-gpu-reported":  {
                                                     "Pass":  true,
@@ -1228,11 +1244,11 @@ tray exit code: 0
                                                 },
                           "perf-storage":  {
                                                "Pass":  true,
-                                               "Detail":  "C:  29 GB free of 150 GB (19% free) - Windows | D:  73 GB free of 75 GB (97% free) - Temporary Storage"
+                                               "Detail":  "C:  27 GB free of 150 GB (18% free) - Windows | D:  110 GB free of 110 GB (100% free) - Temp"
                                            },
                           "perf-info":  {
                                             "Pass":  true,
-                                            "Detail":  "Windows: Microsoft Windows Server 2025 Datacenter (build 26100) | Running since last restart: 0 days 0 h 33 min | Processor: AMD EPYC 7763 64-Core Processor - 1 cores / 2 threads | Memory: 8 GB | Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150) | Display: 1024x768 at 64Hz (max 64Hz) | Power plan: High performance | Game Mode: On | Hardware-accelerated GPU scheduling: Windows default"
+                                            "Detail":  "Windows: Microsoft Windows Server 2025 Datacenter (build 26100) | Running since last restart: 0 days 0 h 6 min | Processor: AMD EPYC 9V74 80-Core Processor - 1 cores / 2 threads | Memory: 8 GB | Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150) | Display: 1024x768 at 64Hz (max 64Hz) | Power plan: High performance | Game Mode: On | Hardware-accelerated GPU scheduling: Windows default"
                                         },
                           "perf-timer-only-when-open":  {
                                                             "Pass":  true,
@@ -1251,13 +1267,17 @@ tray exit code: 0
                                                      "Detail":  "not supported here: UI says \u0027Not supported on this screen (use the monitor\u0027s own buttons).\u0027"
                                                  },
                           "open-app":  {
-                                           "Pass":  false,
-                                           "Detail":  "Notepad opened (0 new)"
+                                           "Pass":  true,
+                                           "Detail":  "launch mode \u0027direct\u0027: Notepad opened (1 new within 10 s; owner runnervmm7ud1\\liotray, parent 5012)"
                                        },
-                          "open-app-not-from-lio":  {
-                                                        "Pass":  true,
-                                                        "Detail":  "Notepad\u0027s parent process:  (Lio Tweaks is 4032) - started by the Windows shell, not with Lio Tweaks\u0027 rights"
-                                                    },
+                          "open-app-normal-rights":  {
+                                                         "Pass":  true,
+                                                         "Detail":  "no-admin window: Notepad runs as runnervmm7ud1\\liotray (this window: runnervmm7ud1\\liotray, admin: False)"
+                                                     },
+                          "open-app-other-admin-refused":  {
+                                                               "Pass":  true,
+                                                               "Detail":  "another account\u0027s admin rights: open refused (True), nothing started (0)"
+                                                           },
                           "hotkey-registered":  {
                                                     "Pass":  true,
                                                     "Detail":  "Windows reports Ctrl+Alt+Shift+F11 as taken by Lio Tweaks"
@@ -1391,94 +1411,98 @@ tray exit code: 0
                                                     "Detail":  "Optimize tab still works"
                                                 }
                       },
-    "Log":  "C:\\Users\\liotray\\AppData\\Local\\LioTweaks\\logs\\lio-20261116-022117.txt"
+    "Log":  "C:\\Users\\liotray\\AppData\\Local\\LioTweaks\\logs\\lio-20261116-113253.txt"
 }
 
---- log lio-20261116-022117.txt
-[02:21:17] Lio Tweaks 2.0.0 - Ultimate Bundle
-[02:21:17] Optimizing account: runnervmm7ud1\liotray (S-1-5-21-3289802278-1561746829-1498425070-1004); approved by: runnervmm7ud1\liotray; same account: True
-[02:21:17] PC: Microsoft Windows Server 2025 Datacenter build 26100; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: True
-[02:21:17] Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150)
-[02:21:17] Displays: 1024x768 64Hz (max 64Hz)
-[02:21:17] Fortnite: not installed
-[02:21:18] Control Center: started (runs the shortcuts: True); settings C:\Users\liotray\AppData\Roaming\LioTweaks\control-center.json
-[02:21:19] CC TEST PASS: cc-tab-visible - Control Center tab shown, Optimize tab hidden
-[02:21:19] CC TEST PASS: section-macros - section macros opens
-[02:21:19] CC TEST PASS: section-pc - section pc opens
-[02:21:21] CC TEST PASS: section-perf - section perf opens
-[02:21:21] CC TEST PASS: section-fortnite - section fortnite opens
-[02:21:21] CC TEST PASS: section-settings - section settings opens
-[02:21:21] CC TEST PASS: host - this window runs the shortcuts
-[02:21:21] CC TEST PASS: macro-list-rows - rows 9 / shortcuts 9: Ctrl + Alt + T = Open Task Manager | Ctrl + Alt + E = Open File Explorer | Ctrl + Alt + D = Open Downloads folder | Ctrl + Alt + C = Open Calculator | Ctrl + Alt + S = Screenshot (Snipping Tool) | Ctrl + Alt + Up = Volume up 5% | Ctrl + Alt + Down = Volume down 5% | Ctrl + Alt + M = Mute / unmute | Ctrl + Alt + O = Open Lio Control Center
-[02:21:21] Control Center: Ctrl + Alt + E turned on
-[02:21:22] CC TEST PASS: tick-turns-on - ticked Ctrl + Alt + E: enabled True, registered in Windows True
-[02:21:22] Control Center: Ctrl + Alt + E turned off
-[02:21:22] CC TEST PASS: untick-turns-off - unticked Ctrl + Alt + E
-[02:21:25] CC TEST PASS: perf-cpu - CPU shows 9%
-[02:21:25] CC TEST PASS: perf-ram - RAM shows 37% (3.0 of 8.0 GB in use)
-[02:21:25] CC TEST PASS: perf-gpu-reported - GPU shows 0% (3D engine use)
-[02:21:25] CC TEST PASS: perf-storage - C:  29 GB free of 150 GB (19% free) - Windows | D:  73 GB free of 75 GB (97% free) - Temporary Storage
-[02:21:26] CC TEST PASS: perf-info - Windows: Microsoft Windows Server 2025 Datacenter (build 26100) | Running since last restart: 0 days 0 h 33 min | Processor: AMD EPYC 7763 64-Core Processor - 1 cores / 2 threads | Memory: 8 GB | Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150) | Display: 1024x768 at 64Hz (max 64Hz) | Power plan: High performance | Game Mode: On | Hardware-accelerated GPU scheduling: Windows default
-[02:21:26] CC TEST PASS: perf-timer-only-when-open - perf timer running on Performance page
-[02:21:26] CC TEST PASS: perf-timer-stops - perf timer stopped when leaving the page
-[02:21:26] CC TEST PASS: volume-no-device - no audio device: UI says 'No speakers or headphones found.'
-[02:21:26] CC TEST PASS: brightness-handled - not supported here: UI says 'Not supported on this screen (use the monitor's own buttons).'
-[02:21:28] CC TEST FAIL: open-app - Notepad opened (0 new)
-[02:21:28] CC TEST PASS: open-app-not-from-lio - Notepad's parent process:  (Lio Tweaks is 4032) - started by the Windows shell, not with Lio Tweaks' rights
-[02:21:28] CC TEST PASS: hotkey-registered - Windows reports Ctrl+Alt+Shift+F11 as taken by Lio Tweaks
-[02:21:30] CC TEST PASS: hotkey-fires - pressed count 0 -> 1
-[02:21:31] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
-[02:21:31] CC TEST PASS: fortnite-detected - Fortnite process name detected
-[02:21:31] CC TEST PASS: fortnite-pauses-all - registered shortcuts while Fortnite runs: 0; Windows says the key is free: True
-[02:21:34] CC TEST PASS: no-action-while-fortnite - pressed count stayed 1 -> 1
-[02:21:34] CC TEST PASS: ui-shows-fortnite - Fortnite is running - all shortcuts are paused.
-[02:21:35] Fortnite Mode: Fortnite closed - shortcuts turned back on
-[02:21:35] CC TEST PASS: fortnite-closed-resume - shortcut registered again after Fortnite closed
-[02:21:37] CC TEST PASS: hotkey-fires-again - pressed count 1 -> 2
-[02:21:37] CC TEST PASS: all-shortcuts-on - 10 of 10 shortcuts registered with Windows (others are used by this PC already): Ctrl + Alt + T, Ctrl + Alt + E, Ctrl + Alt + D, Ctrl + Alt + C, Ctrl + Alt + S, Ctrl + Alt + Up, Ctrl + Alt + Down, Ctrl + Alt + M, Ctrl + Alt + O, Ctrl + Alt + Shift + F11
-[02:21:38] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
-[02:21:38] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping-pauses-all - FortniteClient-Win64-Shipping running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
-[02:21:38] Fortnite Mode: Fortnite closed - shortcuts turned back on
-[02:21:39] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping-resumes-all - FortniteClient-Win64-Shipping closed: 10 of 10 shortcuts active again
-[02:21:39] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
-[02:21:39] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_EAC_EOS-pauses-all - FortniteClient-Win64-Shipping_EAC_EOS running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
-[02:21:40] Fortnite Mode: Fortnite closed - shortcuts turned back on
-[02:21:40] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_EAC_EOS-resumes-all - FortniteClient-Win64-Shipping_EAC_EOS closed: 10 of 10 shortcuts active again
-[02:21:41] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
-[02:21:41] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_BE-pauses-all - FortniteClient-Win64-Shipping_BE running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
-[02:21:41] Fortnite Mode: Fortnite closed - shortcuts turned back on
-[02:21:41] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_BE-resumes-all - FortniteClient-Win64-Shipping_BE closed: 10 of 10 shortcuts active again
-[02:21:42] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
-[02:21:42] CC TEST PASS: fortnite-mode-FortniteLauncher-pauses-all - FortniteLauncher running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
-[02:21:43] Fortnite Mode: Fortnite closed - shortcuts turned back on
-[02:21:43] CC TEST PASS: fortnite-mode-FortniteLauncher-resumes-all - FortniteLauncher closed: 10 of 10 shortcuts active again
-[02:21:43] CC TEST PASS: fortnite-mode-read-only - Fortnite Mode only lists program names: no process opening, memory access, injection or input simulation
-[02:21:43] CC TEST PASS: hotkey-off - unticked shortcut released
-[02:21:43] CC TEST PASS: all-off-by-default - registered after test: 0
-[02:21:43] Control Center: added shortcut Ctrl + Alt + Shift + F10 -> open-notepad
-[02:21:43] CC TEST PASS: button-add - added Ctrl+Alt+Shift+F10 -> Open Notepad, on in Windows: True
-[02:21:43] POPUP [Lio Tweaks] Ctrl + Alt + Shift + F10 is already in your list.
-[02:21:43] CC TEST PASS: button-add-duplicate-blocked - adding the same shortcut twice is refused
-[02:21:43] CC TEST PASS: button-pause - paused: all shortcuts released (All shortcuts are paused. Click Resume to turn them back on.)
-[02:21:43] CC TEST PASS: button-resume - resumed: shortcut back on
-[02:21:43] CC TEST PASS: button-remove - removed it from the list and from Windows
-[02:21:43] Control Center: Start with Windows ON - checked
-[02:21:43] CC TEST PASS: start-with-windows-on - Run entry: "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Minimized -File "C:\LioPack\Lio Tweaks - Ultimate Bundle\app\LioApp.ps1" -Tray
-[02:21:43] Control Center: Start with Windows OFF - checked
-[02:21:43] CC TEST PASS: start-with-windows-off - Run entry removed
-[02:21:44] Control Center: moved to the system tray
-[02:21:44] CC TEST PASS: minimize-to-tray - in tray: True; window visible: False
-[02:21:44] CC TEST PASS: restore-from-tray - window back
-[02:21:44] Control Center: moved to the system tray
-[02:21:44] CC TEST PASS: keep-running-on-close - X hid the window to the tray, shortcuts engine still alive
-[02:21:44] Control Center: Start with Windows OFF - checked
-[02:21:44] Control Center: default settings restored
-[02:21:44] CC TEST PASS: restore-defaults - defaults restored
-[02:21:44] CC TEST PASS: no-macro-sends-keys - Control Center code has no key/mouse simulation
-[02:21:44] CC TEST PASS: optimize-tab-back - Optimize tab still works
-2026-11-16T02:19:50 pressed for step 1
-2026-11-16T02:19:54 pressed for step 2
-2026-11-16T02:19:57 pressed for step 3
-2026-11-16T02:21:28 pressed for step 1
-2026-11-16T02:21:32 pressed for step 2
-2026-11-16T02:21:35 pressed for step 3
+--- log lio-20261116-113253.txt
+[11:32:53] Lio Tweaks 2.0.0 - Ultimate Bundle
+[11:32:53] Optimizing account: runnervmm7ud1\liotray (S-1-5-21-3289802278-1561746829-1498425070-1004); approved by: runnervmm7ud1\liotray; same account: True
+[11:32:53] PC: Microsoft Windows Server 2025 Datacenter build 26100; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: True
+[11:32:53] Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150)
+[11:32:54] Displays: 1024x768 64Hz (max 64Hz)
+[11:32:54] Fortnite: not installed
+[11:32:54] Control Center: started (runs the shortcuts: True); settings C:\Users\liotray\AppData\Roaming\LioTweaks\control-center.json
+[11:32:55] CC TEST PASS: cc-tab-visible - Control Center tab shown, Optimize tab hidden
+[11:32:55] CC TEST PASS: section-macros - section macros opens
+[11:32:55] CC TEST PASS: section-pc - section pc opens
+[11:32:57] CC TEST PASS: section-perf - section perf opens
+[11:32:57] CC TEST PASS: section-fortnite - section fortnite opens
+[11:32:57] CC TEST PASS: section-settings - section settings opens
+[11:32:57] CC TEST PASS: host - this window runs the shortcuts
+[11:32:57] CC TEST PASS: macro-list-rows - rows 9 / shortcuts 9: Ctrl + Alt + T = Open Task Manager | Ctrl + Alt + E = Open File Explorer | Ctrl + Alt + D = Open Downloads folder | Ctrl + Alt + C = Open Calculator | Ctrl + Alt + S = Screenshot (Snipping Tool) | Ctrl + Alt + Up = Volume up 5% | Ctrl + Alt + Down = Volume down 5% | Ctrl + Alt + M = Mute / unmute | Ctrl + Alt + O = Open Lio Control Center
+[11:32:57] Control Center: Ctrl + Alt + E turned on
+[11:32:58] CC TEST PASS: tick-turns-on - ticked Ctrl + Alt + E: enabled True, registered in Windows True
+[11:32:58] Control Center: Ctrl + Alt + E turned off
+[11:32:58] CC TEST PASS: untick-turns-off - unticked Ctrl + Alt + E
+[11:33:01] CC TEST PASS: perf-cpu - CPU shows 7%
+[11:33:01] CC TEST PASS: perf-ram - RAM shows 36% (2.9 of 8.0 GB in use)
+[11:33:01] CC TEST PASS: perf-gpu-reported - GPU shows 0% (3D engine use)
+[11:33:01] CC TEST PASS: perf-storage - C:  27 GB free of 150 GB (18% free) - Windows | D:  110 GB free of 110 GB (100% free) - Temp
+[11:33:01] CC TEST PASS: perf-info - Windows: Microsoft Windows Server 2025 Datacenter (build 26100) | Running since last restart: 0 days 0 h 6 min | Processor: AMD EPYC 9V74 80-Core Processor - 1 cores / 2 threads | Memory: 8 GB | Graphics: Microsoft Hyper-V Video (driver 10.0.26100.1150) | Display: 1024x768 at 64Hz (max 64Hz) | Power plan: High performance | Game Mode: On | Hardware-accelerated GPU scheduling: Windows default
+[11:33:01] CC TEST PASS: perf-timer-only-when-open - perf timer running on Performance page
+[11:33:01] CC TEST PASS: perf-timer-stops - perf timer stopped when leaving the page
+[11:33:01] CC TEST PASS: volume-no-device - no audio device: UI says 'No speakers or headphones found.'
+[11:33:01] CC TEST PASS: brightness-handled - not supported here: UI says 'Not supported on this screen (use the monitor's own buttons).'
+[11:33:02] Control Center: opened C:\Windows\System32\notepad.exe (direct)
+[11:33:02] CC TEST PASS: open-app - launch mode 'direct': Notepad opened (1 new within 10 s; owner runnervmm7ud1\liotray, parent 5012)
+[11:33:02] CC TEST PASS: open-app-normal-rights - no-admin window: Notepad runs as runnervmm7ud1\liotray (this window: runnervmm7ud1\liotray, admin: False)
+[11:33:02] Control Center: did not open C:\Windows\System32\notepad.exe - Lio Tweaks is running with another account's administrator rights
+[11:33:02] POPUP [Lio Tweaks] Lio Tweaks is running with the administrator rights of a different Windows account (someone else typed the admin password), so it will not open apps or settings for you - they would open as that account. |  | Open them from the Start menu instead. To use these buttons and shortcuts, turn on Settings > Start with Windows: the Control Center then runs as you, without admin rights.
+[11:33:04] CC TEST PASS: open-app-other-admin-refused - another account's admin rights: open refused (True), nothing started (0)
+[11:33:04] CC TEST PASS: hotkey-registered - Windows reports Ctrl+Alt+Shift+F11 as taken by Lio Tweaks
+[11:33:06] CC TEST PASS: hotkey-fires - pressed count 0 -> 1
+[11:33:08] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
+[11:33:08] CC TEST PASS: fortnite-detected - Fortnite process name detected
+[11:33:08] CC TEST PASS: fortnite-pauses-all - registered shortcuts while Fortnite runs: 0; Windows says the key is free: True
+[11:33:10] CC TEST PASS: no-action-while-fortnite - pressed count stayed 1 -> 1
+[11:33:10] CC TEST PASS: ui-shows-fortnite - Fortnite is running - all shortcuts are paused.
+[11:33:11] Fortnite Mode: Fortnite closed - shortcuts turned back on
+[11:33:11] CC TEST PASS: fortnite-closed-resume - shortcut registered again after Fortnite closed
+[11:33:13] CC TEST PASS: hotkey-fires-again - pressed count 1 -> 2
+[11:33:13] CC TEST PASS: all-shortcuts-on - 10 of 10 shortcuts registered with Windows (others are used by this PC already): Ctrl + Alt + T, Ctrl + Alt + E, Ctrl + Alt + D, Ctrl + Alt + C, Ctrl + Alt + S, Ctrl + Alt + Up, Ctrl + Alt + Down, Ctrl + Alt + M, Ctrl + Alt + O, Ctrl + Alt + Shift + F11
+[11:33:14] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
+[11:33:14] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping-pauses-all - FortniteClient-Win64-Shipping running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
+[11:33:15] Fortnite Mode: Fortnite closed - shortcuts turned back on
+[11:33:15] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping-resumes-all - FortniteClient-Win64-Shipping closed: 10 of 10 shortcuts active again
+[11:33:16] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
+[11:33:16] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_EAC_EOS-pauses-all - FortniteClient-Win64-Shipping_EAC_EOS running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
+[11:33:16] Fortnite Mode: Fortnite closed - shortcuts turned back on
+[11:33:16] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_EAC_EOS-resumes-all - FortniteClient-Win64-Shipping_EAC_EOS closed: 10 of 10 shortcuts active again
+[11:33:17] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
+[11:33:17] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_BE-pauses-all - FortniteClient-Win64-Shipping_BE running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
+[11:33:17] Fortnite Mode: Fortnite closed - shortcuts turned back on
+[11:33:17] CC TEST PASS: fortnite-mode-FortniteClient-Win64-Shipping_BE-resumes-all - FortniteClient-Win64-Shipping_BE closed: 10 of 10 shortcuts active again
+[11:33:18] Fortnite Mode: Fortnite started - all Lio Tweaks shortcuts paused
+[11:33:18] CC TEST PASS: fortnite-mode-FortniteLauncher-pauses-all - FortniteLauncher running: Lio Tweaks holds 0 shortcut(s); Windows reports 10 of 10 released
+[11:33:18] Fortnite Mode: Fortnite closed - shortcuts turned back on
+[11:33:18] CC TEST PASS: fortnite-mode-FortniteLauncher-resumes-all - FortniteLauncher closed: 10 of 10 shortcuts active again
+[11:33:18] CC TEST PASS: fortnite-mode-read-only - Fortnite Mode only lists program names: no process opening, memory access, injection or input simulation
+[11:33:18] CC TEST PASS: hotkey-off - unticked shortcut released
+[11:33:18] CC TEST PASS: all-off-by-default - registered after test: 0
+[11:33:19] Control Center: added shortcut Ctrl + Alt + Shift + F10 -> open-notepad
+[11:33:19] CC TEST PASS: button-add - added Ctrl+Alt+Shift+F10 -> Open Notepad, on in Windows: True
+[11:33:19] POPUP [Lio Tweaks] Ctrl + Alt + Shift + F10 is already in your list.
+[11:33:19] CC TEST PASS: button-add-duplicate-blocked - adding the same shortcut twice is refused
+[11:33:19] CC TEST PASS: button-pause - paused: all shortcuts released (All shortcuts are paused. Click Resume to turn them back on.)
+[11:33:19] CC TEST PASS: button-resume - resumed: shortcut back on
+[11:33:19] CC TEST PASS: button-remove - removed it from the list and from Windows
+[11:33:19] Control Center: Start with Windows ON - checked
+[11:33:19] CC TEST PASS: start-with-windows-on - Run entry: "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Minimized -File "C:\LioPack\Lio Tweaks - Ultimate Bundle\app\LioApp.ps1" -Tray
+[11:33:19] Control Center: Start with Windows OFF - checked
+[11:33:19] CC TEST PASS: start-with-windows-off - Run entry removed
+[11:33:19] Control Center: moved to the system tray
+[11:33:20] CC TEST PASS: minimize-to-tray - in tray: True; window visible: False
+[11:33:20] CC TEST PASS: restore-from-tray - window back
+[11:33:20] Control Center: moved to the system tray
+[11:33:20] CC TEST PASS: keep-running-on-close - X hid the window to the tray, shortcuts engine still alive
+[11:33:20] Control Center: Start with Windows OFF - checked
+[11:33:20] Control Center: default settings restored
+[11:33:20] CC TEST PASS: restore-defaults - defaults restored
+[11:33:20] CC TEST PASS: no-macro-sends-keys - Control Center code has no key/mouse simulation
+[11:33:20] CC TEST PASS: optimize-tab-back - Optimize tab still works
+2026-11-16T11:31:42 pressed for step 1
+2026-11-16T11:31:45 pressed for step 2
+2026-11-16T11:31:49 pressed for step 3
+2026-11-16T11:33:04 pressed for step 1
+2026-11-16T11:33:08 pressed for step 2
+2026-11-16T11:33:11 pressed for step 3

@@ -1,6 +1,6 @@
-﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-16T02:18:10
+﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-16T11:30:01
 Machine: Virtual Machine; battery: 0; displays: Microsoft Hyper-V Video 1024x768 1Hz
-Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
+Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up; Ethernet 4 [Mellanox ConnectX-4 Lx Virtual Ethernet Adapter] Up
 
 [1] Account + admin detection
   PASS  running as administrator is detected
@@ -30,7 +30,7 @@ Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
         scan  mouse-accel              NotApplied  Makes cursor movement consistent. Most shooters already use raw mouse input.
         scan  keyboard-repeat          NotApplied  Shortest delay before a held key repeats.
         scan  accessibility-popups     NotApplied  Pressing Shift 5 times (or holding Shift) in a game can open a Sticky/Filter Keys pop-up and minimize the game.
-        scan  nic-power                Unsupported Your network adapter does not have this power setting.
+        scan  nic-power                NotApplied  Windows is allowed to power down your network adapter to save energy, which can cause lag spikes or drops.
         scan  delivery-optimization    NotApplied  Stops Windows sharing updates with other PCs over your connection.
         scan  network-throttling       NotApplied  Windows can limit network traffic while media plays.
         scan  flush-dns                NotApplied  Clears old network lookups that can cause connection problems.
@@ -53,12 +53,12 @@ Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
         apply mouse-accel              Applied  Enhance pointer precision turned off.
         apply keyboard-repeat          Applied  Keyboard repeat set to fastest.
         apply accessibility-popups     Applied  Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
-        apply nic-power                         Your network adapter does not have this power setting.
+        apply nic-power                Applied  'Ethernet 4' power saving off (checked; active after restart)
         apply delivery-optimization    Applied  Windows Update peer-to-peer uploading turned off.
         apply network-throttling       Applied  Network throttling turned off (after restart).
         apply flush-dns                Applied  DNS cache cleared (Windows confirmed).
         apply dns-cloudflare           Applied  DNS set to Cloudflare (1.1.1.1 / 1.0.0.1) (checked).
-        summary: applied 15, optimal 3, skipped 0, failed 0, restart True
+        summary: applied 16, optimal 3, skipped 0, failed 0, restart True
   PASS  fortnite-gpu: Applied AND independently confirmed in Windows
   PASS  fortnite-settings: Applied AND independently confirmed in Windows
   PASS  game-dvr: Applied AND independently confirmed in Windows
@@ -70,6 +70,7 @@ Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
   PASS  mouse-accel: Applied AND independently confirmed in Windows
   PASS  keyboard-repeat: Applied AND independently confirmed in Windows
   PASS  accessibility-popups: Applied AND independently confirmed in Windows
+  PASS  nic-power: Applied AND independently confirmed in Windows
   PASS  delivery-optimization: Applied AND independently confirmed in Windows
   PASS  network-throttling: Applied AND independently confirmed in Windows
   PASS  flush-dns: Applied AND independently confirmed in Windows
@@ -79,7 +80,7 @@ Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
   PASS  Fortnite file kept its UTF-16 encoding
   PASS  Fortnite: rendering mode and textures untouched (Smooth preset)
   PASS  per-user settings written to HKEY_USERS\<player SID>
-  PASS  restart reminder saved: Hardware-accelerated GPU scheduling, Snappier Windows (fewer animations), Multimedia network throttling off
+  PASS  restart reminder saved: Hardware-accelerated GPU scheduling, Snappier Windows (fewer animations), Network adapter power saving off, Multimedia network throttling off
 
 [4] Re-scan and second run (nothing should be applied twice)
   PASS  fortnite-gpu: shows Already optimal after applying (state Optimal)
@@ -93,10 +94,11 @@ Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
   PASS  mouse-accel: shows Already optimal after applying (state Optimal)
   PASS  keyboard-repeat: shows Already optimal after applying (state Optimal)
   PASS  accessibility-popups: shows Already optimal after applying (state Optimal)
+  PASS  nic-power: shows Already optimal after applying (state Optimal)
   PASS  delivery-optimization: shows Already optimal after applying (state Optimal)
   PASS  network-throttling: shows Already optimal after applying (state Optimal)
   PASS  dns-cloudflare: shows Already optimal after applying (state Optimal)
-  PASS  second run: no new failures (applied 1, optimal 17) 
+  PASS  second run: no new failures (applied 1, optimal 18) 
   PASS  second run: no duplicate power plans
 
 [5] UNDO ALL in a NEW PowerShell process (like reopening the app later)
@@ -111,12 +113,13 @@ undo  fortnite-gpu             Restored Original setting restored (checked).
         undo  mouse-accel              Restored Original values restored (checked).
         undo  keyboard-repeat          Restored Original values restored (checked).
         undo  accessibility-popups     Restored Original accessibility settings restored (checked).
+        undo  nic-power                Restored Network adapter power settings restored (checked; active after restart).
         undo  delivery-optimization    Restored Original values restored (checked).
         undo  network-throttling       Restored Original values restored (checked).
         undo  dns-cloudflare           Restored Previous DNS settings restored (checked).
-        UNDO restored=14 failed=0
+        UNDO restored=15 failed=0
   PASS  undo: no failures
-  PASS  after Undo All - every setting identical to before (34 settings compared)
+  PASS  after Undo All - every setting identical to before (37 settings compared)
   PASS  backup cleared after a full undo
 
 [6] Fortnite not installed
@@ -168,4 +171,4 @@ undo  fortnite-gpu             Restored Original setting restored (checked).
   PASS  tampered backup: Undo did NOT create the extra registry key
   PASS  tampered backup entries refused and reported (FAILED=2)
 
-RESULT: PASSED 76  FAILED 0
+RESULT: PASSED 78  FAILED 0
