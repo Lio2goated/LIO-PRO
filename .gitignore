@@ -1,3 +1,8 @@
 node_modules/
 .netlify/
 .env
+
+# Preview testing (tools/make_preview.py) — never commit these
+preview-build*/
+preview.config.json
+__pycache__/
