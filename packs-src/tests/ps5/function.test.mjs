@@ -44,3 +44,30 @@ test("full code is not in public/", () => {
   const pub = new URL("../../../public", import.meta.url).pathname;
   for (const f of walk(pub)) assert.ok(!fs.readFileSync(f, "utf8").includes("function perfEngine"), f);
 });
+
+test("lowercase 'bearer' or no space -> 401", async () => {
+  for (const h of ["bearer tok-ult", "Bearertok-ult", "Basic tok-ult", "Bearer ", "tok-ult"]) {
+    const r = await handler(new Request("http://x/api/ps5-full", { headers: { Authorization: h } }));
+    assert.equal(r.status, 401, h);
+  }
+});
+test("token in the URL instead of the header is ignored", async () => {
+  const r = await handler(new Request("http://x/api/ps5-full?access_token=tok-ult&token=tok-ult"));
+  assert.equal(r.status, 401);
+});
+test("HEAD / OPTIONS / PUT / DELETE are refused", async () => {
+  for (const m of ["HEAD", "OPTIONS", "PUT", "DELETE"]) assert.equal((await call("tok-ult", m)).status, 405, m);
+});
+test("no CORS header: other websites can't read the response", async () => {
+  const r = await handler(new Request("http://x/api/ps5-full", { headers: { Authorization: "Bearer tok-ult", Origin: "https://evil.example" } }));
+  assert.equal(r.headers.get("access-control-allow-origin"), null);
+});
+test("user id in a header can't impersonate someone", async () => {
+  const r = await handler(new Request("http://x/api/ps5-full", { headers: { Authorization: "Bearer tok-free", "X-User-Id": "u-ult" } }));
+  assert.equal(r.status, 403);
+});
+test("access check asks the database about the token's user only", async () => {
+  const { calls } = await import("./fake-server-lib.mjs");
+  calls.length = 0; await call("tok-free");
+  assert.ok(calls.length > 0 && calls.every(c => (c.eq.id || c.eq.user_id) === "u-free"));
+});

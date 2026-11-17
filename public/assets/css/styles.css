@@ -406,3 +406,5 @@ button.ps5-card { text-align: left; font: inherit; color: inherit; cursor: point
 .ps5-card-out { white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: #0d0d0d; border: 1px solid #2a2a2a; border-radius: 8px; padding: 12px; overflow-x: auto; }
 .ps5-due { color: #ffd166; font-weight: 600; }
 .view[data-view="ps5"] .page-head { padding-left: 20px; padding-right: 20px; }
+/* iPhone Safari zooms into form fields under 16px when tapped — keep PS5 page fields at 16px on phones */
+@media (max-width: 900px) { .view[data-view="ps5"] input, .view[data-view="ps5"] select { font-size: 16px; } }

@@ -192,7 +192,7 @@
       ? `<ul class="ps5-items">${P.item(r.top.level, "MOST LIKELY LIMIT — " + r.top.area, r.top.found, r.top.means, r.top.fix, r.top.kind).replace('class="ps5-item', 'class="ps5-item top')}</ul>`
       : '<p>Nothing in your answers or tests stands out. Your setup should already reach what your screen supports.</p>';
     $("#perfOut", el).innerHTML =
-      LT.block("Result", topHtml + (prev ? `<p class="small muted">Last check (${P.fmtDate(prev.at)}): ${prev.data.bad} likely limits, ${prev.data.check} to check. Now: ${bad.length} and ${check.length}.</p>` : "")) +
+      LT.block("Result", topHtml + (prev ? `<p class="small muted">Last check (${esc(P.fmtDate(prev.at))}): ${Number(prev.data.bad) || 0} likely limits, ${Number(prev.data.check) || 0} to check. Now: ${bad.length} and ${check.length}.</p>` : "")) +
       (bad.length ? LT.block(`Likely limits (${bad.length})`, render(bad), true) : "") +
       (check.length ? LT.block(`Check these (${check.length})`, render(check)) : "") +
       (good.length ? LT.block(`Looks fine (${good.length})`, render(good)) : "") +
@@ -357,7 +357,7 @@
     $("#loadOut", el).innerHTML = LT.block("Lag under load", P.items(P.item(lvl, "Extra lag while downloading", `+${r.added} ms (${r.idle} → ${r.loaded} ms)`,
       lvl === "good" ? "Your router handles busy moments well." : "When something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.",
       lvl === "good" ? "" : "If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausing downloads and streams on other devices while you play also helps.", "measured")) +
-      `<p class="small muted">${P.tag("measured")} About ${r.mbps} Mbps downloaded on this device during the test.</p>`);
+      `<p class="small muted">${P.tag("measured")} About ${esc(Number(r.mbps) || 0)} Mbps downloaded on this device during the test.</p>`);
   }
   function ps5netCheck(el) {
     const conn = $("#pnConn", el).value, nat = $("#pnNat", el).value, dl = parseFloat($("#pnDl", el).value), ul = parseFloat($("#pnUl", el).value);

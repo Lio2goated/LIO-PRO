@@ -439,6 +439,35 @@ async def t_sweep(b):
         await P.ctx.close()
 
 
+# ------------------------------------------------------------------ security: hostile saved data
+async def t_security(b):
+    P = await open_page(b, "ult", "#/ps5")
+    evil = '<img src=x onerror="window.__pwned=1">'
+    await P.p.evaluate("""(evil) => {
+      const k = 'lt_ps5_results_u-ult', now = Date.now();
+      localStorage.setItem(k, JSON.stringify([
+        {id:'a', kind:'controller', summary: evil, at: now, data: {at: now, device: evil, drift: {left:{maxR:.3, level:'bad" onmouseover="window.__pwned=1', word: evil, deadzone: evil}, right:{maxR:.01, level:'good', word: evil, deadzone:null}}}},
+        {id:'b', kind:'network', summary: evil, at: now, data: {median: evil, jitter: evil, loss: evil, where: 'wired', target: evil, at: now}},
+        {id:'c', kind:'load', summary: evil, at: now, data: {idle: evil, loaded: evil, added: 99, mbps: evil, at: now}},
+        {id:'d', kind:'performance', summary: evil, at: now, data: {bad: evil, check: evil, at: now}},
+        {id:'e', kind:'display', summary: evil, at: now, data: {hz: evil, vrr: evil, at: now}}]));
+      localStorage.setItem('lt_ps5_maint_u-ult', JSON.stringify({sw: evil}));
+      localStorage.setItem('lt_ps5_perf_answers_u-ult', JSON.stringify({pScreen: 'tv120', pPort: evil}));
+    }""", evil)
+    for t in ["overview", "performance", "network", "fortnite", "maintenance", "history", "display"]:
+        await P.p.goto(BASE + "#/ps5/" + t); await P.p.wait_for_timeout(300)
+        if t == "performance":
+            await P.p.click("#perfForm button[type=submit]"); await P.p.wait_for_timeout(200)
+            await P.p.click("#perfForm button[type=submit]"); await P.p.wait_for_timeout(200)
+        if t == "fortnite":
+            await P.p.select_option("#ps5FnScreen", "120"); await P.p.click("#ps5FnForm button[type=submit]"); await P.p.wait_for_timeout(200)
+        await P.p.mouse.move(300, 400); await P.p.mouse.move(600, 600)
+    injected = await P.p.evaluate("document.querySelectorAll('img[src=x], [onmouseover], [onerror]').length")
+    pwned = await P.p.evaluate("!!window.__pwned")
+    check("security: hostile saved data is shown as text, never run as code", injected == 0 and not pwned, (injected, pwned))
+    await P.ctx.close()
+
+
 # ------------------------------------------------------------------ existing site regression
 async def t_regression(b):
     P = await open_page(b, None, "#/")
@@ -506,6 +535,8 @@ async def t_mobile(b):
         check(f"mobile {vp['width']}px: no sideways scrolling on any tab", not bad, bad)
         h = await P.p.locator("#ps5Tabs .ps5-tab").first.evaluate("e => e.getBoundingClientRect().height")
         check(f"mobile {vp['width']}px: tabs are finger-sized (>=44px)", h >= 44, h)
+        small = await P.p.evaluate("Array.from(document.querySelectorAll('.view[data-view=ps5] input, .view[data-view=ps5] select')).filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).length")
+        check(f"mobile {vp['width']}px: PS5 form fields are 16px (no iPhone zoom-on-tap)", small == 0, small)
         ov = await P.p.evaluate("(() => { const t = document.querySelector('#ps5Tabs'); return t.scrollWidth > t.clientWidth && getComputedStyle(t).overflowX === 'auto'; })()")
         check(f"mobile {vp['width']}px: tab bar swipes sideways", ov)
         await P.p.goto(BASE + "#/ps5/performance"); await P.p.wait_for_timeout(200)
@@ -527,7 +558,7 @@ async def main():
     only = sys.argv[1:]
     async with async_playwright() as pw:
         b = await pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
-        for fn in (t_access, t_controller, t_network, t_display, t_performance, t_full_rest, t_sweep, t_regression, t_mobile):
+        for fn in (t_access, t_controller, t_network, t_display, t_performance, t_full_rest, t_sweep, t_security, t_regression, t_mobile):
             if only and fn.__name__ not in only: continue
             try:
                 await fn(b)

@@ -1,6 +1,6 @@
 {
- "when": "2026-11-17 00:01",
- "passed": 167,
+ "when": "2026-11-17 00:12",
+ "passed": 170,
  "failed": 0,
  "results": [
   {
@@ -216,7 +216,7 @@
   {
    "name": "controller: Copy puts the result on the clipboard",
    "ok": true,
-   "detail": "LIO PS5 OPTIMIZER \u2014 CONTROLLER TEST (measured)\nController: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)\nDate: 11/16/2026, 11:59:27 PM\nLeft stick: No drift detected, up to 1% at rest\nRight stick: Severe drift, up to 32% at rest, try deadzone ~30%\nTriggers: L2 70%, R2 10"
+   "detail": "LIO PS5 OPTIMIZER \u2014 CONTROLLER TEST (measured)\nController: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)\nDate: 11/17/2026, 12:10:30 AM\nLeft stick: No drift detected, up to 1% at rest\nRight stick: Severe drift, up to 32% at rest, try deadzone ~30%\nTriggers: L2 70%, R2 10"
   },
   {
    "name": "controller: leaving the tab stops reading the controller",
@@ -231,12 +231,12 @@
   {
    "name": "network: quick test finishes with a result",
    "ok": true,
-   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 27, 'low': 26, 'high': 34, 'p90': 29, 'jitter': 1.7, 'where': 'wifi-near', 'at': 1794873573311, 'stopped': False}"
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 27, 'low': 26, 'high': 28, 'p90': 28, 'jitter': 0.9, 'where': 'wifi-near', 'at': 1794874236152, 'stopped': False}"
   },
   {
    "name": "network: median close to the simulated 20 ms",
    "ok": true,
-   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 27, 'low': 26, 'high': 34, 'p90': 29, 'jitter': 1.7, 'where': 'wifi-near', 'at': 1794873573311, 'stopped': False}"
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 27, 'low': 26, 'high': 28, 'p90': 28, 'jitter': 0.9, 'where': 'wifi-near', 'at': 1794874236152, 'stopped': False}"
   },
   {
    "name": "network: says it can't measure the PS5's ping to Fortnite",
@@ -271,7 +271,7 @@
   {
    "name": "network: unsteady connection flagged as jitter problem",
    "ok": true,
-   "detail": "QUICK LAG TEST\n\nMEASURED From this device on Wi-Fi next to the PS5 to Cloudflare (nearby server), Nov 16, 11:59 PM.\n\n[?]\nLag (median): 72 ms MEASURED\nOkay. Fortnite will feel fine on most servers.\nWhat to do: Test again with fewer devices streaming. If it stays high, try a wired connection to the PS"
+   "detail": "QUICK LAG TEST\n\nMEASURED From this device on Wi-Fi next to the PS5 to Cloudflare (nearby server), Nov 17, 12:10 AM.\n\n[?]\nLag (median): 73 ms MEASURED\nOkay. Fortnite will feel fine on most servers.\nWhat to do: Test again with fewer devices streaming. If it stays high, try a wired connection to the PS"
   },
   {
    "name": "network: Cloudflare blocked -> falls back to the Lio Tweaks server",
@@ -291,7 +291,7 @@
   {
    "name": "load test: extra lag while downloading is detected",
    "ok": true,
-   "detail": "Done. Result saved. | LAG UNDER LOAD\n[!]\nExtra lag while downloading: +90 ms (27 \u2192 117 ms) MEASURED\nWhen something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.\nWhat to do: If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausi"
+   "detail": "Done. Result saved. | LAG UNDER LOAD\n[!]\nExtra lag while downloading: +90 ms (28 \u2192 118 ms) MEASURED\nWhen something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.\nWhat to do: If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausi"
   },
   {
    "name": "load test: result saved",
@@ -591,7 +591,7 @@
   {
    "name": "history: with ps5_results table, saved results go to the account",
    "ok": true,
-   "detail": "Video output reading\nVideo Output Information: 120Hz, VRR not checked \u00b7 Nov 17, 12:00 AM\nDelete"
+   "detail": "Video output reading\nVideo Output Information: 120Hz, VRR not checked \u00b7 Nov 17, 12:11 AM\nDelete"
   },
   {
    "name": "history: delete from account",
@@ -682,6 +682,11 @@
    "name": "existing Fortnite Optimizer still works after the PS5 Fortnite tab (ult)",
    "ok": true,
    "detail": ""
+  },
+  {
+   "name": "security: hostile saved data is shown as text, never run as code",
+   "ok": true,
+   "detail": "(0, False)"
   },
   {
    "name": "site: all 12 menu pages open",
@@ -789,6 +794,11 @@
    "detail": "44"
   },
   {
+   "name": "mobile 390px: PS5 form fields are 16px (no iPhone zoom-on-tap)",
+   "ok": true,
+   "detail": "0"
+  },
+  {
    "name": "mobile 390px: tab bar swipes sideways",
    "ok": true,
    "detail": ""
@@ -817,6 +827,11 @@
    "name": "mobile 360px: tabs are finger-sized (>=44px)",
    "ok": true,
    "detail": "44"
+  },
+  {
+   "name": "mobile 360px: PS5 form fields are 16px (no iPhone zoom-on-tap)",
+   "ok": true,
+   "detail": "0"
   },
   {
    "name": "mobile 360px: tab bar swipes sideways",

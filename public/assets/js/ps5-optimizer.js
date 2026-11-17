@@ -63,7 +63,8 @@
   const LEVEL = { bad: ["!", "Likely limit"], check: ["?", "Check this"], good: ["✔", "Fine"] };
   // One result line: what was found, what it means, what to do
   P.item = (level, area, found, means, fix, kind) => {
-    const [sym, word] = LEVEL[level] || LEVEL.check;
+    if (!Object.prototype.hasOwnProperty.call(LEVEL, level)) level = "check";   // only known class names reach the page
+    const [sym, word] = LEVEL[level];
     return `<li class="ps5-item ${level}"><span class="ps5-sym" aria-label="${word}">[${sym}]</span>
       <div><b>${esc(area)}:</b> ${esc(found)}${kind ? " " + P.tag(kind) : ""}
       ${means ? `<div class="muted">${esc(means)}</div>` : ""}
