@@ -1,0 +1,842 @@
+{
+ "when": "2026-11-17 00:01",
+ "passed": 167,
+ "failed": 0,
+ "results": [
+  {
+   "name": "guest: free preview message",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "guest: Performance Checker is locked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "guest: lock card 'Log in' opens the account page",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "guest: no call to the full-version server",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "guest access \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "free: Fortnite Settings locked, offers Ultimate",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "free: no server call until asked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "free: 'check again' asks the server, which says no (403)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "free: still locked after server check",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "free access \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "fps: Fortnite Settings locked, offers Ultimate",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fps: no server call until asked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fps: 'check again' asks the server, which says no (403)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fps: still locked after server check",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fps access \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "tamper: faking ownership in the browser doesn't unlock (server refuses)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ult: full version unlocked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ult: no lock icons on tabs",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ult: Performance Checker form shown",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ult access \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "logout: full version is removed again",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pro: full version unlocked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pro: no lock icons on tabs",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pro: Performance Checker form shown",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pro access \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "controller: no controller -> clear message",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller: rumble without controller -> message",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller: connected status shows the controller",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller: live stick dot follows the stick",
+   "ok": true,
+   "detail": "70%"
+  },
+  {
+   "name": "controller: pressed button lights up",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller: trigger meter shows R2 60%",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "drift: centred sticks -> 'No drift detected' on both",
+   "ok": true,
+   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 3% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[\u2714]\nRight stick: No drift detected (moved up to 2% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do:"
+  },
+  {
+   "name": "drift: result is labelled Measured",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "drift: right stick at 15% -> 'Noticeable drift'",
+   "ok": true,
+   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 1% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Noticeable drift (moved up to 15% at rest) MEASURED\nThe stick reports movement when nobody is touching i"
+  },
+  {
+   "name": "drift: deadzone starting point 17-18%",
+   "ok": true,
+   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 1% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Noticeable drift (moved up to 15% at rest) MEASURED\nThe stick reports movement when nobody is touching i"
+  },
+  {
+   "name": "drift: 30%+ -> 'Severe drift' + repair advice",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "drift: stick touched during test -> asks to retry",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "triggers: full press -> L2 and R2 reached 100%",
+   "ok": true,
+   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 1% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Severe drift (moved up to 32% at rest) MEASURED\nThe stick reports movement when nobody is touching it, w"
+  },
+  {
+   "name": "triggers: partial L2 -> 'Check this'",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "rumble: plays on a supported browser",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "rumble: unsupported browser explained (not blamed on controller)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller: Save stores the result",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller: Copy puts the result on the clipboard",
+   "ok": true,
+   "detail": "LIO PS5 OPTIMIZER \u2014 CONTROLLER TEST (measured)\nController: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)\nDate: 11/16/2026, 11:59:27 PM\nLeft stick: No drift detected, up to 1% at rest\nRight stick: Severe drift, up to 32% at rest, try deadzone ~30%\nTriggers: L2 70%, R2 10"
+  },
+  {
+   "name": "controller: leaving the tab stops reading the controller",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "network: quick test finishes with a result",
+   "ok": true,
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 27, 'low': 26, 'high': 34, 'p90': 29, 'jitter': 1.7, 'where': 'wifi-near', 'at': 1794873573311, 'stopped': False}"
+  },
+  {
+   "name": "network: median close to the simulated 20 ms",
+   "ok": true,
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 27, 'low': 26, 'high': 34, 'p90': 29, 'jitter': 1.7, 'where': 'wifi-near', 'at': 1794873573311, 'stopped': False}"
+  },
+  {
+   "name": "network: says it can't measure the PS5's ping to Fortnite",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network: progress bar reaches 100%",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network: uses Cloudflare first",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network: result saved",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network: extra tests locked for guest",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network: Stop ends the test early",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network: unsteady connection flagged as jitter problem",
+   "ok": true,
+   "detail": "QUICK LAG TEST\n\nMEASURED From this device on Wi-Fi next to the PS5 to Cloudflare (nearby server), Nov 16, 11:59 PM.\n\n[?]\nLag (median): 72 ms MEASURED\nOkay. Fortnite will feel fine on most servers.\nWhat to do: Test again with fewer devices streaming. If it stays high, try a wired connection to the PS"
+  },
+  {
+   "name": "network: Cloudflare blocked -> falls back to the Lio Tweaks server",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network (free) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "network (ult): extra tests unlocked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "load test: extra lag while downloading is detected",
+   "ok": true,
+   "detail": "Done. Result saved. | LAG UNDER LOAD\n[!]\nExtra lag while downloading: +90 ms (27 \u2192 117 ms) MEASURED\nWhen something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.\nWhat to do: If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausi"
+  },
+  {
+   "name": "load test: result saved",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "load test: blocked download explained, quick test still offered",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "PS5 reader: asks for NAT type first",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "PS5 reader: NAT 3, low upload and Wi-Fi explained",
+   "ok": true,
+   "detail": "YOUR PS5'S CONNECTION TEST\n[!]\nNAT type: Type 3 YOUR READING\nCan cause matchmaking, party and voice chat problems.\nWhat to do: Turn on UPnP in your router settings, restart the router, then test again.\n[\u2714]\nDownload speed: 50 Mbps YOUR READING\nSpeed decides how fast games download. Above a few Mbps i"
+  },
+  {
+   "name": "PS5 reader: speed doesn't decide in-game lag (honest note)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "compare: Wi-Fi vs wired runs compared",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network (ult) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "display: 10 setup steps",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: progress counts ticks",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: ticks remembered after reload",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: Clear ticks",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: Copy steps",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: reading check needs an answer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: 60Hz reading -> likely limit, VRR 'doesn't raise FPS'",
+   "ok": true,
+   "detail": "[!]\nRefresh rate: 60Hz YOUR READING\nThe PS5 is only sending 60Hz, so 120 FPS Mode can't show at 120.\nWhat to do: Re-check steps 2, 3, 4, 6, 8 and 9. The most common causes are the wrong HDMI port, the TV's HDMI 2.1 mode being off, or Performance Mode being off.\n[?]\nVRR: Off YOUR READING\nVRR isn't ac"
+  },
+  {
+   "name": "display: 120Hz + VRR on -> fine",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display (guest): I'm stuck -> basic tip + troubleshooter offer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: steps link to Sony and Epic sources",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display (guest) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "display (ult): I'm stuck opens the matching troubleshooter",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display (ult): troubleshooter answers change with the problem",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display (ult) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"tv60\"} -> top 'Screen'",
+   "ok": true,
+   "detail": "Screen"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"tv120\", \"pHz\": \"off\", \"pPreset\": \"resolution\"} -> top '120 Hz Output'",
+   "ok": true,
+   "detail": "120 Hz Output"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"tv120\", \"pHz\": \"auto\", \"pVoi\": \"60\", \"pPreset\": \"performance\", \"pFn\": \"on\"} -> top 'Video Output Information'",
+   "ok": true,
+   "detail": "Video Output Information"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"tv120\", \"pHz\": \"auto\", \"pVoi\": \"120\", \"pPreset\": \"resolution\", \"pFn\": \"on\"} -> top 'Game Presets'",
+   "ok": true,
+   "detail": "Game Presets"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"mon120\", \"pHz\": \"auto\", \"pVoi\": \"120\", \"pPreset\": \"performance\", \"pFn\": \"missing\"} -> top 'Fortnite 120 FPS Mode'",
+   "ok": true,
+   "detail": "Fortnite 120 FPS Mode"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"tv120\", \"pHz\": \"auto\", \"pVoi\": \"120\", \"pPreset\": \"performance\", \"pFn\": \"on\", \"pPort\": \"receiver\", \"pCable\": \"included\"} -> top 'HDMI connection'",
+   "ok": true,
+   "detail": "HDMI connection"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"tv120\", \"pHeat\": \"warning\", \"pHz\": \"off\"} -> top 'Heat'",
+   "ok": true,
+   "detail": "Heat"
+  },
+  {
+   "name": "engine: everything fine -> no 'most likely limit'",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "engine: only a bad measured network -> Home network",
+   "ok": true,
+   "detail": "Home network"
+  },
+  {
+   "name": "engine: no FPS promise in any wording",
+   "ok": true,
+   "detail": "{\"items\":[{\"pri\":20,\"level\":\"bad\",\"area\":\"120 Hz Output\",\"found\":\"Off\",\"means\":\"The PS5 won't send 120Hz, so Fortnite stays at 60.\",\"fix\":\"Settings \u203a Screen and Video \u203a Video Output \u203a 120 Hz Output: A"
+  },
+  {
+   "name": "performance: needs the screen answer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance: shows MOST LIKELY LIMIT first",
+   "ok": true,
+   "detail": "RESULT\n[!]\nMOST LIKELY LIMIT \u2014 Video Output Information: 60Hz during a Fortnite match YOUR READING\nYour PS5 is only sending 60Hz to a 120Hz screen, so 120 FPS Mode can't show at 120.\nWhat to do: The usual causes, in order: wrong HDMI port, the TV's HDMI 2.1 mode off, Performance Mode off, 120 FPS Mo"
+  },
+  {
+   "name": "performance: 'can't see your PS5 or measure FPS' disclaimer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance: untested controller/network flagged as Measured checks",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance: Copy report",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance: second check compares with the saved one",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance: answers remembered",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance: Clear answers",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "fortnite: needs screen",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fortnite: 60Hz screen -> 120 FPS Mode Off",
+   "ok": true,
+   "detail": "FORTNITE VIDEO\n120 FPS Mode\nSettings \u203a Video\n\tOff GUIDED\nYour screen is 60Hz, so 120 FPS Mode can't show at 120.\n\nMotion Blur\nSettings \u203a Video\n\tOff GUIDED\nKeeps fast movement sharper. A matter of taste.\n\nShow FPS\nSettings \u203a Video\n\tOn, if your version has it GUIDED\nLets you see the frame rate yoursel"
+  },
+  {
+   "name": "fortnite: no drift test -> deadzones marked as starting points",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fortnite: measured left drift -> 15% deadzone, labelled Measured",
+   "ok": true,
+   "detail": "PS5\nGame Presets\nSettings \u203a Saved Data and Game/App Settings \u203a Game Presets\n\tPerformance Mode GUIDED\nEpic says this must be on before Fortnite's 120 FPS Mode works. (Save the World isn't available in Performance Mode.)\nFORTNITE VIDEO\n120 FPS Mode\nSettings \u203a Video\n\tOn GUIDED\nLets Fortnite run in its "
+  },
+  {
+   "name": "fortnite: 120Hz -> Performance Mode + 120 FPS Mode On (Epic steps)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fortnite: Zero Build -> Combat Pro, no Turbo Building",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fortnite: Copy settings card",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fortnite: Save",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "maintenance: 7 care jobs",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "maintenance: data-erasing resets clearly warned",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "maintenance: Mark done today",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "maintenance: Undo",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "overview (ult): shows maintenance jobs due",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "history: lists saved results",
+   "ok": true,
+   "detail": "2"
+  },
+  {
+   "name": "history: no account table -> says results stay on this device",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "history: Delete one",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "history: Copy all",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "history: Delete all (after confirm)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fortnite/maintenance/history \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "history: with ps5_results table, saved results go to the account",
+   "ok": true,
+   "detail": "Video output reading\nVideo Output Information: 120Hz, VRR not checked \u00b7 Nov 17, 12:00 AM\nDelete"
+  },
+  {
+   "name": "history: delete from account",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "account sync \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "overview: a card for each of the 8 sections",
+   "ok": true,
+   "detail": "8"
+  },
+  {
+   "name": "overview: card opens its section",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "tabs: all 9 tabs open their panel",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "tabs: browser Back returns to the previous tab",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quick checklist (existing): builds",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quick checklist: progress updates",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quick checklist: Copy",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quick checklist: Clear ticks",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quick checklist: 'fully optimized' claim removed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "overview/tabs/checklist \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "button sweep (guest): clicked 22 buttons with no errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "no duplicate element IDs on the site after opening every PS5 tab (guest)",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "existing Fortnite Optimizer still works after the PS5 Fortnite tab (guest)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "button sweep (ult): clicked 33 buttons with no errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "no duplicate element IDs on the site after opening every PS5 tab (ult)",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "existing Fortnite Optimizer still works after the PS5 Fortnite tab (ult)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "site: all 12 menu pages open",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "store: 4 products shown",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "store: Ultimate lists the PS5 Optimizer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "store: logged-out Buy sends to the account page",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "login: wrong password -> error message",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "login: correct password -> dashboard, signed in",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "login: full PS5 version unlocks after logging in (no reload)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "dashboard: Ultimate owner sees their downloads",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "store: owned Ultimate + bundled packs show Download",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "logout works",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "site regression (store/login) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "store: logged-in Buy opens the Stripe payment link with the user id",
+   "ok": true,
+   "detail": "https://buy.stripe.com/5kQ3cvecE1jCctvbvv0Jq05?client_reference_id=u-free&prefilled_email=free%40test.local"
+  },
+  {
+   "name": "pro: subscribe button opens the Stripe subscription link",
+   "ok": true,
+   "detail": "['https://buy.stripe.com/5kQ3cvecE1jCctvbvv0Jq05?client_reference_id=u-free&prefilled_email=free%40test.local', 'https://buy.stripe.com/bJe3cv2tW2nG8dfeHH0Jq01?client_reference_id=u-free&prefilled_email=free%40test.local']"
+  },
+  {
+   "name": "site regression (stripe links) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "signup: short password rejected",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "signup: success asks to confirm email",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Controller Lab (existing) still works",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Fortnite Optimizer (existing) still works",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "site regression (signup/tools) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "mobile 390px: no sideways scrolling on any tab",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "mobile 390px: tabs are finger-sized (>=44px)",
+   "ok": true,
+   "detail": "44"
+  },
+  {
+   "name": "mobile 390px: tab bar swipes sideways",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 390px: Performance result scrolls into view",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 390px: site menu still opens",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 390 \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "mobile 360px: no sideways scrolling on any tab",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "mobile 360px: tabs are finger-sized (>=44px)",
+   "ok": true,
+   "detail": "44"
+  },
+  {
+   "name": "mobile 360px: tab bar swipes sideways",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 360px: Performance result scrolls into view",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 360px: site menu still opens",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 360 \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  }
+ ]
+}

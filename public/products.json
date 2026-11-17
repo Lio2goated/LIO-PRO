@@ -67,7 +67,8 @@
       "Network & Ping Pack",
       "One-click Ultimate Optimization + Undo All",
       "PC Check: what limits your Fortnite FPS, plus driver age, RAM, disk, Wi-Fi, battery, heavy apps",
-      "Restore point + restart reminder"
+      "Restore point + restart reminder",
+      "Lio PS5 Optimizer full version (works in your browser next to your PS5 — nothing to install on the console)"
     ],
     "includes": [
       "fps",
@@ -76,6 +77,6 @@
     ],
     "filename": "Lio-Tweaks-Ultimate-Bundle.zip",
     "paymentLink": "https://buy.stripe.com/5kQ3cvecE1jCctvbvv0Jq05",
-    "platform": "PC only · Windows 10/11"
+    "platform": "PC packs: Windows 10/11 · PS5 Optimizer: phone or PC browser"
   }
 ]
