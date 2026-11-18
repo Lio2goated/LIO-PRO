@@ -431,7 +431,7 @@
   /* =========================================================
      SAVED RESULTS
      ========================================================= */
-  const KIND = { controller: "Controller test", network: "Lag test", load: "Lag under load", ps5net: "PS5 connection test", performance: "Performance check", fortnite: "Fortnite settings", display: "Video output reading" };
+  const KIND = { storage: "Storage check / plan", controller: "Controller test", network: "Lag test", load: "Lag under load", ps5net: "PS5 connection test", performance: "Performance check", fortnite: "Fortnite settings", display: "Video output reading" };
   async function renderHistory(el) {
     const local = P.results.list();
     el.innerHTML = P.panelHead("history", "", "Results you saved. Measured tests are labelled. Delete anything you like.") + `
@@ -460,6 +460,132 @@
       <li>${due ? `<span class="ps5-due">${due} maintenance job${due === 1 ? "" : "s"} due</span> — <a href="#/ps5/maintenance">open the guide</a>.` : "Maintenance is up to date."}</li></ul></div>`;
   }
 
+
+  /* =========================================================
+     STORAGE — per-game planner + saving checks (full version)
+     Works only from what the player types in. Never claims more FPS.
+     ========================================================= */
+  const LAST = [["week", "This week"], ["month", "This month"], ["months", "1–6 months ago"], ["old", "Over 6 months ago"], ["never", "Never / not started"]];
+  const AGE = { week: 0, month: 1, months: 2, old: 3, never: 4 };
+  const SRC = [["digital", "Bought digital"], ["disc", "Disc"], ["plus", "PlayStation Plus catalogue"]];
+  const GAMES_KEY = () => "lt_ps5_storage_games_" + (LT.state.user?.id || "guest");
+  const MAX_GAMES = 60;
+  const loadGames = () => { try { const g = JSON.parse(localStorage.getItem(GAMES_KEY()) || "[]"); return Array.isArray(g) ? g.slice(0, MAX_GAMES) : []; } catch (e) { return []; } };
+  const saveGames = (g) => { try { localStorage.setItem(GAMES_KEY(), JSON.stringify(g.slice(0, MAX_GAMES))); } catch (e) { LT.toast("Couldn't save the list on this device.", "err"); } };
+
+  // Pure planner (exposed for tests).
+  // games: [{name, size, type:'ps5'|'ps4', last, source, keep}], need: GB to free, opts: {usb:boolean}
+  function storagePlan(games, need, opts = {}) {
+    const errors = [];
+    const clean = [];
+    (games || []).forEach((g, i) => {
+      const name = String(g.name || "").trim(), size = Number(g.size);
+      if (!name && (g.size === "" || g.size === undefined || g.size === null)) return;      // empty row: ignore
+      if (!name) errors.push(`Row ${i + 1}: add the game's name.`);
+      else if (name.length > 60) errors.push(`Row ${i + 1}: keep the name under 60 characters.`);
+      if (!Number.isFinite(size) || size <= 0 || size > 1000) errors.push(`Row ${i + 1}: size must be a number of GB between 0 and 1000.`);
+      if (!["ps5", "ps4"].includes(g.type)) errors.push(`Row ${i + 1}: choose PS5 or PS4.`);
+      if (!(g.last in AGE)) errors.push(`Row ${i + 1}: choose when you last played.`);
+      clean.push({ name, size, type: g.type, last: g.last, source: SRC.some(([k]) => k === g.source) ? g.source : "digital", keep: !!g.keep });
+    });
+    if (errors.length) return { ok: false, errors };
+    const kept = [], cand = [];
+    clean.forEach(g => {
+      if (g.keep) kept.push({ ...g, why: "You marked it to keep." });
+      else if (g.last === "week") kept.push({ ...g, why: "You played it this week." });
+      else cand.push(g);
+    });
+    cand.forEach(g => {
+      if (g.type === "ps4" && opts.usb) { g.tier = 1; g.action = "usb-play"; }
+      else if (g.type === "ps5" && opts.usb && AGE[g.last] >= 2) { g.tier = 2; g.action = "usb-store"; }
+      else { g.tier = g.last === "month" ? 4 : 3; g.action = "delete"; }
+    });
+    cand.sort((a, b) => a.tier - b.tier || AGE[b.last] - AGE[a.last] || b.size - a.size);
+    const steps = []; let freed = 0;
+    for (const g of cand) {
+      if (freed >= need) { kept.push({ ...g, why: "Not needed to reach your target." }); continue; }
+      freed += g.size; steps.push({ ...g, running: freed });
+    }
+    const total = clean.reduce((t, g) => t + g.size, 0);
+    return { ok: true, need, freed, reached: freed >= need, shortfall: Math.max(0, need - freed), steps, kept, total, count: clean.length };
+  }
+  P.storagePlan = storagePlan;
+
+  const ACTION = {
+    "usb-play": ["Move to USB extended storage", "PS4 games can still be played from USB."],
+    "usb-store": ["Move to USB extended storage to store it", "PS5 games can't be played from USB — copy it back to console storage when you want to play."],
+    delete: ["Delete it", "You can download it again later from your Game Library."]
+  };
+  const srcNote = (g) => g.action !== "delete" ? "" : g.source === "disc" ? " You'll need the disc to reinstall it." : g.source === "plus" ? " PlayStation Plus catalogue games can only be downloaded again while you're subscribed and the game is still in the catalogue." : "";
+
+  function storageSave(r) {
+    const g = P.storage.gb;
+    if (P.results.add("storage", `Storage: ${g(r.used)} used of ${g(r.total)}, target ${g(r.target)}${r.low ? ", under 50 GB free" : r.overBy > 0 ? `, ${g(r.overBy)} over` : ", within target"}`,
+      { type: "check", total: r.total, used: r.used, free: r.free, target: r.target, overBy: r.overBy, low: r.low, at: Date.now() })) LT.toast("Storage check saved.");
+  }
+
+  function storageExtra(box) {
+    const g = P.storage.gb;
+    let games = loadGames();
+    if (!games.length) games = [{ name: "", size: "", type: "ps5", last: "months", source: "digital", keep: false }];
+    const row = (x, i) => `<div class="ps5-game-row" data-row="${i}">
+        <div class="ps5-game-name"><label for="ps5GName${i}">Game</label><input id="ps5GName${i}" data-f="name" maxlength="60" value="${esc(x.name || "")}" placeholder="e.g. Call of Duty"></div>
+        <div><label for="ps5GSize${i}">Size (GB)</label><input id="ps5GSize${i}" data-f="size" type="number" inputmode="decimal" min="0" step="0.1" value="${esc(x.size ?? "")}"></div>
+        <div><label for="ps5GType${i}">Type</label><select id="ps5GType${i}" data-f="type">${opt([["ps5", "PS5"], ["ps4", "PS4"]], x.type)}</select></div>
+        <div><label for="ps5GLast${i}">Last played</label><select id="ps5GLast${i}" data-f="last">${opt(LAST, x.last)}</select></div>
+        <div><label for="ps5GSrc${i}">Got it as</label><select id="ps5GSrc${i}" data-f="source">${opt(SRC, x.source)}</select></div>
+        <div><label class="ps-item" style="margin:0"><input type="checkbox" data-f="keep" ${x.keep ? "checked" : ""}> Keep</label>
+          <button type="button" class="btn small ghost" data-del="${i}" aria-label="Remove row ${i + 1}">Remove</button></div>
+      </div>`;
+    const read = () => $$(".ps5-game-row", box).map(r => {
+      const v = (f) => r.querySelector(`[data-f="${f}"]`);
+      return { name: v("name").value, size: v("size").value === "" ? "" : Number(v("size").value), type: v("type").value, last: v("last").value, source: v("source").value, keep: v("keep").checked };
+    });
+    const draw = () => {
+      box.innerHTML = `<div class="card ps5-lock" style="margin-top:20px"><h3>Per-game storage planner <span class="badge">Ultimate</span> ${P.tag("guided")}</h3>
+        <p class="small muted">List the big games from <b>Settings › Storage › Console Storage › Games and Apps</b> (sizes are shown there). Lio Tweaks builds a plan to reach your target. Nothing is deleted or moved for you — you do it on your PS5.</p>
+        <div id="ps5GRows">${games.map(row).join("")}</div>
+        <div class="btn-row"><button type="button" class="btn small ghost" id="ps5GAdd">Add a game</button><button type="button" class="btn small ghost" id="ps5GClearList">Clear list</button></div>
+        <label class="ps-item"><input type="checkbox" id="ps5GUsb"> I have a USB drive I can use as USB extended storage (250 GB or more)</label>
+        <div class="btn-row"><button type="button" class="btn" id="ps5GPlan">Build my plan</button></div>
+        <p class="msg" id="ps5GMsg"></p><div id="ps5GOut"></div></div>`;
+      $("#ps5GAdd", box).onclick = () => { games = read(); if (games.length >= MAX_GAMES) { LT.toast(`Up to ${MAX_GAMES} games.`, "err"); return; } games.push({ name: "", size: "", type: "ps5", last: "months", source: "digital", keep: false }); saveGames(games); draw(); };
+      $("#ps5GClearList", box).onclick = () => { games = [{ name: "", size: "", type: "ps5", last: "months", source: "digital", keep: false }]; saveGames([]); draw(); LT.toast("List cleared."); };
+      $$("[data-del]", box).forEach(b => b.onclick = () => { games = read(); games.splice(+b.dataset.del, 1); if (!games.length) games.push({ name: "", size: "", type: "ps5", last: "months", source: "digital", keep: false }); saveGames(games); draw(); });
+      $("#ps5GRows", box).addEventListener("change", () => { games = read(); saveGames(games); });
+      $("#ps5GPlan", box).onclick = () => plan();
+    };
+    const plan = () => {
+      games = read(); saveGames(games);
+      const msg = $("#ps5GMsg", box), out = $("#ps5GOut", box);
+      const r = P.storage.last;
+      if (!r) { LT.msg(msg, "Run the Storage Calculator above first, so the planner knows how much to free.", "err"); return; }
+      const res = storagePlan(games, r.needToFree, { usb: $("#ps5GUsb", box).checked });
+      if (!res.ok) { LT.msg(msg, res.errors.slice(0, 4).join(" "), "err"); out.innerHTML = ""; return; }
+      if (!res.count) { LT.msg(msg, "Add at least one game with its size.", "err"); return; }
+      LT.msg(msg, "Plan ready.", "ok");
+      const goal = r.low && r.toLowSafe >= r.overBy ? `get back above ${P.storage.LOW_FREE} GB free` : `reach your ${g(r.target)} target`;
+      let head;
+      if (res.need <= 0) head = `<p>You're already within your target with more than ${P.storage.LOW_FREE} GB free — nothing needs to go.</p>`;
+      else if (res.reached) head = `<p>To ${esc(goal)} you need to free about <b>${esc(g(res.need))}</b>. ${res.steps.length === 1 ? "This step frees" : `These ${res.steps.length} steps free`} <b>${esc(g(res.freed))}</b>.</p>`;
+      else head = `<p class="msg err" style="display:block">Even after every suggestion you'd still be <b>${esc(g(res.shortfall))}</b> short. Add more games to the list, choose games you'd delete even though you play them, or consider an M.2 SSD.</p>`;
+      const steps = res.steps.map((st, i) => `<li><b>${esc(st.name)}</b> (${esc(g(st.size))}, ${st.type.toUpperCase()}) — ${esc(ACTION[st.action][0])}
+          <div class="small muted">${esc(ACTION[st.action][1] + srcNote(st))} Running total: ${esc(g(st.running))}.</div></li>`).join("");
+      const kept = res.kept.map(k => `<li>${esc(k.name)} (${esc(g(k.size))}) — ${esc(k.why)}</li>`).join("");
+      out.innerHTML = LT.block("Your storage plan", head + (steps ? `<ol class="ps5-plan">${steps}</ol>` : "")) +
+        (kept ? LT.block("Keeping", `<ul>${kept}</ul>`) : "") +
+        (res.total > r.used + 1 ? `<p class="small y">Your list adds up to ${esc(g(res.total))}, more than your used space (${esc(g(r.used))}). Check the sizes.</p>` : "") +
+        `<div class="btn-row"><button type="button" class="btn small" id="ps5GSave">Save this plan</button><button type="button" class="btn small ghost" id="ps5GCopy">Copy plan</button></div>
+        <p class="disclaimer">Do these yourself on your PS5. Freeing storage gives room for downloads and updates — it doesn't raise FPS. Saved data (your progress) isn't touched by deleting a game, but back it up if you're unsure.</p>`;
+      const text = ["LIO PS5 OPTIMIZER — STORAGE PLAN", `Need to free: ${g(res.need)} · Plan frees: ${g(res.freed)}${res.reached ? "" : ` · Still short: ${g(res.shortfall)}`}`, "",
+        ...res.steps.map((st, i) => `${i + 1}. ${st.name} (${g(st.size)}) — ${ACTION[st.action][0]}`), "", "Keeping: " + (res.kept.map(k => k.name).join(", ") || "none")].join("\n");
+      $("#ps5GCopy", box).onclick = () => P.copy(text, "Plan copied.");
+      $("#ps5GSave", box).onclick = () => { if (P.results.add("storage", `Plan: free ${g(res.freed)} of ${g(res.need)} needed, ${res.steps.length} step${res.steps.length === 1 ? "" : "s"}`, { type: "plan", need: res.need, freed: res.freed, reached: res.reached, steps: res.steps.map(st => ({ name: st.name, size: st.size, action: st.action })), at: Date.now() })) LT.toast("Plan saved."); };
+      if (window.innerWidth < 900) out.scrollIntoView({ behavior: "smooth" });
+    };
+    draw();
+  }
+
   P.registerFull({
     performance: renderPerformance,
     fortnite: renderFortnite,
@@ -469,7 +595,9 @@
       network: networkExtra,
       display: (box) => displayExtra(box),
       displayStuck: (id) => { const box = $("#dispExtra"); if (box) { displayExtra(box, STEP_FIX[id] || ""); box.scrollIntoView({ behavior: "smooth", block: "start" }); } },
-      overview: overviewExtra
+      overview: overviewExtra,
+      storage: storageExtra,
+      storageSave: storageSave
     }
   });
 })(LT);

@@ -1,6 +1,6 @@
 {
- "when": "2026-11-17 00:12",
- "passed": 170,
+ "when": "2026-11-18 23:41",
+ "passed": 243,
  "failed": 0,
  "results": [
   {
@@ -216,7 +216,7 @@
   {
    "name": "controller: Copy puts the result on the clipboard",
    "ok": true,
-   "detail": "LIO PS5 OPTIMIZER \u2014 CONTROLLER TEST (measured)\nController: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)\nDate: 11/17/2026, 12:10:30 AM\nLeft stick: No drift detected, up to 1% at rest\nRight stick: Severe drift, up to 32% at rest, try deadzone ~30%\nTriggers: L2 70%, R2 10"
+   "detail": "LIO PS5 OPTIMIZER \u2014 CONTROLLER TEST (measured)\nController: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)\nDate: 11/18/2026, 11:38:43 PM\nLeft stick: No drift detected, up to 1% at rest\nRight stick: Severe drift, up to 32% at rest, try deadzone ~30%\nTriggers: L2 70%, R2 10"
   },
   {
    "name": "controller: leaving the tab stops reading the controller",
@@ -231,12 +231,12 @@
   {
    "name": "network: quick test finishes with a result",
    "ok": true,
-   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 27, 'low': 26, 'high': 28, 'p90': 28, 'jitter': 0.9, 'where': 'wifi-near', 'at': 1794874236152, 'stopped': False}"
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 26, 'low': 25, 'high': 28, 'p90': 27, 'jitter': 1.1, 'where': 'wifi-near', 'at': 1795045128563, 'stopped': False}"
   },
   {
    "name": "network: median close to the simulated 20 ms",
    "ok": true,
-   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 27, 'low': 26, 'high': 28, 'p90': 28, 'jitter': 0.9, 'where': 'wifi-near', 'at': 1794874236152, 'stopped': False}"
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 26, 'low': 25, 'high': 28, 'p90': 27, 'jitter': 1.1, 'where': 'wifi-near', 'at': 1795045128563, 'stopped': False}"
   },
   {
    "name": "network: says it can't measure the PS5's ping to Fortnite",
@@ -271,7 +271,7 @@
   {
    "name": "network: unsteady connection flagged as jitter problem",
    "ok": true,
-   "detail": "QUICK LAG TEST\n\nMEASURED From this device on Wi-Fi next to the PS5 to Cloudflare (nearby server), Nov 17, 12:10 AM.\n\n[?]\nLag (median): 73 ms MEASURED\nOkay. Fortnite will feel fine on most servers.\nWhat to do: Test again with fewer devices streaming. If it stays high, try a wired connection to the PS"
+   "detail": "QUICK LAG TEST\n\nMEASURED From this device on Wi-Fi next to the PS5 to Cloudflare (nearby server), Nov 18, 11:38 PM.\n\n[?]\nLag (median): 70 ms MEASURED\nOkay. Fortnite will feel fine on most servers.\nWhat to do: Test again with fewer devices streaming. If it stays high, try a wired connection to the PS"
   },
   {
    "name": "network: Cloudflare blocked -> falls back to the Lio Tweaks server",
@@ -291,7 +291,7 @@
   {
    "name": "load test: extra lag while downloading is detected",
    "ok": true,
-   "detail": "Done. Result saved. | LAG UNDER LOAD\n[!]\nExtra lag while downloading: +90 ms (28 \u2192 118 ms) MEASURED\nWhen something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.\nWhat to do: If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausi"
+   "detail": "Done. Result saved. | LAG UNDER LOAD\n[!]\nExtra lag while downloading: +89 ms (27 \u2192 116 ms) MEASURED\nWhen something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.\nWhat to do: If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausi"
   },
   {
    "name": "load test: result saved",
@@ -325,6 +325,361 @@
   },
   {
    "name": "network (ult) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 500}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 500, 'free': 167, 'target': 600, 'overBy': 0, 'low': False, 'toLowSafe': 0, 'needToFree': 0, 'pctUsed': 74.96251874062968, 'pctTarget': 89.95502248875562, 'status': 'ok', 'notes': ['Staying at 600 GB leaves only 67 GB free. One large game or update can need more th"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 640}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 640, 'free': 27, 'target': 600, 'overBy': 40, 'low': True, 'toLowSafe': 23, 'needToFree': 40, 'pctUsed': 95.95202398800599, 'pctTarget': 89.95502248875562, 'status': 'low', 'notes': ['Staying at 600 GB leaves only 67 GB free. One large game or update can need more "
+  },
+  {
+   "name": "storage calc: {\"total\": 848, \"used\": 700}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 848, 'used': 700, 'free': 148, 'target': 600, 'overBy': 100, 'low': False, 'toLowSafe': 0, 'needToFree': 100, 'pctUsed': 82.54716981132076, 'pctTarget': 70.75471698113208, 'status': 'over', 'notes': [], 'breakdown': None}"
+  },
+  {
+   "name": "storage calc: {\"total\": 848, \"free\": 148}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 848, 'used': 700, 'free': 148, 'target': 600, 'overBy': 100, 'low': False, 'toLowSafe': 0, 'needToFree': 100, 'pctUsed': 82.54716981132076, 'pctTarget': 70.75471698113208, 'status': 'over', 'notes': [], 'breakdown': None}"
+  },
+  {
+   "name": "storage calc: {\"total\": 1890, \"used\": 600}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 1890, 'used': 600, 'free': 1290, 'target': 600, 'overBy': 0, 'low': False, 'toLowSafe': 0, 'needToFree': 0, 'pctUsed': 31.746031746031743, 'pctTarget': 31.746031746031743, 'status': 'ok', 'notes': [], 'breakdown': None}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 610, \"target\": 650}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 610, 'free': 57, 'target': 650, 'overBy': 0, 'low': False, 'toLowSafe': 0, 'needToFree': 0, 'pctUsed': 91.45427286356822, 'pctTarget': 97.4512743628186, 'status': 'ok', 'notes': ['Staying at 650 GB leaves only 17 GB free. One large game or update can need more than"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 620, \"target\": 650}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 620, 'free': 47, 'target': 650, 'overBy': 0, 'low': True, 'toLowSafe': 3, 'needToFree': 3, 'pctUsed': 92.95352323838081, 'pctTarget': 97.4512743628186, 'status': 'low', 'notes': ['Staying at 650 GB leaves only 17 GB free. One large game or update can need more than"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 0}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 0, 'free': 667, 'target': 600, 'overBy': 0, 'low': False, 'toLowSafe': 0, 'needToFree': 0, 'pctUsed': 0, 'pctTarget': 89.95502248875562, 'status': 'ok', 'notes': ['Staying at 600 GB leaves only 67 GB free. One large game or update can need more than that, so you ma"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 667}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 667, 'free': 0, 'target': 600, 'overBy': 67, 'low': True, 'toLowSafe': 50, 'needToFree': 67, 'pctUsed': 100, 'pctTarget': 89.95502248875562, 'status': 'low', 'notes': ['Staying at 600 GB leaves only 67 GB free. One large game or update can need more than that, so y"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": \"512,5\"}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 512.5, 'free': 154.5, 'target': 600, 'overBy': 0, 'low': False, 'toLowSafe': 0, 'needToFree': 0, 'pctUsed': 76.83658170914542, 'pctTarget': 89.95502248875562, 'status': 'ok', 'notes': ['Staying at 600 GB leaves only 67 GB free. One large game or update can need mor"
+  },
+  {
+   "name": "storage calc: {\"total\": \"\", \"used\": 100}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'total', 'error': \"Enter your usable storage in GB (shown on your PS5's Storage screen).\"}"
+  },
+  {
+   "name": "storage calc: {\"total\": 0, \"used\": 0}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'total', 'error': 'Usable storage must be more than 0 and less than 20,000 GB.'}"
+  },
+  {
+   "name": "storage calc: {\"total\": -5, \"used\": 1}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'total', 'error': 'Usable storage must be more than 0 and less than 20,000 GB.'}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'value', 'error': 'Enter how much space is used, or how much is free.'}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 700}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'value', 'error': \"Used space (700 GB) can't be more than your usable storage (667 GB).\"}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"free\": 700}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'value', 'error': \"Free space (700 GB) can't be more than your usable storage (667 GB).\"}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": -1}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'value', 'error': \"Used space can't be negative.\"}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": \"abc\"}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'value', 'error': \"That doesn't look like a number. Use digits only, for example 512.4\"}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 100, \"target\": 700}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'target', 'error': 'Your target (700 GB) is more than your usable storage (667 GB). Pick a lower target.'}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 100, \"target\": 0}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'target', 'error': 'Your target must be a number of GB above 0.'}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 100, \"breakdown\": {\"games\": -1}}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'breakdown', 'error': 'Breakdown numbers must be 0 or more.'}"
+  },
+  {
+   "name": "storage calc: default target is 600 GB",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage calc: small console note about 600 GB leaving ~67 GB",
+   "ok": true,
+   "detail": "['Staying at 600 GB leaves only 67 GB free. One large game or update can need more than that, so you may want a lower target.']"
+  },
+  {
+   "name": "storage calc: breakdown bigger than used space is flagged",
+   "ok": true,
+   "detail": "['Staying at 600 GB leaves only 67 GB free. One large game or update can need more than that, so you may want a lower target.', 'Your breakdown adds up to 510 GB, which is more than your used space (300 GB). Double-check the numbers on your Storage screen.']"
+  },
+  {
+   "name": "storage UI: asks for usable storage first",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: picking a model fills in ~667 GB",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: Slim fills in ~848 GB",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: within target result",
+   "ok": true,
+   "detail": "YOUR STORAGE\nTarget 600 GB\nUsed 520 GB (78%)\nFree 147 GB\nTotal 667 GB\n[\u2714]\nYour target: 520 GB used \u2014 within your 600 GB target YOUR READING\n80 GB left before you reach your target, and 147 GB free in total.\nNOTES\nStaying at 600 GB leaves only 67 GB free. One large game or update can need more than t"
+  },
+  {
+   "name": "storage UI: result labelled Your reading",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: no FPS claim, says it doesn't raise FPS",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: target marker drawn at 600 GB",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: under 50 GB free -> warning",
+   "ok": true,
+   "detail": "YOUR STORAGE\nTarget 600 GB\nUsed 630 GB (94%)\nFree 37 GB\nTotal 667 GB\n[!]\nFree space: 37 GB free \u2014 under 50 GB YOUR READING\nNew downloads and game updates may fail, or ask you to make space first.\nWhat to do: Free up at least 13 GB to get back above 50 GB free, or 30 GB to reach your target.\nNOTES\nSt"
+  },
+  {
+   "name": "storage UI: warning bar styling",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: custom target used (500 GB) and over-by shown",
+   "ok": true,
+   "detail": "YOUR STORAGE\nTarget 500 GB\nUsed 610 GB (91%)\nFree 57 GB\nTotal 667 GB\n[?]\nYour target: 610 GB used \u2014 110 GB over your 500 GB target YOUR READING\nYou still have room, but you're past the amount you wanted to keep under.\nWhat to do: Free up about 110 GB to get back to your target.\nCopy summary\n\nFreeing"
+  },
+  {
+   "name": "storage UI: Reset target button sets 600",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: switching to Free space relabels the field",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: free bigger than total rejected",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: breakdown table + Media Gallery tip",
+   "ok": true,
+   "detail": "YOUR STORAGE\nTarget 600 GB\nUsed 567 GB (85%)\nFree 100 GB\nTotal 667 GB\n[\u2714]\nYour target: 567 GB used \u2014 within your 600 GB target YOUR READING\n33 GB left before you reach your target, and 100 GB free in total.\nNOTES\nStaying at 600 GB leaves only 67 GB free. One large game or update can need more than t"
+  },
+  {
+   "name": "storage UI: Copy summary",
+   "ok": true,
+   "detail": "LIO PS5 OPTIMIZER \u2014 STORAGE CHECK (your reading)\nUsed: 567 GB of 667 GB (85%)\nFree: 100 GB\nTarget: 600 GB \u2014 within target\n\nFreeing storage gives you room for downloads, game updates and captures. It doesn't make games run faster or raise FPS."
+  },
+  {
+   "name": "storage UI (free): no Save button \u2014 saving is Ultimate",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI (free): planner is locked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage tips: 7 safe steps, safest first",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage tips: PS5 games can't be played from USB (Sony)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage tips: saved data only after backup",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage tips: warns against Safe Mode resets",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage tips: link Sony's USB and M.2 pages",
+   "ok": true,
+   "detail": "['https://www.playstation.com/support/hardware/ps5-extended-storage/', 'https://www.playstation.com/support/hardware/ps5-extended-storage/', 'https://www.playstation.com/support/hardware/ps5-install-m2-ssd/']"
+  },
+  {
+   "name": "storage UI: inputs remembered on this device",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: Clear empties the form",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage (free) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "planner: with USB, PS4 game goes to USB first (still playable)",
+   "ok": true,
+   "detail": "[{'name': 'Old PS4 game', 'size': 50, 'type': 'ps4', 'last': 'old', 'source': 'digital', 'keep': False, 'tier': 1, 'action': 'usb-play', 'running': 50}, {'name': 'Plus game', 'size': 70, 'type': 'ps5', 'last': 'never', 'source': 'plus', 'keep': False, 'tier': 2, 'action': 'usb-store', 'running': 120"
+  },
+  {
+   "name": "planner: then old PS5 game archived to USB",
+   "ok": true,
+   "detail": "[{'name': 'Old PS4 game', 'size': 50, 'type': 'ps4', 'last': 'old', 'source': 'digital', 'keep': False, 'tier': 1, 'action': 'usb-play', 'running': 50}, {'name': 'Plus game', 'size': 70, 'type': 'ps5', 'last': 'never', 'source': 'plus', 'keep': False, 'tier': 2, 'action': 'usb-store', 'running': 120"
+  },
+  {
+   "name": "planner: stops once target is reached",
+   "ok": true,
+   "detail": "{'ok': True, 'need': 100, 'freed': 120, 'reached': True, 'shortfall': 0, 'steps': [{'name': 'Old PS4 game', 'size': 50, 'type': 'ps4', 'last': 'old', 'source': 'digital', 'keep': False, 'tier': 1, 'action': 'usb-play', 'running': 50}, {'name': 'Plus game', 'size': 70, 'type': 'ps5', 'last': 'never',"
+  },
+  {
+   "name": "planner: never touches games played this week or marked Keep",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner: without USB, suggests deleting oldest-played first",
+   "ok": true,
+   "detail": "[{'name': 'Plus game', 'size': 70, 'type': 'ps5', 'last': 'never', 'source': 'plus', 'keep': False, 'tier': 3, 'action': 'delete', 'running': 70}, {'name': 'Old PS4 game', 'size': 50, 'type': 'ps4', 'last': 'old', 'source': 'digital', 'keep': False, 'tier': 3, 'action': 'delete', 'running': 120}]"
+  },
+  {
+   "name": "planner: reports a shortfall when the list can't cover it",
+   "ok": true,
+   "detail": "{'ok': True, 'need': 1000, 'freed': 280, 'reached': False, 'shortfall': 720, 'steps': [{'name': 'Plus game', 'size': 70, 'type': 'ps5', 'last': 'never', 'source': 'plus', 'keep': False, 'tier': 3, 'action': 'delete', 'running': 70}, {'name': 'Old PS4 game', 'size': 50, 'type': 'ps4', 'last': 'old', "
+  },
+  {
+   "name": "planner: 'played this month' only as a last resort",
+   "ok": true,
+   "detail": "['Plus game', 'Old PS4 game', 'Finished PS5 game', 'Recent-ish']"
+  },
+  {
+   "name": "planner: nothing needed when already within target",
+   "ok": true,
+   "detail": "{'ok': True, 'need': 0, 'freed': 0, 'reached': True, 'shortfall': 0, 'steps': [], 'kept': [{'name': 'Current game', 'size': 90, 'type': 'ps5', 'last': 'week', 'source': 'digital', 'keep': False, 'why': 'You played it this week.'}, {'name': 'Kept favourite', 'size': 150, 'type': 'ps5', 'last': 'old',"
+  },
+  {
+   "name": "planner: bad rows rejected with clear reasons",
+   "ok": true,
+   "detail": "{'ok': False, 'errors': [\"Row 1: add the game's name.\", 'Row 2: size must be a number of GB between 0 and 1000.', 'Row 3: choose PS5 or PS4.']}"
+  },
+  {
+   "name": "planner UI: asks to run the calculator first",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage (ult): Save this check button present",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage (ult): check saved",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: Add a game adds a row",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: Remove deletes the row",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: plan reaches target (need 40 GB: 600 target / 50 GB free rule)",
+   "ok": true,
+   "detail": "YOUR STORAGE PLAN\n\nTo reach your 600 GB target you need to free about 40 GB. This step frees 60 GB.\n\n<img src=x onerror=\"window.__pwned=1\"> (60 GB, PS4) \u2014 Move to USB extended storage\nPS4 games can still be played from USB. Running total: 60 GB.\nKEEPING\nBig PS5 game (80 GB) \u2014 Not needed to reach you"
+  },
+  {
+   "name": "planner UI: game names shown as text, never run as code",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: plan disclaimer says it doesn't raise FPS",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: Save and Copy plan",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: game list remembered",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: Clear list",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "history: storage checks and plans listed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage (ult) \u2014 no JavaScript errors",
    "ok": true,
    "detail": "[]"
   },
@@ -591,7 +946,7 @@
   {
    "name": "history: with ps5_results table, saved results go to the account",
    "ok": true,
-   "detail": "Video output reading\nVideo Output Information: 120Hz, VRR not checked \u00b7 Nov 17, 12:11 AM\nDelete"
+   "detail": "Video output reading\nVideo Output Information: 120Hz, VRR not checked \u00b7 Nov 18, 11:39 PM\nDelete"
   },
   {
    "name": "history: delete from account",
@@ -604,9 +959,9 @@
    "detail": "[]"
   },
   {
-   "name": "overview: a card for each of the 8 sections",
+   "name": "overview: a card for each of the 9 sections",
    "ok": true,
-   "detail": "8"
+   "detail": "9"
   },
   {
    "name": "overview: card opens its section",
@@ -614,7 +969,7 @@
    "detail": ""
   },
   {
-   "name": "tabs: all 9 tabs open their panel",
+   "name": "tabs: all 10 tabs open their panel",
    "ok": true,
    "detail": ""
   },
@@ -654,7 +1009,7 @@
    "detail": "[]"
   },
   {
-   "name": "button sweep (guest): clicked 22 buttons with no errors",
+   "name": "button sweep (guest): clicked 26 buttons with no errors",
    "ok": true,
    "detail": "[]"
   },
@@ -669,7 +1024,7 @@
    "detail": ""
   },
   {
-   "name": "button sweep (ult): clicked 33 buttons with no errors",
+   "name": "button sweep (ult): clicked 41 buttons with no errors",
    "ok": true,
    "detail": "[]"
   },
@@ -809,6 +1164,11 @@
    "detail": ""
   },
   {
+   "name": "mobile 390px: storage bar and target label stay on screen",
+   "ok": true,
+   "detail": ""
+  },
+  {
    "name": "mobile 390px: site menu still opens",
    "ok": true,
    "detail": ""
@@ -840,6 +1200,11 @@
   },
   {
    "name": "mobile 360px: Performance result scrolls into view",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 360px: storage bar and target label stay on screen",
    "ok": true,
    "detail": ""
   },

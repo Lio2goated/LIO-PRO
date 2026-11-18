@@ -408,3 +408,25 @@ button.ps5-card { text-align: left; font: inherit; color: inherit; cursor: point
 .view[data-view="ps5"] .page-head { padding-left: 20px; padding-right: 20px; }
 /* iPhone Safari zooms into form fields under 16px when tapped — keep PS5 page fields at 16px on phones */
 @media (max-width: 900px) { .view[data-view="ps5"] input, .view[data-view="ps5"] select { font-size: 16px; } }
+/* PS5 Storage Optimizer */
+.ps5-sbar { position: relative; height: 26px; border-radius: 8px; background: #1b2a1f; border: 1px solid #2c2c2c; margin: 34px 0 8px; overflow: visible; }
+.ps5-sbar-used { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px 0 0 8px; background: linear-gradient(90deg, var(--red-dark), var(--yellow)); }
+.ps5-sbar.over .ps5-sbar-used { background: linear-gradient(90deg, #8a6d00, #ffd166); }
+.ps5-sbar.low .ps5-sbar-used { background: linear-gradient(90deg, #7a1020, var(--danger)); }
+.ps5-sbar-target { position: absolute; top: -6px; bottom: -6px; width: 3px; margin-left: -1px; background: #fff; border-radius: 2px; }
+.ps5-sbar-target span { position: absolute; bottom: 100%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 700; color: #fff; padding-bottom: 2px; }
+.ps5-sbar-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.ps5-sbar-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.ps5-sbar-legend .k-used { background: var(--yellow); } .ps5-sbar-legend .k-free { background: #1b2a1f; border: 1px solid #3a5a40; }
+.ps5-tips { padding-left: 20px; } .ps5-tips li { margin: 10px 0; }
+.ps5-safe { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: #0e2a1c; color: #5ff0a0; border: 1px solid rgba(61,220,132,.45); vertical-align: middle; }
+.ps5-safe.careful { background: #2a1d05; color: #ffd166; border-color: rgba(255,209,102,.5); }
+.ps5-safe.long { background: #10213a; color: #8cc4ff; border-color: rgba(110,170,255,.45); }
+.ps5-games { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ps5-games th, .ps5-games td { padding: 6px 4px; border-bottom: 1px solid #222; text-align: left; vertical-align: middle; }
+.ps5-games input, .ps5-games select { margin: 0; min-width: 0; }
+.ps5-game-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1.4fr 1.2fr auto; gap: 6px; align-items: end; padding: 8px 0; border-bottom: 1px solid #222; }
+.ps5-game-row label { font-size: 11px; margin: 0 0 2px; }
+@media (max-width: 700px) { .ps5-game-row { grid-template-columns: 1fr 1fr; } .ps5-game-row .ps5-game-name { grid-column: 1 / -1; } }
+.ps5-plan li { margin: 8px 0; }
+.ps5-sbar-target.end span { transform: translateX(-100%); } .ps5-sbar-target.start span { transform: none; }

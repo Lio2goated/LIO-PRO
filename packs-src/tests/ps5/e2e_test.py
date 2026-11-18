@@ -334,6 +334,150 @@ async def t_performance(b):
     no_errors("performance", P); await P.ctx.close()
 
 
+# ------------------------------------------------------------------ storage optimizer
+CALC_CASES = [
+    ({"total": 667, "used": 500}, {"ok": True, "status": "ok", "free": 167, "overBy": 0}),
+    ({"total": 667, "used": 640}, {"ok": True, "status": "low", "free": 27, "overBy": 40}),
+    ({"total": 848, "used": 700}, {"ok": True, "status": "over", "free": 148, "overBy": 100}),
+    ({"total": 848, "free": 148}, {"ok": True, "status": "over", "used": 700}),
+    ({"total": 1890, "used": 600}, {"ok": True, "status": "ok", "overBy": 0}),
+    ({"total": 667, "used": 610, "target": 650}, {"ok": True, "status": "ok", "overBy": 0, "free": 57}),
+    ({"total": 667, "used": 620, "target": 650}, {"ok": True, "status": "low", "overBy": 0}),
+    ({"total": 667, "used": 0}, {"ok": True, "status": "ok", "free": 667}),
+    ({"total": 667, "used": 667}, {"ok": True, "status": "low", "free": 0}),
+    ({"total": 667, "used": "512,5"}, {"ok": True, "used": 512.5}),
+    ({"total": "", "used": 100}, {"ok": False, "field": "total"}),
+    ({"total": 0, "used": 0}, {"ok": False, "field": "total"}),
+    ({"total": -5, "used": 1}, {"ok": False, "field": "total"}),
+    ({"total": 667}, {"ok": False, "field": "value"}),
+    ({"total": 667, "used": 700}, {"ok": False, "field": "value"}),
+    ({"total": 667, "free": 700}, {"ok": False, "field": "value"}),
+    ({"total": 667, "used": -1}, {"ok": False, "field": "value"}),
+    ({"total": 667, "used": "abc"}, {"ok": False, "field": "value"}),
+    ({"total": 667, "used": 100, "target": 700}, {"ok": False, "field": "target"}),
+    ({"total": 667, "used": 100, "target": 0}, {"ok": False, "field": "target"}),
+    ({"total": 667, "used": 100, "breakdown": {"games": -1}}, {"ok": False, "field": "breakdown"}),
+]
+
+
+async def t_storage(b):
+    P = await open_page(b, None, "#/ps5/storage")
+    for inp, exp in CALC_CASES:
+        r = await P.p.evaluate("(i) => LT.ps5.storage.calc(i)", inp)
+        ok = all(abs(r.get(k) - v) < 0.01 if isinstance(v, (int, float)) and not isinstance(v, bool) else r.get(k) == v for k, v in exp.items())
+        check(f"storage calc: {json.dumps(inp)}", ok, r)
+    r = await P.p.evaluate("LT.ps5.storage.calc({total: 667, used: 100})")
+    check("storage calc: default target is 600 GB", r["target"] == 600)
+    check("storage calc: small console note about 600 GB leaving ~67 GB", any("67 GB" in n for n in r["notes"]), r["notes"])
+    r = await P.p.evaluate("LT.ps5.storage.calc({total: 667, used: 300, breakdown: {games: 500, media: 10}})")
+    check("storage calc: breakdown bigger than used space is flagged", any("more than your used space" in n for n in r["notes"]), r["notes"])
+
+    # UI — free version
+    await P.p.click("#ps5StForm button[type=submit]")
+    check("storage UI: asks for usable storage first", "usable storage" in (await text(P, "#ps5StMsg")).lower())
+    await P.p.select_option("#ps5StModel", "original")
+    check("storage UI: picking a model fills in ~667 GB", await P.p.input_value("#ps5StTotal") == "667")
+    await P.p.select_option("#ps5StModel", "slim")
+    check("storage UI: Slim fills in ~848 GB", await P.p.input_value("#ps5StTotal") == "848")
+    await P.p.select_option("#ps5StModel", "original")
+    await P.p.fill("#ps5StValue", "520"); await P.p.click("#ps5StForm button[type=submit]")
+    out = await text(P, "#ps5StOut")
+    check("storage UI: within target result", "within your 600 GB target" in out and "Free 147 GB" in out, out[:300])
+    check("storage UI: result labelled Your reading", "YOUR READING" in out.upper())
+    check("storage UI: no FPS claim, says it doesn't raise FPS", "doesn't make games run faster or raise FPS" in out)
+    check("storage UI: target marker drawn at 600 GB", "Target 600 GB" in out and await P.p.locator(".ps5-sbar-target").count() == 1)
+    await P.p.fill("#ps5StValue", "630"); await P.p.click("#ps5StForm button[type=submit]")
+    out = await text(P, "#ps5StOut")
+    check("storage UI: under 50 GB free -> warning", "under 50 GB" in out and "may fail" in out, out[:300])
+    check("storage UI: warning bar styling", await P.p.locator(".ps5-sbar.low").count() == 1)
+    await P.p.fill("#ps5StValue", "610"); await P.p.fill("#ps5StTarget", "500"); await P.p.click("#ps5StForm button[type=submit]")
+    out = await text(P, "#ps5StOut")
+    check("storage UI: custom target used (500 GB) and over-by shown", "110 GB over your 500 GB target" in out, out[:300])
+    await P.p.click("#ps5StTarget600")
+    check("storage UI: Reset target button sets 600", await P.p.input_value("#ps5StTarget") == "600")
+    await P.p.select_option("#ps5StMode", "free")
+    check("storage UI: switching to Free space relabels the field", (await text(P, "label[for=ps5StValue]")) == "Free space (GB)")
+    await P.p.fill("#ps5StValue", "800"); await P.p.click("#ps5StForm button[type=submit]")
+    check("storage UI: free bigger than total rejected", "can't be more than your usable storage" in (await text(P, "#ps5StMsg")))
+    await P.p.fill("#ps5StValue", "100"); await P.p.click("summary:has-text('Optional')")
+    await P.p.fill("#ps5SGames", "450"); await P.p.fill("#ps5SMedia", "60"); await P.p.fill("#ps5SOther", "40")
+    await P.p.click("#ps5StForm button[type=submit]")
+    out = await text(P, "#ps5StOut")
+    check("storage UI: breakdown table + Media Gallery tip", "what's using the space" in out.replace("’", "'").lower() and "Media Gallery" in out and "Copy the ones you want" in out, out[:500])
+    await P.p.click("#ps5StCopy"); await P.p.wait_for_timeout(200)
+    clip = await P.p.evaluate("navigator.clipboard.readText()")
+    check("storage UI: Copy summary", "STORAGE CHECK" in clip and "raise FPS" in clip, clip)
+    check("storage UI (free): no Save button — saving is Ultimate", await P.p.locator("#ps5StSave").count() == 0)
+    check("storage UI (free): planner is locked", await P.p.locator("#ps5StExtra .ps5-lock").count() == 1 and await P.p.locator("#ps5GPlan").count() == 0)
+    tips = await text(P, "#ps5StTips")
+    check("storage tips: 7 safe steps, safest first", await P.p.locator(".ps5-tips li").count() == 7 and tips.find("Delete games you no longer play") < tips.find("Saved data"))
+    check("storage tips: PS5 games can't be played from USB (Sony)", "can't be played from USB" in tips)
+    check("storage tips: saved data only after backup", "back it up before deleting" in tips.lower())
+    check("storage tips: warns against Safe Mode resets", "Reset PS5" in tips and "erase everything" in tips)
+    links = await P.p.locator("#ps5StTips a").evaluate_all("a => a.map(x => x.href)")
+    check("storage tips: link Sony's USB and M.2 pages", any("ps5-extended-storage" in l for l in links) and any("ps5-install-m2-ssd" in l for l in links), links)
+    await P.p.reload(); await P.p.wait_for_function("LT.state.authReady"); await P.p.wait_for_timeout(300)
+    check("storage UI: inputs remembered on this device", await P.p.input_value("#ps5StValue") == "100" and await P.p.input_value("#ps5StMode") == "free")
+    await P.p.click("#ps5StClear"); await P.p.wait_for_timeout(200)
+    check("storage UI: Clear empties the form", await P.p.input_value("#ps5StValue") == "" and await P.p.input_value("#ps5StTarget") == "600")
+    no_errors("storage (free)", P); await P.ctx.close()
+
+    # Ultimate: planner + saving
+    P = await open_page(b, "ult", "#/ps5/storage")
+    plan = lambda games, need, usb: P.p.evaluate("([g, n, u]) => LT.ps5.storagePlan(g, n, {usb: u})", [games, need, usb])
+    G = [
+        {"name": "Old PS4 game", "size": 50, "type": "ps4", "last": "old", "source": "digital"},
+        {"name": "Finished PS5 game", "size": 120, "type": "ps5", "last": "months", "source": "disc"},
+        {"name": "Current game", "size": 90, "type": "ps5", "last": "week", "source": "digital"},
+        {"name": "Plus game", "size": 70, "type": "ps5", "last": "never", "source": "plus"},
+        {"name": "Kept favourite", "size": 150, "type": "ps5", "last": "old", "source": "digital", "keep": True},
+        {"name": "Recent-ish", "size": 40, "type": "ps5", "last": "month", "source": "digital"}]
+    r = await plan(G, 100, True)
+    check("planner: with USB, PS4 game goes to USB first (still playable)", r["steps"][0]["name"] == "Old PS4 game" and r["steps"][0]["action"] == "usb-play", r["steps"])
+    check("planner: then old PS5 game archived to USB", r["steps"][1]["action"] == "usb-store", r["steps"])
+    check("planner: stops once target is reached", r["reached"] and r["freed"] >= 100 and len(r["steps"]) == 2, r)
+    check("planner: never touches games played this week or marked Keep", not any(s["name"] in ("Current game", "Kept favourite") for s in r["steps"]))
+    r = await plan(G, 100, False)
+    check("planner: without USB, suggests deleting oldest-played first", all(s["action"] == "delete" for s in r["steps"]) and r["steps"][0]["name"] == "Plus game", r["steps"])
+    r = await plan(G, 1000, False)
+    check("planner: reports a shortfall when the list can't cover it", not r["reached"] and r["shortfall"] > 0, r)
+    check("planner: 'played this month' only as a last resort", r["steps"][-1]["name"] == "Recent-ish", [s["name"] for s in r["steps"]])
+    r = await plan(G, 0, True)
+    check("planner: nothing needed when already within target", r["steps"] == [] and r["reached"], r)
+    r = await plan([{"name": "", "size": 10, "type": "ps5", "last": "old"}, {"name": "x", "size": -3, "type": "ps5", "last": "old"}, {"name": "y", "size": 5, "type": "xbox", "last": "old"}], 10, True)
+    check("planner: bad rows rejected with clear reasons", not r["ok"] and len(r["errors"]) == 3, r)
+
+    await P.p.click("#ps5GPlan")
+    check("planner UI: asks to run the calculator first", "Run the Storage Calculator" in (await text(P, "#ps5GMsg")))
+    await P.p.select_option("#ps5StModel", "original"); await P.p.fill("#ps5StValue", "640"); await P.p.click("#ps5StForm button[type=submit]")
+    check("storage (ult): Save this check button present", await P.p.locator("#ps5StSave").count() == 1)
+    await P.p.click("#ps5StSave")
+    check("storage (ult): check saved", await P.p.evaluate("LT.ps5.results.list('storage').length") == 1)
+    evil = '<img src=x onerror="window.__pwned=1">'
+    await P.p.fill("#ps5GName0", evil); await P.p.fill("#ps5GSize0", "60"); await P.p.select_option("#ps5GType0", "ps4"); await P.p.select_option("#ps5GLast0", "old")
+    await P.p.click("#ps5GAdd")
+    await P.p.fill("#ps5GName1", "Big PS5 game"); await P.p.fill("#ps5GSize1", "80"); await P.p.select_option("#ps5GLast1", "never")
+    await P.p.click("#ps5GAdd")
+    check("planner UI: Add a game adds a row", await P.p.locator(".ps5-game-row").count() == 3)
+    await P.p.click('[data-del="2"]')
+    check("planner UI: Remove deletes the row", await P.p.locator(".ps5-game-row").count() == 2)
+    await P.p.check("#ps5GUsb"); await P.p.click("#ps5GPlan")
+    out = await text(P, "#ps5GOut")
+    check("planner UI: plan reaches target (need 40 GB: 600 target / 50 GB free rule)", "your storage plan" in out.lower() and "Move to USB extended storage" in out, out[:400])
+    check("planner UI: game names shown as text, never run as code", await P.p.evaluate("!window.__pwned && document.querySelectorAll('#ps5GOut img').length === 0") and "<img" in out)
+    check("planner UI: plan disclaimer says it doesn't raise FPS", "doesn't raise FPS" in out)
+    await P.p.click("#ps5GSave"); await P.p.click("#ps5GCopy"); await P.p.wait_for_timeout(200)
+    check("planner UI: Save and Copy plan", await P.p.evaluate("LT.ps5.results.list('storage').length") == 2 and "STORAGE PLAN" in await P.p.evaluate("navigator.clipboard.readText()"))
+    await P.p.reload(); await P.p.wait_for_function("LT.ps5.fullState === 'ready'"); await P.p.wait_for_timeout(300)
+    check("planner UI: game list remembered", await P.p.locator(".ps5-game-row").count() == 2 and await P.p.input_value("#ps5GName1") == "Big PS5 game")
+    await P.p.click("#ps5GClearList")
+    check("planner UI: Clear list", await P.p.locator(".ps5-game-row").count() == 1 and await P.p.input_value("#ps5GName0") == "")
+    await tab(P, "history")
+    await P.p.wait_for_function("!document.querySelector('#hAcct .spinner')")
+    check("history: storage checks and plans listed", (await text(P, "#ps5-history")).count("Storage check / plan") == 2)
+    no_errors("storage (ult)", P); await P.ctx.close()
+
+
 # ------------------------------------------------------------------ fortnite / maintenance / history / overview / checklist
 async def t_full_rest(b):
     P = await open_page(b, "ult", "#/ps5/fortnite")
@@ -389,12 +533,12 @@ async def t_full_rest(b):
 
     P = await open_page(b, None, "#/ps5")
     cards = await P.p.locator(".ps5-card").count()
-    check("overview: a card for each of the 8 sections", cards == 8, cards)
+    check("overview: a card for each of the 9 sections", cards == 9, cards)
     await P.p.locator('.ps5-card[data-tab="controller"]').click(); await P.p.wait_for_timeout(200)
     check("overview: card opens its section", P.p.url.endswith("#/ps5/controller"))
-    for t in ["overview", "performance", "controller", "network", "display", "fortnite", "maintenance", "checklist", "history"]:
+    for t in ["overview", "performance", "controller", "network", "storage", "display", "fortnite", "maintenance", "checklist", "history"]:
         await tab(P, t)
-    check("tabs: all 9 tabs open their panel", P.p.url.endswith("#/ps5/history"))
+    check("tabs: all 10 tabs open their panel", P.p.url.endswith("#/ps5/history"))
     await P.p.go_back(); await P.p.wait_for_timeout(300)
     check("tabs: browser Back returns to the previous tab", await P.p.evaluate("LT.ps5.tab") == "checklist")
     await P.p.click("#psForm button[type=submit]")
@@ -414,7 +558,7 @@ async def t_sweep(b):
     for user in (None, "ult"):
         P = await open_page(b, user, "#/ps5")
         clicked = 0
-        for t in ["overview", "performance", "controller", "network", "display", "fortnite", "maintenance", "checklist", "history"]:
+        for t in ["overview", "performance", "controller", "network", "storage", "display", "fortnite", "maintenance", "checklist", "history"]:
             await P.p.goto(BASE + "#/ps5/" + t); await P.p.wait_for_timeout(250)
             n = await P.p.locator(f"#ps5-{t} button").count()
             for i in range(n):
@@ -526,11 +670,11 @@ async def t_mobile(b):
     for vp in ({"width": 390, "height": 844}, {"width": 360, "height": 740}):
         P = await open_page(b, "ult", "#/ps5", viewport=vp)
         bad = []
-        for t in ["overview", "performance", "controller", "network", "display", "fortnite", "maintenance", "checklist", "history"]:
+        for t in ["overview", "performance", "controller", "network", "storage", "display", "fortnite", "maintenance", "checklist", "history"]:
             await P.p.goto(BASE + "#/ps5/" + t); await P.p.wait_for_timeout(300)
             sw = await P.p.evaluate("[document.documentElement.scrollWidth, innerWidth]")
             if sw[0] > sw[1] + 1: bad.append((t, sw))
-            if vp["width"] == 390 and t in ("overview", "controller", "performance", "network"):
+            if vp["width"] == 390 and t in ("overview", "controller", "performance", "network", "storage"):
                 await P.p.screenshot(path=str(OUT / f"mobile-{t}.png"), full_page=False)
         check(f"mobile {vp['width']}px: no sideways scrolling on any tab", not bad, bad)
         h = await P.p.locator("#ps5Tabs .ps5-tab").first.evaluate("e => e.getBoundingClientRect().height")
@@ -543,6 +687,13 @@ async def t_mobile(b):
         await P.p.select_option("#pScreen", "tv60"); await P.p.click("#perfForm button[type=submit]"); await P.p.wait_for_timeout(700)
         if vp["width"] == 390: await P.p.screenshot(path=str(OUT / "mobile-performance-result.png"))
         check(f"mobile {vp['width']}px: Performance result scrolls into view", await P.p.evaluate("document.querySelector('#perfOut').getBoundingClientRect().top < innerHeight"))
+        await P.p.goto(BASE + "#/ps5/storage"); await P.p.wait_for_timeout(300)
+        inside = True
+        for total, target in ((610, 600), (667, 600), (1890, 60)):
+            await P.p.fill("#ps5StTotal", str(total)); await P.p.fill("#ps5StValue", "300"); await P.p.fill("#ps5StTarget", str(target)); await P.p.click("#ps5StForm button[type=submit]"); await P.p.wait_for_timeout(250)
+            box = await P.p.evaluate("(() => { const l = document.querySelector('.ps5-sbar-target span').getBoundingClientRect(), c = document.querySelector('#ps5StOut .result-block').getBoundingClientRect(); return [l.left >= c.left - 1, l.right <= c.right + 1, document.documentElement.scrollWidth <= innerWidth + 1]; })()")
+            inside = inside and all(box)
+        check(f"mobile {vp['width']}px: storage bar and target label stay on screen", inside)
         await P.p.goto(BASE + "#/"); await P.p.wait_for_timeout(200)
         await P.p.click("#navToggle")
         check(f"mobile {vp['width']}px: site menu still opens", await P.p.evaluate("document.querySelector('#mainNav').classList.contains('open')"))
@@ -558,7 +709,7 @@ async def main():
     only = sys.argv[1:]
     async with async_playwright() as pw:
         b = await pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
-        for fn in (t_access, t_controller, t_network, t_display, t_performance, t_full_rest, t_sweep, t_security, t_regression, t_mobile):
+        for fn in (t_access, t_controller, t_network, t_storage, t_display, t_performance, t_full_rest, t_sweep, t_security, t_regression, t_mobile):
             if only and fn.__name__ not in only: continue
             try:
                 await fn(b)

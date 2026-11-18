@@ -20,7 +20,7 @@ $$;
 create table if not exists public.ps5_results (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  kind        text not null check (kind in ('controller', 'network', 'load', 'ps5net', 'performance', 'fortnite', 'display')),
+  kind        text not null check (kind in ('controller', 'network', 'load', 'ps5net', 'performance', 'fortnite', 'display', 'storage')),
   summary     text not null check (char_length(summary) between 1 and 200),
   data        jsonb not null default '{}'::jsonb check (pg_column_size(data) < 16000),
   created_at  timestamptz not null default now()

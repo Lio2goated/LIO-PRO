@@ -35,6 +35,7 @@
     { id: "performance", label: "Performance Checker", icon: "📊", tier: "full" },
     { id: "controller", label: "Controller Drift Test", icon: "🎮", tier: "free" },
     { id: "network", label: "Network Lag Checker", icon: "📶", tier: "mixed" },
+    { id: "storage", label: "Storage Optimizer", icon: "💾", tier: "mixed" },
     { id: "display", label: "120Hz & VRR Setup", icon: "📺", tier: "mixed" },
     { id: "fortnite", label: "Fortnite Settings", icon: "🏆", tier: "full" },
     { id: "maintenance", label: "Maintenance Guide", icon: "🧰", tier: "full" },
@@ -48,6 +49,7 @@
     fortnite: ["Fortnite video, controller and audio settings for your TV and play style", "Deadzones set from your measured controller drift", "A settings card to open on your phone at the PS5"],
     maintenance: ["Safe cleanup steps from Sony's own support pages", "Which Safe Mode options are safe and which erase data", "A checklist that remembers when you last did each job"],
     history: ["Every saved controller, network and PS5 check in one place", "Saved to your account when the PS5 results table is set up", "Copy or delete results any time"],
+    storageExtra: ["List your games with size, PS4 or PS5, and when you last played", "Get a ranked plan to reach your target: what to move to USB, archive or delete", "Shows what you keep and why", "Save your storage checks and plans and compare over time"],
     networkExtra: ["Lag-under-load test (finds Wi-Fi “bufferbloat” lag spikes)", "Reads your PS5's own Test Internet Connection results", "Compare Wi-Fi vs wired runs"],
     displayExtra: ["“Something's wrong” troubleshooter for 120Hz and VRR", "Common TV menu names for HDMI 2.1 mode and Game Mode"]
   };
@@ -179,6 +181,7 @@
       else if (id === "controller") ctl.render(el);
       else if (id === "network") net.render(el);
       else if (id === "display") disp.render(el);
+      else if (id === "storage" && P.storage) P.storage.render(el);
       else if (id === "checklist") { /* static form from tool-ps5.js */ }
       else {
         const tab = TABS.find(t => t.id === id);
@@ -214,6 +217,7 @@
     performance: ["Finds the most likely thing holding your PS5 setup back (screen, cable, settings, network, controller).", "reading"],
     controller: ["Plug your DualSense into this phone or PC and measure stick drift and trigger range.", "measured"],
     network: ["Measures lag and jitter on your home network from a device next to your PS5.", "measured"],
+    storage: ["Work out used and free space against a 600 GB target, with safe cleanup steps.", "reading"],
     display: ["Step-by-step 120Hz and VRR setup based on Sony's own requirements.", "guided"],
     fortnite: ["Fortnite video, controller and audio settings for your TV and play style.", "guided"],
     maintenance: ["Safe cleanup and care steps, with reminders of when you last did them.", "guided"],
