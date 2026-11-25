@@ -1,0 +1,8 @@
+{
+  "_readme": "Release gate for the Windows installer. The Download button on #/download appears only when ALL of ciTested, realPcTested and signed are true. Edit, then run: python3 tools/build_packs.py",
+  "version": "2.1.0",
+  "ciTested": false,
+  "realPcTested": false,
+  "signed": false,
+  "testedOn": null
+}

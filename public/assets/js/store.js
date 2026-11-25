@@ -133,8 +133,9 @@
     location.href = u.toString();
   }
 
-  const PACK_FILE = { fps: "Lio-Tweaks-FPS-Boost-Pack.zip", input: "Lio-Tweaks-Input-Delay-Pack.zip", network: "Lio-Tweaks-Network-Ping-Pack.zip", ultimate: "Lio-Tweaks-Ultimate-Bundle.zip" };
-  const PACK_NAME = { fps: "Lio FPS Boost (FPS Boost Pack)", input: "Input Delay Pack", network: "Lio Ping Reducer (Network & Ping Pack)", ultimate: "Lio Ultimate Tweaks (all packs in one app)" };
+  const PACK_FILE = { fps: "Lio-FPS-Boost.zip", input: "Lio-Tweaks-Input-Delay-Pack.zip", network: "Lio-Ping-Reducer.zip", ultimate: "Lio-Ultimate-Tweaks.zip" };
+  const PACK_NAME = { fps: "Lio FPS Boost", input: "Input Delay Pack", network: "Lio Ping Reducer", ultimate: "Lio Ultimate Tweaks (all packs in one app)" };
+  S.PACK_NAME = PACK_NAME;
   // `key` = download zip id (fps, input, network, ultimate)
   S.download = async (key, btn) => {
     if (!LT.state.user) { LT.go("#/account"); return; }

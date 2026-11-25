@@ -1,0 +1,27 @@
+{
+  "app": "Lio Tweaks Optimizer",
+  "downloadPage": "https://liostweaks.netlify.app/#/download",
+  "latest": {
+    "version": "2.0.0",
+    "tested": true,
+    "released": "2026-11-16",
+    "testedOn": "Automated tests on Windows Server 2022 and 2025 (not yet on a real gaming PC)",
+    "whatsNew": [
+      "One Optimize button that checks, applies, verifies and can undo every change",
+      "PC Check: what limits Fortnite FPS on this PC",
+      "Lio Control Center (Lio Ultimate Tweaks)"
+    ]
+  },
+  "next": {
+    "version": "2.1.0",
+    "status": "testing",
+    "whatsNew": [
+      "New tabs: FPS Boost, Network Boost and PC Health Check",
+      "Presets: Balanced Gaming, Performance Mode, Competitive Gaming",
+      "Every change explained first, applied only after you say Yes, and undoable one by one",
+      "Check for Updates",
+      "New names: Lio FPS Boost, Lio Ping Reducer, Lio Ultimate Tweaks",
+      "Windows installer (Program Files, Start menu, uninstall from Settings)"
+    ]
+  }
+}

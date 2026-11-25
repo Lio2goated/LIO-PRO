@@ -144,13 +144,37 @@ $d3 = Get-LioNetworkDiagnosis ([pscustomobject]@{ Type = 'Ethernet'; LinkSpeed =
 Check ($d3.Problems -eq 'No connection problems found in this test.') 'healthy connection: no invented problems'
 Check (-not (($d.Fixes + $d2.Fixes + $d.Problems) -join ' ' -match 'firewall|antivirus|Defender')) 'network advice never mentions turning off security'
 
+# ---------------- update check ----------------
+$script:WEB = $null; $script:WEBURL = $null
+function Get-LioWebJson($Url) { $script:WEBURL = $Url; if ($script:WEB -is [scriptblock]) { & $script:WEB } else { $script:WEB } }
+$okJson = { [pscustomobject]@{ app = 'Lio Tweaks Optimizer'; downloadPage = 'https://liostweaks.netlify.app/#/download'; latest = [pscustomobject]@{ version = '2.3.0'; tested = $true; released = '2026-12-01'; whatsNew = @('Faster scan', ('x' * 400)) } } }
+$script:WEB = & $okJson
+$u = Get-LioUpdateInfo
+Check ($u.Ok -and $u.Current -eq $script:LioVersion -and $u.Latest -eq '2.3.0' -and $u.Newer -and $u.Released -eq '2026-12-01') "update found: $($u.Current) -> $($u.Latest)"
+Check ($script:WEBURL -eq 'https://liostweaks.netlify.app/app-version.json') 'reads the Lio Tweaks website only'
+Check ($u.WhatsNew.Count -eq 2 -and $u.WhatsNew[1].Length -eq 300) "what's new read and long lines cut"
+$j = & $okJson; $j.latest.version = $script:LioVersion; $script:WEB = $j
+Check (-not (Get-LioUpdateInfo).Newer) 'same version: up to date'
+$j = & $okJson; $j.latest.version = '1.0.0'; $script:WEB = $j
+Check ((Get-LioUpdateInfo).Ok -and -not (Get-LioUpdateInfo).Newer) 'older release on the site: not offered'
+$j = & $okJson; $j.latest.tested = $false; $script:WEB = $j
+Check (-not (Get-LioUpdateInfo).Ok) 'an untested release is never offered'
+$j = & $okJson; $j.downloadPage = 'https://evil.example/download'; $script:WEB = $j
+Check ((Get-LioUpdateInfo).Page -eq 'https://liostweaks.netlify.app/#/download') 'only ever opens a page on the Lio Tweaks website'
+foreach ($bad in @($null, [pscustomobject]@{ app = 'Other'; latest = [pscustomobject]@{ version = '9.9.9'; tested = $true } }, [pscustomobject]@{ app = 'Lio Tweaks Optimizer'; latest = [pscustomobject]@{ version = '9.9.9; rm -rf'; tested = $true } })) {
+    $script:WEB = $bad; Check (-not (Get-LioUpdateInfo).Ok) 'bad update information is rejected'
+}
+$script:WEB = { throw 'offline' }
+$u = Get-LioUpdateInfo
+Check (-not $u.Ok -and $u.Error -match 'internet') 'offline: clear message'
+
 # ---------------- scans are READ-ONLY ----------------
 $engAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '../app/LioEngine.ps1'), [ref]$null, [ref]$null)
 $fnDefs = @{}; foreach ($f in $engAst.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) { $fnDefs[$f.Name] = $f }
 $badVerbs = 'Set', 'Remove', 'Clear', 'Copy', 'Move', 'Rename', 'Start', 'Stop', 'Restart', 'Enable', 'Disable', 'Register', 'Unregister', 'Install', 'Uninstall', 'Update', 'Out', 'Export', 'Add', 'Write', 'Save', 'Protect', 'Invoke', 'Checkpoint', 'Reset', 'Push', 'Send', 'New'
-$okCmds = 'Start-Sleep', 'Invoke-LioNative', 'New-LioReading', 'New-Object'
+$okCmds = 'Start-Sleep', 'Invoke-LioNative', 'New-LioReading', 'New-Object', 'Invoke-RestMethod'   # Invoke-RestMethod: the update check's one read-only web request
 $seen = @{}; $todo = New-Object System.Collections.Queue
-foreach ($n in 'Get-LioHealth', 'Get-LioNetworkInfo', 'Measure-LioLink', 'Get-LioNetworkDiagnosis', 'Get-LioBottlenecks', 'Get-LioExplanation', 'Get-LioPresets') { $todo.Enqueue($n) }
+foreach ($n in 'Get-LioHealth', 'Get-LioNetworkInfo', 'Measure-LioLink', 'Get-LioNetworkDiagnosis', 'Get-LioBottlenecks', 'Get-LioExplanation', 'Get-LioPresets', 'Get-LioUpdateInfo') { $todo.Enqueue($n) }
 $violations = @()
 while ($todo.Count) {
     $n = $todo.Dequeue(); if ($seen[$n]) { continue }; $seen[$n] = $true

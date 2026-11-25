@@ -15,17 +15,22 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Build packs and extract Ultimate Bundle (exactly what customers download)
+      - name: Use the committed packs and installers (exactly what customers download)
         shell: powershell
         run: |
           # Start with an empty results folder: the branch has older results committed, and each job must only upload its own
           if (Test-Path results) { Remove-Item results -Recurse -Force }
-          python tools/build_packs.py
-          Expand-Archive packs-src/dist/Lio-Tweaks-Ultimate-Bundle.zip -DestinationPath C:\LioPack -Force
-          Expand-Archive packs-src/dist/Lio-Tweaks-FPS-Boost-Pack.zip -DestinationPath C:\LioPackFps -Force
-          Expand-Archive packs-src/dist/Lio-Tweaks-Input-Delay-Pack.zip -DestinationPath C:\LioPackInput -Force
-          Expand-Archive packs-src/dist/Lio-Tweaks-Network-Ping-Pack.zip -DestinationPath C:\LioPackNet -Force
           New-Item -ItemType Directory results -Force | Out-Null
+          # The committed files must be the ones the server sends (netlify/lib/downloads-data.mjs is built from them)
+          $rel = Get-Content public/download/release.json -Raw | ConvertFrom-Json
+          foreach ($k in 'fps', 'input', 'network', 'ultimate') {
+            $f = "packs-src/dist/$($rel.installers.$k.filename)"
+            if ((Get-FileHash $f -Algorithm SHA256).Hash.ToLower() -ne $rel.installers.$k.sha256) { throw "Installer $f does not match release.json" }
+          }
+          Expand-Archive packs-src/dist/Lio-Ultimate-Tweaks.zip -DestinationPath C:\LioPack -Force
+          Expand-Archive packs-src/dist/Lio-FPS-Boost.zip -DestinationPath C:\LioPackFps -Force
+          Expand-Archive packs-src/dist/Lio-Tweaks-Input-Delay-Pack.zip -DestinationPath C:\LioPackInput -Force
+          Expand-Archive packs-src/dist/Lio-Ping-Reducer.zip -DestinationPath C:\LioPackNet -Force
       - name: Turn on Defender like a home PC (real-time, behavior monitoring, cloud; samples never sent)
         # Server 2022 test VMs lose contact with GitHub when full Defender scanning is on (runner starved); Defender is checked on 2025
         if: matrix.os == 'windows-2025'
@@ -50,14 +55,14 @@ jobs:
         shell: powershell
         continue-on-error: true
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -AppDir "C:\LioPack\Lio Tweaks - Ultimate Bundle\app" -Out "results/engine-${{ matrix.os }}.txt"
+          powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -AppDir "C:\LioPack\Lio Ultimate Tweaks\app" -Out "results/engine-${{ matrix.os }}.txt"
       - name: App self-test through the real launcher (.bat) - Ultimate, then FPS pack
         timeout-minutes: 24
         shell: powershell
         continue-on-error: true
         run: |
           $r = "results/app-${{ matrix.os }}.txt"
-          foreach ($dir in "C:\LioPack\Lio Tweaks - Ultimate Bundle", "C:\LioPackFps\Lio Tweaks - FPS Boost Pack", "C:\LioPackInput\Lio Tweaks - Input Delay Pack", "C:\LioPackNet\Lio Tweaks - Network & Ping Pack") {
+          foreach ($dir in "C:\LioPack\Lio Ultimate Tweaks", "C:\LioPackFps\Lio FPS Boost", "C:\LioPackInput\Lio Tweaks - Input Delay Pack", "C:\LioPackNet\Lio Ping Reducer") {
             Remove-Item "$env:ProgramData\LioTweaks\logs" -Recurse -Force -ErrorAction SilentlyContinue
             "=== $dir" | Add-Content $r -Encoding UTF8
             Remove-Item C:\LioLaunch.txt -ErrorAction SilentlyContinue
@@ -78,7 +83,7 @@ jobs:
           "=== TRAY MODE, standard user" | Add-Content $r -Encoding UTF8
           $pw = ConvertTo-SecureString ('Lio!' + [guid]::NewGuid().ToString('N').Substring(0, 12)) -AsPlainText -Force
           New-LocalUser -Name 'liotray' -Password $pw -AccountNeverExpires | Out-Null
-          $dir = "C:\LioPack\Lio Tweaks - Ultimate Bundle"
+          $dir = "C:\LioPack\Lio Ultimate Tweaks"
           $acl = Get-Acl C:\LioPack; $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule('Users','ReadAndExecute','ContainerInherit,ObjectInherit','None','Allow'))); Set-Acl C:\LioPack $acl
           $cred = New-Object System.Management.Automation.PSCredential('liotray', $pw)
           try {
@@ -91,6 +96,51 @@ jobs:
           if (Test-Path $st) { Get-Content $st -Raw | Add-Content $r -Encoding UTF8 } else { "NO selftest-tray.json" | Add-Content $r }
           Get-ChildItem "C:\Users\liotray\AppData\Local\LioTweaks\logs\lio-*.txt" | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { "--- log $($_.Name)"; Get-Content $_.FullName } | Add-Content $r -Encoding UTF8
           Get-Content C:\LioTestKeys\sender.log -ErrorAction SilentlyContinue | Add-Content $r
+      - name: Windows installer - install, open, uninstall (each product)
+        timeout-minutes: 20
+        shell: powershell
+        continue-on-error: true
+        run: |
+          $r = "results/installer-${{ matrix.os }}.txt"
+          function T($ok, $m) { (($(if ($ok) { 'PASS' } else { 'FAIL' })) + "  $m") | Add-Content $r -Encoding UTF8 }
+          $rel = Get-Content public/download/release.json -Raw | ConvertFrom-Json
+          $uninstKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+          foreach ($k in 'ultimate', 'fps', 'network', 'input') {
+            $name = $rel.names.$k; $exe = (Resolve-Path "packs-src/dist/$($rel.installers.$k.filename)").Path
+            "=== $name ($($rel.installers.$k.filename), $($rel.installers.$k.bytes) bytes)" | Add-Content $r -Encoding UTF8
+            $dir = Join-Path $env:ProgramFiles "Lio Tweaks\$name"
+            $p = Start-Process $exe -ArgumentList '/S' -PassThru -Wait
+            T ($p.ExitCode -eq 0) "silent install exit code $($p.ExitCode)"
+            T (Test-Path "$dir\Lio Tweaks Optimizer.bat") "installed to $dir"
+            $files = @(Get-ChildItem $dir -Recurse -File | ForEach-Object { $_.FullName.Substring($dir.Length + 1) })
+            T ($files -contains 'app\LioApp.ps1' -and $files -contains 'app\LioEngine.ps1' -and $files -contains 'app\pack.json' -and $files -contains 'Uninstall.exe') "files: $($files -join ', ')"
+            $pj = Get-Content "$dir\app\pack.json" -Raw | ConvertFrom-Json
+            T ($pj.title -eq $name -and $pj.version -eq $rel.version) "pack.json: $($pj.title) $($pj.version) ($($pj.pack))"
+            $acl = (Get-Acl "$dir\app\LioEngine.ps1").Access | Where-Object { $_.IdentityReference -match 'Users$|Authenticated Users' -and $_.FileSystemRights -match 'Write|Modify|FullControl' }
+            T (-not $acl) 'normal accounts cannot change the app files (Program Files permissions)'
+            $lnk = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Lio Tweaks\$name.lnk"
+            T (Test-Path $lnk) "Start menu shortcut: $lnk"
+            $u = Get-ItemProperty "$uninstKey\LioTweaks-$k" -ErrorAction SilentlyContinue
+            T ($u -and $u.DisplayName -eq $name -and $u.DisplayVersion -eq $rel.version -and $u.Publisher -eq 'Lio Tweaks') "Apps & features entry: $($u.DisplayName) $($u.DisplayVersion)"
+            $cmd = (Get-ItemProperty 'HKLM:\SOFTWARE\Classes\liotweaks\shell\open\command' -ErrorAction SilentlyContinue).'(default)'
+            T ($cmd -eq "`"$dir\Lio Tweaks Optimizer.bat`"") "liotweaks:// opens this app ($cmd), no address parts passed"
+            if ($k -eq 'ultimate') {
+              Remove-Item "$env:ProgramData\LioTweaks\logs" -Recurse -Force -ErrorAction SilentlyContinue
+              $lp = Start-Process cmd.exe -ArgumentList "/c `"`"$dir\Lio Tweaks Optimizer.bat`" -SelfTest < NUL > C:\LioInstLaunch.txt 2>&1`"" -PassThru -NoNewWindow; $null = $lp.Handle
+              if (-not $lp.WaitForExit(480000)) { $lp.Kill(); T $false 'installed app self-test finished in 8 minutes' }
+              $st = Join-Path $env:ProgramData 'LioTweaks\logs\selftest.json'
+              if (Test-Path $st) { $j = Get-Content $st -Raw | ConvertFrom-Json; T (@($j.Errors).Count -eq 0 -and $j.Admin) "installed app opened from the Start-menu target and ran its self-test (errors: $(@($j.Errors).Count))"; T ($j.Center.updateStatus) "Updates tab: $($j.Center.updateStatus)" }
+              else { T $false 'installed app opened and ran its self-test'; Get-Content C:\LioInstLaunch.txt -ErrorAction SilentlyContinue | Select-Object -Last 30 | Add-Content $r }
+            }
+            $p = Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -PassThru -Wait
+            for ($i = 0; $i -lt 60 -and (Test-Path "$dir\Lio Tweaks Optimizer.bat"); $i++) { Start-Sleep 1 }   # NSIS uninstallers re-launch from TEMP
+            Start-Sleep 2
+            T (-not (Test-Path $dir)) 'uninstall removed the app folder'
+            T (-not (Test-Path $lnk)) 'uninstall removed the Start menu shortcut'
+            T (-not (Test-Path "$uninstKey\LioTweaks-$k")) 'uninstall removed the Apps & features entry'
+            T (-not (Test-Path 'HKLM:\SOFTWARE\Classes\liotweaks')) 'uninstall removed liotweaks:// (it pointed to this app)'
+            T (Test-Path "$env:ProgramData\LioTweaks") 'uninstall keeps C:\ProgramData\LioTweaks (backups for Undo)'
+          }
       - name: Verify every pack - fingerprints, launchers, Control Center only in Ultimate
         if: always()
         shell: powershell
@@ -131,9 +181,9 @@ jobs:
             "  security findings: $($sec.Count)" | Add-Content $r
             $sec | ForEach-Object { "  [$($_.Severity)] $($_.RuleName) $($_.ScriptName) line $($_.Line): $($_.Message)" } | Add-Content $r
           } catch { "PSScriptAnalyzer could not run: $($_.Exception.Message)" | Add-Content $r }
-          "== Defender scan (home-PC settings) of the four zips" | Add-Content $r
+          "== Defender scan (home-PC settings) of the four zips and four installers" | Add-Content $r
           $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
-          foreach ($z in Get-ChildItem packs-src/dist/*.zip) {
+          foreach ($z in Get-ChildItem packs-src/dist/* -Include *.zip, *.exe) {
             $o = & $mp -Scan -ScanType 3 -File $z.FullName -DisableRemediation 2>&1 | ForEach-Object { [string]$_ }
             "  $($z.Name): $(if ($LASTEXITCODE -eq 2 -or ($o -join ' ') -match 'Threat\s*:') { 'DETECTED ' + (($o | Select-String 'Threat') -join ' ') } elseif ($LASTEXITCODE -eq 0) { 'clean' } else { 'exit ' + $LASTEXITCODE })" | Add-Content $r
           }

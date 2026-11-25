@@ -3,7 +3,7 @@
 // (see netlify/lib/entitlements.mjs), or who are Pro members. The zips are
 // stored inside this server code, so they can't be downloaded from the public website.
 import { supabaseAdmin, json, getUserFromRequest, missingEnv } from "../lib/server.mjs";
-import { DOWNLOADS } from "../lib/downloads-data.mjs";
+import { DOWNLOADS, INSTALLERS, INSTALLER_RELEASED } from "../lib/downloads-data.mjs";
 import { getEntitlements } from "../lib/entitlements.mjs";
 
 export default async (req) => {
@@ -15,8 +15,12 @@ export default async (req) => {
     return json(500, { error: `Downloads aren't fully set up yet. Missing in Netlify: ${missing.join(", ")}` });
   }
 
-  const product = new URL(req.url).searchParams.get("product") || "";
-  const file = DOWNLOADS[product];
+  const q = new URL(req.url).searchParams;
+  const product = q.get("product") || "";
+  const installer = q.get("format") === "installer";
+  // The Windows installer is only handed out once it's tested on Windows AND signed (packs-src/release.json)
+  if (installer && !INSTALLER_RELEASED) return json(404, { error: "The Windows installer isn't released yet. Download the zip version from your Dashboard." });
+  const file = Object.hasOwn(installer ? INSTALLERS : DOWNLOADS, product) ? (installer ? INSTALLERS : DOWNLOADS)[product] : null;
   if (!file) return json(404, { error: "That download doesn't exist." });
 
   const user = await getUserFromRequest(req);
@@ -32,7 +36,7 @@ export default async (req) => {
     return new Response(Buffer.from(file.base64, "base64"), {
       status: 200,
       headers: {
-        "Content-Type": "application/zip",
+        "Content-Type": installer ? "application/vnd.microsoft.portable-executable" : "application/zip",
         "Content-Disposition": `attachment; filename="${file.filename}"`,
         "Cache-Control": "no-store"
       }

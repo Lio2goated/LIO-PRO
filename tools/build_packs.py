@@ -8,7 +8,7 @@ It zips each pack and stores the zips inside netlify/lib/downloads-data.mjs.
 The zips live inside the server code (not in the public website), so only
 people who bought a pack (or Pro members) can download them.
 """
-import base64, io, json, os, zipfile
+import base64, hashlib, io, json, os, re, shutil, subprocess, tempfile, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "packs-src")
@@ -21,11 +21,20 @@ def src(*parts):
 
 ENGINE = src("app", "LioEngine.ps1")
 APP = src("app", "LioApp.ps1")
-CC = src("app", "LioControlCenter.ps1")   # Lio Control Center: Ultimate Bundle only
+CC = src("app", "LioControlCenter.ps1")   # Lio Control Center: Lio Ultimate Tweaks only
 OLD = src("scripts", "LioTweaks-v1.ps1")
 BOM = "\ufeff"  # so Windows PowerShell 5.1 reads the files correctly
 
-NAMES = {"fps": "FPS Boost Pack", "input": "Input Delay Pack", "network": "Network & Ping Pack", "all": "Ultimate Bundle"}
+# Product names shown in the app, the readme and the installer. Pack ids (fps, input, network, ultimate)
+# never change, so customers keep their access and their backups.
+NAMES = {"fps": "Lio FPS Boost", "input": "Input Delay Pack", "network": "Lio Ping Reducer", "all": "Lio Ultimate Tweaks"}
+FILES = {"fps": "Lio-FPS-Boost", "input": "Lio-Tweaks-Input-Delay-Pack", "network": "Lio-Ping-Reducer", "all": "Lio-Ultimate-Tweaks"}
+DOWNLOAD_KEY = {"fps": "fps", "input": "input", "network": "network", "all": "ultimate"}
+VERSION = re.search(r"\$script:LioVersion = '([\d.]+)'", open(os.path.join(SRC, "app", "LioEngine.ps1"), encoding="utf-8").read()).group(1)
+
+
+def folder_name(pack):
+    return NAMES[pack] if NAMES[pack].startswith("Lio ") else "Lio Tweaks - " + NAMES[pack]
 PACKS = {"fps": ["fps"], "input": ["input"], "network": ["network"], "all": ["fps", "input", "network"]}
 
 LAUNCHER = "\r\n".join([
@@ -166,7 +175,7 @@ def readme(pack):
         lines.append("")
     if pack == "all":
         lines += [
-            "LIO CONTROL CENTER (Ultimate Bundle)",
+            "LIO CONTROL CENTER (Lio Ultimate Tweaks)",
             "  A second tab you can keep open while you use your PC:",
             "  - Desktop Macros: keyboard shortcuts that open apps and Windows settings or change",
             "    volume and brightness. You choose which are on. They never press keys or click inside",
@@ -189,12 +198,16 @@ def readme(pack):
         "    No specific FPS gain is promised - it depends on your PC and game.",
         "  Network Boost - FIX MY NETWORK measures ping, jitter and packet loss to the internet and to",
         "    your router, shows Wi-Fi or Ethernet and signal, and explains fixes. Help: Connection Test,",
-        "    High Ping, Packet Loss, Wi-Fi, Ethernet. Network changes need the Network & Ping Pack or",
+        "    High Ping, Packet Loss, Wi-Fi, Ethernet. Network changes need Lio Ping Reducer or",
         "    Ultimate. The firewall, antivirus and security protections are never turned off.",
         "  PC Health Check - SCAN MY PC shows CPU, graphics, memory and storage use, temperatures",
         "    when this PC shares them, startup apps and background processes. Readings Windows",
         "    doesn't provide say 'Not available'. It only reads; it never closes apps or turns off",
         "    startup apps (buttons open Task Manager so you can do that yourself).",
+        "",
+        "UPDATES TAB",
+        "  Shows this app's version. Check for Updates shows the latest TESTED version and what's new.",
+        "  Get the update asks first, then opens the Lio Tweaks download page in your browser.",
         "",
         "EXTRA TOOLS IN THE APP",
         "  PC Check (read-only, changes nothing) - starts with 'What limits Fortnite FPS on this PC':",
@@ -264,22 +277,25 @@ def transparency(pack, files):
         "",
         "WHAT IT NEVER DOES",
         "  - Never downloads or installs anything. Never connects to the internet, except a ping to",
-        "    1.1.1.1 (and your own router) when you click Test Connection or FIX MY NETWORK.",
+        "    1.1.1.1 (and your own router) when you click Test Connection or FIX MY NETWORK, and one",
+        "    small read-only file from liostweaks.netlify.app when you click Check for Updates.",
+        "  - Never downloads or installs updates by itself: Get the update opens the download page in",
+        "    your browser, after you say Yes.",
         "  - Never turns off or changes antivirus, Windows Defender, the firewall, UAC or Windows Update",
         "    security. Never adds scheduled tasks or user accounts. The only startup entry is the",
         "    optional 'Start with Windows' described below.",
         "  - Never edits game program files or anti-cheat. Never injects into or reads any game.",
-        "  - Its windows stay visible. The only exception is the Ultimate Bundle's optional",
+        "  - Its windows stay visible. The only exception is Lio Ultimate Tweaks' optional",
         "    'Minimize to system tray': the window and its PowerShell console then move to the",
         "    tray, and the red L icon next to the clock shows Lio Tweaks is running.",
         "  - Never sends your data anywhere.",
         "",
-        "START WITH WINDOWS (Ultimate Bundle, off unless you turn it on)",
+        "START WITH WINDOWS (Lio Ultimate Tweaks, off unless you turn it on)",
         "  Adds one entry named 'Lio Tweaks Control Center' to your startup apps (Settings > Apps >",
         "  Startup). It opens the Control Center in the tray WITHOUT administrator rights. Turn it off",
         "  in the app's Settings, or with Restore default settings.",
         "",
-        "SHORTCUTS (Ultimate Bundle)",
+        "SHORTCUTS (Lio Ultimate Tweaks)",
         "  Use Windows' standard hotkey registration. They can only open apps/settings or change",
         "  volume and brightness. All of them pause automatically while Fortnite is running.",
         "  Apps and settings open with your normal rights: in tray mode directly, from the optimizer",
@@ -308,47 +324,184 @@ def transparency(pack, files):
     return "\r\n".join(lines)
 
 
+def pack_files(pack):
+    """Every file of a pack, as {relative path: text}. Used for the zip AND the installer."""
+    pack_id = "ultimate" if pack == "all" else pack
+    pj = json.dumps({"pack": pack_id, "title": NAMES[pack], "packs": PACKS[pack], "version": VERSION}, indent=2)
+    files = {"Lio Tweaks Optimizer.bat": LAUNCHER, "app/LioApp.ps1": BOM + APP, "app/LioEngine.ps1": BOM + ENGINE,
+             "app/pack.json": pj, "Extras/Undo old version (v1).bat": OLD_UNDO, "Extras/LioTweaks-v1.ps1": BOM + OLD,
+             "READ ME FIRST.txt": readme(pack)}
+    if pack == "all":
+        files["app/LioControlCenter.ps1"] = BOM + CC
+    files["SAFETY AND TRANSPARENCY.txt"] = transparency(pack, dict(files))
+    return files
+
+
 def build_zip(pack):
     buf = io.BytesIO()
-    folder = "Lio Tweaks - " + NAMES[pack]
-    pack_id = "ultimate" if pack == "all" else pack
-    pj = json.dumps({"pack": pack_id, "title": NAMES[pack], "packs": PACKS[pack]}, indent=2)
+    folder = folder_name(pack)
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr(f"{folder}/READ ME FIRST.txt", readme(pack))
-        z.writestr(f"{folder}/Lio Tweaks Optimizer.bat", LAUNCHER)
-        z.writestr(f"{folder}/app/LioApp.ps1", BOM + APP)
-        z.writestr(f"{folder}/app/LioEngine.ps1", BOM + ENGINE)
-        z.writestr(f"{folder}/app/pack.json", pj)
-        z.writestr(f"{folder}/Extras/Undo old version (v1).bat", OLD_UNDO)
-        z.writestr(f"{folder}/Extras/LioTweaks-v1.ps1", BOM + OLD)
-        if pack == "all":
-            z.writestr(f"{folder}/app/LioControlCenter.ps1", BOM + CC)
-        files = {"Lio Tweaks Optimizer.bat": LAUNCHER, "app/LioApp.ps1": BOM + APP, "app/LioEngine.ps1": BOM + ENGINE,
-                 "app/pack.json": pj, "Extras/Undo old version (v1).bat": OLD_UNDO, "Extras/LioTweaks-v1.ps1": BOM + OLD,
-                 "READ ME FIRST.txt": readme(pack)}
-        if pack == "all":
-            files["app/LioControlCenter.ps1"] = BOM + CC
-        z.writestr(f"{folder}/SAFETY AND TRANSPARENCY.txt", transparency(pack, files))
+        for name, text in pack_files(pack).items():
+            z.writestr(f"{folder}/{name}", text)
     return buf.getvalue()
+
+
+NSI = r"""
+; Lio Tweaks installer - generated by tools/build_packs.py.
+; Installs for all accounts into Program Files, so only administrators can change the app's files
+; (the app runs with administrator rights, so its files must not be writable by normal accounts).
+Unicode true
+!include "MUI2.nsh"
+Name "@NAME@"
+OutFile "@OUT@"
+InstallDir "$PROGRAMFILES64\Lio Tweaks\@NAME@"
+RequestExecutionLevel admin
+SetCompressor /SOLID lzma
+VIProductVersion "@VER4@"
+VIAddVersionKey "ProductName" "@NAME@"
+VIAddVersionKey "CompanyName" "Lio Tweaks"
+VIAddVersionKey "FileDescription" "@NAME@ installer"
+VIAddVersionKey "FileVersion" "@VER@"
+VIAddVersionKey "ProductVersion" "@VER@"
+VIAddVersionKey "LegalCopyright" "Lio Tweaks"
+!define MUI_WELCOMEPAGE_TEXT "This installs @NAME@ (version @VER@) on this PC.$\r$\n$\r$\nWindows asks for administrator permission to install it into Program Files. The app explains every change before it makes it, and every change can be undone."
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_TEXT "Open @NAME@ now"
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchApp
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "Uninstalling removes the app. It does NOT undo optimizations it made: to put your Windows settings back, open the app and click Undo All before uninstalling."
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+Function LaunchApp
+  ExecShell "open" "$INSTDIR\Lio Tweaks Optimizer.bat"
+FunctionEnd
+
+Function .onInit
+  SetShellVarContext all
+  SetRegView 64
+FunctionEnd
+Function un.onInit
+  SetShellVarContext all
+  SetRegView 64
+FunctionEnd
+
+Section "Install"
+  SetOutPath "$INSTDIR"
+@FILES@
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  CreateDirectory "$SMPROGRAMS\Lio Tweaks"
+  CreateShortcut "$SMPROGRAMS\Lio Tweaks\@NAME@.lnk" "$INSTDIR\Lio Tweaks Optimizer.bat" "" "$SYSDIR\shell32.dll" 12
+  ; "Launch Lio Tweaks" button on the website: liotweaks:// opens this app. No address parts are passed to it.
+  WriteRegStr HKLM "Software\Classes\liotweaks" "" "URL:Lio Tweaks"
+  WriteRegStr HKLM "Software\Classes\liotweaks" "URL Protocol" ""
+  WriteRegStr HKLM "Software\Classes\liotweaks\shell\open\command" "" '"$INSTDIR\Lio Tweaks Optimizer.bat"'
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\@KEY@" "DisplayName" "@NAME@"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\@KEY@" "DisplayVersion" "@VER@"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\@KEY@" "Publisher" "Lio Tweaks"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\@KEY@" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\@KEY@" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\@KEY@" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\@KEY@" "URLInfoAbout" "https://liostweaks.netlify.app"
+  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\@KEY@" "NoModify" 1
+  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\@KEY@" "NoRepair" 1
+SectionEnd
+
+Section "Uninstall"
+@UNFILES@
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir "$INSTDIR\app"
+  RMDir "$INSTDIR\Extras"
+  RMDir "$INSTDIR"
+  RMDir "$PROGRAMFILES64\Lio Tweaks"
+  Delete "$SMPROGRAMS\Lio Tweaks\@NAME@.lnk"
+  RMDir "$SMPROGRAMS\Lio Tweaks"
+  ; only remove liotweaks:// if it still points to THIS install
+  ReadRegStr $0 HKLM "Software\Classes\liotweaks\shell\open\command" ""
+  StrCmp $0 '"$INSTDIR\Lio Tweaks Optimizer.bat"' 0 +2
+    DeleteRegKey HKLM "Software\Classes\liotweaks"
+  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\@KEY@"
+SectionEnd
+"""
+
+
+def build_installer(pack, out_path):
+    """Builds a per-user NSIS installer with exactly the same files as the zip. Needs makensis."""
+    exe = shutil.which("makensis")
+    if not exe:
+        raise SystemExit("makensis not found (Linux: apt install nsis; Windows: install NSIS)")
+    files = pack_files(pack)
+    with tempfile.TemporaryDirectory() as d:
+        for name, text in files.items():
+            fp = os.path.join(d, "payload", *name.split("/"))
+            os.makedirs(os.path.dirname(fp), exist_ok=True)
+            with open(fp, "w", encoding="utf-8", newline="") as f:
+                f.write(text)
+        dirs = sorted({os.path.dirname(n) for n in files})
+        lines, unlines = [], []
+        for dname in dirs:
+            win = dname.replace("/", "\\")
+            lines.append(f'  SetOutPath "$INSTDIR{"\\" + win if win else ""}"')
+            for n in sorted(x for x in files if os.path.dirname(x) == dname):
+                src_path = os.path.join(d, "payload", *n.split("/")).replace("\\", "/")
+                lines.append(f'  File "{src_path}"')
+                unlines.append(f'  Delete "$INSTDIR\\{n.replace("/", "\\")}"')
+        lines.append('  SetOutPath "$INSTDIR"')
+        v4 = ".".join((VERSION.split(".") + ["0", "0", "0", "0"])[:4])
+        nsi = (NSI.replace("@NAME@", NAMES[pack]).replace("@VER@", VERSION).replace("@VER4@", v4)
+               .replace("@KEY@", "LioTweaks-" + DOWNLOAD_KEY[pack]).replace("@OUT@", os.path.abspath(out_path))
+               .replace("@FILES@", "\n".join(lines)).replace("@UNFILES@", "\n".join(unlines)))
+        script = os.path.join(d, "installer.nsi")
+        open(script, "w", encoding="utf-8").write(nsi)
+        if os.environ.get("LIO_NSI_DEBUG"): shutil.copy(script, os.environ["LIO_NSI_DEBUG"])
+        r = subprocess.run([exe, "-V2", "-INPUTCHARSET", "UTF8", script], capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit("makensis failed:\n" + r.stdout[-3000:] + r.stderr[-3000:])
+    return open(out_path, "rb").read()
 
 
 def main():
     # Download IDs (what /api/download?product= accepts). Which store products unlock which
     # download is decided by "grants" in public/products.json / netlify/lib/entitlements.mjs.
-    downloads = {"fps": ("fps", "Lio-Tweaks-FPS-Boost-Pack.zip"), "input": ("input", "Lio-Tweaks-Input-Delay-Pack.zip"),
-                 "network": ("network", "Lio-Tweaks-Network-Ping-Pack.zip"), "ultimate": ("all", "Lio-Tweaks-Ultimate-Bundle.zip")}
-    out = {}
-    os.makedirs(os.path.join(ROOT, "packs-src", "dist"), exist_ok=True)
-    for key, (pack, filename) in downloads.items():
+    dist = os.path.join(ROOT, "packs-src", "dist")
+    if os.path.isdir(dist):
+        for f in os.listdir(dist):
+            if f.endswith((".zip", ".exe")): os.remove(os.path.join(dist, f))
+    os.makedirs(dist, exist_ok=True)
+    zips, installers = {}, {}
+    for pack, key in DOWNLOAD_KEY.items():
         data = build_zip(pack)
-        open(os.path.join(ROOT, "packs-src", "dist", filename), "wb").write(data)
-        out[key] = {"filename": filename, "base64": base64.b64encode(data).decode()}
-        print(f"  {filename}: {len(data):,} bytes")
+        name = FILES[pack] + ".zip"
+        open(os.path.join(dist, name), "wb").write(data)
+        zips[key] = {"filename": name, "base64": base64.b64encode(data).decode()}
+        print(f"  {name}: {len(data):,} bytes")
+        exe_name = FILES[pack] + "-Setup.exe"
+        exe = build_installer(pack, os.path.join(dist, exe_name))
+        installers[key] = {"filename": exe_name, "bytes": len(exe), "sha256": hashlib.sha256(exe).hexdigest(), "base64": base64.b64encode(exe).decode()}
+        print(f"  {exe_name}: {len(exe):,} bytes")
     js = ("// AUTO-GENERATED by tools/build_packs.py - do not edit by hand.\n"
-          "// The downloadable packs, stored inside the server code so they aren't public.\n"
-          "export const DOWNLOADS = " + json.dumps(out, indent=1) + ";\n")
+          "// The downloadable packs and installers, stored inside the server code so they aren't public.\n"
+          f"export const APP_VERSION = {json.dumps(VERSION)};\n"
+          "export const DOWNLOADS = " + json.dumps(zips, indent=1) + ";\n"
+          "export const INSTALLERS = " + json.dumps(installers, indent=1) + ";\n")
     open(os.path.join(ROOT, "netlify", "lib", "downloads-data.mjs"), "w", encoding="utf-8").write(js)
-    print("Wrote netlify/lib/downloads-data.mjs")
+    # Public facts for the download page (no file contents) + the release gate from packs-src/release.json
+    rel = json.load(open(os.path.join(SRC, "release.json"), encoding="utf-8"))
+    if rel.get("version") != VERSION:
+        rel.update({"ciTested": False, "realPcTested": False, "signed": False, "testedOn": None})   # a new version must be tested again
+    gate = {k: bool(rel.get(k)) for k in ("ciTested", "realPcTested", "signed")}
+    released = all(gate.values())
+    facts = {k: {"filename": v["filename"], "bytes": v["bytes"], "sha256": v["sha256"]} for k, v in installers.items()}
+    pub = {"app": "Lio Tweaks Optimizer", "version": VERSION, **gate, "released": released, "testedOn": rel.get("testedOn"),
+           "installers": facts, "names": {DOWNLOAD_KEY[p]: NAMES[p] for p in NAMES}}
+    os.makedirs(os.path.join(ROOT, "public", "download"), exist_ok=True)
+    open(os.path.join(ROOT, "public", "download", "release.json"), "w", encoding="utf-8").write(json.dumps(pub, indent=2) + "\n")
+    with open(os.path.join(ROOT, "netlify", "lib", "downloads-data.mjs"), "a", encoding="utf-8") as f:
+        f.write(f"export const INSTALLER_RELEASED = {json.dumps(released)};   // from packs-src/release.json\n")
+    print(f"Wrote netlify/lib/downloads-data.mjs and public/download/release.json (installer released: {released})")
 
 
 if __name__ == "__main__":

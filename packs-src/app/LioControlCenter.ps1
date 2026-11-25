@@ -1,5 +1,5 @@
 <#
-  LIO CONTROL CENTER (Ultimate Bundle) - loaded by LioApp.ps1
+  LIO CONTROL CENTER (Lio Ultimate Tweaks) - loaded by LioApp.ps1
   Desktop shortcuts, PC controls, performance info, Fortnite Mode and app settings.
 
   Rules this file follows:

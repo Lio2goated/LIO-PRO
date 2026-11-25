@@ -22,7 +22,7 @@
 #>
 
 $ErrorActionPreference = 'Stop'
-$script:LioVersion = '2.0.0'
+$script:LioVersion = '2.1.0'
 $script:LioRoot = Join-Path $env:ProgramData 'LioTweaks'
 $script:BackupFile = Join-Path $script:LioRoot 'backup.json'
 $script:StateFile = Join-Path $script:LioRoot 'state.json'
@@ -959,7 +959,7 @@ $script:AccessTweak = @{
 
 # =====================================================================
 #  THE OPTIMIZATION LIST
-#  Packs: fps, input, network (the Ultimate Bundle includes all of them)
+#  Packs: fps, input, network (Lio Ultimate Tweaks includes all of them)
 # =====================================================================
 function Get-LioCatalog {
     return @(
@@ -1295,7 +1295,7 @@ function Get-LioFpsCheck([switch]$NoLive) {
             $exe = Get-LioFortniteExe
             $pref = if ($exe) { (ConvertFrom-LioDxString (Get-LioReg (Get-LioUserPath $script:DxSub) $exe).Value)['GpuPreference'] } else { $null }
             $onIgpu = ($pref -ne '2')
-            if ($onIgpu) { $r.Add((New-LioFpsItem 'warn' 'Graphics chip' "Two chips ($(($gpus | ForEach-Object Name) -join ' + ')); Fortnite is NOT set to the high-performance one." 'Fortnite may run on the much weaker built-in chip.' 'Click Optimize (FPS or Ultimate pack), or Settings > System > Display > Graphics > Fortnite > High performance.')) }
+            if ($onIgpu) { $r.Add((New-LioFpsItem 'warn' 'Graphics chip' "Two chips ($(($gpus | ForEach-Object Name) -join ' + ')); Fortnite is NOT set to the high-performance one." 'Fortnite may run on the much weaker built-in chip.' 'Click Optimize (Lio FPS Boost or Lio Ultimate Tweaks), or Settings > System > Display > Graphics > Fortnite > High performance.')) }
             else { $r.Add((New-LioFpsItem 'ok' 'Graphics chip' "Two chips ($(($gpus | ForEach-Object Name) -join ' + ')); Windows runs Fortnite on the high-performance one." $null 'Confirm while playing: Task Manager > Performance - the NVIDIA/AMD GPU should be busy.')) }
         } elseif ($gpus.Count -eq 1) { $r.Add((New-LioFpsItem 'info' 'Graphics chip' "$($gpus[0].Name)." "Only one chip is active, so there's nothing to switch (laptops in 'dGPU only'/MUX mode show just the NVIDIA/AMD card)." $null)) }
     } catch { }
@@ -1618,4 +1618,31 @@ function Get-LioNetworkDiagnosis($Info, $Internet, $Router) {
     if ($Info.Type -eq 'Ethernet' -and $Info.LinkSpeed -match '^\s*(10|100)\s*Mbps') { $p += "Ethernet link is only $($Info.LinkSpeed)."; $fix += 'Try another cable (Cat5e or newer) or router port; gigabit links show 1 Gbps.' }
     if (-not $p.Count) { $p += 'No connection problems found in this test.' }
     return [pscustomobject]@{ Problems = $p; Fixes = $fix }
+}
+
+# =====================================================================
+#  UPDATES - only when the user clicks "Check for Updates". Reads one small public
+#  file from the Lio Tweaks website. Never downloads or installs anything.
+# =====================================================================
+$script:UpdateUrl = 'https://liostweaks.netlify.app/app-version.json'
+$script:SiteRoot = 'https://liostweaks.netlify.app/'
+function Get-LioWebJson($Url) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    return Invoke-RestMethod -Uri $Url -TimeoutSec 15 -UseBasicParsing -Headers @{ 'Cache-Control' = 'no-cache' }
+}
+function Test-LioVersionText($v) { return ([string]$v -match '^\d{1,3}\.\d{1,3}\.\d{1,4}$') }
+function Get-LioUpdateInfo([string]$Url = $script:UpdateUrl) {
+    $cur = $script:LioVersion
+    $r = [ordered]@{ Ok = $false; Current = $cur; Latest = $null; Newer = $false; WhatsNew = @(); Released = $null; Page = ($script:SiteRoot + '#/download'); Error = $null }
+    try { $j = Get-LioWebJson $Url } catch { $r.Error = "Couldn't reach the Lio Tweaks website to check for updates. Check your internet connection and try again."; return [pscustomobject]$r }
+    if (-not $j -or $j.app -ne 'Lio Tweaks Optimizer' -or -not $j.latest -or -not (Test-LioVersionText $j.latest.version)) { $r.Error = 'The update information from the website was not in the expected format.'; return [pscustomobject]$r }
+    if ($j.latest.tested -ne $true) { $r.Error = 'The website has no tested release information yet.'; return [pscustomobject]$r }
+    $r.Ok = $true
+    $r.Latest = [string]$j.latest.version
+    $r.Newer = ([version]$r.Latest -gt [version]$cur)
+    $r.WhatsNew = @(@($j.latest.whatsNew) | Where-Object { $_ } | Select-Object -First 20 | ForEach-Object { $t = [string]$_; if ($t.Length -gt 300) { $t.Substring(0, 300) } else { $t } })
+    if ($j.latest.released -and [string]$j.latest.released -match '^\d{4}-\d{2}-\d{2}$') { $r.Released = [string]$j.latest.released }
+    # Only ever open a page on the Lio Tweaks website
+    if ($j.downloadPage -and ([string]$j.downloadPage).StartsWith($script:SiteRoot)) { $r.Page = [string]$j.downloadPage }
+    return [pscustomobject]$r
 }

@@ -583,3 +583,29 @@ button.ps5-card { text-align: left; font: inherit; color: inherit; cursor: point
 .mc-log { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: #d9c6ff; padding-left: 20px; }
 label.btn.disabled { opacity: .55; cursor: not-allowed; pointer-events: none; }
 #storeDetail { padding-top: 28px; padding-bottom: 20px; }
+
+/* ---------- Download Lio Tweaks ---------- */
+.dl-hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 30px; align-items: center; padding: 48px 0 26px; }
+.dl-hero h1 { font-size: clamp(36px, 6vw, 64px); margin: 6px 0 12px; }
+.dl-hero p { color: #cbbfe0; font-size: 17px; }
+.dl-facts { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; color: var(--muted); }
+.dl-facts b { color: var(--white); margin-right: 4px; }
+.dl-hero-action { background: radial-gradient(80% 100% at 100% 0%, rgba(139,61,255,.25), transparent 60%), linear-gradient(180deg, #17111f, #0c0a10); border: 1px solid #2d2246; border-radius: 20px; padding: 26px; }
+.btn.dl-big { display: block; width: 100%; text-align: center; font-family: var(--font-head); font-size: 24px; padding: 22px; border-radius: 14px; text-decoration: none; }
+.dl-wait h3 { margin-top: 0; }
+.dl-gate { list-style: none; padding: 0; margin: 12px 0; }
+.dl-gate li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #241b36; color: var(--muted); font-size: 14.5px; }
+.dl-gate li span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #1c1c1c; border: 1px solid #3a3a3a; font-weight: 700; flex: none; }
+.dl-gate li.ok { color: var(--text); } .dl-gate li.ok span { background: #0e2a1c; border-color: rgba(61,220,132,.5); color: #5ff0a0; }
+.dl-prog { margin-top: 12px; font-size: 14px; color: var(--muted); } .dl-prog .ps-progress { margin-bottom: 6px; }
+.dl-steps { counter-reset: s; list-style: none; padding: 0; display: grid; gap: 12px; }
+.dl-steps li { counter-increment: s; position: relative; padding: 16px 16px 16px 66px; background: #111; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 4px; }
+.dl-steps li::before { content: counter(s); position: absolute; left: 16px; top: 14px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 700 18px var(--font-head); color: #fff; background: linear-gradient(135deg, #9b5cff, #6d28d9); box-shadow: 0 0 16px rgba(139,61,255,.5); }
+.dl-steps li span { color: var(--muted); font-size: 14.5px; }
+.dl-steps li .btn { justify-self: start; margin-top: 6px; }
+.dl-shots { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 18px; }
+.dl-shots figure { margin: 0; background: #0d0b12; border: 1px solid #2a2140; border-radius: 12px; padding: 8px; }
+.dl-shots img { width: 100%; height: auto; border-radius: 8px; display: block; }
+.dl-shots figcaption { font-size: 13px; color: var(--muted); padding: 6px 4px 2px; }
+code { overflow-wrap: anywhere; }
+@media (max-width: 820px) { .dl-hero { grid-template-columns: 1fr; padding-top: 30px; } }

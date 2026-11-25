@@ -3,7 +3,7 @@
   Open it, click the big button, restart when asked. That's it.
 #>
 param([switch]$NoElevate, [switch]$SelfTest, [switch]$Tray)
-# -Tray: started by 'Start with Windows' (Ultimate). Opens Lio Control Center in the tray without admin rights.
+# -Tray: started by 'Start with Windows' (Lio Ultimate Tweaks). Opens Lio Control Center in the tray without admin rights.
 
 $ErrorActionPreference = 'Stop'
 # Any error while the window is being built is written to the log (and shown) instead of the app silently closing
@@ -57,7 +57,7 @@ try {
         exit 2
     }
 
-    $packInfo = @{ pack = 'ultimate'; title = 'Ultimate Bundle'; packs = @('fps', 'input', 'network') }
+    $packInfo = @{ pack = 'ultimate'; title = 'Lio Ultimate Tweaks'; packs = @('fps', 'input', 'network') }
     $pj = Join-Path $here 'pack.json'
     if (Test-Path $pj) { $j = Get-Content $pj -Raw | ConvertFrom-Json; $packInfo = @{ pack = $j.pack; title = $j.title; packs = @($j.packs) } }
 
@@ -166,7 +166,7 @@ New-TabBtn 'opt' "$BOLT  Optimize" 24 140
 New-TabBtn 'fps' 'FPS Boost' 170 130
 New-TabBtn 'net' 'Network Boost' 306 150
 New-TabBtn 'health' 'PC Health Check' 462 160
-if ($script:HasCC) { New-TabBtn 'cc' 'Lio Control Center' 628 190 }
+if ($script:HasCC) { New-TabBtn 'cc' 'Lio Control Center' 628 190; New-TabBtn 'upd' 'Updates' 826 113 } else { New-TabBtn 'upd' 'Updates' 628 130 }
 $tabLine = New-Object System.Windows.Forms.Panel; $tabLine.BackColor = $C.Red
 $tabLine.Location = New-Object System.Drawing.Point(24, ($tabTop + 38)); $tabLine.Size = New-Object System.Drawing.Size(915, 2); $tabLine.Anchor = 'Top, Left, Right'
 $form.Controls.Add($tabLine)
@@ -185,7 +185,7 @@ if ($script:HasCC) {
     $script:CcPanel.Size = New-Object System.Drawing.Size(($form.ClientSize.Width - 40), ($form.ClientSize.Height - $panelTop - 10))
 }
 $script:CenterPanels = @{}
-foreach ($k in 'fps', 'net', 'health') { $script:CenterPanels[$k] = New-TabPanel; $script:CenterPanels[$k].Visible = $false }
+foreach ($k in 'fps', 'net', 'health', 'upd') { $script:CenterPanels[$k] = New-TabPanel; $script:CenterPanels[$k].Visible = $false }
 function Select-LioTab($key) {
     if ($key -eq 'cc' -and -not $script:CcPanel) { $key = 'opt' }
     $script:OptPanel.Visible = ($key -eq 'opt')
@@ -688,7 +688,7 @@ if ($script:NetItems.Count) {
     $netUndo = New-Btn "$UNDO  Undo selected" 682 488 140 34 $false
     $P.Controls.AddRange(@($netApply, $netUndo)); foreach ($ctl in @($netApply, $netUndo)) { $ctl.Anchor = 'Bottom, Right' }
 } else {
-    [void](New-LioLabel $P 'Network changes are in the Network & Ping Pack and the Ultimate Bundle. The tests and help work in every pack.' 24 488 915 34 $C.Warn 9.5 $false)
+    [void](New-LioLabel $P 'Network changes are in Lio Ping Reducer and Lio Ultimate Tweaks. The tests and help work in every pack.' 24 488 915 34 $C.Warn 9.5 $false)
 }
 $netBox.Anchor = 'Top, Bottom, Left'
 $netStatus = New-LioLabel $P 'Ready.' 24 530 915 40 $C.Text 10 $true; $netStatus.Anchor = 'Bottom, Left, Right'
@@ -731,10 +731,10 @@ function Invoke-LioNetScan([switch]$TestOnly) {
 function Show-LioNetHelp($k) {
     if ($k -eq 'test') { Invoke-LioNetScan -TestOnly; return }
     $text = switch ($k) {
-        'ping' { "HIGH PING HELP`r`n`r`nPing is the time for data to reach the game server and come back. Most of it comes from distance, so:`r`n`r`n- Choose the game server region closest to you (Fortnite: Settings > Game > Matchmaking Region).`r`n- Pause downloads, updates, cloud backups and video streaming on every device while you play.`r`n- Use Ethernet instead of Wi-Fi.`r`n- Restart your router if ping is suddenly higher than usual.`r`n- DNS changes do NOT lower in-game ping; be careful of tools that promise they do.`r`n`r`nWindows settings that can help (Network & Ping Pack): network adapter power saving off, multimedia network throttling off, Windows Update background uploading off. Read each one on the right before applying." }
+        'ping' { "HIGH PING HELP`r`n`r`nPing is the time for data to reach the game server and come back. Most of it comes from distance, so:`r`n`r`n- Choose the game server region closest to you (Fortnite: Settings > Game > Matchmaking Region).`r`n- Pause downloads, updates, cloud backups and video streaming on every device while you play.`r`n- Use Ethernet instead of Wi-Fi.`r`n- Restart your router if ping is suddenly higher than usual.`r`n- DNS changes do NOT lower in-game ping; be careful of tools that promise they do.`r`n`r`nWindows settings that can help (Lio Ping Reducer or Lio Ultimate Tweaks): network adapter power saving off, multimedia network throttling off, Windows Update background uploading off. Read each one on the right before applying." }
         'loss' { "PACKET LOSS HELP`r`n`r`nPacket loss means some data never arrives, which causes rubber-banding and delayed hits.`r`n`r`n1. Run FIX MY NETWORK. If the router test also shows loss, the problem is inside your home (usually Wi-Fi).`r`n2. Use Ethernet, or move closer to the router.`r`n3. Restart the router and modem (unplug for 30 seconds).`r`n4. Check cables: replace damaged Ethernet cables and make sure the modem cable is tight.`r`n5. If loss happens even on Ethernet with a good router test, contact your internet provider and tell them the loss percentage and times." }
-        'wifi' { "WI-FI OPTIMIZATION`r`n`r`n- Connect to the 5 GHz (or 6 GHz) network if your router has one. 2.4 GHz reaches further but has more interference.`r`n- Keep the PC in the same room as the router if you can; walls, floors and metal block signal.`r`n- Aim for a signal above 70% (FIX MY NETWORK shows it).`r`n- Fewer devices streaming at the same time means less lag.`r`n- Update your Wi-Fi adapter driver from your PC maker's website.`r`n- Powerline adapters or a mesh system's Ethernet port are good options when a long cable isn't possible.`r`n`r`nLio Tweaks can turn off Wi-Fi adapter power saving (Network & Ping Pack); read it on the right first." }
-        'eth' { "ETHERNET OPTIMIZATION`r`n`r`n- Use a Cat5e, Cat6 or newer cable. FIX MY NETWORK shows the link speed: it should say 1 Gbps (or 2.5 Gbps). 100 Mbps usually means a damaged cable or an old port.`r`n- Plug directly into the router, not through an old switch.`r`n- Update your network adapter driver from the motherboard or PC maker's website.`r`n- Unplug and re-plug the cable firmly at both ends.`r`n`r`nLio Tweaks can turn off network adapter power saving (Network & Ping Pack); read it on the right first." }
+        'wifi' { "WI-FI OPTIMIZATION`r`n`r`n- Connect to the 5 GHz (or 6 GHz) network if your router has one. 2.4 GHz reaches further but has more interference.`r`n- Keep the PC in the same room as the router if you can; walls, floors and metal block signal.`r`n- Aim for a signal above 70% (FIX MY NETWORK shows it).`r`n- Fewer devices streaming at the same time means less lag.`r`n- Update your Wi-Fi adapter driver from your PC maker's website.`r`n- Powerline adapters or a mesh system's Ethernet port are good options when a long cable isn't possible.`r`n`r`nLio Tweaks can turn off Wi-Fi adapter power saving (Lio Ping Reducer or Lio Ultimate Tweaks); read it on the right first." }
+        'eth' { "ETHERNET OPTIMIZATION`r`n`r`n- Use a Cat5e, Cat6 or newer cable. FIX MY NETWORK shows the link speed: it should say 1 Gbps (or 2.5 Gbps). 100 Mbps usually means a damaged cable or an old port.`r`n- Plug directly into the router, not through an old switch.`r`n- Update your network adapter driver from the motherboard or PC maker's website.`r`n- Unplug and re-plug the cable firmly at both ends.`r`n`r`nLio Tweaks can turn off network adapter power saving (Lio Ping Reducer or Lio Ultimate Tweaks); read it on the right first." }
     }
     $netBox.Text = $text; $netStatus.Text = "$($helpTopics[$k]) - nothing was changed."
 }
@@ -802,6 +802,44 @@ $hTask.Add_Click({ Invoke-Safely 'opening Task Manager' { Open-LioWindowsTool 't
 $hStartup.Add_Click({ Invoke-Safely 'opening startup apps' { Open-LioWindowsTool 'startup' 'taskmgr.exe' '/0 /startup' } })
 $hStorage.Add_Click({ Invoke-Safely 'opening Storage settings' { Open-LioWindowsTool 'storage' 'ms-settings:storagesense' $null } })
 
+# ---------------- Updates ----------------
+$P = $script:CenterPanels['upd']
+[void](New-LioLabel $P 'UPDATES' 24 12 400 30 $C.Text 14 $true)
+$updCur = New-LioLabel $P "This app: version $script:LioVersion ($($packInfo.title))" 24 52 915 24 $C.Text 11 $false
+$updLatest = New-LioLabel $P 'Latest tested version: click Check for Updates.' 24 80 915 24 $C.Muted 11 $false
+$btnUpdCheck = New-Btn "$BOLT  CHECK FOR UPDATES" 24 116 360 56 $true; $P.Controls.Add($btnUpdCheck)
+$btnUpdGet = New-Btn 'Get the update...' 400 126 220 36 $false; $btnUpdGet.Enabled = $false; $P.Controls.Add($btnUpdGet)
+[void](New-LioLabel $P "What's new" 24 186 400 24 $C.Text 11 $true)
+$updNews = New-LioResultBox $P 24 212 915 190; $updNews.Anchor = 'Top, Bottom, Left, Right'
+$updNews.Text = 'Click Check for Updates. Lio Tweaks only reads a small file from liostweaks.netlify.app - nothing is downloaded or installed.'
+$updHow = New-LioLabel $P "How updating works: 1. Click Get the update (you'll be asked first). 2. Your browser opens the Lio Tweaks download page - log in and download the new version. 3. Run it. Your backups and Undo stay in C:\ProgramData\LioTweaks, so you can still undo earlier changes. Lio Tweaks never installs updates by itself." 24 410 915 60 $C.Muted 9.5 $false
+$updHow.Anchor = 'Bottom, Left, Right'
+$updStatus = New-LioLabel $P 'Ready.' 24 530 915 40 $C.Text 10 $true; $updStatus.Anchor = 'Bottom, Left, Right'
+$script:UpdInfo = $null
+function Invoke-LioUpdateCheck {
+    $btnUpdCheck.Enabled = $false; $updStatus.Text = 'Checking for updates...'; [System.Windows.Forms.Application]::DoEvents()
+    try { $u = Get-LioUpdateInfo } finally { $btnUpdCheck.Enabled = $true }
+    $script:UpdInfo = $u; $script:CenterLog['update'] = @{ Ok = $u.Ok; Current = $u.Current; Latest = $u.Latest; Newer = $u.Newer; Error = $u.Error }
+    Write-Log "UPDATE CHECK: ok=$($u.Ok) current=$($u.Current) latest=$($u.Latest) newer=$($u.Newer) $($u.Error)"
+    if (-not $u.Ok) { $updStatus.Text = $u.Error; $updLatest.Text = 'Latest tested version: unknown (could not check).'; $btnUpdGet.Enabled = $false; return }
+    $updLatest.Text = "Latest tested version: $($u.Latest)$(if ($u.Released) { " (released $($u.Released))" })"
+    $updNews.Text = "WHAT'S NEW IN $($u.Latest)`r`n`r`n" + (($u.WhatsNew | ForEach-Object { "- $_" }) -join "`r`n")
+    $btnUpdGet.Enabled = [bool]$u.Newer
+    $updStatus.Text = if ($u.Newer) { "Version $($u.Latest) is available. Click Get the update." } elseif ([version]$u.Current -gt [version]$u.Latest) { "You're running $($u.Current), newer than the latest tested release ($($u.Latest)) - a test version." } else { "You're up to date ($($u.Current))." }
+}
+function Invoke-LioGetUpdate {
+    $u = $script:UpdInfo; if (-not $u -or -not $u.Newer) { return }
+    $ans = Show-Ask "Version $($u.Latest) is available (you have $($u.Current)).`n`nOpen the Lio Tweaks download page in your browser to download it?`n`nLio Tweaks never downloads or installs updates by itself. Your backups and Undo are kept." 'Lio Tweaks - update' 'YesNo' 'Question' 'No'
+    Write-Log "UPDATE: open download page? $ans"
+    if ($ans -ne 'Yes') { $updStatus.Text = 'Nothing was opened.'; return }
+    if (-not ([string]$u.Page).StartsWith($script:SiteRoot)) { return }
+    if ($SelfTest) { $script:CenterLog['updateOpened'] = $u.Page; return }
+    Start-Process $u.Page
+    $updStatus.Text = 'Opened the download page in your browser.'
+}
+$btnUpdCheck.Add_Click({ Invoke-Safely 'checking for updates' { Invoke-LioUpdateCheck } })
+$btnUpdGet.Add_Click({ Invoke-Safely 'opening the update' { Invoke-LioGetUpdate } })
+
 # Self-test (test machines): press the Optimization Center buttons like a user, including answering No once
 function Select-LioListItem($lv, $id) { foreach ($it in $lv.Items) { $it.Selected = ([string]$it.Tag -eq $id) }; [System.Windows.Forms.Application]::DoEvents() }
 function Get-LioStateOf($id) { $x = Get-LioTweaks @('fps', 'input', 'network') | Where-Object Id -eq $id; Invoke-LioScan @($x); return $x.State }
@@ -833,6 +871,7 @@ function Invoke-LioCenterSelfTest {
         $netApply.PerformClick(); $script:CenterLog['netStateAfterApply'] = Get-LioStateOf $id
     }
     Show-LioNetHelp 'wifi'; $script:CenterLog['wifiHelp'] = ($netBox.Text -split "`r`n")[0]
+    Select-LioTab 'upd'; $btnUpdCheck.PerformClick(); $script:CenterLog['updateStatus'] = $updStatus.Text; Save-LioAppShot 'center-6-updates'
     Select-LioTab 'opt'
 }
 
@@ -855,7 +894,7 @@ if (-not $script:IsAdmin) {
     $bn.Add_Click({ Invoke-Safely 'opening the optimizer' {
         Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', "`"$(Join-Path $here 'LioApp.ps1')`"") -ErrorAction Stop } })
     $script:OptPanel.Controls.Add($bn)
-    foreach ($k in $script:CenterPanels.Keys) { Add-LioNeedsAdmin $script:CenterPanels[$k] }
+    foreach ($k in @($script:CenterPanels.Keys | Where-Object { $_ -ne 'upd' })) { Add-LioNeedsAdmin $script:CenterPanels[$k] }
 }
 
 if ($script:HasCC) {

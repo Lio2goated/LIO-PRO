@@ -127,7 +127,7 @@
  {
   "name": "Pro dashboard: 4 Windows downloads + Aim Optimizer, Controller Optimizer, Macro Studio, PlayStation",
   "ok": true,
-  "detail": "Lio Ultimate Tweaks (all packs in one app)\nIncluded with Pro \u00b7 Windows 10/11\n\u2b07 Download\nLio FPS Boost (FPS Boost Pack)\nIncluded with Pro \u00b7 Windows 10/11\n\u2b07 Download\nLio Ping Reducer (Network & Ping Pack)\nIncluded with Pro \u00b7 Windows 10/11\n\u2b07 Download\nInput Delay Pack\nIncluded with Pro \u00b7 Windows 10/11\n\u2b07"
+  "detail": "Lio Ultimate Tweaks (all packs in one app)\nIncluded with Pro \u00b7 Windows 10/11\n\u2b07 Download\nLio FPS Boost\nIncluded with Pro \u00b7 Windows 10/11\n\u2b07 Download\nLio Ping Reducer\nIncluded with Pro \u00b7 Windows 10/11\n\u2b07 Download\nInput Delay Pack\nIncluded with Pro \u00b7 Windows 10/11\n\u2b07 Download\nLio Aim Optimizer\nIncluded wi"
  },
  {
   "name": "previous FPS Boost Pack buyer owns Lio FPS Boost (and nothing else)",
@@ -232,7 +232,7 @@
  {
   "name": "aim full: import rejects bad files and clamps values",
   "ok": true,
-  "detail": "{'id': 'pmwwezxlcx4jv', 'name': '<img src=x onerror=alert(1)>', 'game': 'fortnite', 'left': {'inner': 0.5, 'outer': 0.95, 'curve': {'type': 'linear', 'exponent': 2}}, 'right': {'inner': 0, 'outer': 0.95, 'curve': {'type': 'exponential', 'exponent': 1.6}}, 'sens': {'look': 10, 'ads': 5, 'build': 1.6,"
+  "detail": "{'id': 'pmwwfb8kg9eoz', 'name': '<img src=x onerror=alert(1)>', 'game': 'fortnite', 'left': {'inner': 0.5, 'outer': 0.95, 'curve': {'type': 'linear', 'exponent': 2}}, 'right': {'inner': 0, 'outer': 0.95, 'curve': {'type': 'exponential', 'exponent': 1.6}}, 'sens': {'look': 10, 'ads': 5, 'build': 1.6,"
  },
  {
   "name": "aim full: imported names are shown as text, never run as HTML",
