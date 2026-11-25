@@ -1,6 +1,6 @@
 {
- "when": "2026-11-25 16:33",
- "passed": 243,
+ "when": "2026-11-25 17:02",
+ "passed": 244,
  "failed": 0,
  "results": [
   {
@@ -29,7 +29,7 @@
    "detail": "[]"
   },
   {
-   "name": "free: Fortnite Settings locked, offers Ultimate",
+   "name": "free: Fortnite Settings locked, offers PlayStation Optimization",
    "ok": true,
    "detail": ""
   },
@@ -54,7 +54,7 @@
    "detail": "[]"
   },
   {
-   "name": "fps: Fortnite Settings locked, offers Ultimate",
+   "name": "fps: Fortnite Settings locked, offers PlayStation Optimization",
    "ok": true,
    "detail": ""
   },
@@ -171,12 +171,12 @@
   {
    "name": "drift: right stick at 15% -> 'Noticeable drift'",
    "ok": true,
-   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 2% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Noticeable drift (moved up to 15% at rest) MEASURED\nThe stick reports movement when nobody is touching i"
+   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 1% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Noticeable drift (moved up to 15% at rest) MEASURED\nThe stick reports movement when nobody is touching i"
   },
   {
    "name": "drift: deadzone starting point 17-18%",
    "ok": true,
-   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 2% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Noticeable drift (moved up to 15% at rest) MEASURED\nThe stick reports movement when nobody is touching i"
+   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 1% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Noticeable drift (moved up to 15% at rest) MEASURED\nThe stick reports movement when nobody is touching i"
   },
   {
    "name": "drift: 30%+ -> 'Severe drift' + repair advice",
@@ -216,7 +216,7 @@
   {
    "name": "controller: Copy puts the result on the clipboard",
    "ok": true,
-   "detail": "LIO PS5 OPTIMIZER \u2014 CONTROLLER TEST (measured)\nController: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)\nDate: 11/25/2026, 4:30:52 PM\nLeft stick: No drift detected, up to 1% at rest\nRight stick: Severe drift, up to 32% at rest, try deadzone ~30%\nTriggers: L2 70%, R2 100"
+   "detail": "LIO PS5 OPTIMIZER \u2014 CONTROLLER TEST (measured)\nController: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)\nDate: 11/25/2026, 4:59:47 PM\nLeft stick: No drift detected, up to 1% at rest\nRight stick: Severe drift, up to 32% at rest, try deadzone ~30%\nTriggers: L2 70%, R2 100"
   },
   {
    "name": "controller: leaving the tab stops reading the controller",
@@ -231,12 +231,12 @@
   {
    "name": "network: quick test finishes with a result",
    "ok": true,
-   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 28, 'low': 27, 'high': 30, 'p90': 29, 'jitter': 0.9, 'where': 'wifi-near', 'at': 1795624257658, 'stopped': False}"
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 27, 'low': 26, 'high': 30, 'p90': 29, 'jitter': 1.4, 'where': 'wifi-near', 'at': 1795625992940, 'stopped': False}"
   },
   {
    "name": "network: median close to the simulated 20 ms",
    "ok": true,
-   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 28, 'low': 27, 'high': 30, 'p90': 29, 'jitter': 0.9, 'where': 'wifi-near', 'at': 1795624257658, 'stopped': False}"
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 27, 'low': 26, 'high': 30, 'p90': 29, 'jitter': 1.4, 'where': 'wifi-near', 'at': 1795625992940, 'stopped': False}"
   },
   {
    "name": "network: says it can't measure the PS5's ping to Fortnite",
@@ -271,7 +271,7 @@
   {
    "name": "network: unsteady connection flagged as jitter problem",
    "ok": true,
-   "detail": "QUICK LAG TEST\n\nMEASURED From this device on Wi-Fi next to the PS5 to Cloudflare (nearby server), Nov 25, 4:31 PM.\n\n[?]\nLag (median): 73 ms MEASURED\nOkay. Fortnite will feel fine on most servers.\nWhat to do: Test again with fewer devices streaming. If it stays high, try a wired connection to the PS5"
+   "detail": "QUICK LAG TEST\n\nMEASURED From this device on Wi-Fi next to the PS5 to Cloudflare (nearby server), Nov 25, 4:59 PM.\n\n[?]\nLag (median): 74 ms MEASURED\nOkay. Fortnite will feel fine on most servers.\nWhat to do: Test again with fewer devices streaming. If it stays high, try a wired connection to the PS5"
   },
   {
    "name": "network: Cloudflare blocked -> falls back to the Lio Tweaks server",
@@ -291,7 +291,7 @@
   {
    "name": "load test: extra lag while downloading is detected",
    "ok": true,
-   "detail": "Done. Result saved. | LAG UNDER LOAD\n[!]\nExtra lag while downloading: +88 ms (30 \u2192 118 ms) MEASURED\nWhen something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.\nWhat to do: If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausi"
+   "detail": "Done. Result saved. | LAG UNDER LOAD\n[!]\nExtra lag while downloading: +88 ms (29 \u2192 117 ms) MEASURED\nWhen something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.\nWhat to do: If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausi"
   },
   {
    "name": "load test: result saved",
@@ -946,7 +946,7 @@
   {
    "name": "history: with ps5_results table, saved results go to the account",
    "ok": true,
-   "detail": "Video output reading\nVideo Output Information: 120Hz, VRR not checked \u00b7 Nov 25, 4:31 PM\nDelete"
+   "detail": "Video output reading\nVideo Output Information: 120Hz, VRR not checked \u00b7 Nov 25, 5:00 PM\nDelete"
   },
   {
    "name": "history: delete from account",
@@ -1049,17 +1049,17 @@
    "detail": "[]"
   },
   {
-   "name": "store: 4 products shown",
+   "name": "store: 10 products listed (retired packs hidden)",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "store: Ultimate lists the PS5 Optimizer",
+   "name": "store: nothing buyable until Stripe checkout is set up",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "store: logged-out Buy sends to the account page",
+   "name": "store: Ultimate Bundle page shows $59.99 and paused checkout",
    "ok": true,
    "detail": ""
   },
@@ -1079,12 +1079,17 @@
    "detail": ""
   },
   {
-   "name": "dashboard: Ultimate owner sees their downloads",
+   "name": "dashboard: previous-Ultimate owner keeps all 4 downloads",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "store: owned Ultimate + bundled packs show Download",
+   "name": "store: previous-Ultimate owner sees Download on Ultimate Tweaks, FPS Boost and Ping Reducer",
+   "ok": true,
+   "detail": "['ultimate-tweaks', 'fps', 'network']"
+  },
+  {
+   "name": "store: and PlayStation Optimization shows Open",
    "ok": true,
    "detail": ""
   },
@@ -1101,12 +1106,12 @@
   {
    "name": "store: logged-in Buy opens the Stripe payment link with the user id",
    "ok": true,
-   "detail": "https://buy.stripe.com/5kQ3cvecE1jCctvbvv0Jq05?client_reference_id=u-free&prefilled_email=free%40test.local"
+   "detail": "https://buy.stripe.com/test_aim?client_reference_id=u-free&prefilled_email=free%40test.local"
   },
   {
    "name": "pro: subscribe button opens the Stripe subscription link",
    "ok": true,
-   "detail": "['https://buy.stripe.com/5kQ3cvecE1jCctvbvv0Jq05?client_reference_id=u-free&prefilled_email=free%40test.local', 'https://buy.stripe.com/bJe3cv2tW2nG8dfeHH0Jq01?client_reference_id=u-free&prefilled_email=free%40test.local']"
+   "detail": "['https://buy.stripe.com/test_aim?client_reference_id=u-free&prefilled_email=free%40test.local', 'https://buy.stripe.com/bJe3cv2tW2nG8dfeHH0Jq01?client_reference_id=u-free&prefilled_email=free%40test.local']"
   },
   {
    "name": "site regression (stripe links) \u2014 no JavaScript errors",

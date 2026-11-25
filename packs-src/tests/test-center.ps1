@@ -165,6 +165,40 @@ while ($todo.Count) {
 }
 Check ($seen.Count -ge 12 -and $violations.Count -eq 0) ("Health and network scans are read-only ($($seen.Count) functions walked): " + ($violations -join '; '))
 
+# ---------------- app window code: shared variables are never overwritten ----------------
+# PowerShell variable names ignore case, so a loop variable $c silently replaces the colour table $C
+# (this stopped the app from opening in the first real-Windows run). Every shared window variable must
+# be assigned exactly once, and never used as a loop variable or function parameter.
+$protected = [ordered]@{ C = 1; form = 1; tweaks = 1; rows = 1; list = 1; summary = 1; progress = 1; banner = 1; packInfo = 2; logDir = 1; logFile = 1; tip = 1; here = 1 }
+function Get-LioVarUses($path) {
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+    $hits = @{}
+    $add = { param($n, $what) $k = ($n -replace '^script:', '').ToLower(); $hits[$k] = @($hits[$k] | Where-Object { $_ }) + $what }
+    foreach ($a in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true)) {
+        $l = $a.Left; if ($l -is [System.Management.Automation.Language.ConvertExpressionAst]) { $l = $l.Child }
+        if ($l -is [System.Management.Automation.Language.VariableExpressionAst]) { & $add $l.VariablePath.UserPath "line $($a.Extent.StartLineNumber) assign" }
+    }
+    foreach ($f in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.ForEachStatementAst] }, $true)) { & $add $f.Variable.VariablePath.UserPath "line $($f.Extent.StartLineNumber) foreach" }
+    foreach ($pp in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.ParameterAst] }, $true)) { & $add $pp.Name.VariablePath.UserPath "line $($pp.Extent.StartLineNumber) parameter" }
+    return $hits
+}
+function Test-LioVarUses($hits, $owner) {
+    $bad = @()
+    foreach ($n in $protected.Keys) {
+        $h = @($hits[$n.ToLower()] | Where-Object { $_ })
+        $max = if ($owner) { $protected[$n] } else { 0 }
+        if ($h.Count -gt $max -or @($h | Where-Object { $_ -match 'foreach|parameter' }).Count) { $bad += "`$$n ($($h -join ', '))" }
+    }
+    return $bad
+}
+$bad = Test-LioVarUses (Get-LioVarUses (Join-Path $PSScriptRoot '../app/LioApp.ps1')) $true
+Check ($bad.Count -eq 0) "LioApp.ps1 never overwrites shared window variables: $($bad -join '; ')"
+$bad = Test-LioVarUses (Get-LioVarUses (Join-Path $PSScriptRoot '../app/LioControlCenter.ps1')) $false
+Check ($bad.Count -eq 0) "LioControlCenter.ps1 never overwrites the app's shared window variables: $($bad -join '; ')"
+# the check really catches the bug that broke the first Windows run
+$tmp = Join-Path $root 'bad.ps1'; Set-Content $tmp "`$C = @{ Red = 1 }`nforeach (`$c in @(1, 2)) { }"
+Check ((Test-LioVarUses (Get-LioVarUses $tmp) $true) -match '^\$C ') 'the check catches a loop variable $c overwriting $C'
+
 Write-Host ""
 Write-Host "PASSED $script:passes  FAILED $script:fails"
 Remove-Item $root -Recurse -Force

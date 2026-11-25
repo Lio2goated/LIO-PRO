@@ -24,8 +24,8 @@ def good():
         "supabaseUrl": f"https://{TEST_REF}.supabase.co",
         "supabaseKey": "sb_publishable_TestKeyAbc123def456",
         "stripePaymentLink": "https://buy.stripe.com/test_PROlink0001",
-        "paymentLinks": {"fps": "https://buy.stripe.com/test_FPSlink0001", "input": "https://buy.stripe.com/test_INPlink0001",
-                         "network": "https://buy.stripe.com/test_NETlink0001", "ultimate": "https://buy.stripe.com/test_ULTlink0001"},
+        "paymentLinks": {"fps": "https://buy.stripe.com/test_FPSlink0001", "aim": "https://buy.stripe.com/test_AIMlink0001",
+                         "network": "https://buy.stripe.com/test_NETlink0001", "bundle": "https://buy.stripe.com/test_ULTlink0001"},
     }
 
 
@@ -69,8 +69,12 @@ class GoodBuild(Base):
         self.assertIn(f'"https://{TEST_REF}.supabase.co"', cfg)
         self.assertIn('"sb_publishable_TestKeyAbc123def456"', cfg)
         self.assertIn('"https://buy.stripe.com/test_PROlink0001"', cfg)
-        prods = {p["id"]: p["paymentLink"] for p in json.loads((self.out / "products.json").read_text())}
+        built = json.loads((self.out / "products.json").read_text())
+        prods = {p["id"]: p["paymentLink"] for p in built if p["paymentLink"]}
         self.assertEqual(prods, good()["paymentLinks"])
+        self.assertTrue(all(p["status"] == "on-sale" for p in built if p["id"] in good()["paymentLinks"]))
+        self.assertTrue(all(p["status"] != "on-sale" and not p["paymentLink"] for p in built if p["id"] not in good()["paymentLinks"]))
+        self.assertFalse(any("previousPaymentLinks" in p for p in built), "live links of earlier products must not be in the copy")
         everything = "".join(f.read_text(errors="replace") for f in self.out.rglob("*") if f.is_file() and f.suffix in {".js", ".json", ".html"})
         for ref in PROD["refs"]: self.assertNotIn(ref, everything)
         for link in PROD["links"]: self.assertNotIn(link, everything)
@@ -132,7 +136,7 @@ class Refusals(Base):
     def test_each_production_payment_link(self):
         for link in sorted(PROD["links"]):
             with self.subTest(link=link):
-                c = good(); c["paymentLinks"]["ultimate"] = link; self.refused(c, "PRODUCTION (live) Stripe payment link")
+                c = good(); c["paymentLinks"]["bundle"] = link; self.refused(c, "PRODUCTION (live) Stripe payment link")
 
     def test_production_pro_link(self):
         c = good(); c["stripePaymentLink"] = "https://buy.stripe.com/bJe3cv2tW2nG8dfeHH0Jq01"; self.refused(c, "PRODUCTION (live)")
@@ -151,11 +155,11 @@ class Refusals(Base):
     def test_extra_field_with_secret(self):
         c = good(); c["stripeSecret"] = "sk_test_abc123456789"; self.refused(c, "Unknown settings")
 
-    def test_missing_product_link(self):
-        c = good(); del c["paymentLinks"]["network"]; self.refused(c, "paymentLinks.network is missing")
+    def test_retired_product_cannot_be_put_on_sale(self):
+        c = good(); c["paymentLinks"]["ultimate"] = "https://buy.stripe.com/test_OLDlink0001"; self.refused(c, "not-sellable products")
 
     def test_duplicate_links(self):
-        c = good(); c["paymentLinks"]["fps"] = c["paymentLinks"]["input"]; self.refused(c, "same payment link")
+        c = good(); c["paymentLinks"]["fps"] = c["paymentLinks"]["aim"]; self.refused(c, "same payment link")
 
     def test_example_placeholder_config(self):
         self.refused((ROOT / "preview.config.example.json").read_text(), "placeholder")
@@ -264,8 +268,8 @@ class BrowserSmoke(Base):
                 self.assertTrue(p.locator("#lioPreviewBanner").is_visible())
                 self.assertTrue(p.title().startswith("[TEST]"), p.title())
                 self.assertEqual(p.evaluate("window.__created"), [f"https://{TEST_REF}.supabase.co", "sb_publishable_TestKeyAbc123def456"])
-                p.wait_for_selector('[data-product="ultimate"] [data-act="buy"]')
-                p.click('[data-product="ultimate"] [data-act="buy"]'); p.wait_for_timeout(800)
+                p.wait_for_selector('[data-product="bundle"] [data-act="buy"]')
+                p.click('[data-product="bundle"] [data-act="buy"]'); p.wait_for_timeout(800)
                 self.assertTrue(nav and nav[-1].startswith("https://buy.stripe.com/test_ULTlink0001"), nav)
                 b.close()
         finally:

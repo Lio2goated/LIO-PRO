@@ -6,6 +6,13 @@ param([switch]$NoElevate, [switch]$SelfTest, [switch]$Tray)
 # -Tray: started by 'Start with Windows' (Ultimate). Opens Lio Control Center in the tray without admin rights.
 
 $ErrorActionPreference = 'Stop'
+# Any error while the window is being built is written to the log (and shown) instead of the app silently closing
+trap {
+    $msg = "Lio Tweaks could not start: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage -replace "`r?`n", ' ')"
+    try { if (Get-Command Write-Log -ErrorAction SilentlyContinue) { Write-Log "STARTUP ERROR: $msg" } } catch { }
+    if ($SelfTest) { Write-Output "FATAL: $msg" } else { try { [void][System.Windows.Forms.MessageBox]::Show("$msg`n`nPlease send the newest log file to Lio Tweaks support.", 'Lio Tweaks', 'OK', 'Error') } catch { } }
+    exit 3
+}
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
@@ -587,7 +594,7 @@ $fpsUndoAll = New-Btn "$UNDO  Undo All" 830 488 109 34 $false
 $P.Controls.AddRange(@($fpsApply, $fpsUndo, $fpsUndoAll))
 $fpsStatus = New-LioLabel $P 'Ready.' 24 530 915 40 $C.Text 10 $true
 $fpsBox.Anchor = 'Top, Bottom, Left'; $script:FpsList.Anchor = 'Top, Bottom, Left, Right'
-foreach ($c in @($fpsApply, $fpsUndo, $fpsUndoAll)) { $c.Anchor = 'Bottom, Right' }; $fpsStatus.Anchor = 'Bottom, Left, Right'
+foreach ($ctl in @($fpsApply, $fpsUndo, $fpsUndoAll)) { $ctl.Anchor = 'Bottom, Right' }; $fpsStatus.Anchor = 'Bottom, Left, Right'
 
 function Invoke-LioFpsScan {
     Set-Busy $true
@@ -672,7 +679,7 @@ if ($script:NetItems.Count) {
     $script:NetList = New-LioChangeList $P 484 120 455 360; $script:NetList.Anchor = 'Top, Bottom, Left, Right'
     $netApply = New-Btn 'Explain & apply selected' 484 488 190 34 $false
     $netUndo = New-Btn "$UNDO  Undo selected" 682 488 140 34 $false
-    $P.Controls.AddRange(@($netApply, $netUndo)); foreach ($c in @($netApply, $netUndo)) { $c.Anchor = 'Bottom, Right' }
+    $P.Controls.AddRange(@($netApply, $netUndo)); foreach ($ctl in @($netApply, $netUndo)) { $ctl.Anchor = 'Bottom, Right' }
 } else {
     [void](New-LioLabel $P 'Network changes are in the Network & Ping Pack and the Ultimate Bundle. The tests and help work in every pack.' 24 488 915 34 $C.Warn 9.5 $false)
 }
@@ -746,7 +753,7 @@ $healthNote.Text = 'Click SCAN MY PC. Click a reading to see what it means and w
 $hTask = New-Btn 'Open Task Manager' 24 488 170 34 $false
 $hStartup = New-Btn 'Manage startup apps' 202 488 180 34 $false
 $hStorage = New-Btn 'Open Storage settings' 390 488 180 34 $false
-$P.Controls.AddRange(@($hTask, $hStartup, $hStorage)); foreach ($c in @($hTask, $hStartup, $hStorage)) { $c.Anchor = 'Bottom, Left' }
+$P.Controls.AddRange(@($hTask, $hStartup, $hStorage)); foreach ($ctl in @($hTask, $hStartup, $hStorage)) { $ctl.Anchor = 'Bottom, Left' }
 $tip.SetToolTip($hTask, 'Opens Windows Task Manager so you can close apps yourself. Lio Tweaks never closes apps.')
 $tip.SetToolTip($hStartup, 'Opens Task Manager > Startup apps, where you can turn apps off (and back on) yourself.')
 $tip.SetToolTip($hStorage, 'Opens Settings > System > Storage to free up space.')

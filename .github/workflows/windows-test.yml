@@ -18,6 +18,8 @@ jobs:
       - name: Build packs and extract Ultimate Bundle (exactly what customers download)
         shell: powershell
         run: |
+          # Start with an empty results folder: the branch has older results committed, and each job must only upload its own
+          if (Test-Path results) { Remove-Item results -Recurse -Force }
           python tools/build_packs.py
           Expand-Archive packs-src/dist/Lio-Tweaks-Ultimate-Bundle.zip -DestinationPath C:\LioPack -Force
           Expand-Archive packs-src/dist/Lio-Tweaks-FPS-Boost-Pack.zip -DestinationPath C:\LioPackFps -Force
@@ -58,9 +60,11 @@ jobs:
           foreach ($dir in "C:\LioPack\Lio Tweaks - Ultimate Bundle", "C:\LioPackFps\Lio Tweaks - FPS Boost Pack", "C:\LioPackInput\Lio Tweaks - Input Delay Pack", "C:\LioPackNet\Lio Tweaks - Network & Ping Pack") {
             Remove-Item "$env:ProgramData\LioTweaks\logs" -Recurse -Force -ErrorAction SilentlyContinue
             "=== $dir" | Add-Content $r -Encoding UTF8
-            $p = Start-Process cmd.exe -ArgumentList "/c `"`"$dir\Lio Tweaks Optimizer.bat`" -SelfTest < NUL`"" -PassThru -NoNewWindow; $null = $p.Handle
+            Remove-Item C:\LioLaunch.txt -ErrorAction SilentlyContinue
+            $p = Start-Process cmd.exe -ArgumentList "/c `"`"$dir\Lio Tweaks Optimizer.bat`" -SelfTest < NUL > C:\LioLaunch.txt 2>&1`"" -PassThru -NoNewWindow; $null = $p.Handle
             if (-not $p.WaitForExit(420000)) { "TIMEOUT - app did not finish in 7 minutes" | Add-Content $r; $p.Kill(); Get-Process powershell -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $PID } | ForEach-Object { "still running: powershell $($_.Id) $($_.MainWindowTitle)" } | Add-Content $r }
             "launcher exit code: $($p.ExitCode)" | Add-Content $r -Encoding UTF8
+            if (Test-Path C:\LioLaunch.txt) { @('--- launcher console output') + @(Get-Content C:\LioLaunch.txt | Select-Object -Last 40) | Add-Content $r -Encoding UTF8 }
             $st = Join-Path $env:ProgramData 'LioTweaks\logs\selftest.json'
             if (Test-Path $st) { Get-Content $st -Raw | Add-Content $r } else { "NO selftest.json" | Add-Content $r }
             Get-ChildItem "$env:ProgramData\LioTweaks\logs\lio-*.txt" | ForEach-Object { "--- log $($_.Name)"; Get-Content $_.FullName } | Add-Content $r -Encoding UTF8

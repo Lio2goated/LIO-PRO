@@ -113,7 +113,9 @@ async function productForSession(session) {
     const linkId = typeof session.payment_link === "string" ? session.payment_link : session.payment_link.id;
     const link = await stripe().paymentLinks.retrieve(linkId);
     if (link.metadata?.product_id && byId(link.metadata.product_id)) return byId(link.metadata.product_id);
-    const match = PRODUCTS.find((p) => p.paymentLink && normalizeLink(p.paymentLink) === normalizeLink(link.url));
+    const match = PRODUCTS.find((p) => p.paymentLink && normalizeLink(p.paymentLink) === normalizeLink(link.url))
+      // links that used to sell a product (price changed or listing retired) still record that product
+      || PRODUCTS.find((p) => (p.previousPaymentLinks || []).some((l) => normalizeLink(l) === normalizeLink(link.url)));
     if (match) return match;
   }
   return null;

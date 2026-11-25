@@ -38,7 +38,10 @@ FUNCTION_DIRS = [ROOT / "netlify" / "functions", ROOT / "netlify" / "lib"]
 DEFAULT_CONFIG = ROOT / "preview.config.json"
 DEFAULT_OUT = ROOT / "preview-build"
 MARKER = ".lio-preview-build"          # only folders with this file are ever deleted
-PRODUCT_IDS = ["fps", "input", "network", "ultimate"]
+# Store products that can be put on (test) sale in a preview: everything listed except retired / in-development.
+def sellable_ids() -> list[str]:
+    products = json.loads((PUBLIC / "products.json").read_text(encoding="utf-8"))
+    return [p["id"] for p in products if p.get("status") not in ("retired", "in-development")]
 ALLOWED_KEYS = {"supabaseUrl", "supabaseKey", "stripePaymentLink", "paymentLinks"}
 # The live Supabase project. Also read from public/assets/js/config.js at run time.
 KNOWN_PROD_SUPABASE_REF = "hbyqplzdzkuiibhaofcg"
@@ -75,6 +78,7 @@ def production_values() -> dict:
     refs = {KNOWN_PROD_SUPABASE_REF} | ({m.group(1)} if m else set())
     products = json.loads((PUBLIC / "products.json").read_text(encoding="utf-8"))
     links = {p["paymentLink"] for p in products if p.get("paymentLink")}
+    links |= {l for p in products for l in (p.get("previousPaymentLinks") or [])}   # links that used to sell a product
     if grab("stripePaymentLink"):
         links.add(grab("stripePaymentLink"))
     keys = {grab("supabaseKey")} - {""}
@@ -142,15 +146,17 @@ def validate_config(cfg: dict, prod: dict) -> list[str]:
         problems.append("supabaseKey must be a publishable key (sb_publishable_...) or the legacy anon key (eyJ...).")
 
     links = {"stripePaymentLink (Pro)": cfg.get("stripePaymentLink")}
-    pl = cfg.get("paymentLinks")
+    pl = cfg.get("paymentLinks", {})
+    ids = sellable_ids()
     if not isinstance(pl, dict):
-        problems.append(f"paymentLinks must list a test link for each of: {', '.join(PRODUCT_IDS)}.")
+        problems.append(f"paymentLinks must map product IDs to test links. Products you can test: {', '.join(ids)}.")
         pl = {}
-    extra = set(pl) - set(PRODUCT_IDS)
+    extra = set(pl) - set(ids)
     if extra:
-        problems.append(f"paymentLinks has unknown products {sorted(extra)}.")
-    for pid in PRODUCT_IDS:
-        links[f"paymentLinks.{pid}"] = pl.get(pid)
+        problems.append(f"paymentLinks has unknown or not-sellable products {sorted(extra)}. Products you can test: {', '.join(ids)}.")
+    for pid in ids:
+        if pid in pl:
+            links[f"paymentLinks.{pid}"] = pl.get(pid)
     for name, link in links.items():
         link = "" if link is None else str(link)
         if not link:
@@ -246,11 +252,13 @@ def build(cfg: dict, out: pathlib.Path) -> list[str]:
 
     ppath = out / "products.json"
     products = json.loads(ppath.read_text(encoding="utf-8"))
-    ids = [p["id"] for p in products]
-    if sorted(ids) != sorted(PRODUCT_IDS):
-        raise Refused(f"products.json has products {ids}; expected {PRODUCT_IDS}. Update make_preview.py.")
+    tl = cfg.get("paymentLinks") or {}
     for p in products:
-        p["paymentLink"] = cfg["paymentLinks"][p["id"]]
+        # Products given a TEST link go on (test) sale in this copy; every other product can't be bought.
+        p["paymentLink"] = tl.get(p["id"], "")
+        if p["id"] in tl:
+            p["status"] = "on-sale"
+        p.pop("previousPaymentLinks", None)   # live links never go into the copy
     ppath.write_text(json.dumps(products, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"); changed.append("products.json")
 
     ipath = out / "index.html"

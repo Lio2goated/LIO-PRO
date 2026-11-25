@@ -3,9 +3,7 @@
   "supabaseKey": "sb_publishable_YOUR_TEST_PUBLISHABLE_KEY",
   "stripePaymentLink": "https://buy.stripe.com/test_YOUR_PRO_TEST_LINK",
   "paymentLinks": {
-    "fps": "https://buy.stripe.com/test_YOUR_FPS_TEST_LINK",
-    "input": "https://buy.stripe.com/test_YOUR_INPUT_TEST_LINK",
-    "network": "https://buy.stripe.com/test_YOUR_NETWORK_TEST_LINK",
-    "ultimate": "https://buy.stripe.com/test_YOUR_ULTIMATE_TEST_LINK"
+    "bundle": "https://buy.stripe.com/test_YOUR_BUNDLE_TEST_LINK",
+    "fps": "https://buy.stripe.com/test_YOUR_FPS_TEST_LINK"
   }
 }

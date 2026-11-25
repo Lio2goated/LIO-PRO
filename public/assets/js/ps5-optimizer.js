@@ -11,7 +11,7 @@
 
    The full version (Performance Checker, Fortnite Settings, Maintenance,
    lag-under-load test, VRR troubleshooter, saved history) is sent by the
-   server (/api/ps5-full) only to Ultimate owners and Pro members.
+   server (/api/ps5-full) only to buyers of PlayStation Optimization or an Ultimate Bundle, and Pro members.
    ========================================================= */
 (function (LT) {
   const { $, $$, esc } = LT;
@@ -60,7 +60,7 @@
     reading: '<span class="ps5-tag reading">Your reading</span>',
     guided: '<span class="ps5-tag guided">Guided</span>'
   })[kind] || "";
-  P.tierBadge = (tier) => tier === "full" ? '<span class="badge">Ultimate</span>'
+  P.tierBadge = (tier) => tier === "full" ? '<span class="badge">Full</span>'
     : tier === "mixed" ? '<span class="badge free">Free preview</span>' : '<span class="badge free">Free</span>';
   const LEVEL = { bad: ["!", "Likely limit"], check: ["?", "Check this"], good: ["✔", "Fine"] };
   // One result line: what was found, what it means, what to do
@@ -110,7 +110,7 @@
   };
 
   /* ---------- full version: access + loading ---------- */
-  function ownsUltimateHint() { return !!(LT.store && LT.store.owns && LT.store.owns("ultimate")); }
+  function ownsUltimateHint() { return !!(LT.store && LT.store.has && LT.store.has("ps5")); }   // PlayStation Optimization, Ultimate Bundle (new or previous) or Pro
 
   P.loadFull = async (force = false) => {
     if (P.fullState === "ready" || P.fullState === "loading") return;
@@ -122,7 +122,7 @@
       const res = await fetch("/api/ps5-full", { headers: { Authorization: `Bearer ${session?.access_token || ""}` }, cache: "no-store" });
       const type = res.headers.get("content-type") || "";
       if (res.status === 401) { P.fullState = "guest"; }
-      else if (res.status === 403) { P.fullState = "locked"; if (force) LT.toast("Your account doesn't have the Ultimate Bundle or Pro yet.", "err"); }
+      else if (res.status === 403) { P.fullState = "locked"; if (force) LT.toast("Your account doesn't have PlayStation Optimization, the Ultimate Bundle or Pro yet.", "err"); }
       else if (!res.ok || !type.includes("javascript")) {
         const body = await res.json().catch(() => null);
         throw new Error(body?.error || "The full version isn't available on this site yet.");
@@ -145,13 +145,13 @@
   P.lockCard = (key, title) => {
     const list = (FULL_FEATURES[key] || []).map(esc);
     let action = "";
-    if (P.fullState === "guest") action = `<p class="small muted">Already have the Ultimate Bundle or Pro? Log in to open it.</p>
-      <div class="btn-row"><a class="btn small" href="#/account" data-ps5-act="login">Log in</a><a class="btn small ghost" href="#/store">See the Ultimate Bundle</a></div>`;
-    else if (P.fullState === "locked") action = `<p class="small muted">The full version is included with the Ultimate Bundle (and with Lio Tweaks Pro).</p>
-      <div class="btn-row"><a class="btn small" href="#/store">Get the Ultimate Bundle</a><button type="button" class="btn small ghost" data-ps5-act="recheck">I already bought it — check again</button></div>`;
+    if (P.fullState === "guest") action = `<p class="small muted">Already have PlayStation Optimization, the Ultimate Bundle or Pro? Log in to open it.</p>
+      <div class="btn-row"><a class="btn small" href="#/account" data-ps5-act="login">Log in</a><a class="btn small ghost" href="#/store/playstation-optimization">See PlayStation Optimization</a></div>`;
+    else if (P.fullState === "locked") action = `<p class="small muted">The full version is PlayStation Optimization, also included with the Ultimate Bundle and Lio Tweaks Pro.</p>
+      <div class="btn-row"><a class="btn small" href="#/store/playstation-optimization">See PlayStation Optimization</a><button type="button" class="btn small ghost" data-ps5-act="recheck">I already bought it — check again</button></div>`;
     else if (P.fullState === "loading" || P.fullState === "checking") action = '<div class="spinner"></div><p class="small muted">Opening the full version…</p>';
     else if (P.fullState === "error") action = `<p class="msg err">${esc(P.fullError)}</p><div class="btn-row"><button type="button" class="btn small" data-ps5-act="recheck">Try again</button></div>`;
-    return `<div class="card ps5-lock"><h3>🔒 ${esc(title)} <span class="badge">Ultimate</span></h3>
+    return `<div class="card ps5-lock"><h3>🔒 ${esc(title)} <span class="badge">Full</span></h3>
       ${list.length ? LT.list(list) : ""}${action}</div>`;
   };
 
@@ -160,7 +160,7 @@
     $("#ps5Tabs").innerHTML = TABS.map(t => {
       const locked = t.tier === "full" && !P.isFull();
       return `<button type="button" class="ps5-tab${t.id === P.tab ? " active" : ""}" data-tab="${t.id}" aria-pressed="${t.id === P.tab}">
-        <span aria-hidden="true">${t.icon}</span> ${esc(t.label)}${locked ? ' <span class="lock" aria-label="Ultimate">🔒</span>' : ""}</button>`;
+        <span aria-hidden="true">${t.icon}</span> ${esc(t.label)}${locked ? ' <span class="lock" aria-label="Full version">🔒</span>' : ""}</button>`;
     }).join("");
   }
 
@@ -199,8 +199,8 @@
   function accessLine() {
     const m = $("#ps5AccessMsg");
     const text = {
-      guest: "You're using the free preview. Log in to open the full version if you have the Ultimate Bundle or Pro.",
-      locked: "You're using the free preview. The full version is included with the Ultimate Bundle.",
+      guest: "You're using the free preview. Log in to open the full version if you have PlayStation Optimization, the Ultimate Bundle or Pro.",
+      locked: "You're using the free preview. The full version is PlayStation Optimization (also in the Ultimate Bundle and Pro).",
       loading: "Opening the full version…",
       checking: "Opening the full version…",
       ready: P.tab === "overview" ? "" : "Full version unlocked.",
@@ -226,8 +226,8 @@
   };
   function renderOverview(el) {
     const access = {
-      guest: `<div class="notice"><b>Free preview.</b> The Controller Drift Test, quick Network Lag test, 120Hz &amp; VRR steps and Quick Checklist are free. The full version is included with the <a href="#/store">Ultimate Bundle</a>. <a href="#/account">Log in</a> if you already have it.</div>`,
-      locked: `<div class="notice"><b>Free preview.</b> The full version is included with the <a href="#/store">Ultimate Bundle</a> (and Lio Tweaks Pro). <button type="button" class="btn small ghost" data-ps5-act="recheck">I already bought it — check again</button></div>`,
+      guest: `<div class="notice"><b>Free preview.</b> The Controller Drift Test, quick Network Lag test, 120Hz &amp; VRR steps and Quick Checklist are free. The full version is <a href="#/store/playstation-optimization">PlayStation Optimization</a> (also in the Ultimate Bundle and Pro). <a href="#/account">Log in</a> if you already have it.</div>`,
+      locked: `<div class="notice"><b>Free preview.</b> The full version is <a href="#/store/playstation-optimization">PlayStation Optimization</a> (also in the Ultimate Bundle and Lio Tweaks Pro). <button type="button" class="btn small ghost" data-ps5-act="recheck">I already bought it — check again</button></div>`,
       loading: '<div class="notice">Opening the full version…</div>', checking: '<div class="notice">Opening the full version…</div>',
       ready: '<div class="notice"><b>Full version unlocked.</b> Start with the Performance Checker — it uses your controller and network results too.</div>',
       error: `<div class="notice red">Couldn't open the full version: ${esc(P.fullError)} <button type="button" class="btn small ghost" data-ps5-act="recheck">Try again</button></div>`
