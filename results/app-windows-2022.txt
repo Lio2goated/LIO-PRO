@@ -1542,3 +1542,53 @@ tray exit code: 0
 2026-11-16T22:14:41 pressed for step 1
 2026-11-16T22:14:45 pressed for step 2
 2026-11-16T22:14:48 pressed for step 3
+=== C:\LioPack\Lio Tweaks - Ultimate Bundle
+launcher exit code: 0
+NO selftest.json
+--- log lio-20261125-164933.txt
+[16:49:33] Lio Tweaks 2.0.0 - Ultimate Bundle
+[16:49:33] Optimizing account: runnervmhh3zg\runneradmin (S-1-5-21-688113535-2331092577-2868679288-500); approved by: runnervmhh3zg\runneradmin; same account: True
+[16:49:33] PC: Microsoft Windows Server 2022 Datacenter build 20348; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: False
+[16:49:33] Graphics: Microsoft Hyper-V Video (driver 10.0.20348.1)
+[16:49:34] Displays: 1024x768 64Hz (max 64Hz)
+[16:49:34] Fortnite: not installed
+=== C:\LioPackFps\Lio Tweaks - FPS Boost Pack
+launcher exit code: 0
+NO selftest.json
+--- log lio-20261125-164935.txt
+[16:49:35] Lio Tweaks 2.0.0 - FPS Boost Pack
+[16:49:35] Optimizing account: runnervmhh3zg\runneradmin (S-1-5-21-688113535-2331092577-2868679288-500); approved by: runnervmhh3zg\runneradmin; same account: True
+[16:49:35] PC: Microsoft Windows Server 2022 Datacenter build 20348; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: False
+[16:49:35] Graphics: Microsoft Hyper-V Video (driver 10.0.20348.1)
+[16:49:35] Displays: 1024x768 64Hz (max 64Hz)
+[16:49:35] Fortnite: not installed
+=== C:\LioPackInput\Lio Tweaks - Input Delay Pack
+launcher exit code: 0
+NO selftest.json
+--- log lio-20261125-164936.txt
+[16:49:36] Lio Tweaks 2.0.0 - Input Delay Pack
+[16:49:36] Optimizing account: runnervmhh3zg\runneradmin (S-1-5-21-688113535-2331092577-2868679288-500); approved by: runnervmhh3zg\runneradmin; same account: True
+[16:49:36] PC: Microsoft Windows Server 2022 Datacenter build 20348; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: False
+[16:49:36] Graphics: Microsoft Hyper-V Video (driver 10.0.20348.1)
+[16:49:36] Displays: 1024x768 64Hz (max 64Hz)
+[16:49:36] Fortnite: not installed
+=== C:\LioPackNet\Lio Tweaks - Network & Ping Pack
+launcher exit code: 0
+NO selftest.json
+--- log lio-20261125-164937.txt
+[16:49:37] Lio Tweaks 2.0.0 - Network & Ping Pack
+[16:49:37] Optimizing account: runnervmhh3zg\runneradmin (S-1-5-21-688113535-2331092577-2868679288-500); approved by: runnervmhh3zg\runneradmin; same account: True
+[16:49:37] PC: Microsoft Windows Server 2022 Datacenter build 20348; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: False
+[16:49:37] Graphics: Microsoft Hyper-V Video (driver 10.0.20348.1)
+[16:49:37] Displays: 1024x768 64Hz (max 64Hz)
+[16:49:37] Fortnite: not installed
+=== TRAY MODE, standard user
+tray exit code: 1
+NO selftest-tray.json
+--- log lio-20261125-164946.txt
+[16:49:46] Lio Tweaks 2.0.0 - Ultimate Bundle
+[16:49:46] Optimizing account: runnervmhh3zg\liotray (S-1-5-21-688113535-2331092577-2868679288-1004); approved by: runnervmhh3zg\liotray; same account: True
+[16:49:46] PC: Microsoft Windows Server 2022 Datacenter build 20348; Microsoft Corporation Virtual Machine; desktop (no battery); Modern Standby: False
+[16:49:46] Graphics: Microsoft Hyper-V Video (driver 10.0.20348.1)
+[16:49:47] Displays: 1024x768 64Hz (max 64Hz)
+[16:49:47] Fortnite: not installed
