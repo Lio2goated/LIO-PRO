@@ -1390,3 +1390,232 @@ function Measure-LioConnection($Target = '1.1.1.1', $Count = 20) {
     $verdict = if ($loss -gt 0) { 'Packet loss detected - use a cable or move closer to your router.' } elseif ($jit -gt 15) { 'High jitter (unstable) - Wi-Fi or busy network likely.' } else { 'Connection looks stable.' }
     return @{ Ok = $true; Avg = $avg; Jitter = $jit; Loss = $loss; Text = "Ping $avg ms, jitter $jit ms, packet loss $loss%. $verdict" }
 }
+
+# =====================================================================
+#  OPTIMIZATION CENTER (FPS Boost, Network Boost, PC Health Check)
+#  Scans here are READ-ONLY. Changes still go through Invoke-LioApply /
+#  Invoke-LioUndo above (backup -> apply -> verify -> undo), one at a time,
+#  only after the app has shown the explanation and the user said Yes.
+# =====================================================================
+
+# Plain-language explanation of every optimization, shown before it is applied
+$script:LioExplain = @{
+    'refresh-rate'          = @{ What = 'Sets each monitor to the highest refresh rate it reports (for example 60Hz -> 144Hz).'; Where = 'Windows display settings.'; Risk = 'Very low. If a cable or adapter cannot carry the higher rate the screen may flicker; Undo puts the old rate back.' }
+    'power-plan'            = @{ What = 'Switches Windows to a high-performance power plan or the Best performance power mode.'; Where = 'Windows power settings.'; Risk = 'Low. Uses more power and on laptops more heat and fan noise. Battery life is shorter while it is on.' }
+    'fortnite-gpu'          = @{ What = 'Tells Windows to run Fortnite on your strongest graphics card (matters on PCs with two graphics chips).'; Where = 'Settings > System > Display > Graphics, for Fortnite only.'; Risk = 'Very low. Uses more power on laptops.' }
+    'fortnite-settings'     = @{ What = "Changes Fortnite's own video settings (V-Sync off, motion blur off, frame cap to your screen's rate, and lower heavy effects depending on the preset). Never lowers your frame cap."; Where = "Fortnite's settings file (the same settings as its menu), only while Fortnite is closed. A copy of the file is kept."; Risk = 'Low. The game may look less detailed with the Smooth or Max FPS presets.' }
+    'windowed-opt'          = @{ What = 'Turns on Windows optimizations for windowed and borderless games.'; Where = 'Windows graphics settings (your account).'; Risk = 'Very low.' }
+    'game-dvr'              = @{ What = 'Stops Xbox Game Bar recording gameplay in the background.'; Where = 'Windows gaming settings (your account).'; Risk = 'Very low. Game Bar clips (Win+Alt+R) stop working until you undo it.' }
+    'game-mode'             = @{ What = 'Turns on Windows Game Mode, which gives your game priority and pauses some background work.'; Where = 'Settings > Gaming > Game Mode.'; Risk = 'Very low.' }
+    'gpu-scheduling'        = @{ What = 'Turns on hardware-accelerated GPU scheduling (supported graphics cards, Windows 10 2004 or newer).'; Where = 'Windows graphics settings. Needs a restart.'; Risk = 'Low. On a few older drivers it can cause stutter; Undo turns it off again.' }
+    'visual-effects'        = @{ What = 'Reduces window animations and transparency so Windows feels snappier.'; Where = 'Windows appearance settings (your account).'; Risk = 'Very low. Windows looks a little plainer.' }
+    'windows-tips'          = @{ What = 'Turns off Windows tips, suggestions and "finish setting up" pop-ups.'; Where = 'Windows notification settings (your account).'; Risk = 'None for performance or security.' }
+    'temp-clean'            = @{ What = "Deletes Lio Tweaks' own old log and backup files. Never touches your files or Windows Temp folders."; Where = 'C:\ProgramData\LioTweaks only.'; Risk = 'None. (Cannot be undone, but only Lio Tweaks files are removed.)' }
+    'usb-suspend'           = @{ What = 'Stops Windows putting USB devices (mouse, keyboard, controller) to sleep to save power.'; Where = 'Power plan setting.'; Risk = 'Very low. Slightly more power use.' }
+    'mouse-accel'           = @{ What = "Turns off 'Enhance pointer precision' so the cursor moves the same distance for the same hand movement."; Where = 'Settings > Bluetooth & devices > Mouse (your account).'; Risk = 'None. The desktop cursor may feel different for a day.' }
+    'keyboard-repeat'       = @{ What = 'Sets the shortest delay and fastest speed for held keys.'; Where = 'Control Panel > Keyboard (your account).'; Risk = 'None. Held keys repeat sooner when typing.' }
+    'accessibility-popups'  = @{ What = 'Stops the Sticky Keys / Filter Keys pop-up when you press Shift five times. If you use Sticky Keys it stays on.'; Where = 'Accessibility settings (your account).'; Risk = 'None.' }
+    'nic-power'             = @{ What = 'Stops Windows turning off your network adapter to save power.'; Where = 'Device Manager > network adapter > Power Management. Needs a restart.'; Risk = 'Very low. Slightly more power use on laptops.' }
+    'delivery-optimization' = @{ What = 'Stops Windows Update uploading updates to other PCs over your connection. Windows still downloads and installs every update.'; Where = 'Windows Update delivery settings.'; Risk = 'None for security. Updates are still installed.' }
+    'network-throttling'    = @{ What = 'Turns off a Windows limit on network traffic while media plays.'; Where = 'Windows multimedia settings. Needs a restart.'; Risk = 'Very low.' }
+    'flush-dns'             = @{ What = "Clears Windows' saved list of website addresses so it looks them up fresh."; Where = 'Windows DNS cache.'; Risk = 'None. Websites may load a fraction slower the first time.' }
+    'dns-cloudflare'        = @{ What = 'Uses Cloudflare DNS (1.1.1.1) to look up website and game server addresses instead of your internet provider.'; Where = 'Network adapter DNS settings.'; Risk = 'Low. Does not change ping to game servers; can help if your provider DNS is slow or failing. Some school or work networks require their own DNS.' }
+}
+function Get-LioExplanation($T) {
+    $e = $script:LioExplain[$T.Id]
+    if (-not $e) { return $null }
+    $l = @("$($T.Name)", '', "What it changes: $($e.What)", "Where: $($e.Where)")
+    if ($T.Why) { $l += "Why: $($T.Why)" }
+    $l += "Risk: $($e.Risk)"
+    $l += $(if ($T.Restart) { 'Restart: needed before it takes full effect.' } else { 'Restart: not needed.' })
+    $l += $(if ($T.Id -eq 'temp-clean') { 'Undo: not needed (only Lio Tweaks files are removed).' } else { 'Undo: Lio Tweaks saves the current value first. Click Undo on this item (or Undo All) to put it back.' })
+    $l += 'Never touched: antivirus, Windows Defender, firewall, Windows Update security, UAC, anti-cheat or game files.'
+    return ($l -join "`r`n")
+}
+
+# Presets: which optimizations each one turns on. Only items in the customer's pack are used.
+function Get-LioPresets {
+    $bal = @('game-mode', 'game-dvr', 'windowed-opt', 'refresh-rate', 'fortnite-gpu', 'fortnite-settings', 'windows-tips', 'temp-clean')
+    $perf = $bal + @('power-plan', 'gpu-scheduling', 'visual-effects', 'usb-suspend')
+    $comp = $perf + @('mouse-accel', 'keyboard-repeat', 'accessibility-popups', 'nic-power', 'delivery-optimization', 'network-throttling', 'flush-dns')
+    return [ordered]@{
+        balanced    = @{ Name = 'Balanced Gaming'; Fortnite = 'keep'; Ids = $bal; Text = 'Safe everyday changes. Keeps your Fortnite graphics; only fixes frame cap, V-Sync and blur. No power plan change.' }
+        performance = @{ Name = 'Performance Mode'; Fortnite = 'smooth'; Ids = $perf; Text = 'Balanced plus high-performance power, GPU scheduling, fewer animations and awake USB devices. Lowers heavy Fortnite effects, keeps textures.' }
+        competitive = @{ Name = 'Competitive Gaming'; Fortnite = 'maxfps'; Ids = $comp; Text = 'Performance plus input and network settings (mouse acceleration off, fast key repeat, network adapter awake). Lowest Fortnite graphics.' }
+    }
+}
+function Select-LioPreset($Tweaks, [string]$PresetId) {
+    $p = (Get-LioPresets)[$PresetId]
+    if (-not $p) { throw "Unknown preset '$PresetId'" }
+    $have = @($Tweaks | ForEach-Object Id)
+    foreach ($t in $Tweaks) { $t.Selected = ($p.Ids -contains $t.Id) -and $t.State -ne 'Unsupported' }
+    return @{
+        Name = $p.Name; Fortnite = $p.Fortnite
+        Selected = @($Tweaks | Where-Object Selected | ForEach-Object Id)
+        NotInPack = @($p.Ids | Where-Object { $have -notcontains $_ })
+    }
+}
+
+# ---- small read wrappers (replaced by fakes in the simulated tests) ----
+function Get-LioCim($Class, $Namespace = 'root/cimv2') { @(Get-CimInstance -ClassName $Class -Namespace $Namespace -ErrorAction Stop) }
+function Get-LioProcessList { @(Get-Process -ErrorAction SilentlyContinue) }
+function Get-LioWifiText { Invoke-LioNative 'netsh.exe' @('wlan', 'show', 'interfaces') }
+function Test-LioPing($Target) {
+    try {
+        $r = Test-Connection -ComputerName $Target -Count 1 -ErrorAction Stop
+        $t = if ($r.PSObject.Properties['ResponseTime']) { $r.ResponseTime } else { $r.Latency }
+        return [int]$t
+    } catch { return $null }
+}
+function Get-LioGateway {
+    try { $g = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object RouteMetric | Select-Object -First 1); if ($g.Count -and $g[0].NextHop -ne '0.0.0.0') { return [string]$g[0].NextHop } } catch { }
+    return $null
+}
+
+function New-LioReading($Key, $Label, $Value, $Status, $Note) { [pscustomobject]@{ Key = $Key; Label = $Label; Value = $Value; Status = $Status; Note = $Note } }
+$script:NotReadable = 'Not available on this PC'
+
+# PC Health Check - READ ONLY
+function Get-LioHealth([int]$Samples = 3) {
+    $r = New-Object System.Collections.Generic.List[object]
+    # Windows version
+    try {
+        $os = (Get-LioCim 'Win32_OperatingSystem')[0]
+        $r.Add((New-LioReading 'windows' 'Windows' "$($os.Caption) (build $($os.BuildNumber))" $(if ($os.Caption -match 'Windows 10') { 'warn' } else { 'ok' }) $(if ($os.Caption -match 'Windows 10') { 'Windows 10 no longer gets free security updates. Upgrade to Windows 11 if your PC supports it.' } else { $null })))
+    } catch { $os = $null; $r.Add((New-LioReading 'windows' 'Windows' $script:NotReadable 'unavailable' $null)) }
+
+    # CPU
+    try {
+        $name = try { ((Get-LioCim 'Win32_Processor')[0].Name -replace '\s+', ' ').Trim() } catch { 'Processor' }
+        $vals = @(); for ($i = 0; $i -lt $Samples; $i++) {
+            $p = @(Get-LioCim 'Win32_PerfFormattedData_PerfOS_Processor' | Where-Object Name -eq '_Total')
+            if ($p.Count) { $vals += [int]$p[0].PercentProcessorTime }
+            if ($i -lt $Samples - 1) { Start-Sleep -Milliseconds 500 }
+        }
+        if (-not $vals.Count) { throw 'no counter' }
+        $cpu = [int](($vals | Measure-Object -Average).Average)
+        $r.Add((New-LioReading 'cpu' 'CPU usage' "$cpu% ($name)" $(if ($cpu -ge 80) { 'warn' } else { 'ok' }) $(if ($cpu -ge 80) { 'Your processor is busy even before a game starts. See Background processes below.' } else { $null })))
+    } catch { $r.Add((New-LioReading 'cpu' 'CPU usage' $script:NotReadable 'unavailable' 'Windows did not return processor counters.')) }
+
+    # GPU (3D engine load per graphics chip, from Windows' own counters)
+    try {
+        $e = @(Get-LioCim 'Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine' | Where-Object { $_.Name -like '*engtype_3D' })
+        if (-not $e.Count) { throw 'no counter' }
+        $by = @{}; foreach ($x in $e) { $l = if ($x.Name -match 'luid_0x[0-9A-Fa-f]+_0x[0-9A-Fa-f]+') { $Matches[0] } else { 'gpu' }; $by[$l] = [int]$by[$l] + [int]$x.UtilizationPercentage }
+        $gpu = [math]::Min(100, [int]($by.Values | Measure-Object -Maximum).Maximum)
+        $names = try { (@(Get-LioCim 'Win32_VideoController' | ForEach-Object Name) -join ' + ') } catch { '' }
+        $r.Add((New-LioReading 'gpu' 'GPU usage' "$gpu%$(if ($names) { " ($names)" })" 'ok' 'Measured while nothing is in the foreground. Open your game and scan again to see its load.'))
+    } catch { $r.Add((New-LioReading 'gpu' 'GPU usage' $script:NotReadable 'unavailable' 'Windows did not return graphics counters (needs Windows 10 1709+ and a WDDM 2.0 graphics driver).')) }
+
+    # RAM
+    try {
+        if (-not $os) { throw 'no os' }
+        $total = [double]$os.TotalVisibleMemorySize; $free = [double]$os.FreePhysicalMemory
+        $pct = [int][math]::Round(100 - ($free / $total * 100)); $gb = [math]::Round($total / 1MB, 1)
+        $st = if ($pct -ge 85 -or $gb -lt 8) { 'warn' } else { 'ok' }
+        $note = if ($pct -ge 85) { 'Memory is nearly full. Close browsers and apps you are not using before playing.' } elseif ($gb -lt 12) { '16 GB is recommended for modern games.' } else { $null }
+        $r.Add((New-LioReading 'ram' 'RAM usage' "$pct% of $gb GB" $st $note))
+    } catch { $r.Add((New-LioReading 'ram' 'RAM usage' $script:NotReadable 'unavailable' $null)) }
+
+    # Storage (every fixed drive)
+    try {
+        $disks = @(Get-LioCim 'Win32_LogicalDisk' | Where-Object { [int]$_.DriveType -eq 3 -and [double]$_.Size -gt 0 })
+        if (-not $disks.Count) { throw 'none' }
+        foreach ($d in $disks) {
+            $freePct = [int][math]::Round([double]$d.FreeSpace / [double]$d.Size * 100)
+            $r.Add((New-LioReading "disk-$($d.DeviceID)" "Storage $($d.DeviceID)" ("{0} GB free of {1} GB ({2}% free)" -f [math]::Round($d.FreeSpace / 1GB), [math]::Round($d.Size / 1GB), $freePct) $(if ($freePct -lt 15) { 'warn' } else { 'ok' }) $(if ($freePct -lt 15) { 'Less than 15% free. Free up space (Settings > System > Storage) so Windows and game updates have room.' } else { $null })))
+        }
+    } catch { $r.Add((New-LioReading 'disk' 'Storage' $script:NotReadable 'unavailable' $null)) }
+
+    # Temperature: only Windows' ACPI thermal zones are readable without vendor tools. Many PCs don't report them.
+    $temps = @()
+    try { foreach ($z in @(Get-LioCim 'Win32_PerfFormattedData_Counters_ThermalZoneInformation')) { $k = [double]$z.HighPrecisionTemperature / 10; if ($k -le 0) { $k = [double]$z.Temperature }; $c = [math]::Round($k - 273.15) ; if ($c -gt 5 -and $c -lt 115) { $temps += $c } } } catch { }
+    if (-not $temps.Count) { try { foreach ($z in @(Get-LioCim 'MSAcpi_ThermalZoneTemperature' 'root/wmi')) { $c = [math]::Round([double]$z.CurrentTemperature / 10 - 273.15); if ($c -gt 5 -and $c -lt 115) { $temps += $c } } } catch { } }
+    if ($temps.Count) {
+        $max = ($temps | Measure-Object -Maximum).Maximum
+        $r.Add((New-LioReading 'temp' 'Temperature' "$max C (hottest of $($temps.Count) Windows thermal zone(s))" $(if ($max -ge 90) { 'warn' } else { 'ok' }) 'This is a motherboard/ACPI sensor, not the exact CPU core or graphics card temperature. For those, use your graphics app (NVIDIA App, AMD Software) or Task Manager > Performance > GPU.'))
+    } else { $r.Add((New-LioReading 'temp' 'Temperature' $script:NotReadable 'unavailable' "This PC doesn't share temperatures with Windows. Task Manager > Performance > GPU shows the graphics card temperature on many PCs.")) }
+
+    # Startup apps (read-only list)
+    try {
+        $s = @(Get-LioCim 'Win32_StartupCommand' | Where-Object { $_.Name } | Sort-Object Name -Unique)
+        $names = @($s | ForEach-Object { [string]$_.Name })
+        $r.Add((New-LioReading 'startup' 'Startup apps' $(if ($names.Count) { "$($names.Count): $(($names | Select-Object -First 12) -join ', ')$(if ($names.Count -gt 12) { ', ...' })" } else { 'None found' }) $(if ($names.Count -gt 10) { 'warn' } else { 'ok' }) 'Apps that start with Windows keep using memory and processor. Turn off the ones you do not need in Task Manager > Startup apps (Lio Tweaks only shows them; it does not turn them off).'))
+    } catch { $r.Add((New-LioReading 'startup' 'Startup apps' $script:NotReadable 'unavailable' $null)) }
+
+    # Background processes (top by memory and by processor time)
+    try {
+        $sys = '^(System|Idle|Memory Compression|Registry|svchost|csrss|wininit|services|lsass|smss|winlogon|fontdrvhost|dwm|MsMpEng|NisSrv|SecurityHealthService)$'
+        $ps = @(Get-LioProcessList | Where-Object { $_.ProcessName -notmatch $sys })
+        $mem = @($ps | Sort-Object WorkingSet64 -Descending | Select-Object -First 6 | ForEach-Object { "$($_.ProcessName) ($([math]::Round($_.WorkingSet64 / 1MB)) MB)" })
+        $r.Add((New-LioReading 'processes' 'Background processes' "$(@(Get-LioProcessList).Count) running. Most memory: $($mem -join ', ')" 'info' 'Close apps you are not using before playing (Task Manager > Processes). Lio Tweaks never closes apps for you.'))
+    } catch { $r.Add((New-LioReading 'processes' 'Background processes' $script:NotReadable 'unavailable' $null)) }
+
+    # Laptop on battery
+    try { if (Test-LioOnBattery) { $r.Add((New-LioReading 'battery' 'Power' 'Running on battery' 'warn' 'Laptops slow down on battery. Plug in the charger before gaming.')) } } catch { }
+    return $r.ToArray()
+}
+
+# FPS scan: hardware + health readings + what limits FPS, turned into a short list of likely bottlenecks
+function Get-LioBottlenecks($Health, $Fps) {
+    $out = @()
+    foreach ($h in @($Health)) { if ($h.Status -eq 'warn') { $out += "$($h.Label): $($h.Value). $($h.Note)" } }
+    foreach ($i in @($Fps)) { if ($i.Level -eq 'warn') { $out += [string]$i.Text } }
+    return $out
+}
+
+# Network: which connection is in use (READ ONLY)
+function Get-LioNetworkInfo {
+    $info = [ordered]@{ Type = 'Unknown'; Adapter = $null; LinkSpeed = $null; Signal = $null; Band = $null; Radio = $null; Gateway = $null; Note = $null }
+    try {
+        $up = @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object { $_.Status -eq 'Up' })
+        $wired = @($up | Where-Object { $_.MediaType -eq '802.3' -and $_.InterfaceDescription -notmatch 'Wi-?Fi|Wireless|802\.11' })
+        $wifi = @($up | Where-Object { $_.MediaType -match '802\.11|Wireless' -or $_.InterfaceDescription -match 'Wi-?Fi|Wireless|802\.11' })
+        if ($wired.Count) { $info.Type = 'Ethernet'; $a = $wired[0] } elseif ($wifi.Count) { $info.Type = 'Wi-Fi'; $a = $wifi[0] } elseif ($up.Count) { $info.Type = 'Other'; $a = $up[0] } else { $info.Type = 'None'; $a = $null }
+        if ($a) { $info.Adapter = [string]$a.InterfaceDescription; $info.LinkSpeed = [string]$a.LinkSpeed }
+    } catch { $info.Note = 'Could not read network adapters.' }
+    if ($info.Type -eq 'Wi-Fi') {
+        try {
+            $txt = @(Get-LioWifiText) -join "`n"
+            if ($txt -match '(?m)^\s*Signal\s*:\s*(\d+)\s*%') { $info.Signal = [int]$Matches[1] }
+            if ($txt -match '(?m)^\s*Radio type\s*:\s*(.+)$') { $info.Radio = $Matches[1].Trim() }
+            if ($txt -match '(?m)^\s*Band\s*:\s*(.+)$') { $info.Band = $Matches[1].Trim() }
+            elseif ($txt -match '(?m)^\s*Channel\s*:\s*(\d+)') { $ch = [int]$Matches[1]; $info.Band = if ($ch -le 14) { '2.4 GHz' } elseif ($ch -le 177) { '5 GHz' } else { $null } }
+        } catch { }
+    }
+    $info.Gateway = Get-LioGateway
+    return [pscustomobject]$info
+}
+
+# Network test: internet (and the router, if known) - ping, jitter, packet loss. READ ONLY.
+function Measure-LioLink($Target, [int]$Count = 20) {
+    $times = @(); for ($i = 0; $i -lt $Count; $i++) { $t = Test-LioPing $Target; if ($null -ne $t) { $times += [int]$t } }
+    if (-not $times.Count) { return [pscustomobject]@{ Target = $Target; Ok = $false; Avg = $null; Jitter = $null; Loss = 100; Sent = $Count } }
+    $jit = 0; for ($i = 1; $i -lt $times.Count; $i++) { $jit += [math]::Abs($times[$i] - $times[$i - 1]) }
+    return [pscustomobject]@{ Target = $Target; Ok = $true; Avg = [int][math]::Round(($times | Measure-Object -Average).Average); Jitter = $(if ($times.Count -gt 1) { [int][math]::Round($jit / ($times.Count - 1)) } else { 0 }); Loss = [int][math]::Round(($Count - $times.Count) / $Count * 100); Sent = $Count }
+}
+function Get-LioNetworkDiagnosis($Info, $Internet, $Router) {
+    $p = @(); $fix = @()
+    if (-not $Internet.Ok) {
+        $p += 'No reply from the internet test server (1.1.1.1). You may be offline, or your network blocks ping.'
+        $fix += 'Check that websites load. If they do, your network blocks ping tests; use the Lio Tweaks website Connection Test instead.'
+    } else {
+        if ($Internet.Avg -ge 80) { $p += "High ping to the internet: $($Internet.Avg) ms."; $fix += 'High ping usually comes from distance to the server or a busy connection: pick the closest game server region, pause downloads and streaming on other devices, and use Ethernet.' }
+        if ($Internet.Jitter -ge 15) { $p += "Unstable ping (jitter $($Internet.Jitter) ms)."; $fix += 'Jitter is usually Wi-Fi interference or other devices using the connection. Use Ethernet, or move closer to the router.' }
+        if ($Internet.Loss -gt 0) { $p += "Packet loss to the internet: $($Internet.Loss)%."; $fix += 'Packet loss causes rubber-banding. Restart the router, use Ethernet, and if it continues contact your internet provider.' }
+    }
+    if ($Router -and $Router.Ok -and ($Router.Loss -gt 0 -or $Router.Jitter -ge 10 -or $Router.Avg -ge 10)) {
+        $p += "Your home network itself is unstable (router: $($Router.Avg) ms, jitter $($Router.Jitter) ms, loss $($Router.Loss)%)."
+        $fix += 'The problem is between this PC and your router, not your internet provider. Ethernet, or a closer/less crowded Wi-Fi band, fixes this.'
+    } elseif ($Router -and $Router.Ok -and $Internet.Ok -and ($Internet.Loss -gt 0 -or $Internet.Jitter -ge 15)) {
+        $p += 'Your home network looks fine, so the problem is past your router (internet provider or the route to the server).'
+    }
+    if ($Info.Type -eq 'Wi-Fi') {
+        $fix += 'Ethernet is the biggest single fix for lag spikes. Powerline or mesh Ethernet ports work if a cable cannot reach.'
+        if ($null -ne $Info.Signal -and $Info.Signal -lt 60) { $p += "Weak Wi-Fi signal ($($Info.Signal)%)."; $fix += 'Move closer to the router, or remove walls and metal objects between them.' }
+        if ($Info.Band -match '2\.4') { $p += 'Connected on the 2.4 GHz Wi-Fi band.'; $fix += 'Connect to the 5 GHz (or 6 GHz) network if your router has one: less interference, lower ping.' }
+    }
+    if ($Info.Type -eq 'Ethernet' -and $Info.LinkSpeed -match '^\s*(10|100)\s*Mbps') { $p += "Ethernet link is only $($Info.LinkSpeed)."; $fix += 'Try another cable (Cat5e or newer) or router port; gigabit links show 1 Gbps.' }
+    if (-not $p.Count) { $p += 'No connection problems found in this test.' }
+    return [pscustomobject]@{ Problems = $p; Fixes = $fix }
+}

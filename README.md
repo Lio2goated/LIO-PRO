@@ -14,6 +14,7 @@ lio-tweaks/
 │        ├─ core.js         ← page switching, messages
 │        ├─ auth.js         ← sign up, log in, password reset
 │        ├─ profiles.js     ← saved profiles
+│        ├─ optimize.js     ← Gaming Optimization Center (FPS Boost, Network Boost, PC Health Check)
 │        ├─ tool-pc.js      ← PC Analyzer
 │        ├─ tool-system.js  ← System Information
 │        ├─ tool-fortnite.js

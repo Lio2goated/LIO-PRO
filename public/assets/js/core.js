@@ -78,7 +78,7 @@ window.LT = (function () {
     const { name, param } = parseHash();
     const view = LT.$(`.view[data-view="${name}"]`) ? name : "notfound";
     LT.$$(".view").forEach(v => v.classList.toggle("active", v.dataset.view === view));
-    const navName = { guide: "guides", game: "guides", pc: "tools", system: "tools", studio: "tools", ps5: "tools" }[view] || view;
+    const navName = { guide: "guides", game: "guides", pc: "tools", system: "tools", studio: "tools", ps5: "tools", optimize: "tools" }[view] || view;
     LT.$$("#mainNav a").forEach(a => a.classList.toggle("active", a.dataset.route === navName));
     LT.$("#mainNav").classList.remove("open");
     LT.$("#navToggle").setAttribute("aria-expanded", "false");

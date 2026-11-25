@@ -367,6 +367,41 @@ foreach ($t in $all) { if ($t.Result) { "        undo  {0,-24} {1,-8} {2}" -f $t
     Check ($rt -notmatch [regex]::Escape($acct) -and $rt -notmatch [regex]::Escape($env:COMPUTERNAME) -and $rt -notmatch 'S-1-5-21-\d') "report contains no account name ($acct), PC name ($env:COMPUTERNAME) or account ID"
     Remove-Item $rd -Recurse -Force -ErrorAction SilentlyContinue
     Remove-FakeFortnite $prof
+
+    # ---------------- 12. Optimization Center scans on real Windows: real readings, nothing changed ----------------
+    Say ''; Say '[12] Optimization Center: PC Health, network info, connection test (read-only, real Windows)'
+    $snapC = Get-Snapshot $sid $prof $catalog
+    $lioC = @(Get-ChildItem $script:LioRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n"
+    $hl = @(Get-LioHealth)
+    foreach ($h in $hl) { Say ("        health [{0}] {1}: {2}" -f $h.Status, $h.Label, $h.Value) }
+    $hb = @{}; foreach ($h in $hl) { $hb[$h.Key] = $h }
+    $osReal = Get-CimInstance Win32_OperatingSystem
+    Check ($hb['windows'].Value -match [regex]::Escape($osReal.BuildNumber)) "Windows version matches the OS ($($osReal.Caption) $($osReal.BuildNumber))"
+    Check ($hb['cpu'].Status -ne 'unavailable' -and $hb['cpu'].Value -match '^\d{1,3}% ') "CPU usage read: $($hb['cpu'].Value)"
+    $ramReal = [int][math]::Round(100 - ($osReal.FreePhysicalMemory / $osReal.TotalVisibleMemorySize * 100))
+    $ramApp = if ($hb['ram'].Value -match '^(\d+)%') { [int]$Matches[1] } else { -1 }
+    Check ([math]::Abs($ramApp - $ramReal) -le 10) "RAM usage $ramApp% vs Windows $ramReal%"
+    $cReal = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
+    $cFree = [math]::Round($cReal.FreeSpace / 1GB)
+    Check ($hb['disk-C:'] -and $hb['disk-C:'].Value -match "^(\d+) GB free" -and [math]::Abs([int]$Matches[1] - $cFree) -le 2) "C: free space matches Windows ($cFree GB): $($hb['disk-C:'].Value)"
+    Check ($hb['gpu'].Status -in 'ok', 'unavailable') "GPU usage read or clearly unavailable: $($hb['gpu'].Value)"
+    Check ($hb['temp'].Status -eq 'unavailable' -or $hb['temp'].Value -match '^\d+ C') "temperature read or clearly unavailable: $($hb['temp'].Value)"
+    $suReal = @(Get-CimInstance Win32_StartupCommand -ErrorAction SilentlyContinue | Where-Object Name | Sort-Object Name -Unique).Count
+    Check ($hb['startup'].Value -match "^$suReal\b" -or ($suReal -eq 0 -and $hb['startup'].Value -eq 'None found')) "startup apps count matches Windows ($suReal): $($hb['startup'].Value)"
+    Check ($hb['processes'].Value -match '^\d+ running') "background processes: $($hb['processes'].Value)"
+    Check (@($hl | Where-Object { $_.Status -eq 'unavailable' -and $_.Value -ne 'Not available on this PC' }).Count -eq 0) 'unavailable readings are clearly labelled'
+    $ni = Get-LioNetworkInfo
+    Say "        network: $($ni.Type) $($ni.Adapter) $($ni.LinkSpeed) gateway $($ni.Gateway)"
+    Check ($ni.Type -in 'Ethernet', 'Wi-Fi', 'Other', 'None') "connection type detected: $($ni.Type)"
+    $lk = Measure-LioLink '1.1.1.1' 6
+    Say "        internet: ok=$($lk.Ok) avg=$($lk.Avg) jitter=$($lk.Jitter) loss=$($lk.Loss)%"
+    Check ($lk.Loss -ge 0 -and $lk.Loss -le 100 -and ((-not $lk.Ok) -or ($lk.Avg -ge 0 -and $lk.Jitter -ge 0))) 'connection test returns real numbers (or a clear no-reply)'
+    $dg = Get-LioNetworkDiagnosis $ni $lk $null
+    Check ($dg.Problems.Count -ge 1) "diagnosis: $($dg.Problems -join ' | ')"
+    $snapD = Get-Snapshot $sid $prof $catalog
+    $lioD = @(Get-ChildItem $script:LioRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n"
+    Compare-Snapshot $snapC $snapD 'PC Health + network scans'
+    Check ($lioC -eq $lioD) 'scans did not write any Lio Tweaks file'
 } catch {
     Check $false "TEST SCRIPT ERROR: $($_.Exception.Message) at $($_.InvocationInfo.PositionMessage)"
 } finally {

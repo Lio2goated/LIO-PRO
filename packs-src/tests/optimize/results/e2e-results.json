@@ -1,0 +1,312 @@
+[
+ {
+  "name": "Gaming Tools: three Optimization Center cards first",
+  "ok": true,
+  "detail": "[['FPS Boost', '#/optimize/fps'], ['Network Boost', '#/optimize/network'], ['PC Health Check', '#/optimize/health']]"
+ },
+ {
+  "name": "card opens its own page",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "nav keeps Gaming Tools highlighted",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "hub: three large cards with their buttons",
+  "ok": true,
+  "detail": "['Improve My FPS \u2192', 'Fix My Network \u2192', 'Scan My PC \u2192']"
+ },
+ {
+  "name": "hub explains what a website can't do",
+  "ok": true,
+  "detail": "What the website can and can't do. Browsers block websites from reading CPU, GPU and RAM use, temperatures, disk space, "
+ },
+ {
+  "name": "home page links to the Optimization Center",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "hub: no JavaScript errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "FPS: big Improve My FPS button",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "FPS scan: Windows version read from the browser (platformVersion 10.0)",
+  "ok": true,
+  "detail": "Windows 10"
+ },
+ {
+  "name": "Windows 11 / 10 / unknown version told apart (never guesses)",
+  "ok": true,
+  "detail": "['Windows 11', 'Windows 10', 'Windows 10 or 11']"
+ },
+ {
+  "name": "FPS scan: processor threads are the browser's real value",
+  "ok": true,
+  "detail": "2"
+ },
+ {
+  "name": "FPS scan: CPU usage clearly unavailable (not invented)",
+  "ok": true,
+  "detail": "Not available in a browser"
+ },
+ {
+  "name": "FPS scan: GPU usage clearly unavailable (not invented)",
+  "ok": true,
+  "detail": "Not available in a browser"
+ },
+ {
+  "name": "FPS scan: RAM usage clearly unavailable (not invented)",
+  "ok": true,
+  "detail": "Not available in a browser"
+ },
+ {
+  "name": "FPS scan: Storage space clearly unavailable (not invented)",
+  "ok": true,
+  "detail": "Not available in a browser"
+ },
+ {
+  "name": "FPS scan: Background apps clearly unavailable (not invented)",
+  "ok": true,
+  "detail": "Not available in a browser"
+ },
+ {
+  "name": "FPS scan: software graphics (this test machine) flagged as a bottleneck",
+  "ok": true,
+  "detail": "['Graphics are running in software mode', '2 processor threads', 'This screen is refreshing about 60 times per second']"
+ },
+ {
+  "name": "bottleneck rules: a strong gaming PC gets no invented problems",
+  "ok": true,
+  "detail": "0"
+ },
+ {
+  "name": "bottleneck rules: built-in GPU, 4 threads, low memory, battery and 60Hz all found",
+  "ok": true,
+  "detail": "['Built-in graphics chip reported', '4 processor threads', 'About 4 GB of memory reported', 'Running on battery (40%)', 'This screen is refreshing about 60 times per second']"
+ },
+ {
+  "name": "preset balanced selected (aria-checked)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "preset performance selected (aria-checked)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "preset competitive selected (aria-checked)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "presets grow: Balanced < Performance < Competitive",
+  "ok": true,
+  "detail": "{'balanced': 11, 'performance': 15, 'competitive': 22}"
+ },
+ {
+  "name": "website presets are exactly the Windows app's presets",
+  "ok": true,
+  "detail": "{'engine': {'balanced': ['game-mode', 'game-dvr', 'windowed-opt', 'refresh-rate', 'fortnite-gpu', 'fortnite-settings', 'windows-tips', 'temp-clean'], 'performance': ['game-mode', 'game-dvr', 'windowed-opt', 'refresh-rate', 'fortnite-gpu', 'fortnite-settings', 'windows-tips', 'temp-clean', 'power-pla"
+ },
+ {
+  "name": "every Windows app change is explained on the website",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "fix explains what, why, how and how to undo",
+  "ok": true,
+  "detail": "WINDOWS\nBest performance power mode\nWhat it changes\nLets the processor and graphics card run at full speed.\nWhy\nBalanced and power-saving modes can slow the PC down to save energy. Uses more power; la"
+ },
+ {
+  "name": "ticking 'I've done this' marks it done",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "FPS page promises no specific FPS gain",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "FPS: no JavaScript errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "done tick is remembered after reload",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "unticking removes it",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "Network: big Fix My Network button",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "Network: Connection Test, High Ping, Packet Loss, Wi-Fi, Ethernet",
+  "ok": true,
+  "detail": "['Connection Test', 'High Ping Help', 'Packet Loss Help', 'Wi-Fi Optimization', 'Ethernet Optimization']"
+ },
+ {
+  "name": "network test measured 30 requests",
+  "ok": true,
+  "detail": "{'target': 'Cloudflare (nearby server)', 'rtts': [27.9000000001397, 29.9000000001397, 28.800000000046566, 27.9000000001397, 29.799999999813735, 26.199999999953434, 27.800000000046566, 42.5, 30.300000000046566, 28.199999999953434, 29.199999999953434, 32, 26.600000000093132, 29.199999999953434, 32.900"
+ },
+ {
+  "name": "good connection: no invented problems",
+  "ok": true,
+  "detail": "['No connection problems found in this test.']"
+ },
+ {
+  "name": "Wi-Fi/Ethernet: honest when the browser doesn't report it",
+  "ok": true,
+  "detail": "Not reported by this browser \u2014 choose it above"
+ },
+ {
+  "name": "bad connection: high delay, jitter, lost requests and Wi-Fi all reported",
+  "ok": true,
+  "detail": "High delay (156 ms) | Unstable connection (jitter 29.6 ms) | 5 of 30 requests lost (16.7%) | You're on Wi-Fi"
+ },
+ {
+  "name": "Packet Loss Help opens with explained steps",
+  "ok": true,
+  "detail": "Packet Loss Help\nFind where the loss happens\nRestart router and modem\nCheck cables\nContact your prov"
+ },
+ {
+  "name": "help topic is in the address (shareable)",
+  "ok": true,
+  "detail": "http://localhost:8765/#/optimize/network/loss"
+ },
+ {
+  "name": "network page lists every Windows network change, each explained",
+  "ok": true,
+  "detail": "['nic-power', 'delivery-optimization', 'network-throttling', 'flush-dns', 'dns-cloudflare']"
+ },
+ {
+  "name": "each network fix explains why, how and undo",
+  "ok": true,
+  "detail": "Find where the loss happens\nWhy\nLoss inside your home is usually Wi-Fi; loss outside is your provider.\nHow to do it\nRun the Connection Test on Wi-Fi, "
+ },
+ {
+  "name": "security is only ever mentioned as never turned off",
+  "ok": true,
+  "detail": "['Lio Tweaks never turns off your firewall, antivirus or other security protections.']"
+ },
+ {
+  "name": "network: no JavaScript errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "deep link opens Wi-Fi Optimization",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "Cloudflare blocked: falls back to the Lio Tweaks server",
+  "ok": true,
+  "detail": "Lio Tweaks server"
+ },
+ {
+  "name": "Health: big Scan My PC button",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "Health shows every requested reading",
+  "ok": true,
+  "detail": "['CPU usage', 'GPU usage', 'RAM usage', 'Storage usage', 'Temperature', 'Startup apps', 'Background processes', 'Windows version', 'Processor threads', 'Memory installed', 'Graphics', 'Battery']"
+ },
+ {
+  "name": "browser-blocked readings are marked Not available (never made up)",
+  "ok": true,
+  "detail": "[['CPU usage', \"Not available Browsers don't let websites read this.\", 'na'], ['GPU usage', \"Not available Browsers don't let websites read this.\", 'na'], ['RAM usage', \"Not available Browsers don't let websites read this.\", 'na'], ['Storage usage', \"Not available Browsers don't let websites read th"
+ },
+ {
+  "name": "readings the browser does share are shown",
+  "ok": true,
+  "detail": "['Processor threads', '2 Read', '']"
+ },
+ {
+  "name": "Health explains how to check the rest in Windows",
+  "ok": true,
+  "detail": "['CPU, GPU and RAM usage', 'Temperatures', 'Storage', 'Startup apps', 'Background processes']"
+ },
+ {
+  "name": "no duplicate element IDs on the site",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "health: no JavaScript errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "390px #/optimize/fps: big button is full width",
+  "ok": true,
+  "detail": "304"
+ },
+ {
+  "name": "390px #/optimize/network: big button is full width",
+  "ok": true,
+  "detail": "304"
+ },
+ {
+  "name": "390px #/optimize/health: big button is full width",
+  "ok": true,
+  "detail": "304"
+ },
+ {
+  "name": "390px: no sideways scrolling on any Optimization Center page",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "390px: no JavaScript errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "360px #/optimize/fps: big button is full width",
+  "ok": true,
+  "detail": "274"
+ },
+ {
+  "name": "360px #/optimize/network: big button is full width",
+  "ok": true,
+  "detail": "274"
+ },
+ {
+  "name": "360px #/optimize/health: big button is full width",
+  "ok": true,
+  "detail": "274"
+ },
+ {
+  "name": "360px: no sideways scrolling on any Optimization Center page",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "360px: no JavaScript errors",
+  "ok": true,
+  "detail": "[]"
+ }
+]

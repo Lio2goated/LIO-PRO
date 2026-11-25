@@ -430,3 +430,67 @@ button.ps5-card { text-align: left; font: inherit; color: inherit; cursor: point
 @media (max-width: 700px) { .ps5-game-row { grid-template-columns: 1fr 1fr; } .ps5-game-row .ps5-game-name { grid-column: 1 / -1; } }
 .ps5-plan li { margin: 8px 0; }
 .ps5-sbar-target.end span { transform: translateX(-100%); } .ps5-sbar-target.start span { transform: none; }
+
+/* ---------- Gaming Optimization Center (#/optimize) — uses the site theme colours ---------- */
+.oc-cards { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.oc-card {
+  position: relative; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--text);
+  background: radial-gradient(120% 90% at 100% 0%, rgba(139,61,255,.16), transparent 60%), linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--line); border-top: 3px solid var(--red); border-radius: var(--radius); padding: 24px;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s; min-height: 200px;
+}
+.oc-cards.big .oc-card { min-height: 250px; padding: 28px; }
+.oc-card:hover, .oc-card:focus-visible { transform: translateY(-3px); box-shadow: var(--glow-red); border-color: var(--red); outline: none; }
+.oc-card h3 { color: var(--white); font-size: 24px; margin: 4px 0 0; }
+.oc-cards.big .oc-card h3 { font-size: 28px; }
+.oc-card p { color: var(--muted); margin: 0; flex: 1; }
+.oc-ico { font-size: 34px; line-height: 1; }
+.oc-go { font-family: var(--font-head); font-weight: 700; color: var(--yellow); letter-spacing: .04em; margin-top: 10px; }
+.oc-honest { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--yellow); border-radius: 12px; padding: 16px 18px; margin: 26px 0 10px; font-size: 14.5px; }
+.oc-honest p:last-child { margin: 0; }
+.oc-crumbs { font-size: 13px; color: var(--muted); margin: 0 0 14px; }
+.oc-crumbs a { color: var(--yellow); text-decoration: none; }
+.oc-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 24px; background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+.oc-hero p { margin: 0; flex: 1 1 280px; }
+.oc-hero-side { flex: 1 1 240px; } .oc-hero-side label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.btn.oc-big { background: var(--red); border-color: var(--red); color: #fff; font-family: var(--font-head); font-size: 22px; letter-spacing: .04em; padding: 20px 34px; min-height: 64px; border-radius: 12px; }
+.btn.oc-big:hover { background: var(--red-dark); }
+.oc-section { margin-top: 22px; }
+.oc-h2 { font-size: 22px; margin: 6px 0 12px; } .oc-h3 { font-size: 18px; color: var(--yellow); }
+.oc-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .oc-two { grid-template-columns: 1fr; } .btn.oc-big { width: 100%; } }
+.oc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.oc-table th, .oc-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.oc-table th { color: var(--muted); font-weight: 600; width: 42%; }
+.oc-table td { color: var(--white); overflow-wrap: anywhere; }
+.oc-table td.na { color: var(--muted); font-weight: 400; }
+.oc-tag { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; vertical-align: middle; white-space: nowrap; margin-left: 6px; }
+.oc-tag.good { background: #0e2a1c; color: #5ff0a0; border: 1px solid rgba(61,220,132,.45); }
+.oc-tag.check { background: #2a2108; color: #ffd36b; border: 1px solid rgba(255,200,80,.45); }
+.oc-tag.bad { background: #2a0d0d; color: #ff8a8a; border: 1px solid rgba(255,90,90,.5); }
+.oc-tag.na { background: #1c1c1c; color: #b5b5b5; border: 1px solid #3a3a3a; margin-left: 0; }
+.oc-problem { display: flex; gap: 10px; align-items: flex-start; background: #111; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+.oc-problem .oc-tag { margin: 2px 0 0; } .oc-problem p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.oc-problem.bad { border-left: 3px solid var(--danger); } .oc-problem.check { border-left: 3px solid #ffc850; } .oc-problem.good { border-left: 3px solid var(--success); }
+.oc-presets { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 10px; }
+.oc-preset { text-align: left; background: #141414; border: 1px solid #333; border-radius: 12px; padding: 14px 16px; color: var(--text); cursor: pointer; font: inherit; min-height: 44px; }
+.oc-preset b { display: block; font-family: var(--font-head); font-size: 17px; color: var(--white); margin-bottom: 4px; }
+.oc-preset span { font-size: 13.5px; color: var(--muted); }
+.oc-preset:hover { border-color: var(--yellow); }
+.oc-preset.active { border-color: var(--red); box-shadow: var(--glow-red); background: #160e22; }
+.oc-fix { background: #111; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.oc-fix > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 13px 16px; min-height: 44px; }
+.oc-fix > summary::-webkit-details-marker { display: none; }
+.oc-fix > summary::before { content: "+"; font-family: var(--font-head); color: var(--yellow); width: 14px; }
+.oc-fix[open] > summary::before { content: "−"; }
+.oc-fix-title { font-weight: 600; color: var(--white); }
+.oc-fix.done .oc-fix-title { color: var(--muted); }
+.oc-area { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border: 1px solid #333; border-radius: 6px; padding: 1px 6px; }
+.oc-explain { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; padding: 0 16px 10px 38px; font-size: 14px; }
+.oc-explain dt { color: var(--muted); } .oc-explain dd { margin: 0; color: var(--text); }
+@media (max-width: 560px) { .oc-explain { grid-template-columns: 1fr; padding-left: 16px; } .oc-explain dt { margin-top: 6px; } }
+.oc-steps { margin: 0; padding: 0 16px 14px 38px; font-size: 14px; }
+.oc-check { display: flex; gap: 8px; align-items: center; padding: 4px 16px 14px 38px; font-size: 14px; color: var(--text); cursor: pointer; }
+.oc-check input { width: 18px; height: 18px; accent-color: var(--red); }
+.oc-app { background: #160e22; border: 1px solid rgba(192,132,252,.35); border-radius: 12px; padding: 14px 16px; margin-top: 16px; font-size: 14.5px; }
+.oc-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; margin-top: 18px; }

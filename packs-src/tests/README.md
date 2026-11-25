@@ -2,7 +2,10 @@
 
 ## 1. Simulated test (any computer with PowerShell 7)
     pwsh -File packs-src/tests/test-engine.ps1
-Fake Windows (registry, powercfg, displays, adapters, Fortnite). 59 checks.
+Fake Windows (registry, powercfg, displays, adapters, Fortnite). 75 checks.
+    pwsh -File packs-src/tests/test-center.ps1
+Optimization Center (PC Health, network info and test, presets, explanations, read-only proof). 108 checks.
+See also `optimize/README.md` for the website tests.
 
 ## 2. Real Windows test (GitHub Actions, Windows Server 2022 + 2025, PowerShell 5.1)
 Push to the `windows-test` branch (its netlify.toml has `ignore = "exit 0"`, so Netlify never

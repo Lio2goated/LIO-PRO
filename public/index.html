@@ -64,6 +64,7 @@
         <p>Enter your setup, get clear starting recommendations, and save what works to your account.</p>
       </div>
       <div class="grid">
+        <a class="card" href="#/optimize"><span class="icon">⚡</span><h3>Optimization Center</h3><p>FPS Boost, Network Boost and PC Health Check: scan, read every fix, then decide.</p></a>
         <a class="card" href="#/pc"><span class="icon">🖥️</span><h3>PC Analyzer</h3><p>Enter your specs for a personalized summary, likely limits and recommended settings.</p></a>
         <a class="card" href="#/fortnite"><span class="icon">🎮</span><h3>Fortnite Optimizer</h3><p>Graphics, display, rendering and input settings for PC and console.</p></a>
         <a class="card" href="#/controller"><span class="icon">🕹️</span><h3>Controller Lab</h3><p>Sensitivity, deadzones and layouts tuned to how you play.</p></a>
@@ -150,6 +151,12 @@
     <p>Every Lio Tweaks tool in one place.</p>
   </div>
   <div class="wrap">
+    <div class="card-cat">Optimization Center <span class="badge free">Free</span></div>
+    <div class="oc-cards">
+      <a class="oc-card" href="#/optimize/fps"><span class="oc-ico" aria-hidden="true">⚡</span><h3>FPS Boost</h3><p>Find what limits your FPS and the safe settings that can help.</p><span class="oc-go">Improve My FPS →</span></a>
+      <a class="oc-card" href="#/optimize/network"><span class="oc-ico" aria-hidden="true">📶</span><h3>Network Boost</h3><p>Measure ping, jitter and lost requests, then fix lag step by step.</p><span class="oc-go">Fix My Network →</span></a>
+      <a class="oc-card" href="#/optimize/health"><span class="oc-ico" aria-hidden="true">🩺</span><h3>PC Health Check</h3><p>See which readings are available and how to check the rest.</p><span class="oc-go">Scan My PC →</span></a>
+    </div>
     <div class="card-cat">PC &amp; System</div>
     <div class="grid">
       <a class="card" href="#/pc"><span class="icon">🖥️</span><h3>PC Analyzer</h3><p>Hardware summary, likely bottlenecks, recommended settings and upgrade ideas.</p></a>
@@ -178,6 +185,16 @@
       <a class="card pro" href="#/pro"><span class="icon">⭐</span><h3>Premium Tools <span class="badge">Pro</span></h3><p>Advanced playbooks, presets and exclusive tutorials.</p></a>
     </div>
   </div>
+</div>
+
+<!-- =================== OPTIMIZATION CENTER (FPS Boost, Network Boost, PC Health Check) =================== -->
+<div class="view" data-view="optimize">
+  <div class="wrap page-head">
+    <span class="eyebrow" id="ocEyebrow">Gaming Optimization Center</span>
+    <h1 id="ocTitle">GAMING OPTIMIZATION <span class="y">CENTER</span></h1>
+    <p id="ocLead">Scan, understand and fix what holds your games back. Every change is explained first, and nothing changes without your OK.</p>
+  </div>
+  <div class="wrap" id="ocRoot"></div>
 </div>
 
 <!-- =================== PC ANALYZER =================== -->
@@ -877,7 +894,7 @@
     </div>
     <div>
       <h4>Tools</h4>
-      <a href="#/pc">PC Analyzer</a><a href="#/fortnite">Fortnite Optimizer</a>
+      <a href="#/optimize">Optimization Center</a><a href="#/pc">PC Analyzer</a><a href="#/fortnite">Fortnite Optimizer</a>
       <a href="#/controller">Controller Lab</a><a href="#/kbm">Keyboard &amp; Mouse</a><a href="#/ps5">PS5 Optimizer</a><a href="#/studio">Controller Studio</a>
     </div>
     <div>
@@ -914,6 +931,7 @@
 <script src="assets/js/tool-kbm.js"></script>
 <script src="assets/js/tool-studio.js"></script>
 <script src="assets/js/tool-ps5.js"></script>
+<script src="assets/js/optimize.js"></script>
 <script src="assets/js/ps5-optimizer.js"></script>
 <script src="assets/js/ps5-storage.js"></script>
 <script src="assets/js/guides.js"></script>

@@ -1,5 +1,5 @@
 {
- "when": "2026-11-18 23:41",
+ "when": "2026-11-25 16:33",
  "passed": 243,
  "failed": 0,
  "results": [
@@ -171,12 +171,12 @@
   {
    "name": "drift: right stick at 15% -> 'Noticeable drift'",
    "ok": true,
-   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 1% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Noticeable drift (moved up to 15% at rest) MEASURED\nThe stick reports movement when nobody is touching i"
+   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 2% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Noticeable drift (moved up to 15% at rest) MEASURED\nThe stick reports movement when nobody is touching i"
   },
   {
    "name": "drift: deadzone starting point 17-18%",
    "ok": true,
-   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 1% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Noticeable drift (moved up to 15% at rest) MEASURED\nThe stick reports movement when nobody is touching i"
+   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 2% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Noticeable drift (moved up to 15% at rest) MEASURED\nThe stick reports movement when nobody is touching i"
   },
   {
    "name": "drift: 30%+ -> 'Severe drift' + repair advice",
@@ -216,7 +216,7 @@
   {
    "name": "controller: Copy puts the result on the clipboard",
    "ok": true,
-   "detail": "LIO PS5 OPTIMIZER \u2014 CONTROLLER TEST (measured)\nController: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)\nDate: 11/18/2026, 11:38:43 PM\nLeft stick: No drift detected, up to 1% at rest\nRight stick: Severe drift, up to 32% at rest, try deadzone ~30%\nTriggers: L2 70%, R2 10"
+   "detail": "LIO PS5 OPTIMIZER \u2014 CONTROLLER TEST (measured)\nController: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)\nDate: 11/25/2026, 4:30:52 PM\nLeft stick: No drift detected, up to 1% at rest\nRight stick: Severe drift, up to 32% at rest, try deadzone ~30%\nTriggers: L2 70%, R2 100"
   },
   {
    "name": "controller: leaving the tab stops reading the controller",
@@ -231,12 +231,12 @@
   {
    "name": "network: quick test finishes with a result",
    "ok": true,
-   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 26, 'low': 25, 'high': 28, 'p90': 27, 'jitter': 1.1, 'where': 'wifi-near', 'at': 1795045128563, 'stopped': False}"
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 28, 'low': 27, 'high': 30, 'p90': 29, 'jitter': 0.9, 'where': 'wifi-near', 'at': 1795624257658, 'stopped': False}"
   },
   {
    "name": "network: median close to the simulated 20 ms",
    "ok": true,
-   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 26, 'low': 25, 'high': 28, 'p90': 27, 'jitter': 1.1, 'where': 'wifi-near', 'at': 1795045128563, 'stopped': False}"
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 28, 'low': 27, 'high': 30, 'p90': 29, 'jitter': 0.9, 'where': 'wifi-near', 'at': 1795624257658, 'stopped': False}"
   },
   {
    "name": "network: says it can't measure the PS5's ping to Fortnite",
@@ -271,7 +271,7 @@
   {
    "name": "network: unsteady connection flagged as jitter problem",
    "ok": true,
-   "detail": "QUICK LAG TEST\n\nMEASURED From this device on Wi-Fi next to the PS5 to Cloudflare (nearby server), Nov 18, 11:38 PM.\n\n[?]\nLag (median): 70 ms MEASURED\nOkay. Fortnite will feel fine on most servers.\nWhat to do: Test again with fewer devices streaming. If it stays high, try a wired connection to the PS"
+   "detail": "QUICK LAG TEST\n\nMEASURED From this device on Wi-Fi next to the PS5 to Cloudflare (nearby server), Nov 25, 4:31 PM.\n\n[?]\nLag (median): 73 ms MEASURED\nOkay. Fortnite will feel fine on most servers.\nWhat to do: Test again with fewer devices streaming. If it stays high, try a wired connection to the PS5"
   },
   {
    "name": "network: Cloudflare blocked -> falls back to the Lio Tweaks server",
@@ -291,7 +291,7 @@
   {
    "name": "load test: extra lag while downloading is detected",
    "ok": true,
-   "detail": "Done. Result saved. | LAG UNDER LOAD\n[!]\nExtra lag while downloading: +89 ms (27 \u2192 116 ms) MEASURED\nWhen something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.\nWhat to do: If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausi"
+   "detail": "Done. Result saved. | LAG UNDER LOAD\n[!]\nExtra lag while downloading: +88 ms (30 \u2192 118 ms) MEASURED\nWhen something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.\nWhat to do: If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausi"
   },
   {
    "name": "load test: result saved",
@@ -946,7 +946,7 @@
   {
    "name": "history: with ps5_results table, saved results go to the account",
    "ok": true,
-   "detail": "Video output reading\nVideo Output Information: 120Hz, VRR not checked \u00b7 Nov 18, 11:39 PM\nDelete"
+   "detail": "Video output reading\nVideo Output Information: 120Hz, VRR not checked \u00b7 Nov 25, 4:31 PM\nDelete"
   },
   {
    "name": "history: delete from account",
