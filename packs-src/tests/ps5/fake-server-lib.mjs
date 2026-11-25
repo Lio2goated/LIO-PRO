@@ -7,7 +7,11 @@ export const USERS = {
   "tok-gift": { id: "u-gift", profile: { membership: "free", gift_pro_until: "2999-01-01T00:00:00Z" }, purchases: [] },
   "tok-giftold": { id: "u-giftold", profile: { membership: "free", gift_pro_until: "2020-01-01T00:00:00Z" }, purchases: [] },
   "tok-nogiftcol": { id: "u-nogiftcol", profile: { membership: "free" }, purchases: ["ultimate"], noGiftColumn: true },
-  "tok-dberror": { id: "u-dberror", dbError: true }
+  "tok-dberror": { id: "u-dberror", dbError: true },
+  // store v2 products
+  "tok-aim": { id: "u-aim", profile: { membership: "free" }, purchases: ["aim"] },
+  "tok-bundle": { id: "u-bundle", profile: { membership: "free" }, purchases: ["bundle"] },
+  "tok-tweaks": { id: "u-tweaks", profile: { membership: "free" }, purchases: ["ultimate-tweaks"] }
 };
 const byId = Object.fromEntries(Object.values(USERS).map(u => [u.id, u]));
 export const calls = [];

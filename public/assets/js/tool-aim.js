@@ -12,7 +12,8 @@
   const KEY = "lt_aim_profiles";
   const A = LT.aim = { stop: null, tab: "device", cal: null };
   const pct = (v) => Math.round(v * 100);
-  const full = () => !!(LT.store && LT.store.loaded && LT.store.has && LT.store.has("aim"));
+  const full = () => !!A.fullApi;   // set only when the server sent the full version (see tool-full.js)
+  A.registerFull = (api) => { A.fullApi = api; };
   const FREE_LIMIT = 1;
 
   A.defaults = () => ({
@@ -82,13 +83,14 @@
     const root = $("#aimRoot"); if (!root) return;
     const isFull = full();
     root.innerHTML = `
-      <div class="notice">${isFull ? "<b>Full version.</b> Unlimited profiles, import and export." : `<b>Free preview.</b> Everything works; you can save ${FREE_LIMIT} profile. The full version (<a href="#/store/lio-aim-optimizer">Lio Aim Optimizer</a>, also in the Ultimate Bundle and Pro) adds unlimited profiles, import and export.`}
+      <div class="notice">${LT.toolFull.notice("aim", "Unlimited profiles, import and export.", `Everything works; you can save ${FREE_LIMIT} profile. The full version adds unlimited profiles, import and export.`)}
         The website reads your controller but can't change settings inside games or consoles — copy the values from <b>Use in game</b> into your game.</div>
       <div class="aim-status" id="aimStatus" aria-live="polite"></div>
       <div class="ps5-tabs" role="tablist" id="aimTabs">${[["device", "Controller"], ["calibrate", "Calibrate"], ["sticks", "Deadzones & curves"], ["sens", "Sensitivity"], ["profiles", "Profiles"], ["use", "Use in game"]]
         .map(([k, n]) => `<button type="button" class="ps5-tab${k === A.tab ? " active" : ""}" role="tab" aria-selected="${k === A.tab}" data-aimtab="${k}">${n}</button>`).join("")}</div>
       <div id="aimPanel"></div>`;
     root.querySelectorAll("[data-aimtab]").forEach(b => b.addEventListener("click", () => { A.tab = b.dataset.aimtab; render(); }));
+    LT.toolFull.bind(root, "aim", render);
     panel();
   }
   function status(p) {
@@ -183,7 +185,7 @@
         if (b.dataset.aim === "load") { const x = all.find(q => q.id === id); if (x) { A.current = A.clean(x); A.current.id = x.id; LT.toast(`Loaded "${x.name}".`); panel(); } }
         if (b.dataset.aim === "del") { if (!confirmDel(all.find(q => q.id === id))) return; A.saveAll(all.filter(q => q.id !== id)); LT.toast("Profile deleted."); panel(); }
       });
-      $("#aimExport").addEventListener("click", () => { if (!full()) return; const box = $("#aimExportBox"); box.value = JSON.stringify({ format: "lio-aim-profiles", version: 1, profiles: A.load() }, null, 1); box.classList.remove("hidden"); box.select(); try { navigator.clipboard.writeText(box.value); LT.toast("Copied to the clipboard."); } catch (err) { /* text is selected */ } });
+      $("#aimExport").addEventListener("click", () => { if (!full()) return; const box = $("#aimExportBox"); box.value = A.fullApi.exportText(A.load()); box.classList.remove("hidden"); box.select(); try { navigator.clipboard.writeText(box.value); LT.toast("Copied to the clipboard."); } catch (err) { /* text is selected */ } });
       $("#aimImport").addEventListener("change", (e) => importFile(e.target.files[0]));
       A.stop = LT.pad.watch(status);
     } else if (A.tab === "use") {
@@ -237,26 +239,17 @@
     if (!A.saveAll(list)) { LT.msg("#aimMsg", "This browser blocked saving (private mode or storage full).", "err"); return; }
     unsaved = false; panel(); LT.msg("#aimMsg", `Saved "${p.name}" on this device.`, "ok");
   }
-  A.importText = (text) => {
-    let data; try { data = JSON.parse(text); } catch (e) { return { ok: false, error: "That file isn't a Lio Aim Optimizer export." }; }
-    const arr = Array.isArray(data) ? data : data?.profiles;
-    if (!Array.isArray(arr) || data?.format && data.format !== "lio-aim-profiles") return { ok: false, error: "That file isn't a Lio Aim Optimizer export." };
-    const good = arr.filter(A.valid).slice(0, 100).map(x => { const c = A.clean(x); return c; });
-    if (!good.length) return { ok: false, error: "No valid profiles in that file." };
-    const list = A.load(), ids = new Set(list.map(x => x.id));
-    for (const g of good) { if (ids.has(g.id)) g.id = g.id + "-" + Math.random().toString(36).slice(2, 5); list.push(g); }
-    return A.saveAll(list) ? { ok: true, count: good.length } : { ok: false, error: "This browser blocked saving." };
-  };
   function importFile(f) {
     if (!f || !full()) return;
     if (f.size > 200000) { LT.toast("That file is too big to be a profile export.", "err"); return; }
     const r = new FileReader();
-    r.onload = () => { const res = A.importText(String(r.result)); if (res.ok) { LT.toast(`Imported ${res.count} profile(s).`); panel(); } else LT.toast(res.error, "err"); };
+    r.onload = () => { const res = A.fullApi.importText(String(r.result)); if (res.ok) { LT.toast(`Imported ${res.count} profile(s).`); panel(); } else LT.toast(res.error, "err"); };
     r.readAsText(f);
   }
 
-  LT.on("entitlements", () => { if (LT.currentRoute() === "aim") render(); });
+  const refresh = async () => { if (LT.currentRoute() !== "aim") return; render(); await LT.toolFull.load("aim"); if (LT.currentRoute() === "aim") render(); };
+  LT.on("entitlements", refresh); LT.on("auth", refresh);
   window.addEventListener("beforeunload", (e) => { if (unsaved && LT.currentRoute() === "aim") { e.preventDefault(); e.returnValue = ""; } });
-  LT.routes.aim = { onEnter() { LT.markRecent("#/aim", "Lio Aim Optimizer"); render(); }, onLeave() { if (A.stop) A.stop(); } };
+  LT.routes.aim = { onEnter() { LT.markRecent("#/aim", "Lio Aim Optimizer"); refresh(); } };
   window.addEventListener("hashchange", () => { if (LT.currentRoute() !== "aim" && A.stop) { A.stop(); A.stop = null; } });
 })(window.LT);

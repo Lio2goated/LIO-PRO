@@ -12,7 +12,8 @@
   const KEY = "lt_macro_studio";
   const FREE_LIMIT = 3;
   const M = LT.macros = { tab: "macros", editing: null, testing: null };
-  const full = () => !!(LT.store && LT.store.loaded && LT.store.has && LT.store.has("macro"));
+  const full = () => !!M.fullApi;   // set only when the server sent the full version (see tool-full.js)
+  M.registerFull = (api) => { M.fullApi = api; };
   const uid = () => "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
   // Keys a step may press WITHOUT a modifier (navigation/editing/media only — no letters, so no game movement combos)
@@ -106,15 +107,6 @@
     ms.forEach(m => { if (m.enabled && M.validate(m, ms).length) m.enabled = false; });
     return { name: String(d?.name || "Imported macros").slice(0, 40), macros: ms, remaps: rs.filter(r => !M.validateRemap(r).length) };
   };
-  M.importText = (text) => {
-    let d; try { d = JSON.parse(text); } catch (e) { return { ok: false, error: "That file isn't a Lio Macro Studio export." }; }
-    if (d?.format !== "lio-macro-studio") return { ok: false, error: "That file isn't a Lio Macro Studio export." };
-    const c = M.clean(d.profile);
-    const bad = c.macros.filter(m => M.validate(m, c.macros).length).length;
-    return { ok: true, profile: c, disabled: bad };
-  };
-  M.exportText = (d) => JSON.stringify({ format: "lio-macro-studio", version: 1, profile: d }, null, 1);
-
   /* ---------- describing steps ---------- */
   const stepText = (s) => s.type === "keys" ? `Press ${M.comboText(M.parseCombo(s.combo)) || s.combo}` : s.type === "text" ? `Type “${String(s.text).slice(0, 40)}${String(s.text).length > 40 ? "…" : ""}”` : s.type === "wait" ? `Wait ${s.ms} ms` : s.type === "open" ? `Open ${OPEN[s.target] || "?"}` : "?";
   const trigText = (t) => t?.type === "pad" ? (t.buttons || []).map(b => LT.pad.BUTTONS[b] || "?").join(" + ") : (M.comboText(M.parseCombo(t?.combo)) || "—");
@@ -138,11 +130,12 @@
     data = data || M.load();
     const isFull = full();
     root.innerHTML = `
-      <div class="notice">${isFull ? "<b>Full version.</b> Unlimited macros, import and export." : `<b>Free preview:</b> up to ${FREE_LIMIT} macros. The full version (<a href="#/store/lio-macro-studio">Lio Macro Studio</a>, also in the Ultimate Bundle and Pro) adds unlimited macros, import and export.`}
+      <div class="notice">${LT.toolFull.notice("macro", "Unlimited macros, import and export.", `Up to ${FREE_LIMIT} macros. The full version adds unlimited macros, import and export.`)}
         Browsers can't press keys in other apps, so <b>the website never runs macros</b> — it designs, tests and exports them. Accessibility and productivity only: no mouse automation, repeats, rapid fire or game-key combos.</div>
       <div class="ps5-tabs" role="tablist">${[["macros", "Macros"], ["remaps", "Button & key remaps"], ["devices", "Devices & compatibility"], ["profiles", "Save & import"]].map(([k, n]) => `<button type="button" class="ps5-tab${M.tab === k ? " active" : ""}" role="tab" aria-selected="${M.tab === k}" data-mctab="${k}">${n}</button>`).join("")}</div>
       <div id="mcPanel"></div>`;
     root.querySelectorAll("[data-mctab]").forEach(b => b.addEventListener("click", () => { M.tab = b.dataset.mctab; M.editing = null; stopTest(); render(); }));
+    LT.toolFull.bind(root, "macro", render);
     ({ macros: panelMacros, remaps: panelRemaps, devices: panelDevices, profiles: panelProfiles })[M.tab]();
   }
   function persist() { if (!M.save(data)) LT.toast("This browser blocked saving (private mode or storage full).", "err"); }
@@ -306,17 +299,18 @@
         <h3 style="margin-top:14px">Where each macro can run</h3><div id="mcWhere">${data.macros.length ? data.macros.map(m => `<p class="small"><b>${esc(m.name)}</b><br>${M.whereItRuns(m).map(([a, b]) => `${esc(a)}: ${esc(b)}`).join("<br>")}</p>`).join("") : '<p class="small muted">No macros yet.</p>'}</div></div></div>`;
     $("#mcProf").addEventListener("input", (e) => { data.name = e.target.value.slice(0, 40); persist(); });
     $("#mcReset").addEventListener("click", () => { if (!window.confirm("Start a new empty profile? Export this one first if you want to keep it.")) return; data = M.blank(); persist(); render(); });
-    $("#mcExport").addEventListener("click", () => { if (!full()) return; const o = $("#mcOut"); o.value = M.exportText(data); o.classList.remove("hidden"); o.select(); try { navigator.clipboard.writeText(o.value); LT.toast("Copied to the clipboard."); } catch (e) { /* selected */ } });
+    $("#mcExport").addEventListener("click", () => { if (!full()) return; const o = $("#mcOut"); o.value = M.fullApi.exportText(data); o.classList.remove("hidden"); o.select(); try { navigator.clipboard.writeText(o.value); LT.toast("Copied to the clipboard."); } catch (e) { /* selected */ } });
     $("#mcImport").addEventListener("change", (e) => {
       const f = e.target.files[0]; if (!f || !full()) return;
       if (f.size > 300000) { LT.toast("That file is too big to be a macro export.", "err"); return; }
       const r = new FileReader();
-      r.onload = () => { const res = M.importText(String(r.result)); if (!res.ok) { LT.toast(res.error, "err"); return; } data = res.profile; persist(); LT.toast(`Imported ${data.macros.length} macro(s).${res.disabled ? ` ${res.disabled} need fixing and were switched off.` : ""}`); render(); };
+      r.onload = () => { const res = M.fullApi.importText(String(r.result)); if (!res.ok) { LT.toast(res.error, "err"); return; } data = res.profile; persist(); LT.toast(`Imported ${data.macros.length} macro(s).${res.disabled ? ` ${res.disabled} need fixing and were switched off.` : ""}`); render(); };
       r.readAsText(f);
     });
   }
 
-  LT.on("entitlements", () => { if (LT.currentRoute() === "macros") render(); });
+  const refresh = async () => { if (LT.currentRoute() !== "macros") return; render(); await LT.toolFull.load("macro"); if (LT.currentRoute() === "macros") render(); };
+  LT.on("entitlements", refresh); LT.on("auth", refresh);
   window.addEventListener("hashchange", () => { if (LT.currentRoute() !== "macros") stopTest(); });
-  LT.routes.macros = { onEnter() { LT.markRecent("#/macros", "Lio Macro Studio"); data = M.load(); render(); } };
+  LT.routes.macros = { onEnter() { LT.markRecent("#/macros", "Lio Macro Studio"); data = M.load(); refresh(); } };
 })(window.LT);

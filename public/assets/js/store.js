@@ -213,11 +213,20 @@
           <div>
             <div class="card"><h3>Compatibility</h3><ul class="feature-list compat">${(p.compat || []).map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>
             <div class="card"><h3>Testing status</h3><p class="small">${esc(p.tested || "")}</p></div>
-            <div class="card"><h3>Also included with</h3><p class="small">${p.id === "bundle" ? "Lio Tweaks Pro membership." : `<a href="#/store/ultimate-bundle">Ultimate Bundle</a>${(S.byId("ultimate-tweaks")?.grants || []).some(g => (p.grants || []).includes(g)) && p.id !== "ultimate-tweaks" ? ', <a href="#/store/lio-ultimate-tweaks">Lio Ultimate Tweaks</a>' : ""} and <a href="#/pro">Lio Tweaks Pro</a>.`}</p></div>
+            <div class="card"><h3>Also included with</h3><p class="small">${alsoIn(p)}</p></div>
           </div>
         </div>
       </div>`;
     LT.markRecent(`#/store/${p.slug}`, p.name);
+  }
+
+  // Bundles / Pro that really contain this product (by what they unlock)
+  function alsoIn(p) {
+    if (p.id === "bundle") return 'Lio Tweaks Pro membership (while subscribed).';
+    const has = (b) => b && b.id !== p.id && (p.grants || []).length && p.grants.every(g => (b.grants || []).includes(g));
+    const out = ["ultimate-tweaks", "bundle"].map(S.byId).filter(has).map(b => `<a href="#/store/${esc(b.slug)}">${esc(b.name)}</a>`);
+    out.push('<a href="#/pro">Lio Tweaks Pro</a>' + (p.status === "in-development" ? " (when released)" : ""));
+    return out.join(", ") + ".";
   }
 
   function renderCompare() {
@@ -225,11 +234,12 @@
     const rows = [
       ["Lio FPS Boost (Windows)", "pack:fps"], ["Lio Ping Reducer (Windows)", "pack:network"], ["Input delay settings (Windows)", "pack:input"],
       ["Lio Control Center (Windows)", "pack:ultimate"], ["Lio Aim Optimizer", "aim"], ["Lio Controller Optimizer", "controller"], ["Lio Macro Studio", "macro"],
-      ["PlayStation Optimization", "ps5"], ["Xbox Optimization (in development)", "xbox"], ["Controller Macro Elite (in development)", "macro-elite"]
+      ["PlayStation Optimization", "ps5"]
     ];
     const cell = (p, k) => (p?.grants || []).includes(k) ? '<td class="yes">✓</td>' : '<td class="no">—</td>';
     $("#storeCompare").innerHTML = `<table class="compare"><thead><tr><th>What you get</th><th>Single products</th><th>${esc(tweaks?.name || "")}<br><span class="muted small">${tweaks ? money(tweaks.price) + " once" : ""}</span></th><th>${esc(bundle?.name || "")}<br><span class="muted small">${bundle ? money(bundle.price) + " once" : ""}</span></th><th class="pro-col">Lio Tweaks Pro<br><span class="muted small">$15 / month</span></th></tr></thead><tbody>
-      ${rows.map(([n, k]) => `<tr><td>${esc(n)}</td><td>${k === "pack:input" || k === "pack:ultimate" ? '<span class="muted small">Not sold alone</span>' : k === "xbox" || k === "macro-elite" ? '<span class="muted small">Not available yet</span>' : '<span class="small">Buy separately</span>'}</td>${cell(tweaks, k)}${cell(bundle, k)}<td class="yes">✓</td></tr>`).join("")}
+      ${rows.map(([n, k]) => `<tr><td>${esc(n)}</td><td>${k === "pack:input" || k === "pack:ultimate" ? '<span class="muted small">Not sold alone</span>' : '<span class="small">Buy separately</span>'}</td>${cell(tweaks, k)}${cell(bundle, k)}<td class="yes">✓</td></tr>`).join("")}
+      <tr><td>Products released later</td><td class="small">Buy when released</td><td class="small">Not included</td><td class="small">Not included automatically</td><td class="small">Included while subscribed</td></tr>
       <tr><td>Payment</td><td class="small">One-time</td><td class="small">One-time</td><td class="small">One-time</td><td class="small">Monthly, cancel anytime</td></tr>
       <tr><td>Access after it ends</td><td class="small">Keep forever</td><td class="small">Keep forever</td><td class="small">Keep forever</td><td class="small">Ends when you cancel</td></tr>
     </tbody></table>`;

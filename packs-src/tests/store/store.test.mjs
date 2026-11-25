@@ -49,6 +49,8 @@ test("bundles really contain what they say", () => {
   for (const id of b.includes) for (const g of GRANTS[id]) assert.ok(GRANTS.bundle.includes(g), `bundle includes ${id} (${g})`);
   for (const id of ["fps", "network"]) for (const g of GRANTS[id]) assert.ok(GRANTS["ultimate-tweaks"].includes(g), `Ultimate Tweaks includes ${id}`);
   assert.ok(!GRANTS["ultimate-tweaks"].includes("ps5") && !GRANTS["ultimate-tweaks"].includes("aim"), "Ultimate Tweaks is PC packs only");
+  for (const p of products.filter(x => x.status === "in-development")) for (const g of p.grants) assert.ok(!GRANTS.bundle.includes(g), `bundle must not promise ${p.id} before it's released`);
+  assert.ok(!/later|future|when (they are|it is) released/i.test(b.features.join(" ")), "no promise of future products");
 });
 test("past buyers keep exactly what they bought", () => {
   assert.deepEqual([...keysForPurchases(["ultimate"])].sort(), ["pack:fps", "pack:input", "pack:network", "pack:ultimate", "ps5"]);

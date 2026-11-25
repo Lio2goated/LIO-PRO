@@ -4,7 +4,8 @@
 
 export const GRANTS = {
   "ultimate-tweaks": ["pack:fps", "pack:input", "pack:network", "pack:ultimate"],
-  "bundle": ["pack:fps", "pack:input", "pack:network", "pack:ultimate", "ps5", "aim", "controller", "macro", "xbox", "macro-elite"],
+  // Released products only. When a product is officially released, add it here AND in products.json.
+  "bundle": ["pack:fps", "pack:input", "pack:network", "pack:ultimate", "ps5", "aim", "controller", "macro"],
   "aim": ["aim"],
   "macro": ["macro"],
   "controller": ["controller"],

@@ -18,9 +18,19 @@
       "Lio Control Center: desktop shortcuts, PC controls, live performance (Fortnite Mode turns shortcuts off while Fortnite runs)",
       "Restore point, backup of every setting, Undo per change and Undo All"
     ],
-    "compat": ["Windows 10 and 11 PCs (64-bit)", "Not for PS5, Xbox, Mac or Chromebook"],
-    "downloads": ["ultimate"],
-    "grants": ["pack:fps", "pack:input", "pack:network", "pack:ultimate"],
+    "compat": [
+      "Windows 10 and 11 PCs (64-bit)",
+      "Not for PS5, Xbox, Mac or Chromebook"
+    ],
+    "downloads": [
+      "ultimate"
+    ],
+    "grants": [
+      "pack:fps",
+      "pack:input",
+      "pack:network",
+      "pack:ultimate"
+    ],
     "tested": "Built and tested automatically on Windows Server 2022 and 2025 test machines. Not yet tested on a real gaming PC."
   },
   {
@@ -32,19 +42,39 @@
     "kind": "bundle",
     "category": "bundle",
     "art": "bundle",
-    "tagline": "Every Lio Tweaks product in one purchase: PC, controller, macros and console.",
-    "description": "One purchase for every Lio Tweaks product, including products that launch later as part of this bundle. Products marked In development are included when they are released.",
+    "tagline": "Every released Lio Tweaks product in one purchase: PC, controller, macros and PlayStation.",
+    "description": "One purchase for the Lio Tweaks products listed below. Products released later are not automatically included — this page always lists exactly what the bundle contains.",
     "features": [
       "Lio Ultimate Tweaks (all Windows tweak packs)",
       "Lio Aim Optimizer and Lio Controller Optimizer",
       "Lio Macro Studio",
-      "PlayStation Optimization (Lio PS5 Optimizer full version)",
-      "Xbox Optimization and Controller Macro Elite Edition when they are released"
+      "PlayStation Optimization (Lio PS5 Optimizer full version)"
     ],
-    "compat": ["Windows tools: Windows 10 and 11", "Browser tools: Chrome, Edge or Firefox on a computer", "PlayStation tool: phone or computer browser next to your PS5"],
-    "includes": ["ultimate-tweaks", "aim", "controller", "macro", "playstation", "xbox", "macro-elite"],
-    "downloads": ["ultimate"],
-    "grants": ["pack:fps", "pack:input", "pack:network", "pack:ultimate", "ps5", "aim", "controller", "macro", "xbox", "macro-elite"],
+    "compat": [
+      "Windows tools: Windows 10 and 11",
+      "Browser tools: Chrome, Edge or Firefox on a computer",
+      "PlayStation tool: phone or computer browser next to your PS5"
+    ],
+    "includes": [
+      "ultimate-tweaks",
+      "aim",
+      "controller",
+      "macro",
+      "playstation"
+    ],
+    "downloads": [
+      "ultimate"
+    ],
+    "grants": [
+      "pack:fps",
+      "pack:input",
+      "pack:network",
+      "pack:ultimate",
+      "ps5",
+      "aim",
+      "controller",
+      "macro"
+    ],
     "previousPaymentLinks": [],
     "tested": "See each included product."
   },
@@ -67,8 +97,14 @@
       "Custom sensitivity profiles with in-game values to copy",
       "Save, load, import and export profiles"
     ],
-    "compat": ["Chrome, Edge or Firefox on a Windows PC, Mac or Chromebook", "Xbox, PlayStation and most USB/Bluetooth controllers", "Not inside PS5 or Xbox (the console browser can't read controllers)"],
-    "grants": ["aim"],
+    "compat": [
+      "Chrome, Edge or Firefox on a Windows PC, Mac or Chromebook",
+      "Xbox, PlayStation and most USB/Bluetooth controllers",
+      "Not inside PS5 or Xbox (the console browser can't read controllers)"
+    ],
+    "grants": [
+      "aim"
+    ],
     "tested": "Tested in Chrome with a simulated controller. Not yet tested with real controllers."
   },
   {
@@ -91,8 +127,14 @@
       "Device and platform compatibility check",
       "Save, import and export profiles"
     ],
-    "compat": ["Editor: any modern browser", "Running macros: needs a Windows app such as Microsoft PowerToys or the Lio Tweaks Control Center (shortcuts)", "Not supported: PS5/Xbox system-wide macros"],
-    "grants": ["macro"],
+    "compat": [
+      "Editor: any modern browser",
+      "Running macros: needs a Windows app such as Microsoft PowerToys or the Lio Tweaks Control Center (shortcuts)",
+      "Not supported: PS5/Xbox system-wide macros"
+    ],
+    "grants": [
+      "macro"
+    ],
     "tested": "Editor tested in Chrome. Running macros is not part of the website."
   },
   {
@@ -114,8 +156,13 @@
       "Recommended deadzone from your measured drift",
       "Controller settings checklist for Fortnite and other games"
     ],
-    "compat": ["Chrome, Edge or Firefox on a computer", "Xbox, PlayStation and most USB/Bluetooth controllers"],
-    "grants": ["controller"],
+    "compat": [
+      "Chrome, Edge or Firefox on a computer",
+      "Xbox, PlayStation and most USB/Bluetooth controllers"
+    ],
+    "grants": [
+      "controller"
+    ],
     "tested": "Tested in Chrome with a simulated controller. Not yet tested with real controllers."
   },
   {
@@ -137,10 +184,19 @@
       "FPS Boost scan with presets and PC Health Check",
       "Every change explained, verified and undoable"
     ],
-    "compat": ["Windows 10 and 11 PCs (64-bit)", "Not for consoles, Mac or Chromebook"],
-    "downloads": ["fps"],
-    "grants": ["pack:fps"],
-    "previousPaymentLinks": ["https://buy.stripe.com/3cI9AT8SkbYgctv0QR0Jq02"],
+    "compat": [
+      "Windows 10 and 11 PCs (64-bit)",
+      "Not for consoles, Mac or Chromebook"
+    ],
+    "downloads": [
+      "fps"
+    ],
+    "grants": [
+      "pack:fps"
+    ],
+    "previousPaymentLinks": [
+      "https://buy.stripe.com/3cI9AT8SkbYgctv0QR0Jq02"
+    ],
     "tested": "Built and tested automatically on Windows Server 2022 and 2025 test machines. Not yet tested on a real gaming PC."
   },
   {
@@ -162,10 +218,19 @@
       "Wi-Fi vs Ethernet check with signal strength",
       "Every change explained, verified and undoable"
     ],
-    "compat": ["Windows 10 and 11 PCs (64-bit)", "Not for consoles, Mac or Chromebook"],
-    "downloads": ["network"],
-    "grants": ["pack:network"],
-    "previousPaymentLinks": ["https://buy.stripe.com/28EeVdc4w1jCfFH7ff0Jq04"],
+    "compat": [
+      "Windows 10 and 11 PCs (64-bit)",
+      "Not for consoles, Mac or Chromebook"
+    ],
+    "downloads": [
+      "network"
+    ],
+    "grants": [
+      "pack:network"
+    ],
+    "previousPaymentLinks": [
+      "https://buy.stripe.com/28EeVdc4w1jCfFH7ff0Jq04"
+    ],
     "tested": "Built and tested automatically on Windows Server test machines. Not yet tested on a real gaming PC or Wi-Fi adapter."
   },
   {
@@ -187,8 +252,14 @@
       "PS5 storage planner and settings checklist",
       "Fortnite PS5 settings guide"
     ],
-    "compat": ["Phone or computer browser on the same network as your PS5", "PS5 and PS5 Pro (steps follow Sony's menus)", "Not a PS5 app; no jailbreaks or modified firmware"],
-    "grants": ["ps5"],
+    "compat": [
+      "Phone or computer browser on the same network as your PS5",
+      "PS5 and PS5 Pro (steps follow Sony's menus)",
+      "Not a PS5 app; no jailbreaks or modified firmware"
+    ],
+    "grants": [
+      "ps5"
+    ],
     "tested": "Tested in Chrome with simulated controllers and network. Menu steps not yet checked on a real PS5."
   },
   {
@@ -202,9 +273,15 @@
     "art": "xbox",
     "tagline": "Planned: Xbox Series X|S display, network and controller setup tool.",
     "description": "In development. Not available to buy and no tool exists yet. Until then, see the free PS5 & Xbox Network Guide.",
-    "features": ["Planned: display, network and controller setup steps for Xbox Series X|S"],
-    "compat": ["Planned for Xbox Series X|S"],
-    "grants": ["xbox"],
+    "features": [
+      "Planned: display, network and controller setup steps for Xbox Series X|S"
+    ],
+    "compat": [
+      "Planned for Xbox Series X|S"
+    ],
+    "grants": [
+      "xbox"
+    ],
     "tested": "Not built yet."
   },
   {
@@ -218,9 +295,15 @@
     "art": "elite",
     "tagline": "Planned: controller remapping and accessibility macros on a Windows PC.",
     "description": "In development. Not available to buy, price not set. Running controller macros needs a Windows app and supported controller hardware; it will only ship after real hardware testing. Accessibility and productivity only - no competitive-game automation.",
-    "features": ["Planned: controller button remapping and accessibility macros on Windows"],
-    "compat": ["Planned for Windows 10 and 11 with supported controllers"],
-    "grants": ["macro-elite"],
+    "features": [
+      "Planned: controller button remapping and accessibility macros on Windows"
+    ],
+    "compat": [
+      "Planned for Windows 10 and 11 with supported controllers"
+    ],
+    "grants": [
+      "macro-elite"
+    ],
     "tested": "Not built yet."
   },
   {
@@ -231,11 +314,31 @@
     "kind": "bundle",
     "art": "crown",
     "tagline": "Previous bundle: all Windows tweak packs plus the Lio PS5 Optimizer full version.",
-    "features": ["FPS Boost, Input Delay and Network & Ping packs", "Lio PS5 Optimizer full version"],
-    "includes": ["fps", "input", "network"],
-    "downloads": ["ultimate", "fps", "input", "network"],
-    "grants": ["pack:fps", "pack:input", "pack:network", "pack:ultimate", "ps5"],
-    "previousPaymentLinks": ["https://buy.stripe.com/5kQ3cvecE1jCctvbvv0Jq05"]
+    "features": [
+      "FPS Boost, Input Delay and Network & Ping packs",
+      "Lio PS5 Optimizer full version"
+    ],
+    "includes": [
+      "fps",
+      "input",
+      "network"
+    ],
+    "downloads": [
+      "ultimate",
+      "fps",
+      "input",
+      "network"
+    ],
+    "grants": [
+      "pack:fps",
+      "pack:input",
+      "pack:network",
+      "pack:ultimate",
+      "ps5"
+    ],
+    "previousPaymentLinks": [
+      "https://buy.stripe.com/5kQ3cvecE1jCctvbvv0Jq05"
+    ]
   },
   {
     "id": "input",
@@ -245,9 +348,17 @@
     "kind": "windows-app",
     "art": "input",
     "tagline": "Previous pack: Windows settings for more consistent mouse, keyboard and controller response.",
-    "features": ["USB devices awake, mouse acceleration off, fast key repeat, Sticky Keys pop-ups off"],
-    "downloads": ["input"],
-    "grants": ["pack:input"],
-    "previousPaymentLinks": ["https://buy.stripe.com/dRmcN53y0d2kgJLczz0Jq03"]
+    "features": [
+      "USB devices awake, mouse acceleration off, fast key repeat, Sticky Keys pop-ups off"
+    ],
+    "downloads": [
+      "input"
+    ],
+    "grants": [
+      "pack:input"
+    ],
+    "previousPaymentLinks": [
+      "https://buy.stripe.com/dRmcN53y0d2kgJLczz0Jq03"
+    ]
   }
 ]

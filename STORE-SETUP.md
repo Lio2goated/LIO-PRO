@@ -21,7 +21,7 @@
 | Product | Unlocks |
 |---|---|
 | Lio Ultimate Tweaks | All Windows downloads (FPS, Input, Network, Ultimate app with Control Center) |
-| Ultimate Bundle | Everything, including products released later |
+| Ultimate Bundle | Every released product listed on its page (not future products — add them to `grants` when released) |
 | Lio FPS Boost (`fps`) | FPS download — previous FPS Boost Pack buyers keep it |
 | Lio Ping Reducer (`network`) | Network download — previous Network & Ping Pack buyers keep it |
 | PlayStation Optimization | Lio PS5 Optimizer full version |
