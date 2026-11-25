@@ -1,10 +1,10 @@
-﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2025 Datacenter build 26100 - PowerShell 5.1.26100.33648 - 2026-11-16T22:12:25
+﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2025 Datacenter build 26100 - PowerShell 5.1.26100.33822 - 2026-11-25T17:08:15
 Machine: Virtual Machine; battery: 0; displays: Microsoft Hyper-V Video 1024x768 1Hz
-Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up; Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up
+Adapters: Ethernet 4 [Mellanox ConnectX-5 Ex Virtual Adapter] Up; Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
 
 [1] Account + admin detection
   PASS  running as administrator is detected
-  PASS  player account = desktop owner (runnervmm7ud1\runneradmin)
+  PASS  player account = desktop owner (runnervmbpeip\runneradmin)
   PASS  profile folder found (C:\Users\runneradmin)
   PASS  backup file is per-account
 
@@ -149,7 +149,7 @@ undo  power-plan               Restored Previous power mode restored (checked).
         apply mouse-accel              Applied  Enhance pointer precision turned off. Takes effect after you restart or sign out and back in.
         apply keyboard-repeat          Applied  Keyboard repeat set to fastest. Takes effect after you restart or sign out and back in.
         apply accessibility-popups     Applied  Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
-  PASS  mouse setting landed in the PLAYER's account (S-1-5-21-3289802278-1561746829-1498425070-1003)
+  PASS  mouse setting landed in the PLAYER's account (S-1-5-21-3414932011-3134797172-3625386099-1003)
   PASS  Game DVR setting landed in the PLAYER's account
   PASS  admin's own mouse setting NOT changed
   PASS  admin's own Game DVR NOT changed
@@ -186,17 +186,44 @@ undo  power-plan               Restored Previous power mode restored (checked).
         fps [check] Ray tracing / Nanite: Lio Tweaks cannot read these. - Hardware Ray Tracing and Nanite are among the heaviest settings. What to do: Check they are Off in Fortnite > Settings > Video.
         fps [check] NVIDIA / AMD frame limit: Lio Tweaks cannot read these. - A Max Frame Rate (NVIDIA) or Frame Rate Target Control (AMD) caps FPS at a fixed number. What to do: Check NVIDIA App > Graphics or AMD Software > Gaming > Graphics.
         fps [ok] Screen: 64 Hz (its maximum). - You only SEE up to 64 frames per second; more FPS mainly lowers input delay.
-        fps [warn] Live load (Fortnite running): Graphics card only 0%, processor 3% (busiest core 4%). - The graphics card is NOT the limit: a frame cap/V-Sync, the processor, or a power/laptop mode is holding FPS back. Lowering graphics will change little. What to do: Check the frame cap, V-Sync, power and laptop mode items above.
+        fps [warn] Live load (Fortnite running): Graphics card only 0%, processor 1% (busiest core 1%). - The graphics card is NOT the limit: a frame cap/V-Sync, the processor, or a power/laptop mode is holding FPS back. Lowering graphics will change little. What to do: Check the frame cap, V-Sync, power and laptop mode items above.
   PASS  PC Check + FPS check (with Fortnite running) - every setting identical to before (37 settings compared)
   PASS  FPS check did not change the Fortnite settings file
   PASS  FPS check did not write any Lio Tweaks file
   PASS  starts with the most likely limit: MOST LIKELY LIMIT: Fortnite's frame cap (60 FPS). - Details below. This check only reads settings - it changes nothing.
-  PASS  live reading taken while 'Fortnite' runs: Live load (Fortnite running): Graphics card only 0%, processor 3% (busiest core 4%). - The graphics card is NOT the limit: a frame cap/V-Sync, the processor, or a power/laptop mode is holding FPS back. Lowering graphics will change little. What to do: Check the frame cap, V-Sync, power and laptop mode items above.
+  PASS  live reading taken while 'Fortnite' runs: Live load (Fortnite running): Graphics card only 0%, processor 1% (busiest core 1%). - The graphics card is NOT the limit: a frame cap/V-Sync, the processor, or a power/laptop mode is holding FPS back. Lowering graphics will change little. What to do: Check the frame cap, V-Sync, power and laptop mode items above.
   PASS  items say what to do
   PASS  frame cap 0.000000 -> 0.000000 (expected 0.000000; screen max 64 Hz)
   PASS  frame cap 500.000000 -> 500.000000 (expected 500.000000; screen max 64 Hz)
   PASS  frame cap 30.000000 -> 64.000000 (expected 64.000000; screen max 64 Hz)
-  PASS  support report saved: C:\LioTestReport\Lio Tweaks report 2026-11-16 2213.txt (2 KB)
-  PASS  report contains no account name (runneradmin), PC name (runnervmm7ud1) or account ID
+  PASS  support report saved: C:\LioTestReport\Lio Tweaks report 2026-11-25 1709.txt (2 KB)
+  PASS  report contains no account name (runneradmin), PC name (runnervmbpeip) or account ID
 
-RESULT: PASSED 93  FAILED 0
+[12] Optimization Center: PC Health, network info, connection test (read-only, real Windows)
+        health [ok] Windows: Microsoft Windows Server 2025 Datacenter (build 26100)
+        health [ok] CPU usage: 2% (AMD EPYC 9V74 80-Core Processor)
+        health [ok] GPU usage: 0% (Microsoft Hyper-V Video)
+        health [ok] RAM usage: 33% of 8 GB
+        health [ok] Storage C:: 29 GB free of 150 GB (19% free)
+        health [ok] Storage D:: 73 GB free of 75 GB (97% free)
+        health [unavailable] Temperature: Not available on this PC
+        health [ok] Startup apps: 3: AzureArcSetup, SecurityHealth, Service Fabric Local Cluster Manager
+        health [info] Background processes: 148 running. Most memory: powershell (161 MB), explorer (161 MB), StartMenuExperienceHost (132 MB), SearchHost (113 MB), powershell (98 MB), WindowsTerminal (85 MB)
+  PASS  Windows version matches the OS (Microsoft Windows Server 2025 Datacenter 26100)
+  PASS  CPU usage read: 2% (AMD EPYC 9V74 80-Core Processor)
+  PASS  RAM usage 33% vs Windows 33%
+  PASS  C: free space matches Windows (29 GB): 29 GB free of 150 GB (19% free)
+  PASS  GPU usage read or clearly unavailable: 0% (Microsoft Hyper-V Video)
+  PASS  temperature read or clearly unavailable: Not available on this PC
+  PASS  startup apps count matches Windows (3): 3: AzureArcSetup, SecurityHealth, Service Fabric Local Cluster Manager
+  PASS  background processes: 148 running. Most memory: powershell (161 MB), explorer (161 MB), StartMenuExperienceHost (132 MB), SearchHost (113 MB), powershell (98 MB), WindowsTerminal (85 MB)
+  PASS  unavailable readings are clearly labelled
+        network: Ethernet Mellanox ConnectX-5 Ex Virtual Adapter 100 Gbps gateway 10.1.0.1
+  PASS  connection type detected: Ethernet
+        internet: ok=False avg= jitter= loss=100%
+  PASS  connection test returns real numbers (or a clear no-reply)
+  PASS  diagnosis: No reply from the internet test server (1.1.1.1). You may be offline, or your network blocks ping.
+  PASS  PC Health + network scans - every setting identical to before (37 settings compared)
+  PASS  scans did not write any Lio Tweaks file
+
+RESULT: PASSED 107  FAILED 0
