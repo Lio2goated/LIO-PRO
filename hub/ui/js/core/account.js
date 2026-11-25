@@ -84,8 +84,8 @@ export function createAccount({ supabase, envId, storage, now = () => Date.now()
 
   async function signIn(email, password, keep) {
     email = String(email || "").trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter the email address you use for Lio Tweaks.");
-    if (!password) throw new Error("Enter your password.");
+    if (!validEmail(email)) throw fail("Enter the email address you use for Lio Tweaks.");
+    if (!password) throw fail("Enter your password.");
     status = "loading"; emit();
     try {
       remember = !!keep;
@@ -96,6 +96,48 @@ export function createAccount({ supabase, envId, storage, now = () => Date.now()
     } catch (e) {
       session = null; ent = { pro: false, keys: new Set(), products: [] }; status = "signed-out"; save(); emit();
       throw e;
+    }
+  }
+
+  const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+  const fail = (message, code = "validation") => Object.assign(new Error(message), { code });
+
+  /**
+   * Creates an account with the same Supabase sign-up the website uses.
+   * Returns { result: "signed-in" } when the project doesn't require email confirmation,
+   * otherwise { result: "confirm-email" } (also used when the email may already exist,
+   * because Supabase deliberately doesn't reveal which emails are registered).
+   */
+  async function signUp(email, password, password2, keep) {
+    email = String(email || "").trim();
+    if (!validEmail(email)) throw fail("Enter a valid email address.");
+    if (String(password || "").length < 8) throw fail("Password must be at least 8 characters.");
+    if (password !== password2) throw fail("Passwords don't match.");
+    const data = await supabase.auth.signUp(email, password);
+    if (data?.access_token) {
+      remember = !!keep;
+      accept(data);
+      await loadEntitlements();
+      status = "signed-in"; emit();
+      return { result: "signed-in", email };
+    }
+    return { result: "confirm-email", email };
+  }
+
+  async function resetPassword(email) {
+    email = String(email || "").trim();
+    if (!validEmail(email)) throw fail("Enter a valid email address.");
+    await supabase.auth.recover(email);
+    return { result: "sent" };
+  }
+
+  /** Can Lio Hub reach this environment's accounts server, and how is it set up? */
+  async function connection() {
+    try {
+      const s = await supabase.auth.settings();
+      return { reachable: true, signupOpen: !s?.disable_signup && s?.external?.email !== false, confirmEmail: !s?.mailer_autoconfirm };
+    } catch (e) {
+      return { reachable: e.code !== "network", error: e.code || "unknown" };
     }
   }
 
@@ -131,7 +173,7 @@ export function createAccount({ supabase, envId, storage, now = () => Date.now()
   }
 
   return {
-    signIn, signOut, restore, reload, token, snapshot,
+    signIn, signUp, resetPassword, connection, signOut, restore, reload, token, snapshot,
     proGuides: async () => supabase.proGuides(await token()),
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get grants() { return GRANTS; },

@@ -4,13 +4,13 @@ The desktop software hub for Lio Tweaks and Lio devices, built with [Tauri 2](ht
 It is separate from the website (`public/`) and from the current Lio Tweaks Windows app (`packs-src/`),
 which keeps working unchanged until Lio Hub fully replaces it.
 
-## Status (Phase 1)
+## Status (Phase 2)
 
 | Section | Status |
 |---|---|
 | Home, Settings | Ready |
-| Lio Tweaks | Ready: account and Pro, PC analysis, FPS recommendations, Optimizer (Windows), Fortnite and guides, website links |
-| Macro Studio | In development (Phase 2) |
+| Lio Tweaks | Ready: account (sign in, create account, reset password) and Pro, PC analysis, FPS recommendations, Optimizer (Windows), Fortnite and guides, website links |
+| Macro Studio | Ready for designing: visual timeline, create/edit/delete, profiles, import/export (website-compatible), keyboard shortcuts, preview, undo/redo. Running macros in other apps (playback engine) is not included yet |
 | Lio Controller / Keyboard / Gaming Mouse | Planned (the devices haven't been released) |
 
 Sections that aren't built say so and show no controls. Nothing is faked.
@@ -49,6 +49,14 @@ Environment: only the **test** environment is configured (`ui/js/config.js`): th
 store-test site. Production values are added only for a release, with approval; the tests fail if any appear.
 Keep shared files current with `node tools/sync-shared.mjs` (the tests run it with `--check`).
 
+## Macro Studio (Phase 2)
+
+`ui/js/modules/macro-studio/`: `model.js` (same file format and safety rules as the website's Macro Studio; a test
+runs the website's own code side by side), `history.js` (undo/redo), `library.js` (profiles saved on this computer;
+free version = 1 profile, 3 macros, no import/export, like the website; Lio Macro Studio owners and Pro: unlimited),
+`preview.js` (plays a macro inside Lio Hub only), `shortcuts.js`, `index.js` (screen). Native Save/Open dialogs for
+files are in `src-tauri/src/macros.rs`.
+
 ## Security
 
 * Strict Content-Security-Policy: only the app's own files; no remote scripts, styles or fonts (fonts are bundled).
@@ -75,6 +83,7 @@ npm run build             # release build + installer
 cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
 python3 tests/e2e/e2e_hub.py [screenshot-folder]
 python3 tests/e2e/e2e_lio_tweaks.py [screenshot-folder]
+python3 tests/e2e/e2e_macro_studio.py [screenshot-folder]
 ```
 
 Linux builds work for development and testing only; Lio Hub targets Windows, macOS, iOS and Android.

@@ -1,0 +1,133 @@
+// Macro Studio: same rules and file format as the website, timeline, undo/redo, profiles, preview, shortcuts.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import * as M from "../../ui/js/modules/macro-studio/model.js";
+import { createHistory } from "../../ui/js/modules/macro-studio/history.js";
+import { sanitizeLibrary, limits, canAddMacro, canAddProfile, loadLibrary, saveLibrary, KEY } from "../../ui/js/modules/macro-studio/library.js";
+import { previewPlan, startPreview, PREVIEW_CAP } from "../../ui/js/modules/macro-studio/preview.js";
+import { actionFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+
+// ---------- the website's own Macro Studio code, loaded as-is ----------
+function websiteMacros() {
+  const LT = { on() {}, routes: {}, $: () => null, esc: (x) => x, pad: { BUTTONS: M.PAD_BUTTONS }, toolFull: {} };
+  const sandbox = { window: { LT, addEventListener() {} }, LT, localStorage: { getItem: () => null, setItem() {} }, Date, Math, JSON, Number, String, Array, Set, Object, console };
+  vm.createContext(sandbox);
+  vm.runInContext(readFileSync(path.join(REPO, "public/assets/js/tool-macros.js"), "utf8"), sandbox);
+  vm.runInContext(readFileSync(path.join(REPO, "packs-src/tools-full/macro-full.js"), "utf8"), sandbox);
+  return LT.macros;
+}
+const W = websiteMacros();
+const mac = (o) => ({ id: "m1", name: "Test", category: "productivity", enabled: false, trigger: { type: "keys", combo: "Ctrl+Alt+K" }, steps: [{ type: "keys", combo: "Ctrl+C" }], ...o });
+const CASES = [
+  mac({}), mac({ name: "" }), mac({ category: "gaming" }),
+  mac({ trigger: { type: "keys", combo: "Shift+K" } }), mac({ trigger: { type: "keys", combo: "K" } }), mac({ trigger: { type: "keys", combo: "Ctrl+Alt+" } }), mac({ trigger: { type: "keys", combo: "Hyper+K" } }),
+  mac({ trigger: { type: "pad", buttons: [16, 8] } }), mac({ trigger: { type: "pad", buttons: [0] } }), mac({ trigger: { type: "pad", buttons: [1, 1] } }), mac({ trigger: { type: "pad", buttons: [1, 2, 3, 4] } }), mac({ trigger: { type: "pad", buttons: [1, 99] } }),
+  mac({ trigger: { type: "mouse" } }), mac({ steps: [] }), mac({ steps: Array(21).fill({ type: "wait", ms: 100 }) }),
+  mac({ steps: [{ type: "keys", combo: "W" }] }), mac({ steps: [{ type: "keys", combo: "Space" }] }), mac({ steps: [{ type: "keys", combo: "Enter" }] }), mac({ steps: [{ type: "keys", combo: "Win+Shift+S" }] }), mac({ steps: [{ type: "keys", combo: "Shift+A" }] }),
+  mac({ steps: [{ type: "text", text: "" }] }), mac({ steps: [{ type: "text", text: "x".repeat(501) }] }), mac({ steps: [{ type: "text", text: "hello" }] }),
+  mac({ steps: [{ type: "wait", ms: 49 }] }), mac({ steps: [{ type: "wait", ms: 10001 }] }), mac({ steps: [{ type: "wait", ms: 10000 }, { type: "wait", ms: 10000 }, { type: "wait", ms: 10000 }, { type: "wait", ms: 1000 }] }),
+  mac({ steps: [{ type: "open", target: "calculator" }] }), mac({ steps: [{ type: "open", target: "cmd" }] }), mac({ steps: [{ type: "click", x: 1 }] }),
+  mac({ steps: Array(11).fill({ type: "keys", combo: "Ctrl+V" }) }),
+];
+
+test("safety rules: identical to the website's Macro Studio for every case", () => {
+  const site = (x) => JSON.parse(JSON.stringify(x));   // answers from the website's sandbox, compared by content
+  for (const [i, c] of CASES.entries()) assert.deepEqual(M.validate(c, [c]), site(W.validate(c, [c])), `case ${i}: ${JSON.stringify(c).slice(0, 120)}`);
+  const a = mac({}), b = mac({ id: "m2" });
+  assert.deepEqual(M.validate(b, [a, b]), site(W.validate(b, [a, b])), "duplicate shortcut");
+  assert.ok(CASES.filter((c) => M.validate(c, [c]).length === 0).length >= 6 && CASES.filter((c) => M.validate(c, [c]).length).length >= 20, "covers both allowed and refused macros");
+  assert.ok(M.validate(b, [a, b]).some((e) => /already uses/.test(e)));
+});
+test("cleaning imported data: identical to the website", () => {
+  const raw = { name: "x".repeat(50), macros: [mac({ enabled: true }), mac({ id: "m2", enabled: true, trigger: { type: "keys", combo: "K" } }), mac({ id: "m3", name: "y".repeat(60), steps: [{ type: "text", text: "z".repeat(700), extra: 1 }] })],
+    remaps: [{ id: "r1", kind: "key", from: "A", to: "B" }, { id: "r2", kind: "key", from: "A", to: "A" }, { id: "r3", kind: "pad", from: 1, to: 2 }] };
+  const ours = M.clean(raw), theirs = JSON.parse(JSON.stringify(W.clean(raw)));
+  assert.deepEqual(ours, theirs);
+  assert.equal(ours.macros[1].enabled, false, "a macro that breaks a rule is switched off");
+});
+test("files: website exports open in Lio Hub, and Lio Hub exports open on the website", () => {
+  const profile = { name: "Work", macros: [mac({}), mac({ id: "m2", name: "Sign-off", trigger: { type: "keys", combo: "Ctrl+Alt+G" }, steps: [{ type: "text", text: "Thanks," }, { type: "keys", combo: "Enter" }] })], remaps: [{ id: "r1", kind: "key", from: "CapsLock", to: "Escape" }] };
+  const fromWebsite = M.importText(W.fullApi.exportText(profile));
+  assert.ok(fromWebsite.ok); assert.deepEqual(fromWebsite.profile, M.clean(profile));
+  const onWebsite = W.fullApi.importText(M.exportText(profile));
+  assert.ok(onWebsite.ok); assert.deepEqual(JSON.parse(JSON.stringify(onWebsite.profile)), M.clean(profile));
+  assert.equal(JSON.parse(M.exportText(profile)).format, "lio-macro-studio");
+  assert.equal(M.clean(profile).remaps.length, 1, "remaps made on the website are kept");
+});
+test("files: bad, foreign, newer and oversized files are refused with clear messages", () => {
+  assert.match(M.importText("not json").error, /isn't a Lio Macro Studio export/);
+  assert.match(M.importText(JSON.stringify({ format: "other", profile: {} })).error, /isn't a Lio Macro Studio export/);
+  assert.match(M.importText(JSON.stringify({ format: "lio-macro-studio", version: 99, profile: {} })).error, /newer version/);
+  assert.match(M.importText("x".repeat(1_000_001)).error, /too large/);
+  const r = M.importText(JSON.stringify({ format: "lio-macro-studio", version: 1, profile: { macros: [mac({ trigger: { type: "keys", combo: "W" } })] } }));
+  assert.ok(r.ok); assert.equal(r.disabled, 1, "imported but flagged as needing a fix");
+  assert.equal(M.safeFileName("../My macros:*"), "My macros.lio-macros.json");
+});
+test("timeline: waits use their exact time; blocks are in order; total adds up", () => {
+  const m = mac({ steps: [{ type: "keys", combo: "Ctrl+C" }, { type: "wait", ms: 750 }, { type: "text", text: "hello" }, { type: "open", target: "notepad" }] });
+  assert.deepEqual(M.timeline(m).map((t) => [t.start, t.duration]), [[0, 120], [120, 750], [870, 200], [1070, 600]]);
+  assert.equal(M.totalDuration(m), 1670);
+  assert.deepEqual(M.move(["a", "b", "c", "d"], 0, 2), ["b", "c", "a", "d"]);
+  assert.deepEqual(M.move(["a", "b"], 0, 5), ["a", "b"], "out of range does nothing");
+  assert.equal(M.describeStep({ type: "keys", combo: "Ctrl+Shift+S" }), "Press Ctrl + Shift + S");
+  assert.equal(M.describeTrigger({ type: "pad", buttons: [16, 8] }), "Home / PS + View / Share");
+});
+test("undo / redo: every change can be undone and redone; no-ops aren't steps; limit 100", () => {
+  const hst = createHistory({ n: 0 });
+  assert.equal(hst.commit({ n: 0 }), false);
+  hst.commit({ n: 1 }); hst.commit({ n: 2 });
+  assert.deepEqual(hst.undo(), { n: 1 }); assert.deepEqual(hst.undo(), { n: 0 }); assert.equal(hst.undo(), null);
+  assert.deepEqual(hst.redo(), { n: 1 }); hst.commit({ n: 9 });
+  assert.equal(hst.canRedo(), false, "a new change clears redo");
+  const x = hst.get(); x.n = 123; assert.deepEqual(hst.get(), { n: 9 }, "snapshots can't be changed from outside");
+  const big = createHistory(0); for (let i = 1; i <= 150; i++) big.commit(i);
+  let undos = 0; while (big.undo() !== null) undos++; assert.equal(undos, 100);
+});
+test("profiles: saved on this computer; damaged data is repaired; free vs full limits match the website", () => {
+  const store = new Map(); const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  assert.deepEqual(loadLibrary(storage), { profiles: [M.blankProfile()], active: 0 });
+  const lib = { profiles: [M.blankProfile("A"), { name: "B", macros: [mac({})], remaps: [] }], active: 1 };
+  assert.ok(saveLibrary(storage, lib)); assert.deepEqual(loadLibrary(storage), sanitizeLibrary(lib));
+  store.set(KEY, "{broken"); assert.equal(loadLibrary(storage).profiles.length, 1);
+  assert.equal(sanitizeLibrary({ profiles: [M.blankProfile()], active: 7 }).active, 0);
+  const free = limits(false), full = limits(true);
+  assert.deepEqual([free.maxMacros, free.maxProfiles, free.importExport], [3, 1, false]);
+  assert.equal(full.importExport, true);
+  const three = { profiles: [{ name: "x", macros: [mac({}), mac({ id: "b" }), mac({ id: "c" })], remaps: [] }], active: 0 };
+  assert.equal(canAddMacro(three, free), false); assert.equal(canAddMacro(three, full), true);
+  assert.equal(canAddProfile(three, free), false); assert.equal(canAddProfile(three, full), true);
+});
+test("preview: follows the timeline, caps long waits, and Stop ends it at once", () => {
+  const m = mac({ steps: [{ type: "keys", combo: "Ctrl+C" }, { type: "wait", ms: 8000 }, { type: "text", text: "hi" }] });
+  const plan = previewPlan(m);
+  assert.deepEqual(plan.map((p) => p.at), [0, 120, 120 + PREVIEW_CAP]);
+  assert.equal(plan[0].text, "Press Ctrl + C");
+  const timers = []; const fired = []; let done = null;
+  const run = startPreview(m, { onStep: (i) => fired.push(i), onDone: (s) => { done = s; }, setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimer: (id) => { timers[id - 1].cleared = true; } });
+  timers.filter((t) => t.ms <= 120).forEach((t) => t.fn());
+  assert.deepEqual(fired, [0, 1]);
+  run.stop(); assert.equal(done, true);
+  assert.ok(timers.every((t) => t.cleared), "nothing else runs after Stop");
+});
+test("keyboard shortcuts: editor keys work, but typing in a text box keeps its own keys", () => {
+  const k = (key, o = {}) => ({ key, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...o });
+  assert.equal(actionFor(k("z", { ctrlKey: true })), "undo");
+  assert.equal(actionFor(k("y", { ctrlKey: true })), "redo");
+  assert.equal(actionFor(k("Z", { ctrlKey: true, shiftKey: true })), "redo");
+  assert.equal(actionFor(k("Enter", { ctrlKey: true })), "preview");
+  assert.equal(actionFor(k("Delete")), "deleteStep");
+  assert.equal(actionFor(k("ArrowLeft", { ctrlKey: true })), "moveLeft");
+  assert.equal(actionFor(k("?", { shiftKey: true })), "help");
+  assert.equal(actionFor(k("Delete"), { typing: true }), null, "Delete edits the text");
+  assert.equal(actionFor(k("?", { shiftKey: true }), { typing: true }), null);
+  assert.equal(actionFor(k("ArrowLeft", { ctrlKey: true }), { typing: true }), null, "Ctrl+arrows move the text cursor");
+  assert.equal(actionFor(k("z", { ctrlKey: true }), { typing: true }), "undo");
+  assert.equal(actionFor(k("Escape"), { typing: true }), "stop");
+  assert.equal(actionFor(k("a")), null);
+});

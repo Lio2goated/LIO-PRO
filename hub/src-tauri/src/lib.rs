@@ -5,6 +5,7 @@
 //!   * `open_lio_link` - opens a Lio Tweaks web page in the user's browser (Lio Tweaks sites only)
 //!   * `pc_analysis`   - basic, read-only PC readings (analyzer.rs)
 //!   * `engine_*`      - the Lio Tweaks Optimizer engine, Windows only (engine.rs)
+//!   * `macro_*_file`  - Macro Studio export / import through Save and Open dialogs (macros.rs)
 //!
 //! Each area lives in its own module, so later phases (macro engine, devices) add modules.
 
@@ -13,6 +14,7 @@ use serde::Serialize;
 pub mod analyzer;
 pub mod engine;
 pub mod links;
+pub mod macros;
 pub mod platform;
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -93,11 +95,38 @@ async fn engine_run(app: tauri::AppHandle, action: String, packs: Vec<String>, i
     tauri::async_runtime::spawn_blocking(move || engine::run_in(&dir, &req)).await.map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn macro_save_file(app: tauri::AppHandle, contents: String, file_name: String) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    macros::check_export(&contents)?;
+    let name = macros::safe_file_name(&file_name);
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = app.dialog().file().set_title("Export macros").set_file_name(&name).add_filter("Lio Macro Studio", &["json"]).blocking_save_file() else { return Ok(None) };
+        let path = path.into_path().map_err(|_| "Choose a folder on this computer.".to_string())?;
+        std::fs::write(&path, contents).map_err(|e| format!("Couldn't save the file: {e}"))?;
+        Ok(Some(path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(name)))
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn macro_open_file(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = app.dialog().file().set_title("Import macros").add_filter("Lio Macro Studio", &["json"]).blocking_pick_file() else { return Ok(None) };
+        let path = path.into_path().map_err(|_| "Choose a file on this computer.".to_string())?;
+        let meta = std::fs::metadata(&path).map_err(|e| format!("Couldn't open the file: {e}"))?;
+        if meta.len() as usize > macros::MAX_FILE { return Err("That file is too large to be a Lio Macro Studio export.".into()); }
+        let bytes = std::fs::read(&path).map_err(|e| format!("Couldn't open the file: {e}"))?;
+        macros::read_import(&bytes).map(Some)
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, engine_status, engine_install, engine_remove, engine_run])
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, engine_status, engine_install, engine_remove, engine_run, macro_save_file, macro_open_file])
         .run(tauri::generate_context!())
         .expect("error while running Lio Hub");
 }

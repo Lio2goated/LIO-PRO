@@ -1,6 +1,7 @@
 import { h } from "../../../core/dom.js";
 import { act, windowsOnlyBadge, levelIcon } from "../../../core/ui.js";
 import { engineState, gateView } from "./engine-gate.js";
+import { authMessage } from "../../../core/auth-messages.js";
 
 const LT = () => globalThis.LT || {};
 export const freeGuides = () => (LT().GUIDES || []).filter((g) => g && g.id && Array.isArray(g.steps));
@@ -68,7 +69,8 @@ export default {
         btn.addEventListener("click", async () => {
           if (!a.pro) { (a.status === "signed-in" ? site("#/pro") : () => ctx.show("account"))(); return; }
           await act(btn, "Loading…", proNote, async () => {
-            proCache = proCache || await ctx.account.proGuides();
+            try { proCache = proCache || await ctx.account.proGuides(); }
+            catch (e) { throw new Error(authMessage(e, ctx.env)); }
             const g = proCache.find((x) => x.id === p.id);
             if (!g) throw new Error("This Pro guide isn't available for your account. Try Refresh membership on the Account tab.");
             ctx.state.guide = { id: g.id, title: g.title, intro: g.body?.intro, steps: g.body?.steps || [], tip: g.body?.tip };

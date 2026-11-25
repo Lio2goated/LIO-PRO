@@ -24,7 +24,9 @@ export default {
   render(el, ctx) {
     const open = (path) => () => ctx.openLioLink(ctx.env.siteUrl + "/" + path).catch((e) => ctx.toast(e.message, "err"));
     el.append(
-      h("p", { class: "muted", text: `Opens in your web browser (${ctx.env.label.toLowerCase()} site). Lio Hub only opens Lio Tweaks pages.` }),
+      h("p", { class: "muted", "data-test": "site-note", text: ctx.env.id === "test"
+        ? "Opens the test website in your browser. It's online only while the store-test branch deploy is turned on in Netlify. Lio Hub only opens Lio Tweaks pages."
+        : "Opens in your web browser. Lio Hub only opens Lio Tweaks pages." }),
       h("div", { class: "grid link-grid" }, SITE_LINKS.map(([name, path, text]) =>
         h("button", { class: "card tile", type: "button", "data-link": path, onclick: open(path) },
           h("div", { class: "tile-top" }, h("h3", { text: name }), trustedSvg(ICONS.external)), h("p", { text })))),

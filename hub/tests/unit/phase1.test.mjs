@@ -56,7 +56,7 @@ const make = (opts = db, storage = memory()) => {
 
 test("sign in: wrong password gives a clear message and stays signed out", async () => {
   const { acc } = make();
-  await assert.rejects(acc.signIn("free@test.dev", "nope", false), /email or password isn't right/);
+  await assert.rejects(acc.signIn("free@test.dev", "nope", false), (e) => e.code === "invalid_credentials");
   assert.equal(acc.snapshot().status, "signed-out");
   await assert.rejects(acc.signIn("not-an-email", "x"), /email address/);
   await assert.rejects(acc.signIn("free@test.dev", ""), /password/);

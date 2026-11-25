@@ -7,7 +7,7 @@ import { createStore, sanitize, DEFAULTS } from "../../ui/js/core/store.js";
 import { FEATURES, PLATFORMS, LEVELS, support, canUse, note } from "../../ui/js/core/capabilities.js";
 import { isLioLink, createBridge } from "../../ui/js/core/bridge.js";
 import modules from "../../ui/js/modules/index.js";
-import { MACRO_RULES } from "../../ui/js/modules/macro-studio.js";
+import { MACRO_RULES } from "../../ui/js/modules/macro-studio/index.js";
 
 const mod = (o = {}) => ({ id: "test-mod", name: "Test", group: "main", order: 1, icon: "<svg></svg>", status: "ready", summary: "x", mount() {}, ...o });
 
@@ -19,8 +19,8 @@ test("all shipped modules are valid and unique", () => {
 });
 test("modules are honest about their status", () => {
   const r = createRegistry(modules);
-  assert.deepEqual(r.all().filter((m) => m.status === "ready").map((m) => m.id), ["home", "lio-tweaks", "settings"]);
-  assert.equal(r.get("macro-studio").status, "in-development"); assert.equal(r.get("macro-studio").phase, 2);
+  assert.deepEqual(r.all().filter((m) => m.status === "ready").map((m) => m.id), ["home", "lio-tweaks", "macro-studio", "settings"]);
+  assert.match(r.get("macro-studio").summary, /later update/, "says running macros in other apps isn't included yet");
   for (const id of ["lio-controller", "lio-keyboard", "lio-mouse"]) assert.equal(r.get(id).status, "planned", id);
 });
 test("invalid modules are rejected with a clear reason", () => {

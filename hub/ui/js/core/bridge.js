@@ -57,6 +57,23 @@ export function createBridge(win = globalThis) {
       if (!native) throw new Error(NEEDS_APP);
       return invoke("engine_remove");
     },
+    /** Macro Studio: Save dialog. Resolves to the saved file name, or null if cancelled. */
+    async macroSaveFile(contents, fileName) {
+      if (native) return invoke("macro_save_file", { contents, fileName });
+      const a = win.document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([contents], { type: "application/json" })); a.download = fileName; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      return fileName;
+    },
+    /** Macro Studio: Open dialog. Resolves to the file's text, or null if cancelled. */
+    async macroOpenFile() {
+      if (native) return invoke("macro_open_file");
+      return new Promise((resolve) => {
+        const input = win.document.createElement("input"); input.type = "file"; input.accept = ".json,application/json";
+        input.addEventListener("change", () => { const f = input.files?.[0]; if (!f) return resolve(null); if (f.size > 1_000_000) return resolve("x".repeat(1_000_001)); f.text().then(resolve); });
+        input.click();
+      });
+    },
     async engineRun(action, { packs = [], ids = [], fortnite = "" } = {}) {
       if (!native) throw new Error(NEEDS_APP);
       const r = await invoke("engine_run", { action, packs, ids, fortnite });

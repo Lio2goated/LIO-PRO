@@ -32,7 +32,8 @@ PURCHASES = {"u-free": ["aim"], "u-fps": ["fps"], "u-pro": []}
 PRO_ROWS = [{"id": "pro-network", "kind": "guide", "title": "Exclusive Tutorial: Reduce Online Lag", "summary": "x", "sort": 6,
              "body": {"intro": "Many problems that feel like low FPS are network issues.", "steps": [["Use Ethernet", "A wired connection removes most Wi-Fi spikes."]], "tip": "Check packet loss."}}]
 TOKENS = {}
-LOG = {"downloads": [], "auth": []}
+LOG = {"downloads": [], "auth": [], "signup": [], "recover": []}
+CONF = {"autoconfirm": True, "down": False}
 CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS"}
 
 def issue(uid, email):
@@ -44,14 +45,24 @@ def fulfill(route, status, body, ctype="application/json"):
 
 def supabase(route):
     req = route.request; u = urllib.parse.urlparse(req.url); q = urllib.parse.parse_qs(u.query)
+    body = json.loads(req.post_data) if req.post_data else {}
+    if CONF["down"]: return route.abort("internetdisconnected")
     if req.method == "OPTIONS": return route.fulfill(status=204, headers=CORS)
     assert req.headers.get("apikey") == "sb_publishable_Km_ymtpBnBEHpnfk7CUpTw_RZUaE7ZG", "test publishable key"
+    if u.path == "/auth/v1/settings": return fulfill(route, 200, {"external": {"email": True}, "disable_signup": False, "mailer_autoconfirm": CONF["autoconfirm"]})
+    if u.path == "/auth/v1/signup":
+        LOG["signup"].append(body.get("email")); email = body.get("email")
+        if email in USERS:
+            return fulfill(route, 422, {"code": 422, "error_code": "user_already_exists", "msg": "User already registered"}) if CONF["autoconfirm"] else fulfill(route, 200, {"id": "x", "email": email, "identities": []})
+        uid = f"u-new{len(USERS)}"; USERS[email] = (body["password"], uid); PROFILES[uid] = {"membership": "free"}; PURCHASES[uid] = []
+        return fulfill(route, 200, issue(uid, email)) if CONF["autoconfirm"] else fulfill(route, 200, {"id": uid, "email": email, "identities": [{"id": "i"}]})
+    if u.path == "/auth/v1/recover": LOG["recover"].append(body.get("email")); return fulfill(route, 200, {})
     body = json.loads(req.post_data) if req.post_data else {}
     uid = TOKENS.get((req.headers.get("authorization") or "").replace("Bearer ", ""))
     if u.path == "/auth/v1/token" and q.get("grant_type") == ["password"]:
         LOG["auth"].append(body.get("email"))
         e = USERS.get(body.get("email"))
-        return fulfill(route, 200, issue(e[1], body["email"])) if e and e[0] == body.get("password") else fulfill(route, 400, {"error": "invalid_grant", "error_description": "Invalid login credentials"})
+        return fulfill(route, 200, issue(e[1], body["email"])) if e and e[0] == body.get("password") else fulfill(route, 400, {"code": 400, "error_code": "invalid_credentials", "msg": "Invalid login credentials"})
     if u.path == "/auth/v1/token":
         r = TOKENS.get(body.get("refresh_token"))
         email = next(k for k, v in USERS.items() if v[1] == r) if r else None
@@ -120,7 +131,7 @@ def check(name, cond, detail=""):
     if cond: passed += 1; print("  ok  ", name)
     else: failed.append(name); print("  FAIL", name, detail)
 
-EXPECTED_HTTP = ("grant_type=password",)   # the deliberate wrong-password attempt
+EXPECTED_HTTP = ("grant_type=password", "/auth/v1/signup")   # deliberate wrong-password / existing-email attempts
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     def open_page(os_name="windows", hash_="#/lio-tweaks", ctx=None):
@@ -131,7 +142,7 @@ with sync_playwright() as p:
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
         page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 and not any(x in r.url for x in EXPECTED_HTTP) else None)
-        page.on("requestfailed", lambda r: errors.append(f"blocked {r.url}"))
+        page.on("requestfailed", lambda r: None if CONF["down"] else errors.append(f"blocked {r.url}"))
         page.goto(BASE + hash_); page.wait_for_selector(".tab-panel")
         return ctx, page, errors
     def tab(page, t): page.click(f"[data-tab={t}]"); page.wait_for_timeout(120)
@@ -169,12 +180,61 @@ with sync_playwright() as p:
     page.click("[data-test=gate-signin]")
     check("Optimizer 'Sign in' button opens the Account tab", page.get_attribute("[data-tab=account]", "aria-selected") == "true")
 
-    print("Account")
+    print("Account: environment, connection, errors")
+    page.wait_for_selector("[data-test=connection][data-state=ok]")
+    check("account page says which environment it's connected to", "Connected to: Test environment" in page.inner_text("[data-test=env-box]"))
+    check("connection check: server reachable, new accounts sign in straight away", "can sign in straight away" in page.inner_text("[data-test=connection]"))
     page.fill("[data-test=email]", "free@test.dev"); page.fill("[data-test=password]", "wrong"); page.click("[data-test=signin]")
-    page.wait_for_selector("[data-test=signin-msg]:not(:empty)")
-    check("wrong password: clear message", "isn't right" in page.inner_text("[data-test=signin-msg]"))
-    page.click("[data-test=forgot]"); page.click("[data-test=create-account]")
-    check("forgot / create account open the test site's account page", opened(page)[-2:] == [SITE + "/#/account"] * 2, opened(page))
+    page.wait_for_selector("[data-test=auth-msg]:not(:empty)")
+    m = page.inner_text("[data-test=auth-msg]")
+    check("wrong password: says no account in the TEST environment matches (not just 'wrong password')", "No account in the test environment matches" in m and "normal Lio Tweaks account" in m, m)
+    shot(page, "a1-wrong-password")
+
+    print("Account: create account")
+    page.click("[data-mode=signup]"); page.wait_for_selector("[data-test=su-email]")
+    page.fill("[data-test=su-email]", "brand-new@test.dev"); page.fill("[data-test=su-pw]", "password123"); page.fill("[data-test=su-pw2]", "password124"); page.click("[data-test=signup]")
+    page.wait_for_selector("[data-test=auth-msg]:not(:empty)")
+    check("passwords that don't match are caught before anything is sent", "don't match" in page.inner_text("[data-test=auth-msg]") and LOG["signup"] == [])
+    page.fill("[data-test=su-pw]", "short"); page.fill("[data-test=su-pw2]", "short"); page.click("[data-test=signup]")
+    page.wait_for_selector("[data-test=auth-msg]:has-text('at least 8')")
+    check("short password caught", LOG["signup"] == [])
+    page.fill("[data-test=su-pw]", "password123"); page.fill("[data-test=su-pw2]", "password123"); page.click("[data-test=signup]")
+    page.wait_for_selector("[data-test=account-email]")
+    check("Create account works and signs straight in (test project without email confirmation)", page.inner_text("[data-test=account-email]") == "brand-new@test.dev" and LOG["signup"] == ["brand-new@test.dev"])
+    check("new account is Free with no products", page.inner_text("[data-test=account-membership]") == "Free" and page.locator("[data-test=no-products]").count() == 1)
+    check("account shows the environment", page.inner_text("[data-test=account-env]") == "Test environment")
+    shot(page, "a2-created")
+    page.click("[data-test=signout]"); page.wait_for_selector("[data-test=email]")
+    check("sign out after creating an account", page.inner_text("[data-test=account-chip]") == "Not signed in")
+    CONF["autoconfirm"] = False
+    page.click("[data-test=recheck]"); page.wait_for_selector("[data-test=connection][data-confirm=true]")
+    check("connection check notices that new accounts must confirm their email", "must confirm their email" in page.inner_text("[data-test=connection]"))
+    page.click("[data-mode=signup]"); page.fill("[data-test=su-email]", "needs-confirm@test.dev"); page.fill("[data-test=su-pw]", "password123"); page.fill("[data-test=su-pw2]", "password123"); page.click("[data-test=signup]")
+    page.wait_for_selector("[data-test=auth-msg].ok")
+    m = page.inner_text("[data-test=auth-msg]")
+    check("email confirmation required: clear next steps (including the test-project tip)", "confirmation email" in m and "Authentication > Users" in m, m)
+    page.fill("[data-test=su-email]", "fps@test.dev"); page.fill("[data-test=su-pw]", "password123"); page.fill("[data-test=su-pw2]", "password123"); page.click("[data-test=signup]")
+    page.wait_for_selector("[data-test=auth-msg].ok")
+    check("an existing email isn't revealed and isn't changed", "no new account is created" in page.inner_text("[data-test=auth-msg]") and USERS["fps@test.dev"][0] == "pw-fps")
+    shot(page, "a3-confirm-email")
+    CONF["autoconfirm"] = True
+
+    print("Account: forgot password, server down")
+    page.click("[data-mode=reset]"); page.fill("[data-test=rp-email]", "free@test.dev"); page.click("[data-test=reset]")
+    page.wait_for_selector("[data-test=auth-msg].ok")
+    check("Forgot password sends the reset request", LOG["recover"] == ["free@test.dev"] and "reset email is on its way" in page.inner_text("[data-test=auth-msg]"))
+    CONF["down"] = True
+    page.click("[data-mode=signin]"); page.fill("[data-test=email]", "free@test.dev"); page.fill("[data-test=password]", "pw-free"); page.click("[data-test=signin]")
+    page.wait_for_selector("[data-test=auth-msg]:not(:empty)")
+    check("server unreachable: says so plainly", "Can't reach the accounts server for the test environment" in page.inner_text("[data-test=auth-msg]"))
+    page.click("[data-test=recheck]"); page.wait_for_selector("[data-test=connection][data-state=unreachable]")
+    check("connection check shows the server can't be reached", True)
+    shot(page, "a4-server-down")
+    CONF["down"] = False
+    page.click("[data-test=recheck]"); page.wait_for_selector("[data-test=connection][data-state=ok]")
+
+    print("Account: sign in")
+    page.fill("[data-test=email]", "free@test.dev")
     page.fill("[data-test=password]", "pw-free"); page.click("[data-test=signin]")
     page.wait_for_selector("[data-test=account-email]")
     check("free account signed in", page.inner_text("[data-test=account-membership]") == "Free" and page.inner_text("[data-test=account-email]") == "free@test.dev")

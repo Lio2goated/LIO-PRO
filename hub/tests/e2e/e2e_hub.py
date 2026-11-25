@@ -67,7 +67,7 @@ with sync_playwright() as p:
     check("Home is marked current", page.get_attribute("[data-nav=home]", "aria-current") == "page")
     if SHOTS: page.wait_for_timeout(450); page.mouse.move(1270, 790); page.wait_for_timeout(250); page.screenshot(path=str(SHOTS / "windows-1-home.png"))
 
-    expected = {"lio-tweaks": "Ready", "macro-studio": "In development · Phase 2", "lio-controller": "Planned", "lio-keyboard": "Planned", "lio-mouse": "Planned", "settings": "Ready"}
+    expected = {"lio-tweaks": "Ready", "macro-studio": "Ready", "lio-controller": "Planned", "lio-keyboard": "Planned", "lio-mouse": "Planned", "settings": "Ready"}
     for i, (mid, badge) in enumerate(expected.items(), start=2):
         page.click(f"[data-nav={mid}]")
         page.wait_for_selector(f"[data-page={mid}]")
@@ -82,10 +82,10 @@ with sync_playwright() as p:
     call = page.evaluate("window.__calls.find(c => c[0] === 'open_lio_link')")
     check("website button asks the app to open a Lio Tweaks page", call[1] == {"url": "https://store-test--liostweaks.netlify.app/#/store"}, call)
 
-    page.click("[data-nav=macro-studio]"); page.wait_for_selector("[data-page=macro-studio]")
+    page.click("[data-nav=macro-studio]"); page.wait_for_selector("[data-page=macro-studio] [data-test=macro-rules]")
     rules = page.inner_text("[data-test=macro-rules]")
     check("Macro Studio shows the safety rules", all(s in rules for s in ["blocked while a game is running", "turbo", "never uploaded"]), rules)
-    check("Macro Studio has no working controls yet (nothing fake)", page.locator("[data-page=macro-studio] button, [data-page=macro-studio] input").count() == 0)
+    check("Macro Studio editor is there and says running macros in other apps isn't included yet (details in e2e_macro_studio.py)", page.locator("[data-test=macro-new]").count() == 1 and "isn't included yet" in page.inner_text("[data-test=ms-scope]"))
 
     for d in ["lio-controller", "lio-keyboard", "lio-mouse"]:
         page.click(f"[data-nav={d}]"); page.wait_for_selector(f"[data-page={d}]")
@@ -138,7 +138,7 @@ with sync_playwright() as p:
     row = lambda label: page.locator("[data-test=support-table] tbody tr", has_text=label).locator("td.current .badge").inner_text()
     check("macOS: Windows optimizer marked Not supported", row("Windows optimizations") == "Not supported")
     check("macOS: analyzer partly supported", row("PC performance analyzer") == "Partly supported")
-    page.click("[data-nav=macro-studio]"); page.wait_for_selector("[data-page=macro-studio]")
+    page.click("[data-nav=macro-studio]"); page.wait_for_selector("[data-page=macro-studio] [data-feature=macros]")
     check("macOS: macros partly supported, permission note shown", page.get_attribute("[data-feature=macros]", "data-level") == "partial" and "Accessibility" in page.inner_text("[data-feature=macros]"))
     if SHOTS: page.wait_for_timeout(450); page.mouse.move(1270, 790); page.wait_for_timeout(250); page.screenshot(path=str(SHOTS / "macos-macro-studio.png"), full_page=True)
     check("macOS: no errors", not errors, errors)

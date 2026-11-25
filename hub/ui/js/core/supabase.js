@@ -3,17 +3,27 @@
 // security rules decide what each signed-in user may read (their own profile and purchases,
 // and Pro guides only for Pro members).
 
-const friendly = (status, body) => {
+// Supabase Auth error codes (newer servers send error_code; older ones only a message)
+export function errorCode(status, body) {
+  const code = String(body?.error_code || "").toLowerCase();
+  if (code) return code === "email_exists" ? "user_already_exists" : code === "email_provider_disabled" ? "signup_disabled" : code;
   const msg = String(body?.error_description || body?.msg || body?.message || body?.error || "").toLowerCase();
-  if (msg.includes("invalid login") || msg.includes("invalid_grant") || msg.includes("invalid credentials")) return "That email or password isn't right.";
-  if (msg.includes("email not confirmed")) return "Please confirm your email first - check your inbox for the Lio Tweaks email.";
-  if (status === 429) return "Too many attempts. Please wait a minute and try again.";
-  if (status >= 500) return "Lio Tweaks accounts are having a problem right now. Please try again later.";
-  return body?.error_description || body?.msg || body?.message || `Request failed (${status}).`;
-};
+  // Specific messages first; the generic "invalid_grant" is only a last resort
+  if (msg.includes("email not confirmed")) return "email_not_confirmed";
+  if (msg.includes("refresh token")) return "refresh_token_not_found";
+  if (msg.includes("already registered") || msg.includes("already been registered")) return "user_already_exists";
+  if (msg.includes("invalid login") || msg.includes("invalid credentials")) return "invalid_credentials";
+  if (msg.includes("signups not allowed") || msg.includes("signup is disabled")) return "signup_disabled";
+  if (msg.includes("password should be") || msg.includes("weak password")) return "weak_password";
+  if (status === 429) return "over_request_rate_limit";
+  if (status === 401) return "unauthorized";
+  if (status >= 500) return "server_error";
+  if (body?.error === "invalid_grant") return "invalid_credentials";
+  return "unknown";
+}
 
 export class SupabaseError extends Error {
-  constructor(message, status) { super(message); this.status = status; }
+  constructor(message, status, code) { super(message); this.status = status; this.code = code; }
 }
 
 export function createSupabase({ url, key, fetchImpl = globalThis.fetch?.bind(globalThis) }) {
@@ -27,16 +37,24 @@ export function createSupabase({ url, key, fetchImpl = globalThis.fetch?.bind(gl
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
-      throw new SupabaseError("Couldn't reach Lio Tweaks. Check your internet connection.", 0);
+      throw new SupabaseError("Couldn't reach the Lio Tweaks accounts server. Check your internet connection.", 0, "network");
     }
     const text = await res.text();
     let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-    if (!res.ok) throw new SupabaseError(friendly(res.status, data), res.status);
+    if (!res.ok) {
+      const raw = data?.msg || data?.error_description || data?.message || (typeof data === "string" ? data : "") || `Request failed (${res.status}).`;
+      throw new SupabaseError(String(raw), res.status, errorCode(res.status, data));
+    }
     return data;
   }
 
   const auth = {
     signIn: (email, password) => call("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password } }),
+    // Same as the website's supabase.auth.signUp / resetPasswordForEmail
+    signUp: (email, password) => call("/auth/v1/signup", { method: "POST", body: { email, password } }),
+    recover: (email) => call("/auth/v1/recover", { method: "POST", body: { email } }),
+    // Public project settings: is the server reachable, are sign-ups open, is email confirmation required
+    settings: () => call("/auth/v1/settings"),
     refresh: (refreshToken) => call("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: refreshToken } }),
     user: (token) => call("/auth/v1/user", { token }),
     signOut: (token) => call("/auth/v1/logout", { method: "POST", token }).catch(() => null),

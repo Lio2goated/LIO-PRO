@@ -1,0 +1,56 @@
+//! Macro Studio files: export (Save dialog) and import (Open dialog).
+//! Only plain-text Lio Macro Studio files, at most 1 MB. The interface checks the content
+//! (format, version, safety rules) before using it.
+
+pub const MAX_FILE: usize = 1_000_000;
+
+/// Keeps a suggested file name to letters, numbers, spaces, dots and dashes.
+pub fn safe_file_name(name: &str) -> String {
+    let base: String = name.chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '.' | '-' | '_')).take(60).collect();
+    let base = base.trim().trim_matches('.').to_string();
+    let base = if base.is_empty() { "macros".to_string() } else { base };
+    if base.to_ascii_lowercase().ends_with(".json") { base } else { format!("{base}.lio-macros.json") }
+}
+
+pub fn check_export(contents: &str) -> Result<(), String> {
+    if contents.len() > MAX_FILE {
+        return Err("This profile is too large to export.".into());
+    }
+    if !contents.contains("\"format\": \"lio-macro-studio\"") && !contents.contains("\"format\":\"lio-macro-studio\"") {
+        return Err("Only Lio Macro Studio profiles can be exported.".into());
+    }
+    Ok(())
+}
+
+pub fn read_import(bytes: &[u8]) -> Result<String, String> {
+    if bytes.len() > MAX_FILE {
+        return Err("That file is too large to be a Lio Macro Studio export.".into());
+    }
+    String::from_utf8(bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes).to_vec()).map_err(|_| "That file isn't a Lio Macro Studio export.".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn file_names_are_safe() {
+        assert_eq!(safe_file_name("My macros"), "My macros.lio-macros.json");
+        assert_eq!(safe_file_name("../../evil\\name:*?"), "evilname.lio-macros.json");
+        assert_eq!(safe_file_name(""), "macros.lio-macros.json");
+        assert_eq!(safe_file_name("work.lio-macros.json"), "work.lio-macros.json");
+    }
+    #[test]
+    fn only_macro_profiles_are_exported() {
+        assert!(check_export(r#"{"format": "lio-macro-studio","version":1}"#).is_ok());
+        assert!(check_export(r#"{"format":"lio-macro-studio"}"#).is_ok());
+        assert!(check_export("anything else").is_err());
+        assert!(check_export(&"x".repeat(MAX_FILE + 1)).is_err());
+    }
+    #[test]
+    fn imports_are_small_text_files() {
+        assert_eq!(read_import(b"{\"a\":1}").unwrap(), "{\"a\":1}");
+        assert_eq!(read_import(b"\xEF\xBB\xBF{}").unwrap(), "{}", "byte-order mark removed");
+        assert!(read_import(&[0xff, 0xfe, 0x00]).is_err());
+        assert!(read_import(&vec![b' '; MAX_FILE + 1]).is_err());
+    }
+}

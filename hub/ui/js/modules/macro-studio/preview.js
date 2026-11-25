@@ -1,0 +1,22 @@
+// Preview: plays a macro on its timeline INSIDE Lio Hub only - nothing is sent to other apps.
+// Waits are real (capped at 3 s each, like the website's preview) so you can feel the timing.
+import { timeline, describeStep } from "./model.js";
+
+export const PREVIEW_CAP = 3000;
+
+/** The schedule a preview follows: when each step starts (ms from the beginning). */
+export function previewPlan(m) {
+  let t = 0;
+  return timeline(m).map((it) => { const d = it.step.type === "wait" ? Math.min(it.duration, PREVIEW_CAP) : it.duration; const p = { index: it.index, at: t, duration: d, text: describeStep(it.step) }; t += d; return p; });
+}
+
+/** Runs a preview. onStep(i, text) per step, onDone(stopped). Returns { stop() }. */
+export function startPreview(m, { onStep, onDone, setTimer = setTimeout, clearTimer = clearTimeout }) {
+  const plan = previewPlan(m);
+  const timers = []; let finished = false;
+  const finish = (stopped) => { if (finished) return; finished = true; timers.forEach(clearTimer); onDone?.(stopped); };
+  plan.forEach((p) => timers.push(setTimer(() => onStep?.(p.index, p.text), p.at)));
+  const end = plan.length ? plan[plan.length - 1].at + plan[plan.length - 1].duration : 0;
+  timers.push(setTimer(() => finish(false), end));
+  return { stop: () => finish(true), plan, length: end };
+}
