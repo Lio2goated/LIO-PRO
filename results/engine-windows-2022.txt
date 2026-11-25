@@ -1,10 +1,10 @@
-﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-16T22:12:18
+﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-25T16:48:19
 Machine: Virtual Machine; battery: 0; displays: Microsoft Hyper-V Video 1024x768 1Hz
-Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up; Ethernet 4 [Mellanox ConnectX-4 Lx Virtual Ethernet Adapter] Up
+Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up; Ethernet 4 [Microsoft Azure Network Adapter] Up
 
 [1] Account + admin detection
   PASS  running as administrator is detected
-  PASS  player account = desktop owner (runnervm9zap3\runneradmin)
+  PASS  player account = desktop owner (runnervmhh3zg\runneradmin)
   PASS  profile folder found (C:\Users\runneradmin)
   PASS  backup file is per-account
 
@@ -143,7 +143,7 @@ undo  fortnite-gpu             Restored Original setting restored (checked).
         apply mouse-accel              Applied  Enhance pointer precision turned off. Takes effect after you restart or sign out and back in.
         apply keyboard-repeat          Applied  Keyboard repeat set to fastest. Takes effect after you restart or sign out and back in.
         apply accessibility-popups     Applied  Sticky, Filter and Toggle Keys shortcut pop-ups turned off (the features themselves are unchanged).
-  PASS  mouse setting landed in the PLAYER's account (S-1-5-21-1280602335-643053282-3184619455-1003)
+  PASS  mouse setting landed in the PLAYER's account (S-1-5-21-688113535-2331092577-2868679288-1003)
   PASS  Game DVR setting landed in the PLAYER's account
   PASS  admin's own mouse setting NOT changed
   PASS  admin's own Game DVR NOT changed
@@ -190,7 +190,34 @@ undo  fortnite-gpu             Restored Original setting restored (checked).
   PASS  frame cap 0.000000 -> 0.000000 (expected 0.000000; screen max 64 Hz)
   PASS  frame cap 500.000000 -> 500.000000 (expected 500.000000; screen max 64 Hz)
   PASS  frame cap 30.000000 -> 64.000000 (expected 64.000000; screen max 64 Hz)
-  PASS  support report saved: C:\LioTestReport\Lio Tweaks report 2026-11-16 2213.txt (2 KB)
-  PASS  report contains no account name (runneradmin), PC name (runnervm9zap3) or account ID
+  PASS  support report saved: C:\LioTestReport\Lio Tweaks report 2026-11-25 1649.txt (2 KB)
+  PASS  report contains no account name (runneradmin), PC name (runnervmhh3zg) or account ID
 
-RESULT: PASSED 89  FAILED 0
+[12] Optimization Center: PC Health, network info, connection test (read-only, real Windows)
+        health [ok] Windows: Microsoft Windows Server 2022 Datacenter (build 20348)
+        health [ok] CPU usage: 1% (AMD EPYC 9V45 96-Core Processor)
+        health [ok] GPU usage: 0% (Microsoft Hyper-V Video)
+        health [ok] RAM usage: 29% of 8 GB
+        health [ok] Storage C:: 77 GB free of 255 GB (30% free)
+        health [ok] Storage D:: 110 GB free of 110 GB (100% free)
+        health [unavailable] Temperature: Not available on this PC
+        health [ok] Startup apps: 3: AzureArcSetup, SecurityHealth, Service Fabric Local Cluster Manager
+        health [info] Background processes: 141 running. Most memory: powershell (160 MB), explorer (104 MB), Runner.Worker (96 MB), powershell (93 MB), SearchApp (81 MB), WaAppAgent (78 MB)
+  PASS  Windows version matches the OS (Microsoft Windows Server 2022 Datacenter 20348)
+  PASS  CPU usage read: 1% (AMD EPYC 9V45 96-Core Processor)
+  PASS  RAM usage 29% vs Windows 29%
+  PASS  C: free space matches Windows (77 GB): 77 GB free of 255 GB (30% free)
+  PASS  GPU usage read or clearly unavailable: 0% (Microsoft Hyper-V Video)
+  PASS  temperature read or clearly unavailable: Not available on this PC
+  PASS  startup apps count matches Windows (3): 3: AzureArcSetup, SecurityHealth, Service Fabric Local Cluster Manager
+  PASS  background processes: 141 running. Most memory: powershell (160 MB), explorer (104 MB), Runner.Worker (96 MB), powershell (93 MB), SearchApp (81 MB), WaAppAgent (78 MB)
+  PASS  unavailable readings are clearly labelled
+        network: Ethernet Microsoft Hyper-V Network Adapter #3 200 Gbps gateway 10.1.0.1
+  PASS  connection type detected: Ethernet
+        internet: ok=False avg= jitter= loss=100%
+  PASS  connection test returns real numbers (or a clear no-reply)
+  PASS  diagnosis: No reply from the internet test server (1.1.1.1). You may be offline, or your network blocks ping.
+  PASS  PC Health + network scans - every setting identical to before (37 settings compared)
+  PASS  scans did not write any Lio Tweaks file
+
+RESULT: PASSED 103  FAILED 0
