@@ -1,0 +1,124 @@
+//! Basic PC analysis - READ ONLY, works without an account, on Windows and macOS.
+//! (The full Windows check comes from the Lio Tweaks engine for pack owners.)
+
+use serde::Serialize;
+use sysinfo::{Disks, ProcessesToUpdate, System};
+
+#[derive(Serialize, Debug, Clone)]
+pub struct DiskInfo {
+    pub mount: String,
+    pub total_gb: f64,
+    pub free_gb: f64,
+    pub system: bool,
+}
+
+#[derive(Serialize, Debug, Clone)]
+pub struct ProcInfo {
+    pub name: String,
+    pub cpu: f32,
+    pub memory_mb: u64,
+}
+
+#[derive(Serialize, Debug, Clone)]
+pub struct Analysis {
+    pub os_name: String,
+    pub os_version: String,
+    pub cpu_brand: String,
+    pub cores_physical: Option<usize>,
+    pub cores_logical: usize,
+    pub cpu_usage: f32,
+    pub memory_total_gb: f64,
+    pub memory_used_gb: f64,
+    pub disks: Vec<DiskInfo>,
+    pub uptime_hours: u64,
+    pub top_processes: Vec<ProcInfo>,
+}
+
+/// Skips virtual, network and system-internal file systems (and impossible sizes), so only the
+/// drives a player would recognise are listed.
+pub fn is_real_drive(fs: &str, total_bytes: u64) -> bool {
+    const VIRTUAL: [&str; 12] = ["tmpfs", "devtmpfs", "overlay", "squashfs", "fuse", "9p", "nfs", "cifs", "smbfs", "autofs", "proc", "sysfs"];
+    let fs = fs.to_ascii_lowercase();
+    let size_ok = total_bytes > 2 * 1_073_741_824 && total_bytes < 512 * 1_099_511_627_776;   // 2 GB .. 512 TB
+    size_ok && !VIRTUAL.iter().any(|v| fs.starts_with(v))
+}
+
+fn gb(bytes: u64) -> f64 {
+    (bytes as f64 / 1_073_741_824.0 * 10.0).round() / 10.0
+}
+
+pub fn analyze() -> Result<Analysis, String> {
+    let mut sys = System::new().map_err(|e| format!("Couldn't read this computer's information: {e}"))?;
+    sys.refresh_cpu_usage();
+    sys.refresh_memory();
+    sys.refresh_processes(ProcessesToUpdate::All, true);
+    std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL.max(std::time::Duration::from_millis(500)));
+    sys.refresh_cpu_usage();
+    sys.refresh_processes(ProcessesToUpdate::All, true);
+
+    let cpus = sys.cpus();
+    let logical = cpus.len().max(1);
+    let mut procs: Vec<ProcInfo> = sys
+        .processes()
+        .values()
+        .map(|p| ProcInfo { name: p.name().to_string_lossy().into_owned(), cpu: p.cpu_usage() / logical as f32, memory_mb: p.memory() / 1_048_576 })
+        .filter(|p| !p.name.is_empty())
+        .collect();
+    procs.sort_by(|a, b| b.cpu.partial_cmp(&a.cpu).unwrap_or(std::cmp::Ordering::Equal).then(b.memory_mb.cmp(&a.memory_mb)));
+    procs.truncate(5);
+
+    let system_mount = if cfg!(windows) { "C:\\" } else { "/" };
+    let disk_list = Disks::new_with_refreshed_list().ok();
+    let disks = disk_list
+        .as_ref()
+        .map(|d| d.iter().collect::<Vec<_>>())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|d| is_real_drive(&d.file_system().to_string_lossy(), d.total_space()))
+        .map(|d| {
+            let mount = d.mount_point().display().to_string();
+            DiskInfo { system: mount.eq_ignore_ascii_case(system_mount), mount, total_gb: gb(d.total_space()), free_gb: gb(d.available_space()) }
+        })
+        .collect();
+
+    Ok(Analysis {
+        os_name: System::name().unwrap_or_else(|_| "Unknown".into()),
+        os_version: System::long_os_version().or_else(|_| System::os_version()).unwrap_or_default(),
+        cpu_brand: cpus.first().map(|c| c.brand().trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| "Unknown processor".into()),
+        cores_physical: System::physical_core_count().ok(),
+        cores_logical: logical,
+        cpu_usage: (sys.global_cpu_usage() * 10.0).round() / 10.0,
+        memory_total_gb: gb(sys.total_memory()),
+        memory_used_gb: gb(sys.used_memory()),
+        disks,
+        uptime_hours: System::uptime().unwrap_or(0) / 3600,
+        top_processes: procs,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn reads_this_computer() {
+        let a = super::analyze().expect("readable");
+        assert!(a.cores_logical >= 1);
+        assert!(a.memory_total_gb > 0.0);
+        assert!(a.memory_used_gb <= a.memory_total_gb + 0.1);
+        assert!((0.0..=100.0).contains(&a.cpu_usage));
+        assert!(a.top_processes.len() <= 5);
+        assert!(!a.cpu_brand.is_empty());
+        assert!(a.disks.iter().all(|d| d.total_gb < 512.0 * 1024.0), "no impossible drive sizes");
+    }
+    #[test]
+    fn only_real_drives_are_listed() {
+        let gb = 1_073_741_824u64;
+        assert!(super::is_real_drive("NTFS", 500 * gb));
+        assert!(super::is_real_drive("apfs", 250 * gb));
+        assert!(super::is_real_drive("ext4", 100 * gb));
+        assert!(!super::is_real_drive("NTFS", gb), "tiny recovery partitions skipped");
+        assert!(!super::is_real_drive("fuse.gcsfuse", 1_048_576 * gb), "virtual cloud drives skipped");
+        assert!(!super::is_real_drive("tmpfs", 8 * gb));
+        assert!(!super::is_real_drive("overlay", 250 * gb));
+        assert!(!super::is_real_drive("ext4", 2048 * 1024 * gb), "impossible size skipped");
+    }
+}

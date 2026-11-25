@@ -1,0 +1,18 @@
+{
+  "name": "lio-hub",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Lio Hub - the desktop software hub for Lio Tweaks and Lio devices (Tauri 2).",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test": "node --test tests/unit/*.test.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.6",
+    "@fontsource/chakra-petch": "5.2.5",
+    "@fontsource/inter": "5.2.5"
+  }
+}

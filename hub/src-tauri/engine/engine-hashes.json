@@ -1,0 +1,5 @@
+{
+  "note": "SHA-256 of app/LioEngine.ps1 exactly as it ships inside the Lio Tweaks pack zips (UTF-8 BOM + CRLF). Generated and checked by hub/tools/sync-shared.mjs and the hub tests.",
+  "version": "2.1.0",
+  "sha256": ["fc60491d0a698cd6bdbf6d195cf5ad096a404b73f724fd9df890956328bbeee1"]
+}

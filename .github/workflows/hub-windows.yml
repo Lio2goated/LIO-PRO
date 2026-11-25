@@ -1,0 +1,86 @@
+# Lio Hub: test and build the Windows installer.
+# Runs only for the lio-hub branch (and by hand). It never deploys or publishes anything:
+# the installer is kept as a downloadable test artifact on the workflow run for 14 days.
+name: Lio Hub - Windows build
+
+on:
+  push:
+    branches: [lio-hub]
+    paths: ["hub/**", ".github/workflows/hub-windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: hub
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: hub/src-tauri
+
+      - name: Install
+        run: npm ci
+
+      - name: Interface unit tests
+        run: npm test
+
+      - name: Native tests and lint
+        working-directory: hub/src-tauri
+        run: |
+          cargo test
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Shared files match the website (entitlements, guides, engine fingerprint)
+        run: node tools/sync-shared.mjs --check
+
+      - name: Engine bridge tests (real engine, simulated registry)
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/engine/test-bridge.ps1
+
+      - name: Engine bridge on real Windows PowerShell 5.1 (read only - scan and health)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'lio-engine'; New-Item -ItemType Directory $dir -Force | Out-Null
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path ../packs-src/dist/Lio-FPS-Boost.zip))
+          $e = $zip.Entries | Where-Object FullName -like '*/app/LioEngine.ps1'
+          [IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path $dir 'LioEngine.ps1'), $true); $zip.Dispose()
+          foreach ($a in 'scan', 'health') {
+            $out = Join-Path $dir "$a.json"
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File src-tauri/engine/lio-engine-bridge.ps1 -Action $a -EngineDir $dir -OutFile $out -Packs fps
+            $r = Get-Content $out -Raw | ConvertFrom-Json
+            if (-not $r.ok) { throw "$a failed: $($r.error)" }
+            Write-Host "$a ok"; if ($a -eq 'scan') { $r.tweaks | Format-Table id, state, detail -AutoSize | Out-String | Write-Host }
+          }
+
+      - name: Build the Windows installer
+        run: npx tauri build
+
+      - name: Installer fingerprint
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          "{0}  {1}  ({2:N1} MB)" -f $hash, $exe.Name, ($exe.Length / 1MB) | Tee-Object -FilePath src-tauri/target/release/bundle/nsis/SHA256.txt
+
+      - name: Keep the installer as a test artifact (not published)
+        uses: actions/upload-artifact@v4
+        with:
+          name: lio-hub-windows-installer-test
+          path: |
+            hub/src-tauri/target/release/bundle/nsis/*.exe
+            hub/src-tauri/target/release/bundle/nsis/SHA256.txt
+          retention-days: 14

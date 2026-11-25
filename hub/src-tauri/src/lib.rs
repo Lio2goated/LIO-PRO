@@ -1,0 +1,118 @@
+//! Lio Hub - native shell.
+//!
+//! Native commands:
+//!   * `app_info`      - name, version and which platform the hub is running on
+//!   * `open_lio_link` - opens a Lio Tweaks web page in the user's browser (Lio Tweaks sites only)
+//!   * `pc_analysis`   - basic, read-only PC readings (analyzer.rs)
+//!   * `engine_*`      - the Lio Tweaks Optimizer engine, Windows only (engine.rs)
+//!
+//! Each area lives in its own module, so later phases (macro engine, devices) add modules.
+
+use serde::Serialize;
+
+pub mod analyzer;
+pub mod engine;
+pub mod links;
+pub mod platform;
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct AppInfo {
+    pub name: String,
+    pub version: String,
+    /// "windows" | "macos" | "linux" | "ios" | "android"
+    pub os: String,
+    pub arch: String,
+    /// true when this platform is one Lio Hub is built for (Windows, macOS, iOS, Android)
+    pub supported: bool,
+    pub debug: bool,
+}
+
+pub fn app_info_for(name: &str, version: &str, os: &str, arch: &str) -> AppInfo {
+    AppInfo {
+        name: name.to_string(),
+        version: version.to_string(),
+        os: platform::normalize_os(os).to_string(),
+        arch: arch.to_string(),
+        supported: platform::is_supported(os),
+        debug: cfg!(debug_assertions),
+    }
+}
+
+#[tauri::command]
+fn app_info(app: tauri::AppHandle) -> AppInfo {
+    let pkg = app.package_info();
+    app_info_for(&pkg.name, &pkg.version.to_string(), std::env::consts::OS, std::env::consts::ARCH)
+}
+
+#[tauri::command]
+fn open_lio_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    let safe = links::check_lio_link(&url)?;
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().open_url(safe, None::<&str>).map_err(|e| format!("Couldn't open the link: {e}"))
+}
+
+#[tauri::command]
+async fn pc_analysis() -> Result<analyzer::Analysis, String> {
+    tauri::async_runtime::spawn_blocking(analyzer::analyze).await.map_err(|e| e.to_string())?
+}
+
+fn engine_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    use tauri::Manager;
+    app.path().app_local_data_dir().map(|d| d.join("engine")).map_err(|e| format!("Couldn't find Lio Hub's data folder: {e}"))
+}
+
+#[tauri::command]
+fn engine_status(app: tauri::AppHandle) -> Result<engine::EngineStatus, String> {
+    Ok(engine::status_of(&engine_dir(&app)?))
+}
+
+#[tauri::command]
+fn engine_install(app: tauri::AppHandle, zip_base64: String) -> Result<engine::EngineStatus, String> {
+    use base64::Engine as _;
+    if !cfg!(windows) {
+        return Err("The Lio Tweaks Optimizer works on Windows only.".into());
+    }
+    if zip_base64.len() > engine::MAX_ZIP * 4 / 3 + 8 {
+        return Err("That download is too large to be a Lio Tweaks pack.".into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(zip_base64.as_bytes()).map_err(|_| "That download was damaged.".to_string())?;
+    engine::install_to(&engine_dir(&app)?, &bytes)
+}
+
+#[tauri::command]
+fn engine_remove(app: tauri::AppHandle) -> Result<engine::EngineStatus, String> {
+    let d = engine_dir(&app)?;
+    engine::remove_from(&d)?;
+    Ok(engine::status_of(&d))
+}
+
+#[tauri::command]
+async fn engine_run(app: tauri::AppHandle, action: String, packs: Vec<String>, ids: Vec<String>, fortnite: String) -> Result<serde_json::Value, String> {
+    let req = engine::validate(&action, &packs, &ids, &fortnite)?;
+    let dir = engine_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || engine::run_in(&dir, &req)).await.map_err(|e| e.to_string())?
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, engine_status, engine_install, engine_remove, engine_run])
+        .run(tauri::generate_context!())
+        .expect("error while running Lio Hub");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn app_info_reports_platform() {
+        let i = app_info_for("Lio Hub", "0.1.0", "windows", "x86_64");
+        assert_eq!(i.os, "windows");
+        assert!(i.supported);
+        assert_eq!(i.version, "0.1.0");
+        let l = app_info_for("Lio Hub", "0.1.0", "linux", "x86_64");
+        assert_eq!(l.os, "linux");
+        assert!(!l.supported, "Linux is a developer build only");
+    }
+}
