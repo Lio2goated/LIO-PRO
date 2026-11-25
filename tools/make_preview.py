@@ -26,6 +26,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -291,6 +292,9 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     out = None
     try:
+        # Netlify sets CONTEXT during builds. A test copy must never become the live site.
+        if os.environ.get("CONTEXT", "").strip().lower() == "production":
+            raise Refused("This is a PRODUCTION build on Netlify. Test copies are only built for the store-test branch deploy.")
         out = safe_out_dir(pathlib.Path(a.out))
         clear_out(out)          # never leave an old, possibly-unsafe build lying around
         cfg_path = pathlib.Path(a.config)
@@ -324,7 +328,8 @@ def main(argv=None) -> int:
         print("  Stripe: test-mode payment links only")
         print("  Changed in the copy: " + ", ".join(changed))
         print("  public/ was not modified.")
-        print("\nNOTHING WAS DEPLOYED. Deploy only to the separate TEST Netlify project, never to liostweaks.")
+        print("\nThis script never deploys. On Netlify it runs only for the store-test branch deploy (see netlify.toml);\n"
+              "the live site (main, production) never uses it.")
         return 0
     except Refused as e:
         if out is not None and out.exists() and (out / MARKER).exists():

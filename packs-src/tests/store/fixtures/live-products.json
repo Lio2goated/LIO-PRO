@@ -1,0 +1,80 @@
+[
+  {
+    "id": "fps",
+    "name": "FPS Boost Pack",
+    "price": 9.99,
+    "icon": "🚀",
+    "tagline": "One-click app that fixes the settings that actually hold games back — and shows you each result.",
+    "features": [
+      "Monitor set to its highest refresh rate (fixes 144Hz screens stuck at 60Hz)",
+      "High-performance power mode (laptops: Best performance)",
+      "Fortnite: uses your strongest graphics card",
+      "Fortnite settings: V-Sync & motion blur off, frame cap matched to your monitor, graphics presets",
+      "Windows optimizations for windowed/borderless games",
+      "Game DVR off, Game Mode on, GPU scheduling, fewer animations, no Windows pop-ups",
+      "Every change verified, backed up, and undoable"
+    ],
+    "filename": "Lio-Tweaks-FPS-Boost-Pack.zip",
+    "paymentLink": "https://buy.stripe.com/3cI9AT8SkbYgctv0QR0Jq02",
+    "platform": "PC only · Windows 10/11"
+  },
+  {
+    "id": "input",
+    "name": "Input Delay Pack",
+    "price": 7.99,
+    "icon": "🎯",
+    "tagline": "Sharper, more consistent mouse, keyboard and controller response.",
+    "features": [
+      "Monitor set to its highest refresh rate",
+      "USB devices stay awake (no sleep delay)",
+      "Mouse acceleration off, fastest keyboard repeat",
+      "Sticky / Filter / Toggle Keys pop-ups off",
+      "Windowed-game optimizations, Game DVR off, Game Mode on",
+      "Every change verified, backed up, and undoable"
+    ],
+    "filename": "Lio-Tweaks-Input-Delay-Pack.zip",
+    "paymentLink": "https://buy.stripe.com/dRmcN53y0d2kgJLczz0Jq03",
+    "platform": "PC only · Windows 10/11"
+  },
+  {
+    "id": "network",
+    "name": "Network & Ping Pack",
+    "price": 7.99,
+    "icon": "📶",
+    "tagline": "Stops Windows causing lag spikes in the background, plus a real connection test.",
+    "features": [
+      "Network adapter power saving off (prevents adapter sleep lag spikes)",
+      "Windows Update background uploading off",
+      "Multimedia network throttling off, DNS cache flush",
+      "Connection test: ping, jitter and packet loss",
+      "Optional Cloudflare DNS",
+      "Every change verified, backed up, and undoable"
+    ],
+    "filename": "Lio-Tweaks-Network-Ping-Pack.zip",
+    "paymentLink": "https://buy.stripe.com/28EeVdc4w1jCfFH7ff0Jq04",
+    "platform": "PC only · Windows 10/11"
+  },
+  {
+    "id": "ultimate",
+    "name": "Ultimate Bundle",
+    "price": 19.99,
+    "icon": "👑",
+    "tagline": "Everything in one app with a single ULTIMATE OPTIMIZATION button.",
+    "features": [
+      "FPS Boost Pack",
+      "Input Delay Pack",
+      "Network & Ping Pack",
+      "One-click Ultimate Optimization + Undo All",
+      "PC Check: driver age, RAM, disk, Wi-Fi, battery, heavy apps",
+      "Restore point + restart reminder"
+    ],
+    "includes": [
+      "fps",
+      "input",
+      "network"
+    ],
+    "filename": "Lio-Tweaks-Ultimate-Bundle.zip",
+    "paymentLink": "https://buy.stripe.com/5kQ3cvecE1jCctvbvv0Jq05",
+    "platform": "PC only · Windows 10/11"
+  }
+]

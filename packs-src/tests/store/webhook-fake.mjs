@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 export const db = { purchases: [], profiles: {} };
 export const fakeStripe = { subs: {}, links: {} };
-export function reset() { db.purchases = []; db.profiles = {}; fakeStripe.subs = {}; fakeStripe.links = {}; }
+export function reset() { db.purchases = []; db.profiles = {}; fakeStripe.subs = {}; fakeStripe.links = {}; productsRequests.length = 0; }
 
 export function stripe() {
   return {
@@ -37,4 +37,27 @@ export function supabaseAdmin() {
 }
 export const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 export const missingEnv = (names) => names.filter(n => !process.env[n]);
-export async function loadProducts() { return JSON.parse(readFileSync(new URL("../../../public/products.json", import.meta.url))); }
+export { siteUrlFor } from "../../../netlify/lib/site-url.mjs";
+
+// A different products.json for each copy of the site, like the real deploys:
+//   LIVE_URL   -> exactly what liostweaks.netlify.app serves today (snapshot of main: 4 packs, live links)
+//   BRANCH_URL -> the store-test copy: this branch's catalog with ONLY Controller on (test) sale,
+//                 shaped the way tools/make_preview.py builds it (no live links)
+//   anything else (local tests without a deploy) -> this branch's public/products.json, as before
+export const LIVE_URL = "https://liostweaks.netlify.app";
+export const BRANCH_URL = "https://store-test--liostweaks.netlify.app";
+export const CONTROLLER_TEST_LINK = "https://buy.stripe.com/test_6oU8wPecEaUc513arr0Jq00";
+const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url)));
+export function liveProducts() { return read("./fixtures/live-products.json"); }
+export function branchProducts() {
+  return read("../../../public/products.json").map(({ previousPaymentLinks, ...p }) =>
+    p.id === "controller" ? { ...p, status: "on-sale", paymentLink: CONTROLLER_TEST_LINK } : { ...p, paymentLink: "" });
+}
+// Records which copy of the site the webhook asked for
+export const productsRequests = [];
+export async function loadProducts(base) {
+  productsRequests.push(base);
+  if (base === LIVE_URL) return liveProducts();
+  if (base === BRANCH_URL) return branchProducts();
+  return read("../../../public/products.json");
+}

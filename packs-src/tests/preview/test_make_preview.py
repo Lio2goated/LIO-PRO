@@ -64,7 +64,7 @@ class GoodBuild(Base):
     def test_builds_with_test_values_only(self):
         code, text = self.run_script(good())
         self.assertEqual(code, 0, text)
-        self.assertIn("NOTHING WAS DEPLOYED", text)
+        self.assertIn("This script never deploys", text)
         cfg = (self.out / "assets/js/config.js").read_text()
         self.assertIn(f'"https://{TEST_REF}.supabase.co"', cfg)
         self.assertIn('"sb_publishable_TestKeyAbc123def456"', cfg)
@@ -274,6 +274,74 @@ class BrowserSmoke(Base):
                 b.close()
         finally:
             srv.shutdown(); srv.server_close()
+
+
+class StoreTestBranch(Base):
+    """The store-test branch deploy: committed config, Netlify build guard, production refusal."""
+    CFG = ROOT / "preview" / "store-test.json"
+
+    def filled(self):
+        cfg = json.loads(self.CFG.read_text())
+        cfg.update(supabaseUrl=f"https://{TEST_REF}.supabase.co", supabaseKey="sb_publishable_TestKeyAbc123def456",
+                   stripePaymentLink="https://buy.stripe.com/test_PROlink0001")
+        return cfg
+
+    def test_committed_config_holds_only_public_test_values(self):
+        text = self.CFG.read_text()
+        cfg = json.loads(text)
+        self.assertEqual(set(cfg), {"supabaseUrl", "supabaseKey", "stripePaymentLink", "paymentLinks"})
+        self.assertEqual(cfg["paymentLinks"], {"controller": "https://buy.stripe.com/test_6oU8wPecEaUc513arr0Jq00"})
+        for bad in ("sk_live", "sk_test", "rk_", "whsec_", "sb_secret_", "service_role", "buy.stripe.com/3cI9", "hbyqplzdzkuiibhaofcg"):
+            self.assertNotIn(bad, text)
+        self.assertEqual(mp.find_secrets(text), [])
+
+    def test_unfilled_placeholders_are_refused(self):
+        cfg = json.loads(self.CFG.read_text()); cfg["supabaseKey"] = "sb_publishable_YOUR_TEST_PUBLISHABLE_KEY"
+        code, text = self.run_script(cfg)
+        self.assertEqual(code, 2, text)
+        self.assertIn("placeholder text", text)
+        self.assertFalse(self.out.exists())
+
+    def test_committed_config_is_not_production(self):
+        cfg = json.loads(self.CFG.read_text())
+        self.assertNotIn(cfg["supabaseKey"], PROD["keys"], "must not be the LIVE publishable key")
+        self.assertNotIn(cfg["stripePaymentLink"], PROD["links"], "must not be the LIVE Pro link")
+        self.assertTrue(all(v.startswith("https://buy.stripe.com/test_") for v in [cfg["stripePaymentLink"], *cfg["paymentLinks"].values()]))
+        self.assertFalse(any(r in cfg["supabaseUrl"] for r in PROD["refs"]), "must not be the LIVE Supabase project")
+
+    def test_filled_config_puts_controller_and_pro_on_test_sale_only(self):
+        code, text = self.run_script(self.filled())
+        self.assertEqual(code, 0, text)
+        built = {p["id"]: p for p in json.loads((self.out / "products.json").read_text())}
+        self.assertEqual(built["controller"]["status"], "on-sale")
+        self.assertEqual(built["controller"]["paymentLink"], "https://buy.stripe.com/test_6oU8wPecEaUc513arr0Jq00")
+        self.assertEqual([i for i, p in built.items() if p["status"] == "on-sale"], ["controller"])
+        self.assertIn('"https://buy.stripe.com/test_PROlink0001"', (self.out / "assets/js/config.js").read_text())
+        self.assertIn("TEST SITE", (self.out / "index.html").read_text())
+        everything = "".join(f.read_text(errors="replace") for f in self.out.rglob("*") if f.is_file() and f.suffix in {".js", ".json", ".html"})
+        for ref in PROD["refs"]: self.assertNotIn(ref, everything)
+        for link in PROD["links"]: self.assertNotIn(link, everything)
+
+    def test_refuses_on_a_netlify_production_build(self):
+        path = self.tmp / "cfg.json"; path.write_text(json.dumps(self.filled()))
+        r = subprocess.run([sys.executable, str(SCRIPT), "--config", str(path), "--out", str(self.out)],
+                           capture_output=True, text=True, env={**os.environ, "CONTEXT": "production"})
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("PRODUCTION build", r.stderr)
+        self.assertFalse(self.out.exists())
+
+    def test_netlify_toml_builds_only_the_store_test_branch(self):
+        import tomllib
+        conf = tomllib.loads((ROOT / "netlify.toml").read_text())
+        ignore = conf["build"]["ignore"]
+        run = lambda branch: subprocess.run(["bash", "-c", ignore], env={**os.environ, "BRANCH": branch}).returncode
+        self.assertEqual(run("store-test"), 1, "store-test must build (exit 1 = build)")
+        for other in ("main", "windows-test", "ps5-test", "optimization-center", ""):
+            self.assertEqual(run(other), 0, f"{other!r} must be skipped (exit 0 = skip)")
+        # The test copy is the ONLY thing this branch can publish: never the live public/ folder
+        self.assertEqual(conf["build"]["publish"], "preview-build")
+        self.assertEqual(conf["build"]["command"], "python3 tools/make_preview.py --config preview/store-test.json")
+        self.assertNotIn("context", conf, "no per-context overrides: nothing can switch back to public/")
 
 
 if __name__ == "__main__":

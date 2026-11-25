@@ -8,12 +8,13 @@
 -- Safe to run more than once. Needs setup.sql (is_pro) and purchases.sql.
 -- =====================================================================
 
--- Full version = Pro member, or bought the Ultimate Bundle
+-- Full version = Pro member, or bought old Ultimate, PlayStation Optimization or the Ultimate Bundle
+-- (same rule as store-v2.sql and the server: netlify/lib/entitlements.mjs "ps5")
 create or replace function public.has_ps5_full()
 returns boolean language sql stable security definer set search_path = '' as $$
   select public.is_pro() or exists (
     select 1 from public.purchases
-    where user_id = (select auth.uid()) and product_id = 'ultimate'
+    where user_id = (select auth.uid()) and product_id in ('ultimate', 'playstation', 'bundle')
   );
 $$;
 

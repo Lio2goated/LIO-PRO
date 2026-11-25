@@ -1,8 +1,8 @@
 // POST /api/create-checkout
 // Starts a Stripe Checkout page for the $15/month Pro plan.
-import { stripe, supabaseAdmin, json, siteUrl, getUserFromRequest, missingEnv } from "../lib/server.mjs";
+import { stripe, supabaseAdmin, json, siteUrlFor, getUserFromRequest, missingEnv } from "../lib/server.mjs";
 
-export default async (req) => {
+export default async (req, context) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
 
   const missing = missingEnv(["STRIPE_SECRET_KEY", "STRIPE_PRICE_ID", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
@@ -32,8 +32,8 @@ export default async (req) => {
       metadata: { supabase_user_id: user.id },
       subscription_data: { metadata: { supabase_user_id: user.id } },
       allow_promotion_codes: true,
-      success_url: `${siteUrl()}/?checkout=success#/pro`,
-      cancel_url: `${siteUrl()}/?checkout=cancelled#/pro`
+      success_url: `${siteUrlFor(req, context)}/?checkout=success#/pro`,
+      cancel_url: `${siteUrlFor(req, context)}/?checkout=cancelled#/pro`
     };
 
     // Reuse the same Stripe customer if they've subscribed before

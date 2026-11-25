@@ -90,3 +90,59 @@ test("one-time purchases never change Pro membership", async () => {
   await send(paid({ metadata: { product_id: "fps" } }));
   assert.equal(F.db.profiles.u1.membership, "pro");
 });
+
+// ---------- Live site vs. store-test branch: each reads ITS OWN product list ----------
+const PROD_CTX = { deploy: { context: "production" }, site: { name: "liostweaks" } };
+const BRANCH_CTX = { deploy: { context: "branch-deploy" }, site: { name: "liostweaks" } };
+const sendAt = (base, context, event) => hook(new Request(base + "/api/stripe-webhook", { method: "POST", headers: { "stripe-signature": "t=1,v1=good" }, body: JSON.stringify(event) }), context);
+// Netlify sets URL to the LIVE address on every deploy, including branch deploys
+const withLiveUrl = async (fn) => { const old = process.env.URL; process.env.URL = F.LIVE_URL; try { await fn(); } finally { if (old === undefined) delete process.env.URL; else process.env.URL = old; } };
+const ctlLink = (metadata) => { F.fakeStripe.links.plink_ctl = { id: "plink_ctl", url: F.CONTROLLER_TEST_LINK, metadata }; return "plink_ctl"; };
+
+test("fixtures: the live list is today's live site (4 packs, no Controller); the branch list sells only Controller via its test link", () => {
+  const live = F.liveProducts(), branch = F.branchProducts();
+  assert.deepEqual(live.map(p => p.id), ["fps", "input", "network", "ultimate"]);
+  assert.ok(!live.some(p => p.id === "controller"));
+  assert.ok(!JSON.stringify(live).includes("test_"), "live list has no test links");
+  const sale = branch.filter(p => p.paymentLink);
+  assert.deepEqual(sale.map(p => [p.id, p.status, p.paymentLink]), [["controller", "on-sale", F.CONTROLLER_TEST_LINK]]);
+  assert.ok(!/buy\.stripe\.com\/(?!test_)/.test(JSON.stringify(branch)), "branch list has no live links");
+});
+test("branch: Controller test purchase (link metadata product_id=controller) is recorded from the BRANCH list", async () => withLiveUrl(async () => {
+  assert.equal((await sendAt(F.BRANCH_URL, BRANCH_CTX, paid({ payment_link: ctlLink({ product_id: "controller" }), amount_total: 999 }))).status, 200);
+  assert.deepEqual(F.productsRequests, [F.BRANCH_URL], "must read the branch list, not the live one");
+  assert.equal(F.db.purchases.length, 1);
+  assert.deepEqual([F.db.purchases[0].product_id, F.db.purchases[0].user_id, F.db.purchases[0].amount_total], ["controller", "u1", 999]);
+  assert.ok(keysForPurchases(["controller"]).has("controller"), "purchase unlocks the full Controller Optimizer");
+}));
+test("branch: Controller test purchase is still recorded if the link has no metadata (matched by its test link)", async () => withLiveUrl(async () => {
+  await sendAt(F.BRANCH_URL, BRANCH_CTX, paid({ payment_link: ctlLink({}) }));
+  assert.deepEqual(F.productsRequests, [F.BRANCH_URL]);
+  assert.equal(F.db.purchases[0]?.product_id, "controller");
+}));
+test("production: the test-only Controller product is NOT recognised (metadata on the link)", async () => withLiveUrl(async () => {
+  assert.equal((await sendAt(F.LIVE_URL, PROD_CTX, paid({ payment_link: ctlLink({ product_id: "controller" }) }))).status, 200);
+  assert.deepEqual(F.productsRequests, [F.LIVE_URL], "production reads the live list");
+  assert.equal(F.db.purchases.length, 0, "nothing recorded on the live site");
+}));
+test("production: not recognised by the test link either, nor by product_id on the checkout itself", async () => withLiveUrl(async () => {
+  await sendAt(F.LIVE_URL, PROD_CTX, paid({ payment_link: ctlLink({}) }));
+  await sendAt(F.LIVE_URL, PROD_CTX, paid({ metadata: { product_id: "controller" } }));
+  assert.equal(F.db.purchases.length, 0);
+}));
+test("production: a real live purchase (live FPS link) is still recorded, exactly as today", async () => withLiveUrl(async () => {
+  F.fakeStripe.links.plink_fps = { id: "plink_fps", url: "https://buy.stripe.com/3cI9AT8SkbYgctv0QR0Jq02", metadata: {} };
+  await sendAt(F.LIVE_URL, PROD_CTX, paid({ payment_link: "plink_fps" }));
+  assert.deepEqual(F.productsRequests, [F.LIVE_URL]);
+  assert.equal(F.db.purchases[0]?.product_id, "fps");
+}));
+test("a request that claims the branch address but runs as production still uses the live list", async () => withLiveUrl(async () => {
+  await sendAt(F.BRANCH_URL, PROD_CTX, paid({ payment_link: ctlLink({ product_id: "controller" }) }));
+  assert.deepEqual(F.productsRequests, [F.LIVE_URL]);
+  assert.equal(F.db.purchases.length, 0);
+}));
+test("no deploy information -> live list (safe default); Controller not recognised", async () => withLiveUrl(async () => {
+  await send(paid({ payment_link: ctlLink({ product_id: "controller" }) }));
+  assert.deepEqual(F.productsRequests, [F.LIVE_URL]);
+  assert.equal(F.db.purchases.length, 0);
+}));
