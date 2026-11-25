@@ -1,7 +1,7 @@
 {
   "app": "Lio Tweaks Optimizer",
   "version": "2.1.0",
-  "ciTested": false,
+  "ciTested": true,
   "realPcTested": false,
   "signed": false,
   "released": false,

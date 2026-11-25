@@ -1,7 +1,13 @@
 {
   "_readme": "Release gate for the Windows installer. Each check lists the SHA-256 of the exact installers it was done on ({\"ultimate\": \"<sha>\", \"fps\": ..., \"network\": ..., \"input\": ...}). The Download button on #/download appears only when ciTested, realPcTested and signed all match the current installers. After editing, run: python3 tools/build_packs.py",
-  "ciTested": null,
+  "ciTested": {
+    "fps": "33e286076a11dee583d0987f540a751be051261ba29e783d7ca564f17fb99619",
+    "input": "ea95af826b4abd89d8d4517a8b4c1e529d61c3aeb787c6255572ab8ea574fc04",
+    "network": "677d6a352a749c2b9d2b5e1e05f8b4d1a62f6bbba36285facf26a7023839bbcc",
+    "ultimate": "aaa2d39baa8859c843d7b3c3f4148371e48c0c0bbc0f0d7871d76b5ca0e77483"
+  },
   "realPcTested": null,
   "signed": null,
-  "testedOn": null
+  "testedOn": null,
+  "ciTestedNote": "windows-test run 45674058161 (2026-11-25): Windows Server 2022 and 2025, silent install, open + self-test, uninstall: 54/54 checks each"
 }
