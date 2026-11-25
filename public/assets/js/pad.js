@@ -6,6 +6,11 @@
    ========================================================= */
 (function (LT) {
   const PAD = LT.pad = {};
+  // Copy text; works when the clipboard is blocked (Safari/Firefox permissions) by leaving the text selected
+  LT.copyText = (text, ok = "Copied to the clipboard.", fail = "Select the text and copy it.") => {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(() => LT.toast(ok), () => LT.toast(fail, "err")); return; } } catch (e) { /* fall through */ }
+    LT.toast(fail, "err");
+  };
   PAD.supported = () => typeof navigator.getGamepads === "function";
   PAD.first = () => {
     if (!PAD.supported()) return null;

@@ -1634,7 +1634,11 @@ function Test-LioVersionText($v) { return ([string]$v -match '^\d{1,3}\.\d{1,3}\
 function Get-LioUpdateInfo([string]$Url = $script:UpdateUrl) {
     $cur = $script:LioVersion
     $r = [ordered]@{ Ok = $false; Current = $cur; Latest = $null; Newer = $false; WhatsNew = @(); Released = $null; Page = ($script:SiteRoot + '#/download'); Error = $null }
-    try { $j = Get-LioWebJson $Url } catch { $r.Error = "Couldn't reach the Lio Tweaks website to check for updates. Check your internet connection and try again."; return [pscustomobject]$r }
+    try { $j = Get-LioWebJson $Url } catch {
+        $code = 0; try { $code = [int]$_.Exception.Response.StatusCode } catch { }
+        $r.Error = if ($code -ge 400) { "The Lio Tweaks website answered, but the update information isn't available there yet (error $code). Try again later." } else { "Couldn't reach the Lio Tweaks website to check for updates. Check your internet connection and try again." }
+        return [pscustomobject]$r
+    }
     if (-not $j -or $j.app -ne 'Lio Tweaks Optimizer' -or -not $j.latest -or -not (Test-LioVersionText $j.latest.version)) { $r.Error = 'The update information from the website was not in the expected format.'; return [pscustomobject]$r }
     if ($j.latest.tested -ne $true) { $r.Error = 'The website has no tested release information yet.'; return [pscustomobject]$r }
     $r.Ok = $true

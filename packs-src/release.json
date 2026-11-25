@@ -1,8 +1,7 @@
 {
-  "_readme": "Release gate for the Windows installer. The Download button on #/download appears only when ALL of ciTested, realPcTested and signed are true. Edit, then run: python3 tools/build_packs.py",
-  "version": "2.1.0",
-  "ciTested": false,
-  "realPcTested": false,
-  "signed": false,
+  "_readme": "Release gate for the Windows installer. Each check lists the SHA-256 of the exact installers it was done on ({\"ultimate\": \"<sha>\", \"fps\": ..., \"network\": ..., \"input\": ...}). The Download button on #/download appears only when ciTested, realPcTested and signed all match the current installers. After editing, run: python3 tools/build_packs.py",
+  "ciTested": null,
+  "realPcTested": null,
+  "signed": null,
   "testedOn": null
 }

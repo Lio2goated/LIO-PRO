@@ -9,23 +9,23 @@
   "installers": {
     "fps": {
       "filename": "Lio-FPS-Boost-Setup.exe",
-      "bytes": 198837,
-      "sha256": "6b9a7107426a1c5821322191894b50aac0b7a8522df6fd34369b3ab33cbef651"
+      "bytes": 198922,
+      "sha256": "33e286076a11dee583d0987f540a751be051261ba29e783d7ca564f17fb99619"
     },
     "input": {
       "filename": "Lio-Tweaks-Input-Delay-Pack-Setup.exe",
-      "bytes": 198615,
-      "sha256": "c5de9dff64ab558c479d9212b44ba6e96acc6ebd833cb1775acc6cb1651af78d"
+      "bytes": 198755,
+      "sha256": "ea95af826b4abd89d8d4517a8b4c1e529d61c3aeb787c6255572ab8ea574fc04"
     },
     "network": {
       "filename": "Lio-Ping-Reducer-Setup.exe",
-      "bytes": 198659,
-      "sha256": "7a30327582de312c55979c60834a15c60ef6ea6a4814b2f0e17b1049a711b4b0"
+      "bytes": 198757,
+      "sha256": "677d6a352a749c2b9d2b5e1e05f8b4d1a62f6bbba36285facf26a7023839bbcc"
     },
     "ultimate": {
       "filename": "Lio-Ultimate-Tweaks-Setup.exe",
-      "bytes": 215149,
-      "sha256": "4d3c6b5d88c664d982b14ee69a49edbbceed72e5141f76f6744586bcf100dc77"
+      "bytes": 215253,
+      "sha256": "aaa2d39baa8859c843d7b3c3f4148371e48c0c0bbc0f0d7871d76b5ca0e77483"
     }
   },
   "names": {

@@ -132,9 +132,9 @@
     const ua = navigator.userAgent;
     if (/Windows NT 10/.test(ua)) return { label: "Windows 10 or 11", windows: true };
     if (/CrOS/.test(ua)) return { label: "ChromeOS", windows: false };
-    if (/Mac OS X/.test(ua)) return { label: "macOS", windows: false };
+    if (/iPhone|iPad|iPod/.test(ua)) return { label: "iOS / iPadOS", windows: false };   // before Mac: iPhones say "like Mac OS X"
     if (/Android/.test(ua)) return { label: "Android", windows: false };
-    if (/iPhone|iPad/.test(ua)) return { label: "iOS / iPadOS", windows: false };
+    if (/Mac OS X/.test(ua)) return { label: "macOS", windows: false };
     if (/Linux/.test(ua)) return { label: "Linux", windows: false };
     return { label: "Unknown", windows: false };
   };

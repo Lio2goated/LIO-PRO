@@ -185,7 +185,7 @@
         if (b.dataset.aim === "load") { const x = all.find(q => q.id === id); if (x) { A.current = A.clean(x); A.current.id = x.id; LT.toast(`Loaded "${x.name}".`); panel(); } }
         if (b.dataset.aim === "del") { if (!confirmDel(all.find(q => q.id === id))) return; A.saveAll(all.filter(q => q.id !== id)); LT.toast("Profile deleted."); panel(); }
       });
-      $("#aimExport").addEventListener("click", () => { if (!full()) return; const box = $("#aimExportBox"); box.value = A.fullApi.exportText(A.load()); box.classList.remove("hidden"); box.select(); try { navigator.clipboard.writeText(box.value); LT.toast("Copied to the clipboard."); } catch (err) { /* text is selected */ } });
+      $("#aimExport").addEventListener("click", () => { if (!full()) return; const box = $("#aimExportBox"); box.value = A.fullApi.exportText(A.load()); box.classList.remove("hidden"); box.select(); LT.copyText(box.value); });
       $("#aimImport").addEventListener("change", (e) => importFile(e.target.files[0]));
       A.stop = LT.pad.watch(status);
     } else if (A.tab === "use") {
@@ -193,7 +193,7 @@
         <table class="oc-table" id="aimUse">${A.gameValues(p).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>
         <div class="btn-row"><button type="button" class="btn" id="aimCopy">Copy values</button></div>
         <p class="small muted">Lio Tweaks can't change these for you: games and consoles don't let websites change their settings. A DualSense Edge or Xbox Elite controller also has its own stick deadzone and curve settings in its console profiles.</p></div>`;
-      $("#aimCopy").addEventListener("click", () => { const t = A.gameValues(p).map(([k, v]) => `${k}: ${v}`).join("\n"); try { navigator.clipboard.writeText(t); LT.toast("Copied."); } catch (e) { LT.toast("Couldn't copy — select the table instead.", "err"); } });
+      $("#aimCopy").addEventListener("click", () => { const t = A.gameValues(p).map(([k, v]) => `${k}: ${v}`).join("\n"); LT.copyText(t, "Copied.", "Couldn't copy — select the table instead."); });
       A.stop = LT.pad.watch(status);
     }
   }

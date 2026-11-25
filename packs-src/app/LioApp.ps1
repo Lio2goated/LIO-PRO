@@ -461,6 +461,7 @@ $script:CenterLog = [ordered]@{}
 $script:RestorePointDone = $false
 function Save-LioAppShot($name) {
     if (-not (Test-Path 'C:\LioTestKeys')) { return }   # test machines only
+    $name = "$($packInfo.pack)-$name"   # one picture set per product
     try {
         $dir = 'C:\LioTestKeys\shots'; if (-not (Test-Path $dir)) { New-Item -ItemType Directory $dir | Out-Null }
         [System.Windows.Forms.Application]::DoEvents()

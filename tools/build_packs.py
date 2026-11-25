@@ -428,8 +428,29 @@ SectionEnd
 """
 
 
+def payload_hash(pack):
+    """Fingerprint of everything that goes into an installer. Same fingerprint = the existing .exe is kept,
+    so a tested installer isn't replaced by a rebuild that changes nothing (NSIS output isn't byte-reproducible)."""
+    h = hashlib.sha256((NSI + VERSION + NAMES[pack]).encode("utf-8"))
+    for name, text in sorted(pack_files(pack).items()):
+        h.update(name.encode("utf-8")); h.update(b"\0"); h.update(text.encode("utf-8")); h.update(b"\0")
+    return h.hexdigest()
+
+
 def build_installer(pack, out_path):
-    """Builds a per-user NSIS installer with exactly the same files as the zip. Needs makensis."""
+    """Builds an NSIS installer with exactly the same files as the zip (reuses the existing one if nothing changed)."""
+    side = os.path.join(os.path.dirname(out_path), "installers-src.json")
+    known = json.load(open(side, encoding="utf-8")) if os.path.exists(side) else {}
+    ph = payload_hash(pack)
+    if known.get(os.path.basename(out_path)) == ph and os.path.exists(out_path):
+        return open(out_path, "rb").read()
+    data = _make_installer(pack, out_path)
+    known[os.path.basename(out_path)] = ph
+    open(side, "w", encoding="utf-8").write(json.dumps(known, indent=1, sort_keys=True) + "\n")
+    return data
+
+
+def _make_installer(pack, out_path):
     exe = shutil.which("makensis")
     if not exe:
         raise SystemExit("makensis not found (Linux: apt install nsis; Windows: install NSIS)")
@@ -467,9 +488,10 @@ def main():
     # Download IDs (what /api/download?product= accepts). Which store products unlock which
     # download is decided by "grants" in public/products.json / netlify/lib/entitlements.mjs.
     dist = os.path.join(ROOT, "packs-src", "dist")
+    keep = {FILES[p] + ".zip" for p in FILES} | {FILES[p] + "-Setup.exe" for p in FILES} | {"installers-src.json"}
     if os.path.isdir(dist):
         for f in os.listdir(dist):
-            if f.endswith((".zip", ".exe")): os.remove(os.path.join(dist, f))
+            if f not in keep: os.remove(os.path.join(dist, f))   # old file names
     os.makedirs(dist, exist_ok=True)
     zips, installers = {}, {}
     for pack, key in DOWNLOAD_KEY.items():
@@ -490,9 +512,9 @@ def main():
     open(os.path.join(ROOT, "netlify", "lib", "downloads-data.mjs"), "w", encoding="utf-8").write(js)
     # Public facts for the download page (no file contents) + the release gate from packs-src/release.json
     rel = json.load(open(os.path.join(SRC, "release.json"), encoding="utf-8"))
-    if rel.get("version") != VERSION:
-        rel.update({"ciTested": False, "realPcTested": False, "signed": False, "testedOn": None})   # a new version must be tested again
-    gate = {k: bool(rel.get(k)) for k in ("ciTested", "realPcTested", "signed")}
+    # A check only counts for the exact installer files it was done on (their SHA-256 fingerprints)
+    same = lambda m: isinstance(m, dict) and all(m.get(k) == v["sha256"] for k, v in installers.items())
+    gate = {"ciTested": same(rel.get("ciTested")), "realPcTested": same(rel.get("realPcTested")), "signed": same(rel.get("signed"))}
     released = all(gate.values())
     facts = {k: {"filename": v["filename"], "bytes": v["bytes"], "sha256": v["sha256"]} for k, v in installers.items()}
     pub = {"app": "Lio Tweaks Optimizer", "version": VERSION, **gate, "released": released, "testedOn": rel.get("testedOn"),

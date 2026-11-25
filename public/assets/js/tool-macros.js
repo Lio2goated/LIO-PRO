@@ -299,7 +299,7 @@
         <h3 style="margin-top:14px">Where each macro can run</h3><div id="mcWhere">${data.macros.length ? data.macros.map(m => `<p class="small"><b>${esc(m.name)}</b><br>${M.whereItRuns(m).map(([a, b]) => `${esc(a)}: ${esc(b)}`).join("<br>")}</p>`).join("") : '<p class="small muted">No macros yet.</p>'}</div></div></div>`;
     $("#mcProf").addEventListener("input", (e) => { data.name = e.target.value.slice(0, 40); persist(); });
     $("#mcReset").addEventListener("click", () => { if (!window.confirm("Start a new empty profile? Export this one first if you want to keep it.")) return; data = M.blank(); persist(); render(); });
-    $("#mcExport").addEventListener("click", () => { if (!full()) return; const o = $("#mcOut"); o.value = M.fullApi.exportText(data); o.classList.remove("hidden"); o.select(); try { navigator.clipboard.writeText(o.value); LT.toast("Copied to the clipboard."); } catch (e) { /* selected */ } });
+    $("#mcExport").addEventListener("click", () => { if (!full()) return; const o = $("#mcOut"); o.value = M.fullApi.exportText(data); o.classList.remove("hidden"); o.select(); LT.copyText(o.value); });
     $("#mcImport").addEventListener("change", (e) => {
       const f = e.target.files[0]; if (!f || !full()) return;
       if (f.size > 300000) { LT.toast("That file is too big to be a macro export.", "err"); return; }
