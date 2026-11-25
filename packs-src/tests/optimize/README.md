@@ -18,3 +18,9 @@ Real Windows (GitHub Actions, push to `windows-test`): `test-windows.ps1` sectio
 | Real Windows run of the new app tabs | **not run yet** (needs a push to `windows-test`) |
 
 What these do NOT prove: anything on a real gaming PC (real GPU counters, temperature sensors, Wi-Fi adapters, a real Fortnite install), Safari/Firefox, or real Cloudflare from the live site (simulated here; falls back to the Lio Tweaks server, tested). No test can show whether a change raises FPS on a given PC, so nothing claims it does.
+
+## Store v2 and the new browser tools
+```
+node --test packs-src/tests/store/store.test.mjs        # catalog, prices, no active checkout, grants = server rules, migration
+python3 packs-src/tests/store/e2e_store.py              # store, product pages, Aim Optimizer, Controller Optimizer, Macro Studio
+```

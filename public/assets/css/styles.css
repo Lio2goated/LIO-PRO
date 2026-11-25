@@ -582,3 +582,4 @@ button.ps5-card { text-align: left; font: inherit; color: inherit; cursor: point
 .mc-errors { color: #ff9a9a; font-size: 14px; padding-left: 18px; margin: 10px 0 0; }
 .mc-log { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: #d9c6ff; padding-left: 20px; }
 label.btn.disabled { opacity: .55; cursor: not-allowed; pointer-events: none; }
+#storeDetail { padding-top: 28px; padding-bottom: 20px; }

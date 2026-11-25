@@ -229,7 +229,7 @@
     ];
     const cell = (p, k) => (p?.grants || []).includes(k) ? '<td class="yes">✓</td>' : '<td class="no">—</td>';
     $("#storeCompare").innerHTML = `<table class="compare"><thead><tr><th>What you get</th><th>Single products</th><th>${esc(tweaks?.name || "")}<br><span class="muted small">${tweaks ? money(tweaks.price) + " once" : ""}</span></th><th>${esc(bundle?.name || "")}<br><span class="muted small">${bundle ? money(bundle.price) + " once" : ""}</span></th><th class="pro-col">Lio Tweaks Pro<br><span class="muted small">$15 / month</span></th></tr></thead><tbody>
-      ${rows.map(([n, k]) => `<tr><td>${esc(n)}</td><td>${k === "pack:input" || k === "pack:ultimate" ? '<span class="muted small">Not sold alone</span>' : '<span class="small">Buy separately</span>'}</td>${cell(tweaks, k)}${cell(bundle, k)}<td class="yes">✓</td></tr>`).join("")}
+      ${rows.map(([n, k]) => `<tr><td>${esc(n)}</td><td>${k === "pack:input" || k === "pack:ultimate" ? '<span class="muted small">Not sold alone</span>' : k === "xbox" || k === "macro-elite" ? '<span class="muted small">Not available yet</span>' : '<span class="small">Buy separately</span>'}</td>${cell(tweaks, k)}${cell(bundle, k)}<td class="yes">✓</td></tr>`).join("")}
       <tr><td>Payment</td><td class="small">One-time</td><td class="small">One-time</td><td class="small">One-time</td><td class="small">Monthly, cancel anytime</td></tr>
       <tr><td>Access after it ends</td><td class="small">Keep forever</td><td class="small">Keep forever</td><td class="small">Keep forever</td><td class="small">Ends when you cancel</td></tr>
     </tbody></table>`;
