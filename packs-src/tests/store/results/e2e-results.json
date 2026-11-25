@@ -1,0 +1,387 @@
+[
+ {
+  "name": "store lists the 10 products",
+  "ok": true,
+  "detail": "['Lio Ultimate Tweaks', 'Ultimate Bundle', 'Lio Aim Optimizer', 'Lio Macro Studio', 'Lio Controller Optimizer', 'Lio FPS Boost', 'Lio Ping Reducer', 'PlayStation Optimization', 'Xbox Optimization', 'Controller Macro Elite Edition']"
+ },
+ {
+  "name": "prices shown as proposed",
+  "ok": true,
+  "detail": "{'Lio Ultimate Tweaks': '$34.99one-timeproposed', 'Ultimate Bundle': '$59.99one-timeproposed', 'Lio Aim Optimizer': '$14.99one-timeproposed', 'Lio Macro Studio': '$29.99one-timeproposed', 'Lio Controller Optimizer': '$9.99one-timeproposed', 'Lio FPS Boost': '$17.99one-timeproposed', 'Lio Ping Reduce"
+ },
+ {
+  "name": "no crossed-out 'original' prices (no real discounts configured)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "no Buy buttons while checkout isn't set up",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "every product shows a disabled status button",
+  "ok": true,
+  "detail": "['Coming soon', 'Checkout not set up yet', 'Coming soon', 'Coming soon', 'Coming soon', 'Checkout not set up yet', 'Coming soon', 'Coming soon', 'In development', 'In development']"
+ },
+ {
+  "name": "in-development products are labelled",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "category controller: 2 products",
+  "ok": true,
+  "detail": "['Lio Aim Optimizer', 'Lio Controller Optimizer']"
+ },
+ {
+  "name": "category macros: 2 products",
+  "ok": true,
+  "detail": "['Lio Macro Studio', 'Controller Macro Elite Edition']"
+ },
+ {
+  "name": "category console: 2 products",
+  "ok": true,
+  "detail": "['PlayStation Optimization', 'Xbox Optimization']"
+ },
+ {
+  "name": "category pc: 3 products",
+  "ok": true,
+  "detail": "['Lio Ultimate Tweaks', 'Lio FPS Boost', 'Lio Ping Reducer']"
+ },
+ {
+  "name": "category bundle: 1 products",
+  "ok": true,
+  "detail": "['Ultimate Bundle']"
+ },
+ {
+  "name": "comparison: single vs Ultimate Tweaks vs Bundle vs Pro",
+  "ok": true,
+  "detail": "What you get\tSingle products\tLio Ultimate Tweaks\n$34.99 once\tUltimate Bundle\n$59.99 once\tLio Tweaks Pro\n$15 / month\nLio FPS Boost (Windows)\tBuy separately\t\u2713\t\u2713\t\u2713\nLio Ping Reducer (Windows)\tBuy separate"
+ },
+ {
+  "name": "details page: Lio Ultimate Tweaks (description, features, compatibility, testing status)",
+  "ok": true,
+  "detail": "Store \u203a Lio Ultimate Tweaks\nWINDOWS APP\nLio Ultimate Tweaks\nCOMING SOON\n\nEvery Windows tweak pack in one app, with a single Ultimate Optimization butt"
+ },
+ {
+  "name": "details page: Ultimate Bundle (description, features, compatibility, testing status)",
+  "ok": true,
+  "detail": "Store \u203a Ultimate Bundle\nBUNDLE\nUltimate Bundle\nCHECKOUT NOT SET UP YET\nEVERYTHING\n\nEvery Lio Tweaks product in one purchase: PC, controller, macros an"
+ },
+ {
+  "name": "details page: Lio Aim Optimizer (description, features, compatibility, testing status)",
+  "ok": true,
+  "detail": "Store \u203a Lio Aim Optimizer\nBROWSER TOOL\nLio Aim Optimizer\nCOMING SOON\n\nCalibrate your sticks and build sensitivity, deadzone and response-curve profile"
+ },
+ {
+  "name": "details page: Lio Macro Studio (description, features, compatibility, testing status)",
+  "ok": true,
+  "detail": "Store \u203a Lio Macro Studio\nBROWSER TOOL\nLio Macro Studio\nCOMING SOON\n\nDesign accessibility and productivity macros, shortcuts and button remaps, then ex"
+ },
+ {
+  "name": "details page: Lio Controller Optimizer (description, features, compatibility, testing status)",
+  "ok": true,
+  "detail": "Store \u203a Lio Controller Optimizer\nBROWSER TOOL\nLio Controller Optimizer\nCOMING SOON\n\nHealth check for your controller: drift, buttons, triggers and vib"
+ },
+ {
+  "name": "details page: Lio FPS Boost (description, features, compatibility, testing status)",
+  "ok": true,
+  "detail": "Store \u203a Lio FPS Boost\nWINDOWS APP\nLio FPS Boost\nCHECKOUT NOT SET UP YET\n\nFinds and fixes Windows and Fortnite settings that can hold games back, and s"
+ },
+ {
+  "name": "details page: Lio Ping Reducer (description, features, compatibility, testing status)",
+  "ok": true,
+  "detail": "Store \u203a Lio Ping Reducer\nWINDOWS APP\nLio Ping Reducer\nCOMING SOON\n\nStops Windows settings that cause background lag spikes and tests your connection. "
+ },
+ {
+  "name": "details page: PlayStation Optimization (description, features, compatibility, testing status)",
+  "ok": true,
+  "detail": "Store \u203a PlayStation Optimization\nCONSOLE COMPANION\nPlayStation Optimization\nCOMING SOON\n\nThe full Lio PS5 Optimizer: controller drift test, home netwo"
+ },
+ {
+  "name": "details page: Xbox Optimization (description, features, compatibility, testing status)",
+  "ok": true,
+  "detail": "Store \u203a Xbox Optimization\nCONSOLE COMPANION\nXbox Optimization\nIN DEVELOPMENT\n\nPlanned: Xbox Series X|S display, network and controller setup tool.\n\n$9"
+ },
+ {
+  "name": "details page: Controller Macro Elite Edition (description, features, compatibility, testing status)",
+  "ok": true,
+  "detail": "Store \u203a Controller Macro Elite Edition\nWINDOWS APP\nController Macro Elite Edition\nIN DEVELOPMENT\n\nPlanned: controller remapping and accessibility macr"
+ },
+ {
+  "name": "unknown product link falls back to the store",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "store: no JavaScript errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "Pro: every product shows Included with Pro",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "Pro dashboard: 4 Windows downloads + Aim Optimizer, Controller Optimizer, Macro Studio, PlayStation",
+  "ok": true,
+  "detail": "Lio Ultimate Tweaks (all packs in one app)\nIncluded with Pro \u00b7 Windows 10/11\n\u2b07 Download\nLio FPS Boost (FPS Boost Pack)\nIncluded with Pro \u00b7 Windows 10/11\n\u2b07 Download\nLio Ping Reducer (Network & Ping Pack)\nIncluded with Pro \u00b7 Windows 10/11\n\u2b07 Download\nInput Delay Pack\nIncluded with Pro \u00b7 Windows 10/11\n\u2b07"
+ },
+ {
+  "name": "previous FPS Boost Pack buyer owns Lio FPS Boost (and nothing else)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "FPS buyer: not unlocked for the Aim Optimizer full version",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "aim: free preview labelled honestly",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "aim: no controller -> clear message",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "aim: detects the controller and what it supports",
+  "ok": true,
+  "detail": "Name\tDualSense Wireless Controller\nType\tPlayStation controller\nLayout\tStandard (button names below are reliable)\nSticks / buttons\t2 sticks, 17 buttons\nVibration\tSupported in this browser\nLeft stick now\t0%, 0%\nRight stick now\t0%, 0%"
+ },
+ {
+  "name": "aim: drift measured from the controller (6.7% left, 11.2% right)",
+  "ok": true,
+  "detail": "Calibration result\nLeft stick resting drift\t7%\nRight stick resting drift\t11%\nSmallest safe inner deadzone\tLeft 9% \u00b7 Right 14%\nUse these deadzones"
+ },
+ {
+  "name": "aim: recommends the smallest safe deadzone",
+  "ok": true,
+  "detail": "Calibration result\nLeft stick resting drift\t7%\nRight stick resting drift\t11%\nSmallest safe inner deadzone\tLeft 9% \u00b7 Right 14%\nUse these deadzones"
+ },
+ {
+  "name": "aim: 'Use these deadzones' updates the profile",
+  "ok": true,
+  "detail": "[0.09, 0.14]"
+ },
+ {
+  "name": "aim: deadzone slider updates the profile",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "aim: deadzone/curve maths (inside deadzone 0, halfway 50%, exponential 25%, edge 100%)",
+  "ok": true,
+  "detail": "[0, 50, 25, 1]"
+ },
+ {
+  "name": "aim: 'Use in game' lists the Fortnite values",
+  "ok": true,
+  "detail": "Left Stick Deadzone\t9%\nRight Stick Deadzone\t20%\nLook Sensitivity\t8\nLook Sensitivity (ADS)\t5\nBuild Mode Sensitivity Multiplier\t1.6x\nEdit Mode Sensitivity Multiplier\t1.6x\nLook Input Curve\tExponential"
+ },
+ {
+  "name": "aim: profile saved",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "aim: free preview limited to 1 saved profile",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "aim: import/export locked in the free preview",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "aim: load restores the saved profile",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "aim: delete removes it",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "aim: import rejects bad files and clamps values",
+  "ok": true,
+  "detail": "{'id': 'pmwwe5o7io0n7', 'name': '<img src=x onerror=alert(1)>', 'game': 'fortnite', 'left': {'inner': 0.5, 'outer': 0.95, 'curve': {'type': 'linear', 'exponent': 2}}, 'right': {'inner': 0, 'outer': 0.95, 'curve': {'type': 'exponential', 'exponent': 1.6}}, 'sens': {'look': 10, 'ads': 5, 'build': 1.6,"
+ },
+ {
+  "name": "aim: imported names are shown as text, never run as HTML",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "aim: no JavaScript errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "aim: Pro gets the full version (import/export on)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "aim full: export produces a Lio file",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "controller: drift verdicts (left none, right strong)",
+  "ok": true,
+  "detail": "Left stick\t2% NO DRIFT\nRight stick\t15% STRONG DRIFT"
+ },
+ {
+  "name": "controller free: recommendations locked",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "controller: button test lights up pressed buttons",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "controller: no JavaScript errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "controller full: trigger range read",
+  "ok": true,
+  "detail": "Highest: L2 100%, R2 80%. A trigger that never reaches about 95% may be worn or have a trigger stop on."
+ },
+ {
+  "name": "controller full: vibration test sends a real rumble request",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "controller full: recommended deadzones and repair note",
+  "ok": true,
+  "detail": "Recommended settings\nLeft stick deadzone\t4%\nRight stick deadzone\t17%\n\nThe smallest deadzone that hides the drift measured just now. Lower = more responsive; if the camera or character still moves on its own, raise it by 1\u20132%. Strong drift usually needs a repair or replacement stick \u2014 a deadzone only"
+ },
+ {
+  "name": "macros: says the website never runs macros, and the safety rules",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "macros: rules (valid ok; bare key trigger, W/Space combos, Shift+W, 1-button pad trigger, 10 ms waits and non-allowed types all refused)",
+  "ok": true,
+  "detail": "[0, 'Shortcuts must use Ctrl, Alt or Win, so they never take over normal typing or game keys.', 2, 1, 1, 1, 1]"
+ },
+ {
+  "name": "macros: template creates a macro (off until switched on)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "macros: valid macro can be switched on",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "macros: editor shows why a step isn't allowed",
+  "ok": true,
+  "detail": "Step 1: \"W\" isn't allowed: letters, numbers and Space without Ctrl, Alt or Win are game keys. Use a Text step to type words."
+ },
+ {
+  "name": "macros: invalid macro can't be saved",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "macros: multi-step text + Enter macro saved",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "macros: test preview runs on the real shortcut and only simulates steps",
+  "ok": true,
+  "detail": "Trigger detected: Ctrl + Alt + Q\nWould type \u201cHello\u201d\nWould press Enter\nDone (preview only)."
+ },
+ {
+  "name": "macros: duplicate (third macro, free limit reached)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "macros: free preview limited to 3 macros",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "macros: delete",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "macros: key and controller remaps with official setup steps",
+  "ok": true,
+  "detail": "How to set these up\n\nWindows keyboard: install Microsoft PowerToys \u203a Keyboard Manager \u203a Remap a key, then add: CapsLock \u2192 Escape.\n\nPS5: Settings \u203a Accessibility \u203a Controllers \u203a Custom Button Assignments: A / Cross \u2192 B / Circle.\n\nXbox: Settings \u203a Accessibility \u203a Controller \u203a Button mapping. PC contro"
+ },
+ {
+  "name": "macros: detects keyboard and controller",
+  "ok": true,
+  "detail": "System\tLinux\nKeyboard\tDetected (last key: a)\nController\tDualSense Wireless Controller \u00b7 PlayStation controller"
+ },
+ {
+  "name": "macros: import/export locked in free preview",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "macros: shows honestly where each macro can run",
+  "ok": true,
+  "detail": "Open Calculator\nWindows \u2014 Lio Tweaks Control Center (Ultimate) or PowerToys: Yes: a shortcut that opens an app.\nPS5 / Xbox: Not supported: consoles don't allow system-wide macros. Button remapping is "
+ },
+ {
+  "name": "macros: imported macros that break the rules are switched off; bad remaps dropped",
+  "ok": true,
+  "detail": "[True, False, 1, 0]"
+ },
+ {
+  "name": "macros: no JavaScript errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "macros full: export works for Pro",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "360px #/store: no sideways scrolling, no errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "360px #/store/ultimate-bundle: no sideways scrolling, no errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "360px #/aim: no sideways scrolling, no errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "360px #/controller-optimizer: no sideways scrolling, no errors",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "360px #/macros: no sideways scrolling, no errors",
+  "ok": true,
+  "detail": "[]"
+ }
+]

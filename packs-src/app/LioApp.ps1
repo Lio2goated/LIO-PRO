@@ -142,7 +142,7 @@ $form.Controls.Add($title)
 
 $sub = New-Object System.Windows.Forms.Label
 $sub.Text = "$($packInfo.title)  |  Optimize Your PC. Elevate Your Game.  |  Created by slpet lio"
-$sub.ForeColor = $C.Muted; $sub.Location = New-Object System.Drawing.Point(28, 60); $sub.AutoSize = $true
+$sub.ForeColor = $C.Muted; $sub.Location = New-Object System.Drawing.Point(28, 60); $sub.AutoSize = $true; $sub.UseMnemonic = $false
 $form.Controls.Add($sub)
 
 $userLbl = New-Object System.Windows.Forms.Label
@@ -491,6 +491,7 @@ function New-LioChangeList($panel, $x, $y, $w, $h) {
     $panel.Controls.Add($lv); return $lv
 }
 function Update-LioChangeList($lv, $items) {
+    $keepId = if ($lv.SelectedItems.Count) { [string]$lv.SelectedItems[0].Tag } else { $null }   # keep the user's selection after a refresh
     $lv.BeginUpdate(); $lv.Items.Clear()
     foreach ($t in $items) {
         $st = Get-StatusText $t 'done'
@@ -498,6 +499,7 @@ function Update-LioChangeList($lv, $items) {
         [void]$it.SubItems.Add($st[0]); $it.UseItemStyleForSubItems = $false; $it.SubItems[1].ForeColor = $st[1]; $it.Tag = $t.Id
         if ($t.State -eq 'Unsupported') { $it.ForeColor = $C.Muted }
         [void]$lv.Items.Add($it)
+        if ($keepId -and $t.Id -eq $keepId) { $it.Selected = $true }
     }
     $lv.EndUpdate()
 }
@@ -592,6 +594,11 @@ $fpsApply = New-Btn 'Explain & apply selected' 484 488 190 34 $false
 $fpsUndo = New-Btn "$UNDO  Undo selected" 682 488 140 34 $false
 $fpsUndoAll = New-Btn "$UNDO  Undo All" 830 488 109 34 $false
 $P.Controls.AddRange(@($fpsApply, $fpsUndo, $fpsUndoAll))
+if (-not $script:FpsItems.Count) {
+    foreach ($ctl in @($fpsApply, $fpsUndo, $btnPresetApply)) { $ctl.Enabled = $false }
+    $script:FpsList.Visible = $false
+    [void](New-LioLabel $P "FPS and input changes are in Lio FPS Boost and Lio Ultimate Tweaks. The FPS scan and PC Health Check work in every pack." 484 150 455 60 $C.Warn 9.5 $false)
+}
 $fpsStatus = New-LioLabel $P 'Ready.' 24 530 915 40 $C.Text 10 $true
 $fpsBox.Anchor = 'Top, Bottom, Left'; $script:FpsList.Anchor = 'Top, Bottom, Left, Right'
 foreach ($ctl in @($fpsApply, $fpsUndo, $fpsUndoAll)) { $ctl.Anchor = 'Bottom, Right' }; $fpsStatus.Anchor = 'Bottom, Left, Right'
@@ -619,8 +626,8 @@ function Invoke-LioFpsScan {
         $fpsBox.Text = $L -join "`r`n"
         Sync-LioAllLists
         $fpsStatus.Text = "Scan finished: $($bott.Count) possible bottleneck(s), $($todo.Count) change(s) recommended. Click a change to read it before applying."
-        $script:CenterLog['fpsScan'] = @{ Bottlenecks = $bott.Count; Recommended = @($todo.Id); Readings = $health.Count }
-        Write-Log "FPS SCAN: $($bott.Count) bottlenecks; recommended: $(@($todo.Id) -join ', ')"
+        $script:CenterLog['fpsScan'] = @{ Bottlenecks = $bott.Count; Recommended = @($todo | ForEach-Object { $_.Id }); Readings = $health.Count }
+        Write-Log "FPS SCAN: $($bott.Count) bottlenecks; recommended: $(@($todo | ForEach-Object { $_.Id }) -join ', ')"
     } finally { Set-Busy $false }
 }
 function Select-LioFpsPreset($k) {
@@ -807,6 +814,7 @@ function Invoke-LioCenterSelfTest {
         $id = 'game-mode'; $script:CenterLog['testItem'] = $id
         Select-LioListItem $script:FpsList $id
         $fpsUndo.PerformClick(); $script:CenterLog['stateAfterUndo'] = Get-LioStateOf $id
+        Select-LioListItem $script:FpsList $id
         $script:SelfTestOverride = 'No'; $fpsApply.PerformClick(); $script:CenterLog['stateAfterNo'] = Get-LioStateOf $id; $script:CenterLog['statusAfterNo'] = $fpsStatus.Text
         $btnPresetApply.PerformClick(); $script:CenterLog['stateAfterPreset'] = Get-LioStateOf $id
         Select-LioListItem $script:FpsList $id
@@ -819,7 +827,8 @@ function Invoke-LioCenterSelfTest {
         $id = 'delivery-optimization'
         Select-LioListItem $script:NetList $id
         $netUndo.PerformClick(); $script:CenterLog['netStateAfterUndo'] = Get-LioStateOf $id
-        $script:SelfTestOverride = 'No'; $netApply.PerformClick(); $script:CenterLog['netStateAfterNo'] = Get-LioStateOf $id
+        Select-LioListItem $script:NetList $id
+        $script:SelfTestOverride = 'No'; $netApply.PerformClick(); $script:CenterLog['netStateAfterNo'] = Get-LioStateOf $id; $script:CenterLog['netStatusAfterNo'] = $netStatus.Text
         Select-LioListItem $script:NetList $id
         $netApply.PerformClick(); $script:CenterLog['netStateAfterApply'] = Get-LioStateOf $id
     }
@@ -832,6 +841,7 @@ function Set-Busy($busy) {
     & $oldSetBusy $busy
     foreach ($b in @($btnFps, $btnNetFix, $btnHealth, $fpsApply, $fpsUndo, $fpsUndoAll, $btnPresetApply, $netApply, $netUndo, $hTask, $hStartup, $hStorage) + @($script:PresetBtns.Values)) { if ($b) { $b.Enabled = -not $busy } }
     if (-not $busy -and -not $script:ChosenPreset) { $btnPresetApply.Enabled = $false }
+    if (-not $busy -and -not $script:FpsItems.Count) { foreach ($ctl in @($fpsApply, $fpsUndo, $btnPresetApply)) { $ctl.Enabled = $false } }
 }
 
 # Optimizer needs admin. In tray mode (started with Windows, no admin) show how to open it.

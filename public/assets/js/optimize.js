@@ -210,7 +210,13 @@
      ========================================================= */
   const lvlTag = { good: '<span class="oc-tag good">OK</span>', check: '<span class="oc-tag check">Check</span>', bad: '<span class="oc-tag bad">Fix</span>', na: '<span class="oc-tag na">Not available</span>' };
   const problemList = (items) => items.map(i => `<div class="oc-problem ${i.lvl}">${lvlTag[i.lvl]}<div><b>${esc(i.t)}</b><p>${esc(i.d)}</p></div></div>`).join("");
-  const appNote = (what) => `<div class="oc-app"><b>Want this done for you?</b> The <a href="#/store">Lio Tweaks Optimizer</a> for Windows ${what} It explains each change, asks before applying it, backs up your settings first and has Undo for every change.</div>`;
+  // Which products include the Windows app features of each page (see public/products.json "grants")
+  const PRODUCT_LINKS = {
+    fps: '<a href="#/store/lio-fps-boost">Lio FPS Boost</a>, <a href="#/store/lio-ultimate-tweaks">Lio Ultimate Tweaks</a>, the <a href="#/store/ultimate-bundle">Ultimate Bundle</a> and <a href="#/pro">Pro</a>',
+    network: '<a href="#/store/lio-ping-reducer">Lio Ping Reducer</a>, <a href="#/store/lio-ultimate-tweaks">Lio Ultimate Tweaks</a>, the <a href="#/store/ultimate-bundle">Ultimate Bundle</a> and <a href="#/pro">Pro</a>',
+    health: 'every Windows product (<a href="#/store/lio-fps-boost">Lio FPS Boost</a>, <a href="#/store/lio-ping-reducer">Lio Ping Reducer</a>, <a href="#/store/lio-ultimate-tweaks">Lio Ultimate Tweaks</a>), the <a href="#/store/ultimate-bundle">Ultimate Bundle</a> and <a href="#/pro">Pro</a>'
+  };
+  const appNote = (what, page) => `<div class="oc-app" data-oc-products="${page}"><b>Want this done for you?</b> The Lio Tweaks Optimizer app for Windows ${what} It explains each change, asks before applying it, backs up your settings first and has Undo for every change. Included with ${PRODUCT_LINKS[page]}.${LT.store && LT.store.loaded && LT.store.has && LT.store.has(page === "network" ? "pack:network" : "pack:fps") ? ' <b>You already have it</b> — download it from your <a href="#/dashboard">Dashboard</a>.' : ""}</div>`;
 
   function fixCard(f) {
     const done = !!O.getDone()[f.id];
@@ -250,7 +256,7 @@
       </div>
       <div class="oc-honest">
         <p><b>What the website can and can't do.</b> Browsers block websites from reading CPU, GPU and RAM use, temperatures, disk space, startup apps and running programs, and from changing Windows settings. So here you get real browser measurements, clear "Not available in a browser" labels and step-by-step fixes you apply yourself.</p>
-        <p>The <a href="#/store">Lio Tweaks Optimizer</a> app for Windows (in every download pack) adds the full PC scan, all readings Windows provides, presets and one-click changes — each explained first, applied only after you say Yes, and undoable. Lio Tweaks never turns off your antivirus, firewall or other security protections, and doesn't promise specific FPS gains.</p>
+        <p>The Lio Tweaks Optimizer app for Windows — included with <a href="#/store/lio-fps-boost">Lio FPS Boost</a>, <a href="#/store/lio-ping-reducer">Lio Ping Reducer</a>, <a href="#/store/lio-ultimate-tweaks">Lio Ultimate Tweaks</a>, the <a href="#/store/ultimate-bundle">Ultimate Bundle</a> and <a href="#/pro">Pro</a> — adds the full PC scan, all readings Windows provides, presets and one-click changes — each explained first, applied only after you say Yes, and undoable. Lio Tweaks never turns off your antivirus, firewall or other security protections, and doesn't promise specific FPS gains.</p>
       </div>`;
   }
 
@@ -270,7 +276,7 @@
         </div>
         <p class="small muted" id="ocPresetCount"></p>
         <div id="ocFixList"></div>
-        ${appNote("can apply this preset (only the parts in your pack).")}
+        ${appNote("can apply this preset (only the parts your product includes).", "fps")}
       </div>`;
     const drawFixes = () => {
       const list = O.fixesFor(O.state.preset);
@@ -365,7 +371,7 @@
       <div id="ocNetResult" class="oc-section" aria-live="polite"></div>
       <div id="ocNetHelp" class="oc-section"></div>
       <div class="oc-section"><h2 class="oc-h2">Windows network settings</h2><p class="small muted">Open one to read what it changes and how to undo it before you do it.</p><div id="ocNetFixes">${["nic-power", "delivery-optimization", "network-throttling", "flush-dns", "dns-cloudflare"].map(id => fixCard(O.fix(id))).join("")}</div></div>
-      ${appNote("can also turn off network adapter power saving, network throttling and Windows Update uploading (Network & Ping Pack or Ultimate), and measures ping to your router to tell home Wi-Fi problems from provider problems.")}`;
+      ${appNote("can also turn off network adapter power saving, network throttling and Windows Update uploading and measures ping to your router to tell home Wi-Fi problems from provider problems.", "network")}`;
     const showTopic = (k) => {
       root.querySelectorAll("[data-topic]").forEach(x => { const on = x.dataset.topic === k; x.classList.toggle("active", on); x.setAttribute("aria-selected", String(on)); });
       $("#ocNetHelp").innerHTML = k === "test" ? "" : helpHtml(k);
@@ -427,7 +433,7 @@
            ["Startup apps", "Task Manager > Startup apps. Right-click an app you don't need at startup > Disable. Right-click > Enable to undo."],
            ["Background processes", "Task Manager > Processes, sorted by CPU or Memory. Only end tasks you recognise."]]
           .map(([t, d]) => `<details class="oc-fix"><summary><span class="oc-fix-title">${esc(t)}</span></summary><p class="oc-steps">${esc(d)}</p></details>`).join("")}
-        ${appNote("(every pack) shows all of these on one screen with SCAN MY PC: CPU, graphics, memory and storage use, temperatures when the PC shares them, startup apps and background processes. It only reads — it never closes apps or turns off startup apps for you.")}
+        ${appNote("shows all of these on one screen with SCAN MY PC: CPU, graphics, memory and storage use, temperatures when the PC shares them, startup apps and background processes. It only reads — it never closes apps or turns off startup apps for you.", "health")}
       </div>`;
     $("#ocHealthScan").addEventListener("click", async (e) => {
       const btn = e.currentTarget; LT.busy(btn, true, "Scanning…");

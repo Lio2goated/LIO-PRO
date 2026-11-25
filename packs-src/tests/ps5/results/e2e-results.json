@@ -1,5 +1,5 @@
 {
- "when": "2026-11-25 17:02",
+ "when": "2026-11-25 17:18",
  "passed": 244,
  "failed": 0,
  "results": [
@@ -216,7 +216,7 @@
   {
    "name": "controller: Copy puts the result on the clipboard",
    "ok": true,
-   "detail": "LIO PS5 OPTIMIZER \u2014 CONTROLLER TEST (measured)\nController: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)\nDate: 11/25/2026, 4:59:47 PM\nLeft stick: No drift detected, up to 1% at rest\nRight stick: Severe drift, up to 32% at rest, try deadzone ~30%\nTriggers: L2 70%, R2 100"
+   "detail": "LIO PS5 OPTIMIZER \u2014 CONTROLLER TEST (measured)\nController: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)\nDate: 11/25/2026, 5:15:28 PM\nLeft stick: No drift detected, up to 1% at rest\nRight stick: Severe drift, up to 32% at rest, try deadzone ~30%\nTriggers: L2 70%, R2 100"
   },
   {
    "name": "controller: leaving the tab stops reading the controller",
@@ -231,12 +231,12 @@
   {
    "name": "network: quick test finishes with a result",
    "ok": true,
-   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 27, 'low': 26, 'high': 30, 'p90': 29, 'jitter': 1.4, 'where': 'wifi-near', 'at': 1795625992940, 'stopped': False}"
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 28, 'low': 26, 'high': 37, 'p90': 30, 'jitter': 1.9, 'where': 'wifi-near', 'at': 1795626934447, 'stopped': False}"
   },
   {
    "name": "network: median close to the simulated 20 ms",
    "ok": true,
-   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 27, 'low': 26, 'high': 30, 'p90': 29, 'jitter': 1.4, 'where': 'wifi-near', 'at': 1795625992940, 'stopped': False}"
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 28, 'low': 26, 'high': 37, 'p90': 30, 'jitter': 1.9, 'where': 'wifi-near', 'at': 1795626934447, 'stopped': False}"
   },
   {
    "name": "network: says it can't measure the PS5's ping to Fortnite",
@@ -271,7 +271,7 @@
   {
    "name": "network: unsteady connection flagged as jitter problem",
    "ok": true,
-   "detail": "QUICK LAG TEST\n\nMEASURED From this device on Wi-Fi next to the PS5 to Cloudflare (nearby server), Nov 25, 4:59 PM.\n\n[?]\nLag (median): 74 ms MEASURED\nOkay. Fortnite will feel fine on most servers.\nWhat to do: Test again with fewer devices streaming. If it stays high, try a wired connection to the PS5"
+   "detail": "QUICK LAG TEST\n\nMEASURED From this device on Wi-Fi next to the PS5 to Cloudflare (nearby server), Nov 25, 5:15 PM.\n\n[?]\nLag (median): 75 ms MEASURED\nOkay. Fortnite will feel fine on most servers.\nWhat to do: Test again with fewer devices streaming. If it stays high, try a wired connection to the PS5"
   },
   {
    "name": "network: Cloudflare blocked -> falls back to the Lio Tweaks server",
@@ -291,7 +291,7 @@
   {
    "name": "load test: extra lag while downloading is detected",
    "ok": true,
-   "detail": "Done. Result saved. | LAG UNDER LOAD\n[!]\nExtra lag while downloading: +88 ms (29 \u2192 117 ms) MEASURED\nWhen something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.\nWhat to do: If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausi"
+   "detail": "Done. Result saved. | LAG UNDER LOAD\n[!]\nExtra lag while downloading: +89 ms (29 \u2192 118 ms) MEASURED\nWhen something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.\nWhat to do: If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausi"
   },
   {
    "name": "load test: result saved",
@@ -946,7 +946,7 @@
   {
    "name": "history: with ps5_results table, saved results go to the account",
    "ok": true,
-   "detail": "Video output reading\nVideo Output Information: 120Hz, VRR not checked \u00b7 Nov 25, 5:00 PM\nDelete"
+   "detail": "Video output reading\nVideo Output Information: 120Hz, VRR not checked \u00b7 Nov 25, 5:16 PM\nDelete"
   },
   {
    "name": "history: delete from account",
