@@ -1,4 +1,2 @@
 === Detections during the whole test run:
 none
-=== Detections during the whole test run:
-none

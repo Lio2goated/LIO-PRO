@@ -1,6 +1,6 @@
-﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-25T16:48:19
+﻿LIO TWEAKS REAL WINDOWS TEST - Microsoft Windows Server 2022 Datacenter build 20348 - PowerShell 5.1.20348.5773 - 2026-11-25T17:08:01
 Machine: Virtual Machine; battery: 0; displays: Microsoft Hyper-V Video 1024x768 1Hz
-Adapters: Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up; Ethernet 4 [Microsoft Azure Network Adapter] Up
+Adapters: Ethernet 4 [Mellanox ConnectX-4 Lx Virtual Ethernet Adapter] Up; Ethernet 3 [Microsoft Hyper-V Network Adapter #3] Up
 
 [1] Account + admin detection
   PASS  running as administrator is detected
@@ -180,39 +180,39 @@ undo  fortnite-gpu             Restored Original setting restored (checked).
         fps [check] Ray tracing / Nanite: Lio Tweaks cannot read these. - Hardware Ray Tracing and Nanite are among the heaviest settings. What to do: Check they are Off in Fortnite > Settings > Video.
         fps [check] NVIDIA / AMD frame limit: Lio Tweaks cannot read these. - A Max Frame Rate (NVIDIA) or Frame Rate Target Control (AMD) caps FPS at a fixed number. What to do: Check NVIDIA App > Graphics or AMD Software > Gaming > Graphics.
         fps [ok] Screen: 64 Hz (its maximum). - You only SEE up to 64 frames per second; more FPS mainly lowers input delay.
-        fps [warn] Live load (Fortnite running): Graphics card only 0%, processor 1% (busiest core 1%). - The graphics card is NOT the limit: a frame cap/V-Sync, the processor, or a power/laptop mode is holding FPS back. Lowering graphics will change little. What to do: Check the frame cap, V-Sync, power and laptop mode items above.
+        fps [warn] Live load (Fortnite running): Graphics card only 0%, processor 1% (busiest core 2%). - The graphics card is NOT the limit: a frame cap/V-Sync, the processor, or a power/laptop mode is holding FPS back. Lowering graphics will change little. What to do: Check the frame cap, V-Sync, power and laptop mode items above.
   PASS  PC Check + FPS check (with Fortnite running) - every setting identical to before (37 settings compared)
   PASS  FPS check did not change the Fortnite settings file
   PASS  FPS check did not write any Lio Tweaks file
   PASS  starts with the most likely limit: MOST LIKELY LIMIT: Fortnite's frame cap (60 FPS). - Details below. This check only reads settings - it changes nothing.
-  PASS  live reading taken while 'Fortnite' runs: Live load (Fortnite running): Graphics card only 0%, processor 1% (busiest core 1%). - The graphics card is NOT the limit: a frame cap/V-Sync, the processor, or a power/laptop mode is holding FPS back. Lowering graphics will change little. What to do: Check the frame cap, V-Sync, power and laptop mode items above.
+  PASS  live reading taken while 'Fortnite' runs: Live load (Fortnite running): Graphics card only 0%, processor 1% (busiest core 2%). - The graphics card is NOT the limit: a frame cap/V-Sync, the processor, or a power/laptop mode is holding FPS back. Lowering graphics will change little. What to do: Check the frame cap, V-Sync, power and laptop mode items above.
   PASS  items say what to do
   PASS  frame cap 0.000000 -> 0.000000 (expected 0.000000; screen max 64 Hz)
   PASS  frame cap 500.000000 -> 500.000000 (expected 500.000000; screen max 64 Hz)
   PASS  frame cap 30.000000 -> 64.000000 (expected 64.000000; screen max 64 Hz)
-  PASS  support report saved: C:\LioTestReport\Lio Tweaks report 2026-11-25 1649.txt (2 KB)
+  PASS  support report saved: C:\LioTestReport\Lio Tweaks report 2026-11-25 1708.txt (2 KB)
   PASS  report contains no account name (runneradmin), PC name (runnervmhh3zg) or account ID
 
 [12] Optimization Center: PC Health, network info, connection test (read-only, real Windows)
         health [ok] Windows: Microsoft Windows Server 2022 Datacenter (build 20348)
-        health [ok] CPU usage: 1% (AMD EPYC 9V45 96-Core Processor)
+        health [ok] CPU usage: 0% (AMD EPYC 7763 64-Core Processor)
         health [ok] GPU usage: 0% (Microsoft Hyper-V Video)
-        health [ok] RAM usage: 29% of 8 GB
-        health [ok] Storage C:: 77 GB free of 255 GB (30% free)
-        health [ok] Storage D:: 110 GB free of 110 GB (100% free)
+        health [ok] RAM usage: 28% of 8 GB
+        health [ok] Storage C:: 79 GB free of 255 GB (31% free)
+        health [ok] Storage D:: 73 GB free of 75 GB (97% free)
         health [unavailable] Temperature: Not available on this PC
         health [ok] Startup apps: 3: AzureArcSetup, SecurityHealth, Service Fabric Local Cluster Manager
-        health [info] Background processes: 141 running. Most memory: powershell (160 MB), explorer (104 MB), Runner.Worker (96 MB), powershell (93 MB), SearchApp (81 MB), WaAppAgent (78 MB)
+        health [info] Background processes: 139 running. Most memory: powershell (159 MB), explorer (101 MB), Runner.Worker (94 MB), powershell (93 MB), WaAppAgent (78 MB), SearchApp (73 MB)
   PASS  Windows version matches the OS (Microsoft Windows Server 2022 Datacenter 20348)
-  PASS  CPU usage read: 1% (AMD EPYC 9V45 96-Core Processor)
-  PASS  RAM usage 29% vs Windows 29%
-  PASS  C: free space matches Windows (77 GB): 77 GB free of 255 GB (30% free)
+  PASS  CPU usage read: 0% (AMD EPYC 7763 64-Core Processor)
+  PASS  RAM usage 28% vs Windows 28%
+  PASS  C: free space matches Windows (79 GB): 79 GB free of 255 GB (31% free)
   PASS  GPU usage read or clearly unavailable: 0% (Microsoft Hyper-V Video)
   PASS  temperature read or clearly unavailable: Not available on this PC
   PASS  startup apps count matches Windows (3): 3: AzureArcSetup, SecurityHealth, Service Fabric Local Cluster Manager
-  PASS  background processes: 141 running. Most memory: powershell (160 MB), explorer (104 MB), Runner.Worker (96 MB), powershell (93 MB), SearchApp (81 MB), WaAppAgent (78 MB)
+  PASS  background processes: 139 running. Most memory: powershell (159 MB), explorer (101 MB), Runner.Worker (94 MB), powershell (93 MB), WaAppAgent (78 MB), SearchApp (73 MB)
   PASS  unavailable readings are clearly labelled
-        network: Ethernet Microsoft Hyper-V Network Adapter #3 200 Gbps gateway 10.1.0.1
+        network: Ethernet Mellanox ConnectX-4 Lx Virtual Ethernet Adapter 50 Gbps gateway 10.1.0.1
   PASS  connection type detected: Ethernet
         internet: ok=False avg= jitter= loss=100%
   PASS  connection test returns real numbers (or a clear no-reply)
