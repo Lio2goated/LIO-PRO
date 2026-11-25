@@ -1,0 +1,58 @@
+﻿=== Lio Ultimate Tweaks (Lio-Ultimate-Tweaks-Setup.exe, 215149 bytes)
+PASS  silent install exit code 0
+PASS  installed to C:\Program Files\Lio Tweaks\Lio Ultimate Tweaks
+PASS  files: Lio Tweaks Optimizer.bat, READ ME FIRST.txt, SAFETY AND TRANSPARENCY.txt, Uninstall.exe, app\LioApp.ps1, app\LioControlCenter.ps1, app\LioEngine.ps1, app\pack.json, Extras\LioTweaks-v1.ps1, Extras\Undo old version (v1).bat
+PASS  pack.json: Lio Ultimate Tweaks 2.1.0 (ultimate)
+PASS  normal accounts cannot change the app files (Program Files permissions)
+PASS  Start menu shortcut: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Lio Tweaks\Lio Ultimate Tweaks.lnk
+PASS  Apps & features entry: Lio Ultimate Tweaks 2.1.0
+PASS  liotweaks:// opens this app ("C:\Program Files\Lio Tweaks\Lio Ultimate Tweaks\Lio Tweaks Optimizer.bat"), no address parts passed
+PASS  installed app opened from the Start-menu target and ran its self-test (errors: 0)
+PASS  Updates tab: Couldn't reach the Lio Tweaks website to check for updates. Check your internet connection and try again.
+PASS  uninstall removed the app folder
+PASS  uninstall removed the Start menu shortcut
+PASS  uninstall removed the Apps & features entry
+PASS  uninstall removed liotweaks:// (it pointed to this app)
+PASS  uninstall keeps C:\ProgramData\LioTweaks (backups for Undo)
+=== Lio FPS Boost (Lio-FPS-Boost-Setup.exe, 198837 bytes)
+PASS  silent install exit code 0
+PASS  installed to C:\Program Files\Lio Tweaks\Lio FPS Boost
+PASS  files: Lio Tweaks Optimizer.bat, READ ME FIRST.txt, SAFETY AND TRANSPARENCY.txt, Uninstall.exe, app\LioApp.ps1, app\LioEngine.ps1, app\pack.json, Extras\LioTweaks-v1.ps1, Extras\Undo old version (v1).bat
+PASS  pack.json: Lio FPS Boost 2.1.0 (fps)
+PASS  normal accounts cannot change the app files (Program Files permissions)
+PASS  Start menu shortcut: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Lio Tweaks\Lio FPS Boost.lnk
+PASS  Apps & features entry: Lio FPS Boost 2.1.0
+PASS  liotweaks:// opens this app ("C:\Program Files\Lio Tweaks\Lio FPS Boost\Lio Tweaks Optimizer.bat"), no address parts passed
+PASS  uninstall removed the app folder
+PASS  uninstall removed the Start menu shortcut
+PASS  uninstall removed the Apps & features entry
+PASS  uninstall removed liotweaks:// (it pointed to this app)
+PASS  uninstall keeps C:\ProgramData\LioTweaks (backups for Undo)
+=== Lio Ping Reducer (Lio-Ping-Reducer-Setup.exe, 198659 bytes)
+PASS  silent install exit code 0
+PASS  installed to C:\Program Files\Lio Tweaks\Lio Ping Reducer
+PASS  files: Lio Tweaks Optimizer.bat, READ ME FIRST.txt, SAFETY AND TRANSPARENCY.txt, Uninstall.exe, app\LioApp.ps1, app\LioEngine.ps1, app\pack.json, Extras\LioTweaks-v1.ps1, Extras\Undo old version (v1).bat
+PASS  pack.json: Lio Ping Reducer 2.1.0 (network)
+PASS  normal accounts cannot change the app files (Program Files permissions)
+PASS  Start menu shortcut: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Lio Tweaks\Lio Ping Reducer.lnk
+PASS  Apps & features entry: Lio Ping Reducer 2.1.0
+PASS  liotweaks:// opens this app ("C:\Program Files\Lio Tweaks\Lio Ping Reducer\Lio Tweaks Optimizer.bat"), no address parts passed
+PASS  uninstall removed the app folder
+PASS  uninstall removed the Start menu shortcut
+PASS  uninstall removed the Apps & features entry
+PASS  uninstall removed liotweaks:// (it pointed to this app)
+PASS  uninstall keeps C:\ProgramData\LioTweaks (backups for Undo)
+=== Input Delay Pack (Lio-Tweaks-Input-Delay-Pack-Setup.exe, 198615 bytes)
+PASS  silent install exit code 0
+PASS  installed to C:\Program Files\Lio Tweaks\Input Delay Pack
+PASS  files: Lio Tweaks Optimizer.bat, READ ME FIRST.txt, SAFETY AND TRANSPARENCY.txt, Uninstall.exe, app\LioApp.ps1, app\LioEngine.ps1, app\pack.json, Extras\LioTweaks-v1.ps1, Extras\Undo old version (v1).bat
+PASS  pack.json: Input Delay Pack 2.1.0 (input)
+PASS  normal accounts cannot change the app files (Program Files permissions)
+PASS  Start menu shortcut: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Lio Tweaks\Input Delay Pack.lnk
+PASS  Apps & features entry: Input Delay Pack 2.1.0
+PASS  liotweaks:// opens this app ("C:\Program Files\Lio Tweaks\Input Delay Pack\Lio Tweaks Optimizer.bat"), no address parts passed
+PASS  uninstall removed the app folder
+PASS  uninstall removed the Start menu shortcut
+PASS  uninstall removed the Apps & features entry
+PASS  uninstall removed liotweaks:// (it pointed to this app)
+PASS  uninstall keeps C:\ProgramData\LioTweaks (backups for Undo)
