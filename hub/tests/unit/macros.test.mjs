@@ -63,6 +63,10 @@ test("validation handles malformed macro, step and remap objects without throwin
     assert.deepEqual(M.validate(malformedPad), JSON.parse(JSON.stringify(W.validate(malformedPad))));
     assert.deepEqual(M.clean({ macros: [malformedPad] }), JSON.parse(JSON.stringify(W.clean({ macros: [malformedPad] }))));
   }
+  const stringButton = mac({ trigger: { type: "pad", buttons: [1, "2"] } });
+  const cleanedStringButton = M.clean({ macros: [stringButton] }).macros[0];
+  assert.equal(cleanedStringButton.enabled, false, "string button IDs are not silently converted into valid buttons");
+  assert.deepEqual(M.clean({ macros: [stringButton] }), JSON.parse(JSON.stringify(W.clean({ macros: [stringButton] }))));
   assert.ok(M.validateRemap(null).length);
   assert.ok(M.validateRemap([]).length);
   assert.deepEqual(M.validateRemap(null), JSON.parse(JSON.stringify(W.validateRemap(null))));
