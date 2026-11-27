@@ -91,6 +91,16 @@ pub fn install_to(dir: &Path, zip_bytes: &[u8]) -> Result<EngineStatus, String> 
 
 /// Installed = the engine file is present AND still matches a tested fingerprint.
 /// Reads the engine's JSON response with a hard byte limit before parsing it.
+#[cfg(any(windows, test))]
+fn read_result_file(path: &Path, expected_action: &str) -> Result<serde_json::Value, String> {
+    let result = std::fs::File::open(path)
+        .map_err(|_| "The engine didn't return a result. Nothing may have been changed - scan again to check.".to_string())
+        .and_then(|file| read_result_reader(file, expected_action));
+    // Remove the per-run response even when opening or parsing it fails.
+    let _ = std::fs::remove_file(path);
+    result
+}
+
 fn read_result_reader<R: Read>(reader: R, expected_action: &str) -> Result<serde_json::Value, String> {
     let mut bytes = Vec::with_capacity(MAX_RESULT as usize + 1);
     reader.take(MAX_RESULT + 1).read_to_end(&mut bytes)
@@ -226,10 +236,7 @@ pub fn run_in(dir: &Path, req: &RunRequest) -> Result<serde_json::Value, String>
             status.code().map_or_else(|| "unknown".to_string(), |code| code.to_string())
         ));
     }
-    let result_file = std::fs::File::open(&out).map_err(|_| "The engine didn't return a result. Nothing may have been changed - scan again to check.".to_string())?;
-    let result = read_result_reader(result_file, &req.action);
-    let _ = std::fs::remove_file(&out);
-    result
+    read_result_file(&out, &req.action)
 }
 
 #[cfg(not(windows))]
@@ -308,6 +315,33 @@ mod tests {
         let second = result_path(dir, "scan");
         assert_ne!(first, second);
         assert!(first.file_name().unwrap().to_string_lossy().starts_with("result-scan-"));
+    }
+
+    #[test]
+    fn engine_result_file_is_removed_after_success_and_parse_failure() {
+        let good_dir = tmp("result-good");
+        std::fs::create_dir_all(&good_dir).unwrap();
+        let good = good_dir.join("result.json");
+        std::fs::write(&good, br#"{"ok":true,"action":"health"}"#).unwrap();
+        assert!(read_result_file(&good, "health").is_ok());
+        assert!(!good.exists(), "successful result files are removed");
+
+        let bad_dir = tmp("result-bad");
+        std::fs::create_dir_all(&bad_dir).unwrap();
+        let bad = bad_dir.join("result.json");
+        std::fs::write(&bad, b"not json").unwrap();
+        assert!(read_result_file(&bad, "health").is_err());
+        assert!(!bad.exists(), "invalid result files are removed");
+        let _ = std::fs::remove_dir_all(good_dir);
+        let _ = std::fs::remove_dir_all(bad_dir);
+    }
+
+    #[test]
+    fn missing_engine_result_returns_error() {
+        let dir = tmp("result-missing");
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(read_result_file(&dir.join("missing.json"), "health").unwrap_err().contains("didn't return"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
