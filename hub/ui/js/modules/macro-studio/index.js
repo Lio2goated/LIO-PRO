@@ -144,7 +144,7 @@ export default {
       update((l) => { l.profiles.splice(l.active, 1); l.active = Math.max(0, l.active - 1); }, `Deleted profile “${p.name}”.`);
       fixSelection(); render();
     }
-    function switchProfile(i) { ui.macroId = null; ui.step = null; stopPreview(); update((l) => { l.active = i; }); fixSelection(); render(); }
+    function switchProfile(i) { ui.macroId = null; ui.step = null; stopPreview(false); update((l) => { l.active = i; }); fixSelection(); render(); }
 
     // ---------- import / export ----------
     async function exportProfile() {
@@ -231,7 +231,7 @@ export default {
       if (!typing) {
         const c = M.fromEvent(e); if (!c) return;
         const hit = profile().macros.find((x) => x.trigger?.type === "keys" && M.comboText(M.parseCombo(x.trigger.combo)) === M.comboText(c) && !M.validate(x, profile().macros).length);
-        if (hit) { e.preventDefault(); ui.macroId = hit.id; stopPreview(); render(); togglePreview(); }
+        if (hit) { e.preventDefault(); ui.macroId = hit.id; stopPreview(false); render(); togglePreview(); }
       }
     };
     document.addEventListener("keydown", onKeyDown);
@@ -271,7 +271,7 @@ export default {
         p.macros.length ? h("ul", { class: "ms-macros", "data-test": "macros" }, p.macros.map((m) => {
           const errs = M.validate(m, p.macros);
           return h("li", {}, h("button", { type: "button", class: `ms-macro${m.id === ui.macroId ? " selected" : ""}${errs.length ? " invalid" : ""}`, "data-macro": m.id, "aria-pressed": String(m.id === ui.macroId),
-            onclick: () => { ui.macroId = m.id; ui.step = m.steps.length ? 0 : null; stopPreview(); render(); } },
+            onclick: () => { ui.macroId = m.id; ui.step = m.steps.length ? 0 : null; stopPreview(false); render(); } },
             h("strong", { text: m.name || "(no name)" }),
             h("span", { class: "small muted", text: `${M.describeTrigger(m.trigger)} · ${m.steps.length} step${m.steps.length === 1 ? "" : "s"}` }),
             h("span", { class: `badge ${errs.length ? "level-no" : "level-yes"}`, text: errs.length ? `${errs.length} to fix` : "Ready" })));
