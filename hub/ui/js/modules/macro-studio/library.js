@@ -18,7 +18,8 @@ export function loadLibrary(storage) {
 }
 
 export function saveLibrary(storage, lib) {
-  try { storage?.setItem(KEY, JSON.stringify(lib)); return true; } catch { return false; }
+  if (!storage || typeof storage.setItem !== "function") return false;
+  try { storage.setItem(KEY, JSON.stringify(sanitizeLibrary(lib))); return true; } catch { return false; }
 }
 
 /** What this account may do (decided from the same entitlements as the website). */
