@@ -70,6 +70,13 @@ test("validation handles malformed macro, step and remap objects without throwin
   assert.ok(M.validateRemap(null).length);
   assert.ok(M.validateRemap([]).length);
   assert.deepEqual(M.validateRemap(null), JSON.parse(JSON.stringify(W.validateRemap(null))));
+  for (const value of [1.5, "2", null, -1, 17]) {
+    const invalid = { kind: "pad", from: value, to: 3 };
+    assert.ok(M.validateRemap(invalid).length, `controller remap rejects invalid button index ${String(value)}`);
+    assert.deepEqual(M.validateRemap(invalid), JSON.parse(JSON.stringify(W.validateRemap(invalid))));
+    assert.equal(M.clean({ remaps: [invalid] }).remaps.length, 0, "invalid controller remaps are removed on import");
+  }
+  assert.deepEqual(M.validateRemap({ kind: "pad", from: 1, to: 3 }), []);
   const duplicateShortcut = mac({ trigger: { type: "keys", combo: "Ctrl+Alt+K" } });
   assert.ok(M.validate(mac({ id: "m-null-check" }), [null, duplicateShortcut]).some((e) => /already uses/.test(e)));
   assert.deepEqual(M.validate(mac({}), [null, duplicateShortcut]), JSON.parse(JSON.stringify(W.validate(mac({}), [null, duplicateShortcut]))));
