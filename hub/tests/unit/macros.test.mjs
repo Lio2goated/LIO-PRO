@@ -201,6 +201,8 @@ test("profiles: saved on this computer; damaged data is repaired; free vs full l
   assert.deepEqual(named.profiles.map((p) => p.name), ["Work", "Work (2)", "Imported macros", "Work (2) (2)"],
     "duplicate and blank saved profile names are repaired without losing profiles");
   assert.equal(named.active, 2, "repairing names does not change the active profile");
+  const cleanedNames = sanitizeLibrary({ profiles: [M.blankProfile("  Work\\n\\tSpace  ")] });
+  assert.equal(cleanedNames.profiles[0].name, "Work Space", "profile names collapse control characters and repeated whitespace");
   const caseNames = sanitizeLibrary({ profiles: [M.blankProfile("Work"), M.blankProfile("work"), M.blankProfile("WORK")] });
   assert.deepEqual(caseNames.profiles.map((p) => p.name), ["Work", "work (2)", "WORK (3)"],
     "profile names differing only by letter case are repaired too");
