@@ -107,10 +107,12 @@ test("cleaning imported data: identical to the website", () => {
   assert.equal(new Set(repaired.remaps.map((x) => x.id)).size, 2, "duplicate remap IDs are repaired");
   assert.equal(repaired.macros[0].id, "same", "the first valid macro ID is preserved");
   assert.equal(repaired.remaps[0].id, "same-remap", "the first valid remap ID is preserved");
+  // Generated IDs are intentionally random; compare the repaired profile shape and
+  // data while normalizing every ID, including a missing ID in the first position.
   const comparable = (profile) => ({
     ...profile,
-    macros: profile.macros.map((m, i) => ({ ...m, id: i === 0 ? m.id : "generated-macro-id" })),
-    remaps: profile.remaps.map((r, i) => ({ ...r, id: i === 0 ? r.id : "generated-remap-id" })),
+    macros: profile.macros.map((m, i) => ({ ...m, id: `macro-id-${i}` })),
+    remaps: profile.remaps.map((r, i) => ({ ...r, id: `remap-id-${i}` })),
   });
   assert.deepEqual(comparable(repaired), comparable(JSON.parse(JSON.stringify(W.clean(duplicated)))),
     "website and desktop preserve the same data and both replace duplicate IDs");
