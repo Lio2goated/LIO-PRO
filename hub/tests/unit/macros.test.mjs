@@ -145,6 +145,11 @@ test("files: website exports open in Lio Hub, and Lio Hub exports open on the we
   assert.ok(W.fullApi.importText("\uFEFF" + M.exportText(profile)).ok, "website imports BOM files");
   assert.match(W.fullApi.importText("x".repeat(1_000_001)).error, /too large/);
   assert.match(W.fullApi.importText(JSON.stringify({ format: "lio-macro-studio", version: 99, profile: {} })).error, /newer version/);
+  for (const version of [0, -1, 1.5, "1", null]) {
+    const invalid = JSON.stringify({ format: "lio-macro-studio", version, profile: {} });
+    assert.match(M.importText(invalid).error, /version/i, `desktop rejects malformed version ${JSON.stringify(version)}`);
+    assert.match(W.fullApi.importText(invalid).error, /version/i, `website rejects malformed version ${JSON.stringify(version)}`);
+  }
   const onWebsite = W.fullApi.importText(M.exportText(profile));
   assert.ok(onWebsite.ok); assert.deepEqual(JSON.parse(JSON.stringify(onWebsite.profile)), M.clean(profile));
   assert.equal(JSON.parse(M.exportText(profile)).format, "lio-macro-studio");
