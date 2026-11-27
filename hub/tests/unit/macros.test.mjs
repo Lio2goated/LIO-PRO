@@ -9,7 +9,7 @@ import * as M from "../../ui/js/modules/macro-studio/model.js";
 import { createHistory } from "../../ui/js/modules/macro-studio/history.js";
 import { sanitizeLibrary, limits, canAddMacro, canAddProfile, macroCount, loadLibrary, saveLibrary, getStorage, KEY } from "../../ui/js/modules/macro-studio/library.js";
 import { previewPlan, startPreview, previewError, PREVIEW_CAP } from "../../ui/js/modules/macro-studio/preview.js";
-import { actionFor, timelineTargetFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
+import { actionFor, timelineTargetFor, timelineTabIndexFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -277,6 +277,14 @@ test("timeline keyboard navigation supports arrows, Home and End without trappin
   assert.equal(timelineTargetFor(key("Home"), 0, 1.5), null, "invalid timeline lengths are ignored");
   assert.equal(timelineTargetFor(null, 0, 4), null, "missing keyboard events are ignored");
 });
+test("timeline roving Tab stop keeps only the selected option tabbable", () => {
+  assert.deepEqual([0, 1, 2, 3].map((i) => timelineTabIndexFor(i, 2, 4)), [-1, -1, 0, -1]);
+  assert.deepEqual([0, 1, 2].map((i) => timelineTabIndexFor(i, null, 3)), [0, -1, -1], "empty selection falls back to the first step");
+  assert.deepEqual([0, 1, 2].map((i) => timelineTabIndexFor(i, 8, 3)), [0, -1, -1], "removed selection falls back to the first step");
+  assert.equal(timelineTabIndexFor(0, 0, 0), -1, "an empty timeline has no tabbable option");
+  assert.equal(timelineTabIndexFor(-1, 0, 3), -1, "invalid option indexes are excluded");
+});
+
 test("shortcut recorder ignores AltGraph so typed characters are not captured as shortcuts", () => {
   const event = { key: "@", ctrlKey: true, altKey: true, shiftKey: false, metaKey: false, getModifierState: (name) => name === "AltGraph" };
   assert.equal(M.fromEvent(event), null);
