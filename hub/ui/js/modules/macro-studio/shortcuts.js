@@ -56,3 +56,11 @@ export function timelineReorderTargetFor(index, delta, count) {
   const target = index + delta;
   return target >= 0 && target < count ? target : null;
 }
+
+/** Choose a safe timeline focus target after a render or removal. */
+export function timelineFocusIndexFor(preferredIndex, selectedIndex, count) {
+  if (!Number.isInteger(count) || count < 1) return null;
+  if (Number.isInteger(preferredIndex) && preferredIndex >= 0 && preferredIndex < count) return preferredIndex;
+  if (Number.isInteger(selectedIndex) && selectedIndex >= 0 && selectedIndex < count) return selectedIndex;
+  return 0;
+}
