@@ -26,7 +26,7 @@ const W = websiteMacros();
 const mac = (o) => ({ id: "m1", name: "Test", category: "productivity", enabled: false, trigger: { type: "keys", combo: "Ctrl+Alt+K" }, steps: [{ type: "keys", combo: "Ctrl+C" }], ...o });
 const CASES = [
   mac({}), mac({ name: "" }), mac({ category: "gaming" }),
-  mac({ trigger: { type: "keys", combo: "Shift+K" } }), mac({ trigger: { type: "keys", combo: "K" } }), mac({ trigger: { type: "keys", combo: "Ctrl+Alt+" } }), mac({ trigger: { type: "keys", combo: "Ctrl++A" } }), mac({ trigger: { type: "keys", combo: "Ctrl+Ctrl+A" } }), mac({ trigger: { type: "keys", combo: "Ctrl+Control" } }), mac({ trigger: { type: "keys", combo: "Ctrl+Meta" } }), mac({ trigger: { type: "keys", combo: "Alt+OS" } }), mac({ trigger: { type: "keys", combo: "Win+AltGraph" } }), mac({ trigger: { type: "keys", combo: "Ctrl+control" } }), mac({ trigger: { type: "keys", combo: "Ctrl+ALT" } }), mac({ trigger: { type: "keys", combo: "Ctrl+SHIFT" } }), mac({ trigger: { type: "keys", combo: "Ctrl+win" } }), mac({ trigger: { type: "keys", combo: "Ctrl+META" } }), mac({ trigger: { type: "keys", combo: "Ctrl+os" } }), mac({ trigger: { type: "keys", combo: "Ctrl+altgraph" } }), mac({ trigger: { type: "keys", combo: "Hyper+K" } }),
+  mac({ trigger: { type: "keys", combo: "Shift+K" } }), mac({ trigger: { type: "keys", combo: "K" } }), mac({ trigger: { type: "keys", combo: "Ctrl+Alt+" } }), mac({ trigger: { type: "keys", combo: "Ctrl++A" } }), mac({ trigger: { type: "keys", combo: "Ctrl+Ctrl+A" } }), mac({ trigger: { type: "keys", combo: "Ctrl+Control" } }), mac({ trigger: { type: "keys", combo: "Ctrl+Meta" } }), mac({ trigger: { type: "keys", combo: "Alt+OS" } }), mac({ trigger: { type: "keys", combo: "Win+AltGraph" } }), mac({ trigger: { type: "keys", combo: "Ctrl+control" } }), mac({ trigger: { type: "keys", combo: "Ctrl+ALT" } }), mac({ trigger: { type: "keys", combo: "Ctrl+SHIFT" } }), mac({ trigger: { type: "keys", combo: "Ctrl+win" } }), mac({ trigger: { type: "keys", combo: "Ctrl+META" } }), mac({ trigger: { type: "keys", combo: "Ctrl+os" } }), mac({ trigger: { type: "keys", combo: "Ctrl+altgraph" } }), mac({ trigger: { type: "keys", combo: "Hyper+K" } }), mac({ trigger: { type: "keys", combo: "Ctrl+Banana" } }), mac({ trigger: { type: "keys", combo: "Alt+NotARealKey" } }),
   mac({ trigger: { type: "pad", buttons: [16, 8] } }), mac({ trigger: { type: "pad", buttons: [0] } }), mac({ trigger: { type: "pad", buttons: [1, 1] } }), mac({ trigger: { type: "pad", buttons: [1, 2, 3, 4] } }), mac({ trigger: { type: "pad", buttons: [1, 99] } }),
   mac({ trigger: { type: "mouse" } }), mac({ steps: [] }), mac({ steps: Array(21).fill({ type: "wait", ms: 100 }) }),
   mac({ steps: [{ type: "keys", combo: "W" }] }), mac({ steps: [{ type: "keys", combo: "Space" }] }), mac({ steps: [{ type: "keys", combo: "Enter" }] }), mac({ steps: [{ type: "keys", combo: "Win+Shift+S" }] }), mac({ steps: [{ type: "keys", combo: "Shift+A" }] }),
@@ -55,6 +55,10 @@ test("shortcut parser rejects malformed and repeated modifiers", () => {
   assert.equal(M.parseCombo("Ctrl+Meta"), null);
   assert.equal(M.parseCombo("Alt+OS"), null);
   assert.equal(M.parseCombo("Win+AltGraph"), null);
+  assert.equal(M.parseCombo("Ctrl+Banana"), null, "unknown multi-letter key names are rejected");
+  assert.equal(M.parseCombo("Alt+NotARealKey"), null, "arbitrary key names are rejected");
+  assert.deepEqual(M.parseCombo("Ctrl+PageUp"), { mods: ["Ctrl"], key: "PageUp" });
+  assert.deepEqual(M.parseCombo("Ctrl+Space"), { mods: ["Ctrl"], key: "Space" });
   for (const alias of ["ctrl", "CONTROL", "Alt", "SHIFT", "win", "META", "os", "AltGraph"]) {
     assert.equal(M.parseCombo(`Ctrl+${alias}`), null, `reject modifier alias ${alias}`);
   }
