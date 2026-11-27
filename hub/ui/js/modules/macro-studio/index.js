@@ -389,9 +389,9 @@ export default {
         h("h3", { text: `Step ${i + 1}` }),
         h("div", { class: "field" }, h("label", { for: "st-type", text: "Type" }), typeSel), field,
         h("div", { class: "btn-row" },
-          h("button", { class: "btn small ghost", type: "button", "data-test": "step-earlier", disabled: i === 0, onclick: () => moveStep(i, i - 1) }, "← Earlier"),
-          h("button", { class: "btn small ghost", type: "button", "data-test": "step-later", disabled: i === m.steps.length - 1, onclick: () => moveStep(i, i + 1) }, "Later →"),
-          h("button", { class: "btn small ghost", type: "button", "data-test": "step-delete", onclick: () => deleteStep(i) }, "Delete step")));
+          h("button", { class: "btn small ghost", type: "button", "data-test": "step-earlier", "aria-label": `Move step ${i + 1} earlier`, disabled: i === 0, onclick: () => moveStep(i, i - 1) }, "← Earlier"),
+          h("button", { class: "btn small ghost", type: "button", "data-test": "step-later", "aria-label": `Move step ${i + 1} later`, disabled: i === m.steps.length - 1, onclick: () => moveStep(i, i + 1) }, "Later →"),
+          h("button", { class: "btn small ghost", type: "button", "data-test": "step-delete", "aria-label": `Delete step ${i + 1}`, onclick: () => deleteStep(i) }, "Delete step")));
     }
 
     function editor() {
