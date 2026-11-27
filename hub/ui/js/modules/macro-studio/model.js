@@ -49,6 +49,7 @@ export function fromEvent(e) {
 export function validate(m, all = []) {
   const e = [];
   if (!m || typeof m !== "object" || Array.isArray(m)) return ["This macro is invalid. Create a new macro and try again."];
+  if (!m || typeof m !== "object" || Array.isArray(m)) return ["This macro is invalid. Create a new macro and try again."];
   if (!m.name || !String(m.name).trim()) e.push("Give the macro a name.");
   if (!["accessibility", "productivity", "media"].includes(m.category)) e.push("Choose Accessibility, Productivity or Media.");
   if (m.trigger?.type === "keys") {
@@ -67,6 +68,7 @@ export function validate(m, all = []) {
   let wait = 0, keySteps = 0;
   steps.forEach((s, i) => {
     const n = `Step ${i + 1}: `;
+    if (!s || typeof s !== "object" || Array.isArray(s)) { e.push(n + "step is invalid."); return; }
     if (s.type === "keys") {
       keySteps++;
       const c = parseCombo(s.combo);
