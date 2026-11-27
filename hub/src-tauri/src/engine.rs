@@ -91,7 +91,7 @@ fn read_result_reader<R: Read>(reader: R) -> Result<serde_json::Value, String> {
     }
     let text = std::str::from_utf8(&bytes)
         .map_err(|_| "The engine returned text that isn't valid UTF-8.".to_string())?;
-    serde_json::from_str(text.trim_start_matches('\\u{feff}'))
+    serde_json::from_str(text.trim_start_matches('\u{feff}'))
         .map_err(|_| "The engine returned an unreadable result.".to_string())
 }
 
