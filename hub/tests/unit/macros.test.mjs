@@ -85,6 +85,10 @@ test("files: website exports open in Lio Hub, and Lio Hub exports open on the we
   const profile = { name: "Work", macros: [mac({}), mac({ id: "m2", name: "Sign-off", trigger: { type: "keys", combo: "Ctrl+Alt+G" }, steps: [{ type: "text", text: "Thanks," }, { type: "keys", combo: "Enter" }] })], remaps: [{ id: "r1", kind: "key", from: "CapsLock", to: "Escape" }] };
   const fromWebsite = M.importText(W.fullApi.exportText(profile));
   assert.ok(fromWebsite.ok); assert.deepEqual(fromWebsite.profile, M.clean(profile));
+  assert.ok(M.importText("\uFEFF" + M.exportText(profile)).ok, "desktop imports BOM files");
+  assert.ok(W.fullApi.importText("\uFEFF" + M.exportText(profile)).ok, "website imports BOM files");
+  assert.match(W.fullApi.importText("x".repeat(1_000_001)).error, /too large/);
+  assert.match(W.fullApi.importText(JSON.stringify({ format: "lio-macro-studio", version: 99, profile: {} })).error, /newer version/);
   const onWebsite = W.fullApi.importText(M.exportText(profile));
   assert.ok(onWebsite.ok); assert.deepEqual(JSON.parse(JSON.stringify(onWebsite.profile)), M.clean(profile));
   assert.equal(JSON.parse(M.exportText(profile)).format, "lio-macro-studio");
