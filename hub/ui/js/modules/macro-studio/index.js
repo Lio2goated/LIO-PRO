@@ -192,7 +192,7 @@ export default {
           all: profile().macros,
           onStep: (i, text) => { ui.playing = i; ui.log.push(`Would ${text.charAt(0).toLowerCase()}${text.slice(1)}`); drawPreview(); },
           onDone: (stopped) => { const wasActive = !!ui.preview; ui.playing = null; ui.preview = null; ui.log.push(stopped ? "Stopped." : "Done."); if (wasActive && root.isConnected) render(); },
-          onError: (error) => { ui.log.push("Preview error: " + String(error?.message || error)); render(); },
+          onError: (error) => { const detail = String(error?.message || error); ui.log.push("Preview error: " + detail); if (root.isConnected) { msg(status, "Preview stopped because a step could not be shown. " + detail, "err"); render(); } },
         });
       } catch (error) {
         ui.preview = null;
