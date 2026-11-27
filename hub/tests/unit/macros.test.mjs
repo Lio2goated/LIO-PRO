@@ -128,6 +128,14 @@ test("preview: follows the timeline, caps long waits, and Stop ends it at once",
   assert.deepEqual(fired, [0, 1]);
   run.stop(); assert.equal(done, true);
   assert.ok(timers.every((t) => t.cleared), "nothing else runs after Stop");
+  const pending = []; const neverFired = [];
+  const early = startPreview(m, { onStep: (i) => neverFired.push(i), onDone: () => {},
+    setTimer: (fn, ms) => { pending.push({ fn, ms }); return pending.length; },
+    clearTimer: (id) => { pending[id - 1].cleared = true; } });
+  early.stop();
+  pending.filter((t) => !t.cleared).forEach((t) => t.fn());
+  assert.deepEqual(neverFired, [], "stopping immediately prevents every scheduled step");
+  assert.ok(pending.every((t) => t.cleared), "immediate Stop clears every scheduled timer");
 });
 test("keyboard shortcuts: editor keys work, but typing in a text box keeps its own keys", () => {
   const k = (key, o = {}) => ({ key, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...o });
