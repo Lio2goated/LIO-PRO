@@ -171,7 +171,11 @@ export default {
     function stopPreview() { if (ui.preview) { ui.preview.stop(); ui.preview = null; } }
     function togglePreview() {
       if (ui.preview) { stopPreview(); return; }
-      const m = macro(); if (!m || !m.steps.length) { msg(status, "Add a step to preview.", "err"); return; }
+      const m = macro();
+      if (!m) { msg(status, "Select a macro first.", "err"); return; }
+      const errors = M.validate(m, profile().macros);
+      if (errors.length) { msg(status, `Fix this macro before previewing: ${errors[0]}`, "err"); return; }
+      if (!m.steps.length) { msg(status, "Add a step to preview.", "err"); return; }
       ui.log = [`Preview of “${m.name}” (inside Lio Hub only - nothing is pressed in other apps)`];
       ui.preview = startPreview(m, {
         onStep: (i, text) => { ui.playing = i; ui.log.push(`Would ${text.charAt(0).toLowerCase()}${text.slice(1)}`); drawPreview(); },
