@@ -44,6 +44,13 @@ test("safety rules: identical to the website's Macro Studio for every case", () 
   assert.ok(CASES.filter((c) => M.validate(c, [c]).length === 0).length >= 6 && CASES.filter((c) => M.validate(c, [c]).length).length >= 20, "covers both allowed and refused macros");
   assert.ok(M.validate(b, [a, b]).some((e) => /already uses/.test(e)));
 });
+test("shortcut parser rejects malformed and repeated modifiers", () => {
+  assert.equal(M.parseCombo("Ctrl++A"), null);
+  assert.equal(M.parseCombo("Ctrl+Ctrl+A"), null);
+  assert.equal(M.parseCombo("Alt+Win+Alt+K"), null);
+  assert.deepEqual(M.parseCombo("Ctrl+Alt+K"), { mods: ["Ctrl", "Alt"], key: "K" });
+  assert.deepEqual(M.parseCombo("Win+Shift+S"), { mods: ["Shift", "Win"], key: "S" });
+});
 test("cleaning imported data: identical to the website", () => {
   const raw = { name: "x".repeat(50), macros: [mac({ enabled: true }), mac({ id: "m2", enabled: true, trigger: { type: "keys", combo: "K" } }), mac({ id: "m3", name: "y".repeat(60), steps: [{ type: "text", text: "z".repeat(700), extra: 1 }] })],
     remaps: [{ id: "r1", kind: "key", from: "A", to: "B" }, { id: "r2", kind: "key", from: "A", to: "A" }, { id: "r3", kind: "pad", from: 1, to: 2 }] };
