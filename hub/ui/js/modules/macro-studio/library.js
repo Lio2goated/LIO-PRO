@@ -20,6 +20,16 @@ export function getStorage(root = globalThis) {
 export function sanitizeLibrary(raw) {
   const profiles = (Array.isArray(raw?.profiles) ? raw.profiles : []).slice(0, MAX_PROFILES).map((p) => clean(p));
   if (!profiles.length) profiles.push(blankProfile());
+  // Damaged or older saved libraries can contain duplicate/blank profile names.
+  // Give each profile a stable, readable unique name without changing its contents.
+  const usedNames = new Set();
+  profiles.forEach((profile) => {
+    const base = String(profile.name || "My macros").trim().slice(0, 40) || "My macros";
+    let name = base, suffix = 2;
+    while (usedNames.has(name)) name = `${base.slice(0, 40 - ` (${suffix})`.length)} (${suffix++})`;
+    profile.name = name;
+    usedNames.add(name);
+  });
   const active = Number.isInteger(raw?.active) && raw.active >= 0 && raw.active < profiles.length ? raw.active : 0;
   return { profiles, active };
 }
