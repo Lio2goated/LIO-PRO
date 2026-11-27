@@ -26,9 +26,9 @@ export function sanitizeLibrary(raw) {
   profiles.forEach((profile) => {
     const base = String(profile.name || "My macros").trim().slice(0, 40) || "My macros";
     let name = base, suffix = 2;
-    while (usedNames.has(name)) name = `${base.slice(0, 40 - ` (${suffix})`.length)} (${suffix++})`;
+    while (usedNames.has(name.toLocaleLowerCase())) name = `${base.slice(0, 40 - ` (${suffix})`.length)} (${suffix++})`;
     profile.name = name;
-    usedNames.add(name);
+    usedNames.add(name.toLocaleLowerCase());
   });
   const active = Number.isInteger(raw?.active) && raw.active >= 0 && raw.active < profiles.length ? raw.active : 0;
   return { profiles, active };
