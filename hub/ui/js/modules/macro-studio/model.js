@@ -102,7 +102,7 @@ export function clean(d) {
   const macroIds = new Set();
   const remapIds = new Set();
   const uniqueId = (candidate, used) => {
-    let id = /^[\w-]{1,40}$/.test(candidate) ? candidate : uid();
+    let id = typeof candidate === "string" && /^[\w-]{1,40}$/.test(candidate) ? candidate : uid();
     while (used.has(id)) id = uid();
     used.add(id);
     return id;
