@@ -19,6 +19,8 @@ const MAX_ENGINE: u64 = 2 * 1024 * 1024;
 const MAX_RESULT: u64 = 1024 * 1024;
 #[cfg(any(windows, test))]
 static RESULT_SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[cfg(any(windows, test))]
+static ENGINE_RUN_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(any(windows, test))]
 fn result_path(dir: &Path, action: &str) -> PathBuf {
@@ -194,6 +196,11 @@ pub fn bridge_args(req: &RunRequest, dir: &Path, out: &Path) -> Vec<String> {
 
 #[cfg(windows)]
 pub fn run_in(dir: &Path, req: &RunRequest) -> Result<serde_json::Value, String> {
+    // The bridge file and machine-level changes are shared across invocations.
+    // Serialize runs so concurrent UI requests cannot overwrite the bridge or
+    // apply conflicting optimizer actions at the same time.
+    let _run_guard = ENGINE_RUN_LOCK.lock()
+        .map_err(|_| "The optimizer is busy because a previous run ended unexpectedly. Restart Lio Hub and try again.".to_string())?;
     use std::os::windows::process::CommandExt;
     use std::process::Command;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
