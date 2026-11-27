@@ -195,6 +195,10 @@ test("profiles: saved on this computer; damaged data is repaired; free vs full l
   assert.equal(saveLibrary(null, lib), false, "missing storage is not reported as a successful save");
   store.set(KEY, "{broken"); assert.equal(loadLibrary(storage).profiles.length, 1);
   assert.equal(sanitizeLibrary({ profiles: [M.blankProfile()], active: 7 }).active, 0);
+  const named = sanitizeLibrary({ profiles: [M.blankProfile("Work"), M.blankProfile("Work"), M.blankProfile(""), M.blankProfile("Work (2)")], active: 2 });
+  assert.deepEqual(named.profiles.map((p) => p.name), ["Work", "Work (2)", "Imported macros", "Work (2) (2)"],
+    "duplicate and blank saved profile names are repaired without losing profiles");
+  assert.equal(named.active, 2, "repairing names does not change the active profile");
   const free = limits(false), full = limits(true);
   assert.deepEqual([free.maxMacros, free.maxProfiles, free.importExport], [3, 1, false]);
   assert.equal(full.importExport, true);
