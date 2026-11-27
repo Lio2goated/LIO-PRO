@@ -9,7 +9,7 @@ import * as M from "../../ui/js/modules/macro-studio/model.js";
 import { createHistory } from "../../ui/js/modules/macro-studio/history.js";
 import { sanitizeLibrary, limits, canAddMacro, canAddProfile, macroCount, loadLibrary, saveLibrary, getStorage, KEY } from "../../ui/js/modules/macro-studio/library.js";
 import { previewPlan, startPreview, previewError, PREVIEW_CAP } from "../../ui/js/modules/macro-studio/preview.js";
-import { actionFor, timelineTargetFor, timelineTabIndexFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
+import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -277,6 +277,18 @@ test("timeline keyboard navigation supports arrows, Home and End without trappin
   assert.equal(timelineTargetFor(key("Home"), 0, 1.5), null, "invalid timeline lengths are ignored");
   assert.equal(timelineTargetFor(null, 0, 4), null, "missing keyboard events are ignored");
 });
+test("timeline reorder target validates selection and prevents moving beyond either edge", () => {
+  assert.equal(timelineReorderTargetFor(1, -1, 4), 0);
+  assert.equal(timelineReorderTargetFor(1, 1, 4), 2);
+  assert.equal(timelineReorderTargetFor(0, -1, 4), null, "first step cannot move earlier");
+  assert.equal(timelineReorderTargetFor(3, 1, 4), null, "last step cannot move later");
+  assert.equal(timelineReorderTargetFor(null, 1, 4), null);
+  assert.equal(timelineReorderTargetFor(4, -1, 4), null);
+  assert.equal(timelineReorderTargetFor(0, 1, 0), null);
+  assert.equal(timelineReorderTargetFor(0, 2, 4), null, "only one-step moves are supported");
+  assert.equal(timelineReorderTargetFor(0, 0, 4), null, "zero is not a direction");
+});
+
 test("timeline roving Tab stop keeps only the selected option tabbable", () => {
   assert.deepEqual([0, 1, 2, 3].map((i) => timelineTabIndexFor(i, 2, 4)), [-1, -1, 0, -1]);
   assert.deepEqual([0, 1, 2].map((i) => timelineTabIndexFor(i, null, 3)), [0, -1, -1], "empty selection falls back to the first step");
