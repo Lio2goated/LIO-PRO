@@ -12,12 +12,12 @@ import { startPreview } from "./preview.js";
 import { actionFor, SHORTCUTS } from "./shortcuts.js";
 
 export const MACRO_RULES = [
-  "Macros only run when you choose to: there's no hidden or background mode.",
+  "This version only previews steps inside Lio Hub. It does not send input to other apps.",
+  "A preview starts only when you choose Preview or use its in-app shortcut; there is no background playback.",
   "Macros are saved on this computer only. They are never uploaded.",
-  "Playback will be blocked while a game is running.",
-  "No turbo, rapid-fire, recoil control or anything that plays a game for you.",
+  "No game automation, turbo, rapid-fire, recoil control or actions that play a game for you.",
   "Shortcuts must use Ctrl, Alt or Win; letters and Space are typed only with a Text step.",
-  "Nothing is hidden: every step is visible and editable on the timeline, and Stop ends a preview immediately.",
+  "Every preview step is visible on the timeline, and Stop ends a preview immediately.",
 ];
 
 export default {
