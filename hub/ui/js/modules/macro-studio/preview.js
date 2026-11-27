@@ -31,7 +31,11 @@ export function startPreview(m, { onStep, onDone, all = [], setTimer = setTimeou
     onDone?.(stopped);
   };
   try {
-    plan.forEach((p) => timers.push(setTimer(() => { if (!finished) onStep?.(p.index, p.text); }, p.at)));
+    plan.forEach((p) => timers.push(setTimer(() => {
+      if (finished) return;
+      try { onStep?.(p.index, p.text); }
+      catch (error) { finish(true); throw error; }
+    }, p.at)));
     const end = plan.length ? plan[plan.length - 1].at + plan[plan.length - 1].duration : 0;
     timers.push(setTimer(() => finish(false), end));
     return { stop: () => finish(true), plan, length: end };
