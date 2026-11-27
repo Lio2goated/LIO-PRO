@@ -44,7 +44,8 @@ pub fn read_import(bytes: &[u8]) -> Result<String, String> {
 
 pub fn read_import_reader<R: std::io::Read>(reader: R) -> Result<String, String> {
     let mut bytes = Vec::with_capacity(MAX_FILE + 1);
-    reader.take((MAX_FILE + 1) as u64).read_to_end(&mut bytes)
+    let mut limited = std::io::Read::take(reader, (MAX_FILE + 1) as u64);
+    std::io::Read::read_to_end(&mut limited, &mut bytes)
         .map_err(|_| "Couldn't open the file.".to_string())?;
     read_import(&bytes)
 }
