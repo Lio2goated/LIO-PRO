@@ -423,6 +423,13 @@ test("shortcut recorder ignores AltGraph so typed characters are not captured as
     assert.equal(M.fromEvent(malformed), null, "desktop shortcut parsing ignores malformed events");
     assert.equal(W.fromEvent(malformed), null, "website shortcut parsing ignores malformed events");
   }
+  for (const malformed of [
+    { key: "K", getModifierState: true },
+    { key: "K", getModifierState: () => { throw new Error("unavailable"); } },
+  ]) {
+    assert.equal(M.fromEvent(malformed), null, "desktop parsing fails closed on invalid modifier state");
+    assert.equal(W.fromEvent(malformed), null, "website parsing fails closed on invalid modifier state");
+  }
   const ordinary = { key: "K", ctrlKey: true, altKey: true, shiftKey: false, metaKey: false, getModifierState: () => false };
   assert.deepEqual(M.fromEvent(ordinary), { mods: ["Ctrl", "Alt"], key: "K" });
   assert.equal(W.fromEvent(event), null, "website recorder also ignores AltGraph");
