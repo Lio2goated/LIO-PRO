@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Lio Hub main window. Only the hub's own commands (app_info, open_lio_link) and window basics. No file system, shell or network access is granted to the interface.",
+  "description": "Lio Hub main window. Grants core window APIs only; no filesystem, shell or network plugin APIs. Native app commands are exposed separately through validated handlers.",
   "windows": ["main"],
   "permissions": ["core:default"]
 }
