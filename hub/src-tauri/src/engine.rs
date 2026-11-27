@@ -82,7 +82,7 @@ pub fn install_to(dir: &Path, zip_bytes: &[u8]) -> Result<EngineStatus, String> 
 
 /// Installed = the engine file is present AND still matches a tested fingerprint.
 /// Reads the engine's JSON response with a hard byte limit before parsing it.
-fn read_result_reader<R: Read>(reader: R) -> Result<serde_json::Value, String> {
+fn read_result_reader<R: Read>(reader: R, expected_action: &str) -> Result<serde_json::Value, String> {
     let mut bytes = Vec::with_capacity(MAX_RESULT as usize + 1);
     reader.take(MAX_RESULT + 1).read_to_end(&mut bytes)
         .map_err(|_| "Couldn't read the engine result.".to_string())?;
@@ -95,9 +95,10 @@ fn read_result_reader<R: Read>(reader: R) -> Result<serde_json::Value, String> {
         .map_err(|_| "The engine returned an unreadable result.".to_string())?;
     let object = value.as_object().ok_or_else(|| "The engine returned an invalid result shape.".to_string())?;
     if !object.get("ok").is_some_and(serde_json::Value::is_boolean)
-        || !object.get("action").is_some_and(serde_json::Value::is_string) {
-        return Err("The engine returned an incomplete result.".into());
+        || object.get("action").and_then(serde_json::Value::as_str) != Some(expected_action) {
+        return Err("The engine returned an incomplete or mismatched result.".into());
     }
+    Ok(value)
     Ok(value)
 }
 
@@ -210,7 +211,7 @@ pub fn run_in(dir: &Path, req: &RunRequest) -> Result<serde_json::Value, String>
         return Err("Windows permission was not given, so nothing was changed.".into());
     }
     let result_file = std::fs::File::open(&out).map_err(|_| "The engine didn't return a result. Nothing may have been changed - scan again to check.".to_string())?;
-    let result = read_result_reader(result_file);
+    let result = read_result_reader(result_file, &req.action);
     let _ = std::fs::remove_file(&out);
     result
 }
@@ -286,7 +287,7 @@ mod tests {
     }
     #[test]
     fn engine_result_reader_accepts_valid_json_and_utf8_bom() {
-        let result = read_result_reader(std::io::Cursor::new(b"\xEF\xBB\xBF{\"ok\":true,\"action\":\"health\"}"))
+        let result = read_result_reader(std::io::Cursor::new(b"\xEF\xBB\xBF{\"ok\":true,\"action\":\"health\"}"), "health")
             .expect("valid JSON response");
         assert_eq!(result["ok"], true);
     }
@@ -295,6 +296,7 @@ mod tests {
         assert!(read_result_reader(std::io::Cursor::new(b"null")).unwrap_err().contains("shape"));
         assert!(read_result_reader(std::io::Cursor::new(b"{}")).unwrap_err().contains("incomplete"));
         assert!(read_result_reader(std::io::Cursor::new(b"{\"ok\":true,\"action\":\"health\"}")).is_ok());
+        assert!(read_result_reader(std::io::Cursor::new(b"{\"ok\":true,\"action\":\"scan\"}"), "health").unwrap_err().contains("mismatched"));
     }
     #[test]
     fn engine_result_reader_rejects_invalid_utf8_json_and_oversize() {
