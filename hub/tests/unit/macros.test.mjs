@@ -272,6 +272,10 @@ test("timeline keyboard navigation supports arrows, Home and End without trappin
   assert.equal(timelineTargetFor(key("Home", { ctrlKey: true }), 2, 4), null, "modified shortcuts keep their editor meaning");
   assert.equal(timelineTargetFor(key("ArrowRight", { altKey: true }), 0, 4), null);
   assert.equal(timelineTargetFor(key("Escape"), 0, 4), null);
+  assert.equal(timelineTargetFor(key("Home"), -1, 4), null, "negative selected indexes are ignored");
+  assert.equal(timelineTargetFor(key("End"), 4, 4), null, "out-of-range selected indexes are ignored");
+  assert.equal(timelineTargetFor(key("Home"), 0, 1.5), null, "invalid timeline lengths are ignored");
+  assert.equal(timelineTargetFor(null, 0, 4), null, "missing keyboard events are ignored");
 });
 test("shortcut recorder ignores AltGraph so typed characters are not captured as shortcuts", () => {
   const event = { key: "@", ctrlKey: true, altKey: true, shiftKey: false, metaKey: false, getModifierState: (name) => name === "AltGraph" };
