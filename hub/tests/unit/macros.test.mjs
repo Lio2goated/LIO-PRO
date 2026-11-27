@@ -150,6 +150,9 @@ test("files: website exports open in Lio Hub, and Lio Hub exports open on the we
     assert.match(M.importText(invalid).error, /version/i, `desktop rejects malformed version ${JSON.stringify(version)}`);
     assert.match(W.fullApi.importText(invalid).error, /version/i, `website rejects malformed version ${JSON.stringify(version)}`);
   }
+  const legacy = JSON.stringify({ format: "lio-macro-studio", profile: {} });
+  assert.equal(M.importText(legacy).ok, true, "desktop keeps accepting legacy exports with no version field");
+  assert.equal(W.fullApi.importText(legacy).ok, true, "website keeps accepting legacy exports with no version field");
   const onWebsite = W.fullApi.importText(M.exportText(profile));
   assert.ok(onWebsite.ok); assert.deepEqual(JSON.parse(JSON.stringify(onWebsite.profile)), M.clean(profile));
   assert.equal(JSON.parse(M.exportText(profile)).format, "lio-macro-studio");
