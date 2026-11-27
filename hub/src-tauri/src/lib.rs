@@ -115,7 +115,7 @@ async fn macro_open_file(app: tauri::AppHandle) -> Result<Option<String>, String
         let Some(path) = app.dialog().file().set_title("Import macros").add_filter("Lio Macro Studio", &["json"]).blocking_pick_file() else { return Ok(None) };
         let path = path.into_path().map_err(|_| "Choose a file on this computer.".to_string())?;
         let meta = std::fs::metadata(&path).map_err(|e| format!("Couldn't open the file: {e}"))?;
-        if meta.len() as usize > macros::MAX_FILE { return Err("That file is too large to be a Lio Macro Studio export.".into()); }
+        if meta.len() > macros::MAX_FILE as u64 { return Err("That file is too large to be a Lio Macro Studio export.".into()); }
         // Bound the read itself as well as checking metadata: the file may
         // grow or be replaced after the metadata check.
         let file = std::fs::File::open(&path).map_err(|e| format!("Couldn't open the file: {e}"))?;
