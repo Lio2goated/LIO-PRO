@@ -186,7 +186,7 @@ test("new profile names are unique ignoring case and remain within the name limi
   assert.equal(uniqueProfileName(profiles, "work"), "work (3)");
   assert.equal(uniqueProfileName(profiles, "ARCHIVE"), "ARCHIVE (2)");
   assert.equal(uniqueProfileName(profiles, "Fresh"), "Fresh");
-  assert.equal(uniqueProfileName(profiles, "  New\\n\\tProfile  "), "New Profile");
+  assert.equal(uniqueProfileName(profiles, "  New\n\tProfile  "), "New Profile");
   assert.ok(uniqueProfileName(profiles, "x".repeat(40)).length <= 40);
 });
 
