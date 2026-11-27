@@ -34,6 +34,8 @@
   };
   M.comboText = (c) => c ? [...c.mods, c.key.length === 1 ? c.key.toUpperCase() : c.key].join(" + ") : "";
   M.fromEvent = (e) => {
+    // Ignore missing or malformed events instead of throwing from a keyboard listener.
+    if (!e || typeof e !== "object" || typeof e.key !== "string" || !e.key) return null;
     // AltGraph is commonly reported as Ctrl+Alt; do not mistake a typed character for a shortcut.
     if (e.getModifierState?.("AltGraph")) return null;
     const k = e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
