@@ -7,7 +7,7 @@ import { confirmDialog, msg } from "../../core/ui.js";
 import { pageHeader, platformSupport } from "../common.js";
 import * as M from "./model.js";
 import { createHistory } from "./history.js";
-import { loadLibrary, saveLibrary, getStorage, limits, canAddMacro, canAddProfile, macroCount } from "./library.js";
+import { loadLibrary, saveLibrary, getStorage, limits, canAddMacro, canAddProfile, macroCount, uniqueProfileName } from "./library.js";
 import { startPreview, previewError } from "./preview.js";
 import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, timelineFocusIndexFor, SHORTCUTS } from "./shortcuts.js";
 
@@ -139,7 +139,7 @@ export default {
       const v = input.value.trim();
       return ok && v ? v.slice(0, 40) : null;
     }
-    const uniqueName = (base) => { const names = new Set(lib().profiles.map((p) => p.name)); let n = base.slice(0, 40), i = 2; while (names.has(n)) n = `${base.slice(0, 34)} (${i++})`; return n; };
+    const uniqueName = (base) => uniqueProfileName(lib().profiles, base);
     async function newProfile() {
       if (!canAddProfile(lib(), limits(full()))) { msg(status, lockMsg("More profiles"), "err"); return; }
       const name = await askName("New profile", uniqueName("New profile")); if (!name) return;
