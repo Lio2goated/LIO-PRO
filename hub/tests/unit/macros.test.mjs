@@ -124,6 +124,12 @@ test("profiles: saved on this computer; damaged data is repaired; free vs full l
   assert.deepEqual(loadLibrary(storage), { profiles: [M.blankProfile()], active: 0 });
   const lib = { profiles: [M.blankProfile("A"), { name: "B", macros: [mac({})], remaps: [] }], active: 1 };
   assert.ok(saveLibrary(storage, lib)); assert.deepEqual(loadLibrary(storage), sanitizeLibrary(lib));
+  const damaged = { profiles: [{ name: "Broken", macros: [{ name: "bad", category: "gaming", enabled: true, trigger: { type: "keys", combo: "W" }, steps: [{ type: "keys", combo: "W" }] }], remaps: [{ kind: "key", from: "A", to: "A" }] }], active: 0 };
+  assert.ok(saveLibrary(storage, damaged));
+  const repaired = loadLibrary(storage);
+  assert.equal(repaired.profiles[0].macros[0].enabled, false, "invalid macros are disabled before saving");
+  assert.equal(repaired.profiles[0].remaps.length, 0, "invalid remaps are dropped before saving");
+  assert.equal(saveLibrary(null, lib), false, "missing storage is not reported as a successful save");
   store.set(KEY, "{broken"); assert.equal(loadLibrary(storage).profiles.length, 1);
   assert.equal(sanitizeLibrary({ profiles: [M.blankProfile()], active: 7 }).active, 0);
   const free = limits(false), full = limits(true);
