@@ -9,7 +9,7 @@ import * as M from "./model.js";
 import { createHistory } from "./history.js";
 import { loadLibrary, saveLibrary, getStorage, limits, canAddMacro, canAddProfile, macroCount, uniqueProfileName } from "./library.js";
 import { startPreview, previewError } from "./preview.js";
-import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, timelineFocusIndexFor, SHORTCUTS } from "./shortcuts.js";
+import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, timelineFocusIndexFor, shouldTriggerMacro, SHORTCUTS } from "./shortcuts.js";
 
 export const MACRO_RULES = [
   "This version only previews steps inside Lio Hub. It does not send input to other apps.",
@@ -258,7 +258,7 @@ export default {
         e.preventDefault(); run[action]?.(); return;
       }
       // Test a macro's shortcut: pressing it inside Lio Hub plays its preview
-      if (!typing) {
+      if (!typing && shouldTriggerMacro(e)) {
         const c = M.fromEvent(e); if (!c) return;
         const hit = profile().macros.find((x) => x.trigger?.type === "keys" && M.comboText(M.parseCombo(x.trigger.combo)) === M.comboText(c) && !M.validate(x, profile().macros).length);
         if (hit) { e.preventDefault(); ui.macroId = hit.id; stopPreview(false); render(); togglePreview(); }
