@@ -61,7 +61,7 @@
       const c = M.parseCombo(m.trigger.combo);
       if (!c) e.push("The shortcut isn't a valid key combination.");
       else if (!c.mods.some(x => x === "Ctrl" || x === "Alt" || x === "Win")) e.push("Shortcuts must use Ctrl, Alt or Win, so they never take over normal typing or game keys.");
-      else if (all.some(o => o.id !== m.id && o.trigger?.type === "keys" && M.comboText(M.parseCombo(o.trigger.combo)) === M.comboText(c))) e.push("Another macro already uses this shortcut.");
+      else if (all.some(o => o && typeof o === "object" && o.id !== m.id && o.trigger?.type === "keys" && M.comboText(M.parseCombo(o.trigger.combo)) === M.comboText(c))) e.push("Another macro already uses this shortcut.");
     } else if (m.trigger?.type === "pad") {
       const b = m.trigger.buttons || [];
       if (b.length < 2 || b.length > 3 || new Set(b).size !== b.length || b.some(x => !(x >= 0 && x <= 16))) e.push("Controller triggers must be a combination of 2–3 different buttons (one button alone is used by games).");
