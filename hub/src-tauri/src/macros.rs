@@ -24,8 +24,13 @@ pub fn check_export(contents: &str) -> Result<(), String> {
     // Match the desktop and website import rule: never write a profile version
     // that this build does not understand. Missing version remains accepted for
     // compatibility with older profile files.
-    if value.get("version").and_then(serde_json::Value::as_f64).is_some_and(|v| v > 1.0) {
-        return Err("That profile was made by a newer version of Lio Macro Studio.".into());
+    if let Some(version) = value.get("version") {
+        let Some(version) = version.as_f64().filter(|v| v.is_finite() && v.fract() == 0.0 && *v >= 1.0) else {
+            return Err("That profile has an unsupported version.".into());
+        };
+        if version > 1.0 {
+            return Err("That profile was made by a newer version of Lio Macro Studio.".into());
+        }
     }
     Ok(())
 }
@@ -53,6 +58,11 @@ mod tests {
         assert!(check_export(r#"{"format":"lio-macro-studio"}"#).is_ok());
         assert!(check_export(r#"{"format":"lio-macro-studio","version":1}"#).is_ok());
         assert!(check_export(r#"{"format":"lio-macro-studio","version":99}"#).is_err(), "future profile versions are refused");
+        for version in [r#"\"1\""#, "0", "-1", "1.5", "null"] {
+            let invalid = format!(r#"{{"format":"lio-macro-studio","version":{version}}}"#);
+            assert!(check_export(&invalid).is_err(), "malformed version {version} is refused");
+        }
+        assert!(check_export(r#"{"format":"lio-macro-studio","version":1.0}"#).is_ok(), "integer-valued JSON decimals match JavaScript validation");
         assert!(check_export("anything else").is_err());
         assert!(check_export(r#"{"format":"lio-macro-studio" broken}"#).is_err(), "matching text inside malformed JSON is not enough");
         assert!(check_export(r#"{"format":"other"}"#).is_err());
