@@ -19,7 +19,7 @@ const MAX_ENGINE: u64 = 2 * 1024 * 1024;
 const MAX_RESULT: u64 = 1024 * 1024;
 #[cfg(any(windows, test))]
 static RESULT_SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 static ENGINE_RUN_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(any(windows, test))]
