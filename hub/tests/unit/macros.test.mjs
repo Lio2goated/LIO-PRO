@@ -9,7 +9,7 @@ import * as M from "../../ui/js/modules/macro-studio/model.js";
 import { createHistory } from "../../ui/js/modules/macro-studio/history.js";
 import { sanitizeLibrary, limits, canAddMacro, canAddProfile, macroCount, loadLibrary, saveLibrary, getStorage, KEY } from "../../ui/js/modules/macro-studio/library.js";
 import { previewPlan, startPreview, previewError, PREVIEW_CAP } from "../../ui/js/modules/macro-studio/preview.js";
-import { actionFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
+import { actionFor, timelineTargetFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -259,6 +259,19 @@ test("keyboard shortcuts: editor keys work, but typing in a text box keeps its o
   assert.equal(actionFor(k("z", { ctrlKey: true }), { typing: true }), "undo");
   assert.equal(actionFor(k("Escape"), { typing: true }), "stop");
   assert.equal(actionFor(k("a")), null);
+});
+test("timeline keyboard navigation supports arrows, Home and End without trapping modified keys", () => {
+  const key = (name, extra = {}) => ({ key: name, ctrlKey: false, metaKey: false, altKey: false, ...extra });
+  assert.equal(timelineTargetFor(key("ArrowRight"), 0, 4), 1);
+  assert.equal(timelineTargetFor(key("ArrowLeft"), 2, 4), 1);
+  assert.equal(timelineTargetFor(key("Home"), 3, 4), 0);
+  assert.equal(timelineTargetFor(key("End"), 0, 4), 3);
+  assert.equal(timelineTargetFor(key("ArrowLeft"), 0, 4), 0, "left navigation stays at the first step");
+  assert.equal(timelineTargetFor(key("ArrowRight"), 3, 4), 3, "right navigation stays at the last step");
+  assert.equal(timelineTargetFor(key("End"), 0, 0), null, "an empty timeline has no target");
+  assert.equal(timelineTargetFor(key("Home", { ctrlKey: true }), 2, 4), null, "modified shortcuts keep their editor meaning");
+  assert.equal(timelineTargetFor(key("ArrowRight", { altKey: true }), 0, 4), null);
+  assert.equal(timelineTargetFor(key("Escape"), 0, 4), null);
 });
 test("shortcut recorder ignores AltGraph so typed characters are not captured as shortcuts", () => {
   const event = { key: "@", ctrlKey: true, altKey: true, shiftKey: false, metaKey: false, getModifierState: (name) => name === "AltGraph" };
