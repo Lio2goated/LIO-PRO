@@ -312,3 +312,26 @@ test("preview: one failed timer cancellation does not block the remaining cleanu
   assert.deepEqual(attempted, [1, 2], "cleanup attempts every scheduled timer");
   assert.doesNotThrow(() => timers.forEach((timer) => timer.fn()));
 });
+
+test("preview: natural completion clears queued timers and cannot finish twice", () => {
+  const timers = []; const cleared = []; const fired = []; const done = [];
+  startPreview(mac({ steps: [
+    { type: "keys", combo: "Ctrl+C" },
+    { type: "wait", ms: 500 },
+    { type: "text", text: "done" },
+  ] }), {
+    onStep: (i) => fired.push(i),
+    onDone: (stopped) => done.push(stopped),
+    setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimer: (id) => cleared.push(id),
+  });
+  const completion = timers.find((timer) => timer.ms === 620);
+  assert.ok(completion, "the completion timer is scheduled after the final step");
+  completion.fn();
+  assert.deepEqual(done, [false], "natural completion reports success once");
+  assert.deepEqual(cleared, [1, 2, 3, 4], "completion cancels every scheduled callback");
+  timers.forEach((timer) => timer.fn());
+  completion.fn();
+  assert.deepEqual(fired, [], "callbacks already queued cannot run after completion");
+  assert.deepEqual(done, [false], "repeated completion callbacks are ignored");
+});
