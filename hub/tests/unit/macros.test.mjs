@@ -9,7 +9,7 @@ import * as M from "../../ui/js/modules/macro-studio/model.js";
 import { createHistory } from "../../ui/js/modules/macro-studio/history.js";
 import { sanitizeLibrary, limits, canAddMacro, canAddProfile, macroCount, loadLibrary, saveLibrary, getStorage, KEY } from "../../ui/js/modules/macro-studio/library.js";
 import { previewPlan, startPreview, previewError, PREVIEW_CAP } from "../../ui/js/modules/macro-studio/preview.js";
-import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
+import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, timelineFocusIndexFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -287,6 +287,14 @@ test("timeline reorder target validates selection and prevents moving beyond eit
   assert.equal(timelineReorderTargetFor(0, 1, 0), null);
   assert.equal(timelineReorderTargetFor(0, 2, 4), null, "only one-step moves are supported");
   assert.equal(timelineReorderTargetFor(0, 0, 4), null, "zero is not a direction");
+});
+
+test("timeline focus restoration falls back safely after a step is removed", () => {
+  assert.equal(timelineFocusIndexFor(2, 2, 4), 2, "keeps the previously focused step when it remains");
+  assert.equal(timelineFocusIndexFor(3, 2, 3), 2, "uses the clamped selection when the focused final step was removed");
+  assert.equal(timelineFocusIndexFor(null, 1, 3), 1, "uses the current selection when focus was elsewhere");
+  assert.equal(timelineFocusIndexFor(null, null, 3), 0, "falls back to the first step");
+  assert.equal(timelineFocusIndexFor(0, 0, 0), null, "empty timelines have no focus target");
 });
 
 test("timeline roving Tab stop keeps only the selected option tabbable", () => {
