@@ -326,7 +326,13 @@ test("preview: natural completion clears queued timers and cannot finish twice",
     clearTimer: (id) => cleared.push(id),
   });
   const completion = timers[timers.length - 1];
-  assert.equal(completion.ms, run.length, "the final timer uses the planned preview duration");
+  const plan = previewPlan(mac({ steps: [
+    { type: "keys", combo: "Ctrl+C" },
+    { type: "wait", ms: 500 },
+    { type: "text", text: "done" },
+  ] }));
+  const expectedEnd = plan[plan.length - 1].at + plan[plan.length - 1].duration;
+  assert.equal(completion.ms, expectedEnd, "the final timer uses the planned preview duration");
   completion.fn();
   assert.deepEqual(done, [false], "natural completion reports success once");
   assert.deepEqual(cleared, [1, 2, 3, 4], "completion cancels every scheduled callback");
