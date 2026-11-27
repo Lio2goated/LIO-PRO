@@ -266,6 +266,14 @@ test("profiles: saved on this computer; damaged data is repaired; free vs full l
   assert.equal(canAddMacro({ profiles: [], active: 0 }, full), false);
   assert.equal(canAddProfile(null, full), false);
 });
+test("macro validation safely ignores malformed profile collections", () => {
+  const valid = mac();
+  for (const malformed of [null, undefined, {}, "not a profile list", 42]) {
+    assert.deepEqual(M.validate(valid, malformed), M.validate(valid, []), "desktop validation treats a non-array profile list as empty");
+    assert.deepEqual(JSON.parse(JSON.stringify(W.validate(valid, malformed))), JSON.parse(JSON.stringify(W.validate(valid, []))), "website validation treats a non-array profile list as empty");
+  }
+});
+
 test("preview eligibility: invalid and empty macros are refused with a clear first error", () => {
   assert.equal(previewError(mac()), null, "a valid macro can be previewed");
   assert.match(previewError(mac({ steps: [] })), /Add at least one step/);
