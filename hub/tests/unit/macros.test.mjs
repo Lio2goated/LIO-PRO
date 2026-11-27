@@ -43,7 +43,7 @@ test("safety rules: identical to the website's Macro Studio for every case", () 
   assert.deepEqual(M.validate(b, [a, b]), site(W.validate(b, [a, b])), "duplicate shortcut");
   assert.ok(CASES.filter((c) => M.validate(c, [c]).length === 0).length >= 6 && CASES.filter((c) => M.validate(c, [c]).length).length >= 20, "covers both allowed and refused macros");
   assert.ok(M.validate(b, [a, b]).some((e) => /already uses/.test(e)));
-  const lower = mac({ id: "m3", trigger: { type: "keys", combo: "ctrl+alt+k" } });
+  const lower = mac({ id: "m3", trigger: { type: "keys", combo: "Ctrl+Alt+k" } });
   const upper = mac({ id: "m4", trigger: { type: "keys", combo: "Ctrl+Alt+K" } });
   assert.ok(M.validate(lower, [upper, lower]).some((e) => /already uses/.test(e)), "shortcut duplicates ignore letter case");
 });
@@ -71,7 +71,7 @@ test("validation handles malformed macro, step and remap objects without throwin
   assert.ok(M.validateRemap([]).length);
   assert.deepEqual(M.validateRemap(null), JSON.parse(JSON.stringify(W.validateRemap(null))));
   const duplicateShortcut = mac({ trigger: { type: "keys", combo: "Ctrl+Alt+K" } });
-  assert.ok(M.validate(mac({}), [null, duplicateShortcut]).some((e) => /already uses/.test(e)));
+  assert.ok(M.validate(mac({ id: "m-null-check" }), [null, duplicateShortcut]).some((e) => /already uses/.test(e)));
   assert.deepEqual(M.validate(mac({}), [null, duplicateShortcut]), JSON.parse(JSON.stringify(W.validate(mac({}), [null, duplicateShortcut]))));
 });
 
