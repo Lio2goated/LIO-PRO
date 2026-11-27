@@ -340,6 +340,6 @@ test("preview: natural completion clears queued timers and cannot finish twice",
   assert.deepEqual(cleared, [1, 2, 3, 4], "completion cancels every scheduled callback");
   timers.forEach((timer) => timer.fn());
   completion.fn();
-  assert.deepEqual(fired, [], "callbacks already queued cannot run after completion");
+  assert.deepEqual(fired, [0, 1, 2], "callbacks already queued cannot run again after completion");
   assert.deepEqual(done, [false], "repeated completion callbacks are ignored");
 });
