@@ -321,7 +321,7 @@ export default {
       items.forEach((it) => {
         const s = it.step; const bad = M.validate({ ...m, steps: [s] }, []).some((x) => x.startsWith("Step 1"));
         const block = h("button", { type: "button", class: `ms-block t-${s.type}${ui.step === it.index ? " selected" : ""}${bad ? " invalid" : ""}`, role: "option", "aria-selected": String(ui.step === it.index),
-          draggable: "true", tabindex: String(ui.step === it.index || (ui.step == null && it.index === 0) ? 0 : -1),
+          draggable: "true", tabindex: String(ui.step === it.index || ((!Number.isInteger(ui.step) || ui.step < 0 || ui.step >= items.length) && it.index === 0) ? 0 : -1),
           "data-block": String(it.index), "aria-label": `Step ${it.index + 1} of ${items.length}: ${M.describeStep(s)} (${it.duration} ms)`, title: `${M.describeStep(s)} · ${it.duration} ms` },
           h("span", { class: "ms-block-type", text: M.STEP_TYPES[s.type] || "?" }), h("span", { class: "ms-block-text", text: M.describeStep(s) }), h("span", { class: "ms-block-time", text: `${it.duration} ms` }));
         block.style.flexGrow = String(Math.max(1, it.duration));   // width follows how long the step takes
