@@ -102,7 +102,7 @@ test("cleaning imported data: identical to the website", () => {
   assert.equal(ours.macros[1].enabled, false, "a macro that breaks a rule is switched off");
 });
 test("files: website exports open in Lio Hub, and Lio Hub exports open on the website", () => {
-  const profile = { name: "Work", macros: [mac({}), mac({ id: "m2", name: "Sign-off", trigger: { type: "keys", combo: "Ctrl+Alt+G" }, steps: [{ type: "text", text: "Thanks," }, { type: "keys", combo: "Enter" }] })], remaps: [{ id: "r1", kind: "key", from: "CapsLock", to: "Escape" }] };
+  const profile = { name: "Work", macros: [mac({}), mac({ id: "m2", name: "Sign-off", trigger: { type: "keys", combo: "Ctrl+Alt+G" }, steps: [{ type: "text", text: "Thanks," }, { type: "keys", combo: "Enter" }] })], remaps: [{ id: "r1", kind: "key", from: "Ctrl+A", to: "Ctrl+B" }] };
   const fromWebsite = M.importText(W.fullApi.exportText(profile));
   assert.ok(fromWebsite.ok); assert.deepEqual(fromWebsite.profile, M.clean(profile));
   assert.ok(M.importText("\uFEFF" + M.exportText(profile)).ok, "desktop imports BOM files");
