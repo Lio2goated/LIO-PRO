@@ -70,22 +70,23 @@
     if (m.steps != null && !Array.isArray(m.steps)) e.push("Macro steps must be a list.");
     if (!steps.length) e.push("Add at least one step.");
     if (steps.length > 20) e.push("Use 20 steps or fewer.");
-    let wait = 0, keySteps = 0;
+    let duration = 0, keySteps = 0;
     steps.forEach((s, i) => {
       const n = `Step ${i + 1}: `;
       if (!s || typeof s !== "object" || Array.isArray(s)) { e.push(n + "step is invalid."); return; }
       if (s.type === "keys") {
+        duration += 120;
         keySteps++;
         const c = M.parseCombo(s.combo);
         if (!c) e.push(n + "not a valid key combination.");
         else if (!c.mods.some(x => x === "Ctrl" || x === "Alt" || x === "Win") && !SAFE_SOLO.includes(c.key)) e.push(n + `"${M.comboText(c)}" isn't allowed: letters, numbers and Space without Ctrl, Alt or Win are game keys. Use a Text step to type words.`);
-      } else if (s.type === "text") { if (!s.text || String(s.text).length > 500) e.push(n + "text must be 1–500 characters."); }
-      else if (s.type === "wait") { const ms = Number(s.ms); if (!(ms >= 50 && ms <= 10000)) e.push(n + "waits must be 50–10,000 ms."); wait += ms || 0; }
-      else if (s.type === "open") { if (!OPEN[s.target]) e.push(n + "choose an app to open."); }
+      } else if (s.type === "text") { if (!s.text || String(s.text).length > 500) e.push(n + "text must be 1–500 characters."); duration += Math.min(3000, Math.max(200, String(s.text || "").length * 40)); }
+      else if (s.type === "wait") { const ms = Number(s.ms); if (!(ms >= 50 && ms <= 10000)) e.push(n + "waits must be 50–10,000 ms."); duration += ms || 0; }
+      else if (s.type === "open") { if (!OPEN[s.target]) e.push(n + "choose an app to open."); duration += 600; }
       else e.push(n + "unknown step type.");
     });
     if (keySteps > 10) e.push("Use 10 key presses or fewer per macro.");
-    if (wait > 30000) e.push("The whole macro must finish within 30 seconds.");
+    if (duration > 30000) e.push("The whole macro must finish within 30 seconds.");
     return e;
   };
   M.validateRemap = (r) => {
