@@ -62,7 +62,12 @@ export default {
     const RELEASE = ["pointerup", "pointercancel", "dragend"];
     document.addEventListener("pointerdown", onPointerDown, true);
     RELEASE.forEach((ev) => document.addEventListener(ev, releasePointer, true));
-    window.addEventListener("blur", releasePointer);
+    const onWindowBlur = () => {
+      releasePointer();
+      // Do not leave a global shortcut-capture listener active while Lio Hub is unfocused.
+      ui.recording?.cancel();
+    };
+    window.addEventListener("blur", onWindowBlur);
     const requestRender = () => { if (pointerDown) pending = true; else render(); };
 
     function update(fn, note) {
@@ -419,6 +424,6 @@ export default {
     const offAcct = ctx.account.subscribe(() => render());
     fixSelection();
     render();
-    return () => { stopPreview(false); ui.recording?.cancel(false); document.removeEventListener("keydown", onKeyDown); document.removeEventListener("pointerdown", onPointerDown, true); RELEASE.forEach((ev) => document.removeEventListener(ev, releasePointer, true)); window.removeEventListener("blur", releasePointer); offAcct(); };
+    return () => { stopPreview(false); ui.recording?.cancel(false); document.removeEventListener("keydown", onKeyDown); document.removeEventListener("pointerdown", onPointerDown, true); RELEASE.forEach((ev) => document.removeEventListener(ev, releasePointer, true)); window.removeEventListener("blur", onWindowBlur); offAcct(); };
   },
 };
