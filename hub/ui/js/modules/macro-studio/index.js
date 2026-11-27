@@ -316,7 +316,7 @@ export default {
 
     function timelineView(m) {
       const items = M.timeline(m), total = M.totalDuration(m);
-      const track = h("div", { class: "ms-track", role: "listbox", "aria-label": "Timeline", "data-test": "timeline" });
+      const track = h("div", { class: "ms-track", role: "listbox", "aria-label": "Macro timeline", "aria-orientation": "horizontal", "aria-describedby": "ms-timeline-help", "data-test": "timeline" });
       let dragFrom = null;
       items.forEach((it) => {
         const s = it.step; const bad = M.validate({ ...m, steps: [s] }, []).some((x) => x.startsWith("Step 1"));
@@ -344,7 +344,7 @@ export default {
       return h("div", { class: "ms-timeline" },
         h("div", { class: "ms-ruler" }, h("span", { text: "0 s" }), h("span", { "data-test": "total", text: `${(total / 1000).toFixed(2)} s total · ${m.steps.length} step${m.steps.length === 1 ? "" : "s"}` })),
         items.length ? track : h("p", { class: "muted", text: "No steps yet. Add one below." }),
-        h("p", { class: "small muted", text: "Drag blocks to reorder. Use ← / → to move between steps, or Home / End to jump to the first or last step. Block width shows how long each step takes." }),
+        h("p", { id: "ms-timeline-help", class: "small muted", text: "Drag blocks to reorder. Use ← / → to move between steps, or Home / End to jump to the first or last step. Block width shows how long each step takes." }),
         adders);
     }
 
