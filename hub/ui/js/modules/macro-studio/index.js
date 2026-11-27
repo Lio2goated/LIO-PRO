@@ -41,6 +41,7 @@ export default {
     const macro = () => profile().macros.find((m) => m.id === ui.macroId) || null;
     const root = h("div", { class: "ms" });
     const status = h("p", { class: "msg", role: "status", "data-test": "ms-msg" });
+    if (!storage) msg(status, "Browser storage is blocked. You can edit this session, but changes will not be saved.", "err");
 
     el.append(pageHeader(this), h("div", { class: "notice", "data-test": "ms-scope" },
       h("strong", { text: "What this version does: " }),
