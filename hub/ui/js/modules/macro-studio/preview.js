@@ -15,8 +15,8 @@ export function previewPlan(m) {
   return timeline(m).map((it) => { const d = it.step.type === "wait" ? Math.min(it.duration, PREVIEW_CAP) : it.duration; const p = { index: it.index, at: t, duration: d, text: describeStep(it.step) }; t += d; return p; });
 }
 
-/** Runs a preview. onStep(i, text) per step, onDone(stopped). Returns { stop() }. */
-export function startPreview(m, { onStep, onDone, all = [], setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+/** Runs a preview. onStep(i, text) per step, onDone(stopped), onError(error) for callback failures. Returns { stop() }. */
+export function startPreview(m, { onStep, onDone, onError, all = [], setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   const error = previewError(m, all);
   if (error) throw new Error(error);
   const plan = previewPlan(m);
@@ -24,17 +24,20 @@ export function startPreview(m, { onStep, onDone, all = [], setTimer = setTimeou
   const clearScheduled = () => timers.splice(0).forEach((id) => {
     try { clearTimer(id); } catch { /* Best-effort cleanup for host timers. */ }
   });
+  const reportError = (error) => {
+    try { onError?.(error); } catch { /* Error reporting must not create another uncaught timer error. */ }
+  };
   const finish = (stopped) => {
     if (finished) return;
     finished = true;
     clearScheduled();
-    onDone?.(stopped);
+    try { onDone?.(stopped); } catch (error) { reportError(error); }
   };
   try {
     plan.forEach((p) => timers.push(setTimer(() => {
       if (finished) return;
       try { onStep?.(p.index, p.text); }
-      catch (error) { finish(true); throw error; }
+      catch (error) { finish(true); reportError(error); }
     }, p.at)));
     const end = plan.length ? plan[plan.length - 1].at + plan[plan.length - 1].duration : 0;
     timers.push(setTimer(() => finish(false), end));
