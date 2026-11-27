@@ -142,3 +142,9 @@ test("keyboard shortcuts: editor keys work, but typing in a text box keeps its o
   assert.equal(actionFor(k("Escape"), { typing: true }), "stop");
   assert.equal(actionFor(k("a")), null);
 });
+test("shortcut recorder ignores AltGraph so typed characters are not captured as shortcuts", () => {
+  const event = { key: "@", ctrlKey: true, altKey: true, shiftKey: false, metaKey: false, getModifierState: (name) => name === "AltGraph" };
+  assert.equal(M.fromEvent(event), null);
+  const ordinary = { key: "K", ctrlKey: true, altKey: true, shiftKey: false, metaKey: false, getModifierState: () => false };
+  assert.deepEqual(M.fromEvent(ordinary), { mods: ["Ctrl", "Alt"], key: "K" });
+});
