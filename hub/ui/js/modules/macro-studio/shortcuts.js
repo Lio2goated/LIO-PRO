@@ -49,3 +49,10 @@ export function timelineTabIndexFor(index, selectedIndex, count) {
   if (Number.isInteger(selectedIndex) && selectedIndex >= 0 && selectedIndex < count) return index === selectedIndex ? 0 : -1;
   return index === 0 ? 0 : -1;
 }
+
+/** Return the adjacent reorder target, or null when the selection/direction is invalid or at an edge. */
+export function timelineReorderTargetFor(index, delta, count) {
+  if (!Number.isInteger(count) || count < 1 || !Number.isInteger(index) || index < 0 || index >= count || !Number.isInteger(delta) || Math.abs(delta) !== 1) return null;
+  const target = index + delta;
+  return target >= 0 && target < count ? target : null;
+}
