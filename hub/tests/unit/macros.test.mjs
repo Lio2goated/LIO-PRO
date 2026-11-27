@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as M from "../../ui/js/modules/macro-studio/model.js";
 import { createHistory } from "../../ui/js/modules/macro-studio/history.js";
-import { sanitizeLibrary, limits, canAddMacro, canAddProfile, loadLibrary, saveLibrary, KEY } from "../../ui/js/modules/macro-studio/library.js";
+import { sanitizeLibrary, limits, canAddMacro, canAddProfile, macroCount, loadLibrary, saveLibrary, KEY } from "../../ui/js/modules/macro-studio/library.js";
 import { previewPlan, startPreview, PREVIEW_CAP } from "../../ui/js/modules/macro-studio/preview.js";
 import { actionFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
 
@@ -138,6 +138,10 @@ test("profiles: saved on this computer; damaged data is repaired; free vs full l
   const three = { profiles: [{ name: "x", macros: [mac({}), mac({ id: "b" }), mac({ id: "c" })], remaps: [] }], active: 0 };
   assert.equal(canAddMacro(three, free), false); assert.equal(canAddMacro(three, full), true);
   assert.equal(canAddProfile(three, free), false); assert.equal(canAddProfile(three, full), true);
+  assert.equal(macroCount(null), 0);
+  assert.equal(canAddMacro(null, full), false);
+  assert.equal(canAddMacro({ profiles: [], active: 0 }, full), false);
+  assert.equal(canAddProfile(null, full), false);
 });
 test("preview: follows the timeline, caps long waits, and Stop ends it at once", () => {
   const m = mac({ steps: [{ type: "keys", combo: "Ctrl+C" }, { type: "wait", ms: 8000 }, { type: "text", text: "hi" }] });
