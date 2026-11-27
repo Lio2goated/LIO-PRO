@@ -101,7 +101,7 @@ export function validateRemap(r) {
 export function clean(d) {
   const ms = (Array.isArray(d?.macros) ? d.macros : []).slice(0, 200).map((m) => ({
     id: /^[\w-]{1,40}$/.test(m?.id) ? m.id : uid(), name: String(m?.name || "").slice(0, 40), category: m?.category, enabled: !!m?.enabled,
-    trigger: m?.trigger?.type === "pad" ? { type: "pad", buttons: (m.trigger.buttons || []).map(Number).slice(0, 3) } : { type: "keys", combo: String(m?.trigger?.combo || "").slice(0, 40) },
+    trigger: m?.trigger?.type === "pad" ? { type: "pad", buttons: (Array.isArray(m.trigger.buttons) ? m.trigger.buttons : []).map(Number).slice(0, 3) } : { type: "keys", combo: String(m?.trigger?.combo || "").slice(0, 40) },
     steps: (Array.isArray(m?.steps) ? m.steps : []).slice(0, 25).map((s) => strip({ type: String(s?.type || ""), combo: s?.combo != null ? String(s.combo).slice(0, 40) : undefined, text: s?.text != null ? String(s.text).slice(0, 600) : undefined, ms: s?.ms != null ? Number(s.ms) : undefined, target: s?.target != null ? String(s.target) : undefined })),
   }));
   const rs = (Array.isArray(d?.remaps) ? d.remaps : []).slice(0, 100).map((r) => ({ id: /^[\w-]{1,40}$/.test(r?.id) ? r.id : uid(), kind: r?.kind === "pad" ? "pad" : "key", from: r?.kind === "pad" ? Number(r.from) : String(r?.from || "").slice(0, 40), to: r?.kind === "pad" ? Number(r.to) : String(r?.to || "").slice(0, 40) }));
