@@ -107,10 +107,12 @@
   M.load = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); return v && Array.isArray(v.macros) ? v : M.blank(); } catch (e) { return M.blank(); } };
   M.save = (d) => { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch (e) { return false; } };
   M.clean = (d) => {
-    const ms = (Array.isArray(d?.macros) ? d.macros : []).slice(0, 200).map(m => ({ id: /^[\w-]{1,40}$/.test(m?.id) ? m.id : uid(), name: String(m?.name || "").slice(0, 40), category: m?.category, enabled: !!m?.enabled,
+    const macroIds = new Set(), remapIds = new Set();
+    const uniqueId = (candidate, used) => { let id = /^[\w-]{1,40}$/.test(candidate) ? candidate : uid(); while (used.has(id)) id = uid(); used.add(id); return id; };
+    const ms = (Array.isArray(d?.macros) ? d.macros : []).slice(0, 200).map(m => ({ id: uniqueId(m?.id, macroIds), name: String(m?.name || "").slice(0, 40), category: m?.category, enabled: !!m?.enabled,
       trigger: m?.trigger?.type === "pad" ? { type: "pad", buttons: (Array.isArray(m.trigger.buttons) ? m.trigger.buttons : []).map(x => Number.isInteger(x) ? x : null).slice(0, 3) } : { type: "keys", combo: String(m?.trigger?.combo || "").slice(0, 40) },
       steps: (Array.isArray(m?.steps) ? m.steps : []).slice(0, 25).map(s => ({ type: String(s?.type || ""), combo: s?.combo != null ? String(s.combo).slice(0, 40) : undefined, text: s?.text != null ? String(s.text).slice(0, 600) : undefined, ms: s?.ms != null ? Number(s.ms) : undefined, target: s?.target != null ? String(s.target) : undefined })) }));
-    const rs = (Array.isArray(d?.remaps) ? d.remaps : []).slice(0, 100).map(r => ({ id: /^[\w-]{1,40}$/.test(r?.id) ? r.id : uid(), kind: r?.kind === "pad" ? "pad" : "key", from: r?.kind === "pad" ? Number(r.from) : String(r?.from || "").slice(0, 40), to: r?.kind === "pad" ? Number(r.to) : String(r?.to || "").slice(0, 40) }));
+    const rs = (Array.isArray(d?.remaps) ? d.remaps : []).slice(0, 100).map(r => ({ id: uniqueId(r?.id, remapIds), kind: r?.kind === "pad" ? "pad" : "key", from: r?.kind === "pad" ? Number(r.from) : String(r?.from || "").slice(0, 40), to: r?.kind === "pad" ? Number(r.to) : String(r?.to || "").slice(0, 40) }));
     // A macro is only kept switched on if it passes every rule
     ms.forEach(m => { if (m.enabled && M.validate(m, ms).length) m.enabled = false; });
     return { name: String(d?.name || "Imported macros").slice(0, 40), macros: ms, remaps: rs.filter(r => !M.validateRemap(r).length) };
