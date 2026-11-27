@@ -169,7 +169,14 @@ export default {
     }
 
     // ---------- preview ----------
-    function stopPreview() { if (ui.preview) { ui.preview.stop(); ui.preview = null; } }
+    function stopPreview(redraw = true) {
+      const preview = ui.preview;
+      if (!preview) return;
+      ui.preview = null;
+      ui.playing = null;
+      preview.stop();
+      if (redraw) render();
+    }
     function togglePreview() {
       if (ui.preview) { stopPreview(); return; }
       const m = macro();
@@ -403,6 +410,6 @@ export default {
     const offAcct = ctx.account.subscribe(() => render());
     fixSelection();
     render();
-    return () => { stopPreview(); ui.recording?.cancel(); document.removeEventListener("keydown", onKeyDown); document.removeEventListener("pointerdown", onPointerDown, true); RELEASE.forEach((ev) => document.removeEventListener(ev, onPointerUp, true)); offAcct(); };
+    return () => { stopPreview(false); ui.recording?.cancel(); document.removeEventListener("keydown", onKeyDown); document.removeEventListener("pointerdown", onPointerDown, true); RELEASE.forEach((ev) => document.removeEventListener(ev, onPointerUp, true)); offAcct(); };
   },
 };
