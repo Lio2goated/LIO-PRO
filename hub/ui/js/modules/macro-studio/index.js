@@ -329,7 +329,7 @@ export default {
         const s = it.step; const bad = M.validate({ ...m, steps: [s] }, []).some((x) => x.startsWith("Step 1"));
         const block = h("button", { type: "button", class: `ms-block t-${s.type}${ui.step === it.index ? " selected" : ""}${bad ? " invalid" : ""}`, role: "option", "aria-selected": String(ui.step === it.index),
           draggable: "true", tabindex: String(timelineTabIndexFor(it.index, ui.step, items.length)),
-          "data-block": String(it.index), "aria-label": `Step ${it.index + 1} of ${items.length}: ${M.describeStep(s)} (${it.duration} ms)`, title: `${M.describeStep(s)} · ${it.duration} ms` },
+          "data-block": String(it.index), "aria-posinset": String(it.index + 1), "aria-setsize": String(items.length), "aria-keyshortcuts": "ArrowLeft ArrowRight Home End Control+ArrowLeft Control+ArrowRight", "aria-label": `Step ${it.index + 1} of ${items.length}: ${M.describeStep(s)} (${it.duration} ms)`, title: `${M.describeStep(s)} · ${it.duration} ms` },
           h("span", { class: "ms-block-type", text: M.STEP_TYPES[s.type] || "?" }), h("span", { class: "ms-block-text", text: M.describeStep(s) }), h("span", { class: "ms-block-time", text: `${it.duration} ms` }));
         block.style.flexGrow = String(Math.max(1, it.duration));   // width follows how long the step takes
         block.addEventListener("click", () => { ui.step = it.index; render(); root.querySelector(`[data-block="${it.index}"]`)?.focus(); });
