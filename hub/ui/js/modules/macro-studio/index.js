@@ -9,7 +9,7 @@ import * as M from "./model.js";
 import { createHistory } from "./history.js";
 import { loadLibrary, saveLibrary, getStorage, limits, canAddMacro, canAddProfile, macroCount } from "./library.js";
 import { startPreview, previewError } from "./preview.js";
-import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, SHORTCUTS } from "./shortcuts.js";
+import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, timelineFocusIndexFor, SHORTCUTS } from "./shortcuts.js";
 
 export const MACRO_RULES = [
   "This version only previews steps inside Lio Hub. It does not send input to other apps.",
@@ -426,8 +426,9 @@ export default {
     }
 
     function render() {
-      fixSelection();
+      const focusedBlock = document.activeElement?.dataset?.block;
       const active = document.activeElement?.dataset?.test || null;
+      fixSelection();
       root.replaceChildren(
         toolbar(),
         h("div", { class: "ms-layout" }, macroList(), editor()),
@@ -435,7 +436,15 @@ export default {
           h("div", { class: "card" }, h("h2", { class: "card-title" }, trustedSvg(ICONS.shield), " Safety rules"), h("ul", { class: "check-list", "data-test": "macro-rules" }, MACRO_RULES.map((t) => h("li", { text: t })))),
           platformSupport(features, ctx.info.os)));
       drawPreview();
-      if (active && !document.activeElement?.isConnected) root.querySelector(`[data-test="${active}"]`)?.focus?.();
+      if (focusedBlock != null || (active && !document.activeElement?.isConnected)) {
+        if (focusedBlock != null) {
+          const count = macro()?.steps.length || 0;
+          const preferred = Number(focusedBlock);
+          const target = timelineFocusIndexFor(preferred, ui.step, count);
+          if (target != null) root.querySelector(`[data-block="${target}"]`)?.focus();
+        }
+        if (!document.activeElement?.isConnected && active) root.querySelector(`[data-test="${active}"]`)?.focus?.();
+      }
     }
     const offAcct = ctx.account.subscribe(() => render());
     fixSelection();
