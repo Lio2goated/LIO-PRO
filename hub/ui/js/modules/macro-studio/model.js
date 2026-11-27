@@ -28,7 +28,7 @@ export function parseCombo(s) {
   const raw = String(s || "").split("+");
   if (!raw.length || raw.some((x) => !x.trim())) return null;
   const parts = raw.map((x) => x.trim());
-  const mods = parts.slice(0, -1), key = parts[parts.length - 1];
+  const mods = parts.slice(0, -1), rawKey = parts[parts.length - 1], key = rawKey.length === 1 ? rawKey.toUpperCase() : rawKey;
   if (mods.some((m) => !MODS.includes(m)) || new Set(mods).size !== mods.length || ["ctrl", "control", "alt", "shift", "win", "meta", "os", "altgraph"].includes(key.toLowerCase())) return null;
   if (!/^([A-Z0-9]|F([1-9]|1[0-9]|2[0-4]))$/.test(key) && !NAMED_KEYS.includes(key)) return null;
   return { mods: MODS.filter((m) => mods.includes(m)), key };
