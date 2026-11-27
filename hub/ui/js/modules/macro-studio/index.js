@@ -7,7 +7,7 @@ import { confirmDialog, msg } from "../../core/ui.js";
 import { pageHeader, platformSupport } from "../common.js";
 import * as M from "./model.js";
 import { createHistory } from "./history.js";
-import { loadLibrary, saveLibrary, limits, canAddMacro, canAddProfile, macroCount } from "./library.js";
+import { loadLibrary, saveLibrary, getStorage, limits, canAddMacro, canAddProfile, macroCount } from "./library.js";
 import { startPreview, previewError } from "./preview.js";
 import { actionFor, SHORTCUTS } from "./shortcuts.js";
 
@@ -32,7 +32,7 @@ export default {
   features: ["macros", "macroKeys", "macroController"],
   mount(el, ctx) {
     const features = this.features;
-    const storage = globalThis.localStorage;
+    const storage = getStorage();
     const history = createHistory(loadLibrary(storage));
     const ui = { macroId: null, step: null, preview: null, playing: null, recording: null, showHelp: false, log: [] };
     const full = () => ctx.account.snapshot().keys.has("macro");   // Lio Macro Studio owners and Pro (same rule as the website)
