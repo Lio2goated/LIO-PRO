@@ -42,3 +42,10 @@ export function timelineTargetFor(e, index, count) {
   if (e.key === "End") return count - 1;
   return null;
 }
+
+/** Keep one timeline option in the Tab order, falling back to the first after selection is invalidated. */
+export function timelineTabIndexFor(index, selectedIndex, count) {
+  if (!Number.isInteger(index) || !Number.isInteger(count) || count < 1 || index < 0 || index >= count) return -1;
+  if (Number.isInteger(selectedIndex) && selectedIndex >= 0 && selectedIndex < count) return index === selectedIndex ? 0 : -1;
+  return index === 0 ? 0 : -1;
+}
