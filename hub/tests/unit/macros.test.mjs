@@ -60,6 +60,9 @@ test("validation handles malformed macro, step and remap objects without throwin
   assert.ok(M.validateRemap(null).length);
   assert.ok(M.validateRemap([]).length);
   assert.deepEqual(M.validateRemap(null), JSON.parse(JSON.stringify(W.validateRemap(null))));
+  const duplicateShortcut = mac({ trigger: { type: "keys", combo: "Ctrl+Alt+K" } });
+  assert.ok(M.validate(mac({}), [null, duplicateShortcut]).some((e) => /already uses/.test(e)));
+  assert.deepEqual(M.validate(mac({}), [null, duplicateShortcut]), JSON.parse(JSON.stringify(W.validate(mac({}), [null, duplicateShortcut]))));
 });
 
 test("shortcut parser rejects malformed and repeated modifiers", () => {
