@@ -9,7 +9,7 @@ import * as M from "./model.js";
 import { createHistory } from "./history.js";
 import { loadLibrary, saveLibrary, getStorage, limits, canAddMacro, canAddProfile, macroCount, uniqueProfileName } from "./library.js";
 import { startPreview, previewError } from "./preview.js";
-import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, timelineFocusIndexFor, shouldTriggerMacro, SHORTCUTS } from "./shortcuts.js";
+import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, timelineFocusIndexFor, shouldTriggerMacro, shouldRunEditorAction, SHORTCUTS } from "./shortcuts.js";
 
 export const MACRO_RULES = [
   "This version only previews steps inside Lio Hub. It does not send input to other apps.",
@@ -254,6 +254,7 @@ export default {
         preview: togglePreview, stop: stopPreview, deleteStep: () => deleteStep(ui.step), moveLeft: () => moveSelected(-1), moveRight: () => moveSelected(1),
         help: () => { ui.showHelp = !ui.showHelp; render(); } };
       if (action) {
+        if (!shouldRunEditorAction(action, e)) { e.preventDefault(); return; }
         if ((action === "deleteStep" || action.startsWith("move")) && (ui.step == null || !m)) return;
         e.preventDefault(); run[action]?.(); return;
       }
