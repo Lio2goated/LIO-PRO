@@ -20,6 +20,7 @@
   const SAFE_SOLO = ["Enter", "Tab", "Escape", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Insert",
     "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "VolumeUp", "VolumeDown", "VolumeMute", "MediaPlayPause", "MediaTrackNext", "MediaTrackPrevious", "PrintScreen"];
   const MODS = ["Ctrl", "Alt", "Shift", "Win"];
+  const NAMED_KEYS = [...SAFE_SOLO, "Space"];
   const OPEN = { calculator: "Calculator", notepad: "Notepad", explorer: "File Explorer", settings: "Windows Settings", taskmgr: "Task Manager", snipping: "Snipping Tool" };
 
   M.parseCombo = (s) => {
@@ -28,7 +29,7 @@
     const parts = raw.map(x => x.trim());
     const mods = parts.slice(0, -1), key = parts[parts.length - 1];
     if (mods.some(m => !MODS.includes(m)) || new Set(mods).size !== mods.length || ["ctrl", "control", "alt", "shift", "win", "meta", "os", "altgraph"].includes(key.toLowerCase())) return null;
-    if (!/^([A-Z0-9]|F([1-9]|1[0-9]|2[0-4])|[A-Za-z]+)$/.test(key)) return null;
+    if (!/^([A-Z0-9]|F([1-9]|1[0-9]|2[0-4]))$/.test(key) && !NAMED_KEYS.includes(key)) return null;
     return { mods: MODS.filter(m => mods.includes(m)), key };
   };
   M.comboText = (c) => c ? [...c.mods, c.key.length === 1 ? c.key.toUpperCase() : c.key].join(" + ") : "";
