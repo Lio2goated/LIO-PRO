@@ -148,7 +148,10 @@ export default {
     }
     async function renameProfile() {
       const name = await askName("Rename profile", profile().name); if (!name) return;
-      update((l) => { l.profiles[l.active].name = name; }, "Profile renamed.");
+      const current = lib();
+      const others = current.profiles.filter((_, i) => i !== current.active);
+      const safeName = uniqueProfileName(others, name);
+      update((l) => { l.profiles[l.active].name = safeName; }, safeName === name ? "Profile renamed." : `Profile renamed to “${safeName}” to keep names unique.`);
     }
     function duplicateProfile() {
       const lim = limits(full());
