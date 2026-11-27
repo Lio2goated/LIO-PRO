@@ -66,7 +66,7 @@ export const canAddProfile = (lib, lim) =>
 
 /** Return a readable profile name that is unique without regard to letter case. */
 export function uniqueProfileName(profiles, requested) {
-  const base = String(requested || "New profile").replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 40) || "New profile";
+  const base = String(requested || "New profile").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40) || "New profile";
   const used = new Set((Array.isArray(profiles) ? profiles : []).map((p) => String(p?.name || "").toLowerCase()));
   if (!used.has(base.toLowerCase())) return base;
   for (let suffix = 2; suffix < 10000; suffix++) {
