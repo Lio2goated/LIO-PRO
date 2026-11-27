@@ -396,3 +396,10 @@ test("timeline options expose position and keyboard shortcuts to assistive techn
   assert.match(source, /"aria-keyshortcuts": "ArrowLeft ArrowRight Home End Control\+ArrowLeft Control\+ArrowRight"/, "each option announces supported navigation and reorder keys");
   assert.match(source, /role: "listbox", "aria-label": "Macro timeline", "aria-orientation": "horizontal"/, "the timeline has a named horizontal listbox role");
 });
+
+test("step inspector controls have step-specific accessible names", () => {
+  const source = readFileSync(path.join(REPO, "hub/ui/js/modules/macro-studio/index.js"), "utf8");
+  assert.match(source, /"aria-label": `Move step \$\{i \+ 1\} earlier`/, "earlier control identifies its step");
+  assert.match(source, /"aria-label": `Move step \$\{i \+ 1\} later`/, "later control identifies its step");
+  assert.match(source, /"aria-label": `Delete step \$\{i \+ 1\}`/, "delete control identifies its step");
+});
