@@ -9,7 +9,7 @@ import * as M from "./model.js";
 import { createHistory } from "./history.js";
 import { loadLibrary, saveLibrary, getStorage, limits, canAddMacro, canAddProfile, macroCount } from "./library.js";
 import { startPreview, previewError } from "./preview.js";
-import { actionFor, timelineTargetFor, timelineTabIndexFor, SHORTCUTS } from "./shortcuts.js";
+import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, SHORTCUTS } from "./shortcuts.js";
 
 export const MACRO_RULES = [
   "This version only previews steps inside Lio Hub. It does not send input to other apps.",
@@ -241,8 +241,9 @@ export default {
       const action = actionFor(e, { typing });
       const m = macro();
       const moveSelected = (delta) => {
-        const target = ui.step + delta;
-        if (!m || target < 0 || target >= m.steps.length) return;
+        if (!m) return;
+        const target = timelineReorderTargetFor(ui.step, delta, m.steps.length);
+        if (target == null) return;
         moveStep(ui.step, target);
         root.querySelector('[data-block="' + ui.step + '"]')?.focus();
       };
