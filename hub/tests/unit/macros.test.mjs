@@ -216,6 +216,17 @@ test("preview: follows the timeline, caps long waits, and Stop ends it at once",
   assert.deepEqual(neverFired, [], "stopping immediately prevents every scheduled step, even a callback already queued");
   assert.ok(pending.every((t) => t.cleared), "immediate Stop clears every scheduled timer");
 });
+test("preview: partial timer setup is cleaned up when the scheduler throws", () => {
+  const scheduled = []; const cleared = []; const steps = []; let calls = 0;
+  assert.throws(() => startPreview(mac(), {
+    onStep: (i) => steps.push(i), onDone: () => {},
+    setTimer: (fn) => { calls++; if (calls === 2) throw new Error("timer unavailable"); scheduled.push(fn); return calls; },
+    clearTimer: (id) => cleared.push(id),
+  }), /timer unavailable/);
+  assert.deepEqual(cleared, [1], "the timer already created is cancelled");
+  scheduled[0]();
+  assert.deepEqual(steps, [], "a queued callback cannot run after setup failed");
+});
 test("keyboard shortcuts: editor keys work, but typing in a text box keeps its own keys", () => {
   const k = (key, o = {}) => ({ key, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...o });
   assert.equal(actionFor(k("z", { ctrlKey: true })), "undo");
