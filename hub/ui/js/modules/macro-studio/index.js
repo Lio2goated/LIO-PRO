@@ -177,6 +177,7 @@ export default {
       if (error) { msg(status, `Fix this macro before previewing: ${error}`, "err"); return; }
       ui.log = [`Preview of “${m.name}” (inside Lio Hub only - nothing is pressed in other apps)`];
       ui.preview = startPreview(m, {
+        all: profile().macros,
         onStep: (i, text) => { ui.playing = i; ui.log.push(`Would ${text.charAt(0).toLowerCase()}${text.slice(1)}`); drawPreview(); },
         onDone: (stopped) => { ui.playing = null; ui.preview = null; ui.log.push(stopped ? "Stopped." : "Done."); render(); },
       });
