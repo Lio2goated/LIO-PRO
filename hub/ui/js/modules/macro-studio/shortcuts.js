@@ -33,6 +33,11 @@ export function actionFor(e, { typing = false } = {}) {
   return hit.action;
 }
 
+/** Macro trigger shortcuts fire once per physical key press, never while IME composition is active. */
+export function shouldTriggerMacro(e) {
+  return !!e && e.repeat !== true && e.isComposing !== true;
+}
+
 /** Return the timeline step selected by a navigation key, or null when it does not apply. */
 export function timelineTargetFor(e, index, count) {
   if (!e || e.ctrlKey || e.metaKey || e.altKey || !Number.isInteger(count) || count < 1 || !Number.isInteger(index) || index < 0 || index >= count) return null;
