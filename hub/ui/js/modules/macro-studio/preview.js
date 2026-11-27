@@ -21,9 +21,23 @@ export function startPreview(m, { onStep, onDone, all = [], setTimer = setTimeou
   if (error) throw new Error(error);
   const plan = previewPlan(m);
   const timers = []; let finished = false;
-  const finish = (stopped) => { if (finished) return; finished = true; timers.forEach(clearTimer); onDone?.(stopped); };
-  plan.forEach((p) => timers.push(setTimer(() => { if (!finished) onStep?.(p.index, p.text); }, p.at)));
-  const end = plan.length ? plan[plan.length - 1].at + plan[plan.length - 1].duration : 0;
-  timers.push(setTimer(() => finish(false), end));
-  return { stop: () => finish(true), plan, length: end };
+  const clearScheduled = () => timers.splice(0).forEach((id) => {
+    try { clearTimer(id); } catch { /* Best-effort cleanup for host timers. */ }
+  });
+  const finish = (stopped) => {
+    if (finished) return;
+    finished = true;
+    clearScheduled();
+    onDone?.(stopped);
+  };
+  try {
+    plan.forEach((p) => timers.push(setTimer(() => { if (!finished) onStep?.(p.index, p.text); }, p.at)));
+    const end = plan.length ? plan[plan.length - 1].at + plan[plan.length - 1].duration : 0;
+    timers.push(setTimer(() => finish(false), end));
+    return { stop: () => finish(true), plan, length: end };
+  } catch (error) {
+    finished = true;
+    clearScheduled();
+    throw error;
+  }
 }
