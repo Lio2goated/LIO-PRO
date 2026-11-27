@@ -1,6 +1,6 @@
 // The macro library: several named profiles, saved on this computer only.
 // Free (no Lio Macro Studio / Pro): 1 profile, up to 3 macros, no import/export - same as the
-// website's free preview. Full version (owns Lio Macro Studio, or Pro): unlimited.
+// website's free preview. Full version (owns Lio Macro Studio, or Pro): up to 200 macros per profile.
 import { clean, blankProfile, FREE_LIMIT } from "./model.js";
 
 export const KEY = "lio-hub:macros:v1";
