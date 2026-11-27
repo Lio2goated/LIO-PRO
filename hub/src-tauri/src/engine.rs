@@ -16,6 +16,7 @@ pub const BRIDGE: &str = include_str!("../engine/lio-engine-bridge.ps1");
 const HASHES: &str = include_str!("../engine/engine-hashes.json");
 pub const MAX_ZIP: usize = 8 * 1024 * 1024;
 const MAX_ENGINE: u64 = 2 * 1024 * 1024;
+const MAX_RESULT: u64 = 1024 * 1024;
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct EngineStatus {
@@ -80,6 +81,20 @@ pub fn install_to(dir: &Path, zip_bytes: &[u8]) -> Result<EngineStatus, String> 
 }
 
 /// Installed = the engine file is present AND still matches a tested fingerprint.
+/// Reads the engine's JSON response with a hard byte limit before parsing it.
+fn read_result_reader<R: Read>(reader: R) -> Result<serde_json::Value, String> {
+    let mut bytes = Vec::with_capacity(MAX_RESULT as usize + 1);
+    reader.take(MAX_RESULT + 1).read_to_end(&mut bytes)
+        .map_err(|_| "Couldn't read the engine result.".to_string())?;
+    if bytes.len() as u64 > MAX_RESULT {
+        return Err("The engine result is too large to read safely.".into());
+    }
+    let text = std::str::from_utf8(&bytes)
+        .map_err(|_| "The engine returned text that isn't valid UTF-8.".to_string())?;
+    serde_json::from_str(text.trim_start_matches('\\u{feff}'))
+        .map_err(|_| "The engine returned an unreadable result.".to_string())
+}
+
 pub fn status_of(dir: &Path) -> EngineStatus {
     // The engine file is normally tiny, but the app-local folder is writable by
     // the current user. Bound the read even if that file was replaced or grew.
@@ -188,9 +203,10 @@ pub fn run_in(dir: &Path, req: &RunRequest) -> Result<serde_json::Value, String>
         let _ = std::fs::remove_file(&out);
         return Err("Windows permission was not given, so nothing was changed.".into());
     }
-    let text = std::fs::read_to_string(&out).map_err(|_| "The engine didn't return a result. Nothing may have been changed - scan again to check.".to_string())?;
+    let result_file = std::fs::File::open(&out).map_err(|_| "The engine didn't return a result. Nothing may have been changed - scan again to check.".to_string())?;
+    let result = read_result_reader(result_file);
     let _ = std::fs::remove_file(&out);
-    serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|_| "The engine returned an unreadable result.".to_string())
+    result
 }
 
 #[cfg(not(windows))]
@@ -261,6 +277,18 @@ mod tests {
         std::fs::write(d.join("LioEngine.ps1"), vec![0u8; MAX_ENGINE as usize + 1]).unwrap();
         assert!(!status_of(&d).installed);
         let _ = std::fs::remove_dir_all(&d);
+    }
+    #[test]
+    fn engine_result_reader_accepts_valid_json_and_utf8_bom() {
+        let result = read_result_reader(std::io::Cursor::new(b"\\xEF\\xBB\\xBF{\\\"ok\\\":true}"))
+            .expect("valid JSON response");
+        assert_eq!(result["ok"], true);
+    }
+    #[test]
+    fn engine_result_reader_rejects_invalid_utf8_json_and_oversize() {
+        assert!(read_result_reader(std::io::Cursor::new(vec![0xff])).unwrap_err().contains("UTF-8"));
+        assert!(read_result_reader(std::io::Cursor::new(b"not json")).unwrap_err().contains("unreadable"));
+        assert!(read_result_reader(std::io::Cursor::new(vec![b' '; MAX_RESULT as usize + 1])).unwrap_err().contains("too large"));
     }
     #[test]
     fn ignores_paths_that_try_to_escape() {
