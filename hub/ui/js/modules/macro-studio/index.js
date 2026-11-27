@@ -13,6 +13,7 @@ import { actionFor, SHORTCUTS } from "./shortcuts.js";
 
 export const MACRO_RULES = [
   "This version only previews steps inside Lio Hub. It does not send input to other apps.",
+  "Any future playback is blocked while a game is running.",
   "A preview starts only when you choose Preview or use its in-app shortcut; there is no background playback.",
   "Macros are saved on this computer only. They are never uploaded.",
   "No game automation, turbo, rapid-fire, recoil control or actions that play a game for you.",
