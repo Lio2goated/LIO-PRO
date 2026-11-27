@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import * as M from "../../ui/js/modules/macro-studio/model.js";
 import { createHistory } from "../../ui/js/modules/macro-studio/history.js";
 import { sanitizeLibrary, limits, canAddMacro, canAddProfile, macroCount, loadLibrary, saveLibrary, KEY } from "../../ui/js/modules/macro-studio/library.js";
-import { previewPlan, startPreview, PREVIEW_CAP } from "../../ui/js/modules/macro-studio/preview.js";
+import { previewPlan, startPreview, previewError, PREVIEW_CAP } from "../../ui/js/modules/macro-studio/preview.js";
 import { actionFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -170,6 +170,15 @@ test("profiles: saved on this computer; damaged data is repaired; free vs full l
   assert.equal(canAddMacro({ profiles: [], active: 0 }, full), false);
   assert.equal(canAddProfile(null, full), false);
 });
+test("preview eligibility: invalid and empty macros are refused with a clear first error", () => {
+  assert.equal(previewError(mac()), null, "a valid macro can be previewed");
+  assert.match(previewError(mac({ steps: [] })), /Add at least one step/);
+  assert.match(previewError(mac({ trigger: { type: "keys", combo: "W" } })), /must use Ctrl, Alt or Win/);
+  const duplicate = mac({ id: "other" });
+  assert.match(previewError(mac(), [mac(), duplicate]), /already uses this shortcut/);
+  assert.match(previewError(null), /macro is invalid/);
+});
+
 test("preview: follows the timeline, caps long waits, and Stop ends it at once", () => {
   const m = mac({ steps: [{ type: "keys", combo: "Ctrl+C" }, { type: "wait", ms: 8000 }, { type: "text", text: "hi" }] });
   const plan = previewPlan(m);
