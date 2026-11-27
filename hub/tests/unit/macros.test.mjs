@@ -43,6 +43,9 @@ test("safety rules: identical to the website's Macro Studio for every case", () 
   assert.deepEqual(M.validate(b, [a, b]), site(W.validate(b, [a, b])), "duplicate shortcut");
   assert.ok(CASES.filter((c) => M.validate(c, [c]).length === 0).length >= 6 && CASES.filter((c) => M.validate(c, [c]).length).length >= 20, "covers both allowed and refused macros");
   assert.ok(M.validate(b, [a, b]).some((e) => /already uses/.test(e)));
+  const lower = mac({ id: "m3", trigger: { type: "keys", combo: "ctrl+alt+k" } });
+  const upper = mac({ id: "m4", trigger: { type: "keys", combo: "Ctrl+Alt+K" } });
+  assert.ok(M.validate(lower, [upper, lower]).some((e) => /already uses/.test(e)), "shortcut duplicates ignore letter case");
 });
 test("shortcut parser rejects malformed and repeated modifiers", () => {
   assert.equal(M.parseCombo("Ctrl++A"), null);
@@ -57,6 +60,7 @@ test("shortcut parser rejects malformed and repeated modifiers", () => {
   }
   assert.deepEqual(M.parseCombo("Ctrl+Alt+K"), { mods: ["Ctrl", "Alt"], key: "K" });
   assert.deepEqual(M.parseCombo("Win+Shift+S"), { mods: ["Shift", "Win"], key: "S" });
+  assert.equal(M.comboText(M.parseCombo("Ctrl+Alt+k")), "Ctrl + Alt + K", "single-letter shortcuts have canonical casing");
 });
 test("cleaning imported data: identical to the website", () => {
   const raw = { name: "x".repeat(50), macros: [mac({ enabled: true }), mac({ id: "m2", enabled: true, trigger: { type: "keys", combo: "K" } }), mac({ id: "m3", name: "y".repeat(60), steps: [{ type: "text", text: "z".repeat(700), extra: 1 }] })],
