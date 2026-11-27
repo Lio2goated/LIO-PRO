@@ -268,3 +268,19 @@ test("shortcut recorder ignores AltGraph so typed characters are not captured as
   assert.equal(W.fromEvent(event), null, "website recorder also ignores AltGraph");
   assert.deepEqual(M.fromEvent(ordinary), JSON.parse(JSON.stringify(W.fromEvent(ordinary))));
 });
+
+test("preview: completion callback failures are reported after cleanup", () => {
+  const timers = []; const cleared = []; const errors = [];
+  startPreview(mac(), {
+    onDone: () => { throw new Error("completion UI failed"); },
+    onError: (error) => errors.push(error.message),
+    setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimer: (id) => cleared.push(id),
+  });
+  const completion = timers.find((timer) => timer.ms === 120);
+  assert.doesNotThrow(() => completion.fn());
+  assert.deepEqual(cleared, [1, 2], "all timers are cleared before completion errors are reported");
+  assert.deepEqual(errors, ["completion UI failed"]);
+  timers.filter((timer) => timer !== completion).forEach((timer) => timer.fn());
+  assert.deepEqual(errors, ["completion UI failed"], "completion failure is reported only once");
+});
