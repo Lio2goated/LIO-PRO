@@ -228,8 +228,14 @@ pub fn run_in(dir: &Path, req: &RunRequest) -> Result<serde_json::Value, String>
         Command::new("powershell.exe").args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script]).creation_flags(CREATE_NO_WINDOW).status()
     } else {
         Command::new("powershell.exe").args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]).arg(&bridge).args(&args).creation_flags(CREATE_NO_WINDOW).status()
-    }
-    .map_err(|e| format!("Couldn't start Windows PowerShell: {e}"))?;
+    };
+    let status = match status {
+        Ok(status) => status,
+        Err(error) => {
+            let _ = std::fs::remove_file(&out);
+            return Err(format!("Couldn't start Windows PowerShell: {error}"));
+        }
+    };
 
     if status.code() == Some(1223) {
         let _ = std::fs::remove_file(&out);
