@@ -53,7 +53,7 @@ Keep shared files current with `node tools/sync-shared.mjs` (the tests run it wi
 
 `ui/js/modules/macro-studio/`: `model.js` (same file format and safety rules as the website's Macro Studio; a test
 runs the website's own code side by side), `history.js` (undo/redo), `library.js` (profiles saved on this computer;
-free version = 1 profile, 3 macros, no import/export, like the website; Lio Macro Studio owners and Pro: unlimited),
+free version = 1 profile, 3 macros, no import/export, like the website; full = up to 200 macros per profile and 50 profiles),
 `preview.js` (plays a macro inside Lio Hub only), `shortcuts.js`, `index.js` (screen). Native Save/Open dialogs for
 files are in `src-tauri/src/macros.rs`.
 
