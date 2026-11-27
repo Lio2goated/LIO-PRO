@@ -16,7 +16,9 @@ pub fn check_export(contents: &str) -> Result<(), String> {
     if contents.len() > MAX_FILE {
         return Err("This profile is too large to export.".into());
     }
-    if !contents.contains("\"format\": \"lio-macro-studio\"") && !contents.contains("\"format\":\"lio-macro-studio\"") {
+    let value: serde_json::Value = serde_json::from_str(contents)
+        .map_err(|_| "That profile is not valid JSON.".to_string())?;
+    if value.get("format").and_then(serde_json::Value::as_str) != Some("lio-macro-studio") {
         return Err("Only Lio Macro Studio profiles can be exported.".into());
     }
     Ok(())
