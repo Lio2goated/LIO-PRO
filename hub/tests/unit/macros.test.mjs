@@ -100,6 +100,12 @@ test("cleaning imported data: identical to the website", () => {
   const ours = M.clean(raw), theirs = JSON.parse(JSON.stringify(W.clean(raw)));
   assert.deepEqual(ours, theirs);
   assert.equal(ours.macros[1].enabled, false, "a macro that breaks a rule is switched off");
+  const duplicated = { macros: [mac({ id: "same" }), mac({ id: "same", trigger: { type: "keys", combo: "Ctrl+Alt+L" } })],
+    remaps: [{ id: "same-remap", kind: "key", from: "A", to: "B" }, { id: "same-remap", kind: "key", from: "C", to: "D" }] };
+  const repaired = M.clean(duplicated);
+  assert.equal(new Set(repaired.macros.map((x) => x.id)).size, 2, "duplicate macro IDs are repaired");
+  assert.equal(new Set(repaired.remaps.map((x) => x.id)).size, 2, "duplicate remap IDs are repaired");
+  assert.deepEqual(repaired, JSON.parse(JSON.stringify(W.clean(duplicated))), "website and desktop apply the same ID repair");
 });
 test("files: website exports open in Lio Hub, and Lio Hub exports open on the website", () => {
   const profile = { name: "Work", macros: [mac({}), mac({ id: "m2", name: "Sign-off", trigger: { type: "keys", combo: "Ctrl+Alt+G" }, steps: [{ type: "text", text: "Thanks," }, { type: "keys", combo: "Enter" }] })], remaps: [{ id: "r1", kind: "key", from: "Ctrl+A", to: "Ctrl+B" }] };
