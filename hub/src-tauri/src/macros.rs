@@ -83,7 +83,7 @@ mod tests {
         assert!(read_import(&vec![b' '; MAX_FILE + 1]).is_err());
         let oversized = std::io::Cursor::new(vec![b' '; MAX_FILE + 10]);
         assert!(read_import_reader(oversized).is_err(), "reader stops at the size limit plus one byte");
-        let valid = std::io::Cursor::new(b"{\\"format\\":\\"lio-macro-studio\\"}".to_vec());
+        let valid = std::io::Cursor::new(b"{\"format\":\"lio-macro-studio\"}".to_vec());
         assert_eq!(read_import_reader(valid).unwrap(), r#"{"format":"lio-macro-studio"}"#);
     }
 }
