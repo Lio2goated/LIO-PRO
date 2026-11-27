@@ -156,7 +156,7 @@ export const exportText = (profile) => JSON.stringify({ format: FORMAT, version:
 
 export function importText(text) {
   if (typeof text !== "string" || text.length > 1_000_000) return { ok: false, error: "That file is too large to be a Lio Macro Studio export." };
-  let d; try { d = JSON.parse(text); } catch { return { ok: false, error: "That file isn't a Lio Macro Studio export." }; }
+  let d; try { d = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { return { ok: false, error: "That file isn't a Lio Macro Studio export." }; }
   if (!d || d.format !== FORMAT) return { ok: false, error: "That file isn't a Lio Macro Studio export." };
   if (typeof d.version === "number" && d.version > VERSION) return { ok: false, error: "That file was made by a newer version of Lio Macro Studio. Update Lio Hub to open it." };
   const c = clean(d.profile);
