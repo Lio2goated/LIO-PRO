@@ -57,8 +57,8 @@ export function validate(m, all = []) {
     else if (!c.mods.some((x) => x === "Ctrl" || x === "Alt" || x === "Win")) e.push("Shortcuts must use Ctrl, Alt or Win, so they never take over normal typing or game keys.");
     else if (all.some((o) => o && typeof o === "object" && o.id !== m.id && o.trigger?.type === "keys" && comboText(parseCombo(o.trigger.combo)) === comboText(c))) e.push("Another macro already uses this shortcut.");
   } else if (m.trigger?.type === "pad") {
-    const b = m.trigger.buttons || [];
-    if (b.length < 2 || b.length > 3 || new Set(b).size !== b.length || b.some((x) => !(x >= 0 && x <= 16))) e.push("Controller triggers must be a combination of 2–3 different buttons (one button alone is used by games).");
+    const b = m.trigger.buttons;
+    if (!Array.isArray(b) || b.length < 2 || b.length > 3 || new Set(b).size !== b.length || b.some((x) => !(Number.isInteger(x) && x >= 0 && x <= 16))) e.push("Controller triggers must be a combination of 2–3 different buttons (one button alone is used by games).");
   } else e.push("Choose a keyboard shortcut or a controller button combination.");
   const steps = Array.isArray(m.steps) ? m.steps : [];
   if (m.steps != null && !Array.isArray(m.steps)) e.push("Macro steps must be a list.");
