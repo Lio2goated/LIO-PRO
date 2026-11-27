@@ -190,6 +190,14 @@ test("new profile names are unique ignoring case and remain within the name limi
   assert.ok(uniqueProfileName(profiles, "x".repeat(40)).length <= 40);
 });
 
+test("renaming can exclude the current profile but not collide with another profile", () => {
+  const profiles = [M.blankProfile("Work"), M.blankProfile("Archive"), M.blankProfile("Notes")];
+  const activeIndex = 1;
+  const others = profiles.filter((_, i) => i !== activeIndex);
+  assert.equal(uniqueProfileName(others, "Archive"), "Archive");
+  assert.equal(uniqueProfileName(others, "work"), "work (2)");
+});
+
 test("profiles: saved on this computer; damaged data is repaired; free vs full limits match the website", () => {
   const store = new Map(); const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
   assert.deepEqual(loadLibrary(storage), { profiles: [M.blankProfile()], active: 0 });
