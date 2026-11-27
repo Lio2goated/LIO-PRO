@@ -25,6 +25,8 @@ const norm = (e) => {
  * only Ctrl shortcuts and Escape work there (Delete, arrows and ? stay with the text box).
  */
 export function actionFor(e, { typing = false } = {}) {
+  // IME composition owns its keys (including Ctrl+Enter and Escape) until composition ends.
+  if (e.isComposing === true || e.keyCode === 229) return null;
   const k = norm(e);
   const hit = SHORTCUTS.find((s) => s.keys === k);
   if (!hit) return null;
@@ -41,7 +43,7 @@ export function shouldRunEditorAction(action, e) {
 
 /** Macro trigger shortcuts fire once per physical key press, never while IME composition is active. */
 export function shouldTriggerMacro(e) {
-  return !!e && e.repeat !== true && e.isComposing !== true;
+  return !!e && e.repeat !== true && e.isComposing !== true && e.keyCode !== 229;
 }
 
 /** Return the timeline step selected by a navigation key, or null when it does not apply. */
