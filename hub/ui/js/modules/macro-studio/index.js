@@ -9,7 +9,7 @@ import * as M from "./model.js";
 import { createHistory } from "./history.js";
 import { loadLibrary, saveLibrary, getStorage, limits, canAddMacro, canAddProfile, macroCount } from "./library.js";
 import { startPreview, previewError } from "./preview.js";
-import { actionFor, SHORTCUTS } from "./shortcuts.js";
+import { actionFor, timelineTargetFor, SHORTCUTS } from "./shortcuts.js";
 
 export const MACRO_RULES = [
   "This version only previews steps inside Lio Hub. It does not send input to other apps.",
@@ -326,9 +326,9 @@ export default {
         block.style.flexGrow = String(Math.max(1, it.duration));   // width follows how long the step takes
         block.addEventListener("click", () => { ui.step = it.index; render(); root.querySelector(`[data-block="${it.index}"]`)?.focus(); });
         block.addEventListener("keydown", (e) => {
-          if (e.ctrlKey || e.metaKey) return;
-          if (e.key === "ArrowRight" && it.index < items.length - 1) { e.preventDefault(); ui.step = it.index + 1; render(); root.querySelector(`[data-block="${ui.step}"]`)?.focus(); }
-          if (e.key === "ArrowLeft" && it.index > 0) { e.preventDefault(); ui.step = it.index - 1; render(); root.querySelector(`[data-block="${ui.step}"]`)?.focus(); }
+          const target = timelineTargetFor(e, it.index, items.length);
+          if (target == null || target === it.index) return;
+          e.preventDefault(); ui.step = target; render(); root.querySelector(`[data-block="${ui.step}"]`)?.focus();
         });
         block.addEventListener("dragstart", (e) => { dragFrom = it.index; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(it.index)); });
         block.addEventListener("dragover", (e) => { e.preventDefault(); block.classList.add("drop"); });
@@ -341,7 +341,7 @@ export default {
       return h("div", { class: "ms-timeline" },
         h("div", { class: "ms-ruler" }, h("span", { text: "0 s" }), h("span", { "data-test": "total", text: `${(total / 1000).toFixed(2)} s total · ${m.steps.length} step${m.steps.length === 1 ? "" : "s"}` })),
         items.length ? track : h("p", { class: "muted", text: "No steps yet. Add one below." }),
-        h("p", { class: "small muted", text: "Drag blocks to reorder (or select one and press Ctrl+← / Ctrl+→). Block width shows how long each step takes." }),
+        h("p", { class: "small muted", text: "Drag blocks to reorder. Use ← / → to move between steps, or Home / End to jump to the first or last step. Block width shows how long each step takes." }),
         adders);
     }
 
