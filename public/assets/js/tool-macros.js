@@ -63,8 +63,8 @@
       else if (!c.mods.some(x => x === "Ctrl" || x === "Alt" || x === "Win")) e.push("Shortcuts must use Ctrl, Alt or Win, so they never take over normal typing or game keys.");
       else if (all.some(o => o && typeof o === "object" && o.id !== m.id && o.trigger?.type === "keys" && M.comboText(M.parseCombo(o.trigger.combo)) === M.comboText(c))) e.push("Another macro already uses this shortcut.");
     } else if (m.trigger?.type === "pad") {
-      const b = m.trigger.buttons || [];
-      if (b.length < 2 || b.length > 3 || new Set(b).size !== b.length || b.some(x => !(x >= 0 && x <= 16))) e.push("Controller triggers must be a combination of 2–3 different buttons (one button alone is used by games).");
+      const b = m.trigger.buttons;
+      if (!Array.isArray(b) || b.length < 2 || b.length > 3 || new Set(b).size !== b.length || b.some(x => !(Number.isInteger(x) && x >= 0 && x <= 16))) e.push("Controller triggers must be a combination of 2–3 different buttons (one button alone is used by games).");
     } else e.push("Choose a keyboard shortcut or a controller button combination.");
     const steps = Array.isArray(m.steps) ? m.steps : [];
     if (m.steps != null && !Array.isArray(m.steps)) e.push("Macro steps must be a list.");
@@ -108,7 +108,7 @@
   M.save = (d) => { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch (e) { return false; } };
   M.clean = (d) => {
     const ms = (Array.isArray(d?.macros) ? d.macros : []).slice(0, 200).map(m => ({ id: /^[\w-]{1,40}$/.test(m?.id) ? m.id : uid(), name: String(m?.name || "").slice(0, 40), category: m?.category, enabled: !!m?.enabled,
-      trigger: m?.trigger?.type === "pad" ? { type: "pad", buttons: (m.trigger.buttons || []).map(Number).slice(0, 3) } : { type: "keys", combo: String(m?.trigger?.combo || "").slice(0, 40) },
+      trigger: m?.trigger?.type === "pad" ? { type: "pad", buttons: (Array.isArray(m.trigger.buttons) ? m.trigger.buttons : []).map(Number).slice(0, 3) } : { type: "keys", combo: String(m?.trigger?.combo || "").slice(0, 40) },
       steps: (Array.isArray(m?.steps) ? m.steps : []).slice(0, 25).map(s => ({ type: String(s?.type || ""), combo: s?.combo != null ? String(s.combo).slice(0, 40) : undefined, text: s?.text != null ? String(s.text).slice(0, 600) : undefined, ms: s?.ms != null ? Number(s.ms) : undefined, target: s?.target != null ? String(s.target) : undefined })) }));
     const rs = (Array.isArray(d?.remaps) ? d.remaps : []).slice(0, 100).map(r => ({ id: /^[\w-]{1,40}$/.test(r?.id) ? r.id : uid(), kind: r?.kind === "pad" ? "pad" : "key", from: r?.kind === "pad" ? Number(r.from) : String(r?.from || "").slice(0, 40), to: r?.kind === "pad" ? Number(r.to) : String(r?.to || "").slice(0, 40) }));
     // A macro is only kept switched on if it passes every rule
