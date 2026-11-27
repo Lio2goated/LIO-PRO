@@ -388,3 +388,11 @@ test("preview: natural completion clears queued timers and cannot finish twice",
   assert.deepEqual(fired, [0, 1, 2], "callbacks already queued cannot run again after completion");
   assert.deepEqual(done, [false], "repeated completion callbacks are ignored");
 });
+
+test("timeline options expose position and keyboard shortcuts to assistive technology", () => {
+  const source = readFileSync(path.join(REPO, "hub/ui/js/modules/macro-studio/index.js"), "utf8");
+  assert.match(source, /"aria-posinset": String\(it\.index \+ 1\)/, "each option announces its one-based position");
+  assert.match(source, /"aria-setsize": String\(items\.length\)/, "each option announces the timeline size");
+  assert.match(source, /"aria-keyshortcuts": "ArrowLeft ArrowRight Home End Control\+ArrowLeft Control\+ArrowRight"/, "each option announces supported navigation and reorder keys");
+  assert.match(source, /role: "listbox", "aria-label": "Macro timeline", "aria-orientation": "horizontal"/, "the timeline has a named horizontal listbox role");
+});
