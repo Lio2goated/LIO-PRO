@@ -91,7 +91,7 @@ export function validateRemap(r) {
     if (!a || !b) e.push("Both keys must be valid.");
     else if (comboText(a) === comboText(b)) e.push("A key can't be remapped to itself.");
   } else if (r.kind === "pad") {
-    if (!(r.from >= 0 && r.from <= 16) || !(r.to >= 0 && r.to <= 16)) e.push("Choose both buttons.");
+    if (!Number.isInteger(r.from) || r.from < 0 || r.from > 16 || !Number.isInteger(r.to) || r.to < 0 || r.to > 16) e.push("Choose both buttons.");
     else if (r.from === r.to) e.push("A button can't be remapped to itself.");
   } else e.push("Choose keyboard or controller.");
   return e;
