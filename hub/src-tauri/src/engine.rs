@@ -91,8 +91,14 @@ fn read_result_reader<R: Read>(reader: R) -> Result<serde_json::Value, String> {
     }
     let text = std::str::from_utf8(&bytes)
         .map_err(|_| "The engine returned text that isn't valid UTF-8.".to_string())?;
-    serde_json::from_str(text.trim_start_matches('\u{feff}'))
-        .map_err(|_| "The engine returned an unreadable result.".to_string())
+    let value: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+        .map_err(|_| "The engine returned an unreadable result.".to_string())?;
+    let object = value.as_object().ok_or_else(|| "The engine returned an invalid result shape.".to_string())?;
+    if !object.get("ok").is_some_and(serde_json::Value::is_boolean)
+        || !object.get("action").is_some_and(serde_json::Value::is_string) {
+        return Err("The engine returned an incomplete result.".into());
+    }
+    Ok(value)
 }
 
 pub fn status_of(dir: &Path) -> EngineStatus {
@@ -283,6 +289,12 @@ mod tests {
         let result = read_result_reader(std::io::Cursor::new(b"\xEF\xBB\xBF{\"ok\":true}"))
             .expect("valid JSON response");
         assert_eq!(result["ok"], true);
+    }
+    #[test]
+    fn engine_result_reader_requires_a_complete_result_object() {
+        assert!(read_result_reader(std::io::Cursor::new(b"null")).unwrap_err().contains("shape"));
+        assert!(read_result_reader(std::io::Cursor::new(b"{}")).unwrap_err().contains("incomplete"));
+        assert!(read_result_reader(std::io::Cursor::new(b"{\"ok\":true,\"action\":\"health\"}")).is_ok());
     }
     #[test]
     fn engine_result_reader_rejects_invalid_utf8_json_and_oversize() {
