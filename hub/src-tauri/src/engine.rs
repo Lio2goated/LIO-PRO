@@ -17,6 +17,15 @@ const HASHES: &str = include_str!("../engine/engine-hashes.json");
 pub const MAX_ZIP: usize = 8 * 1024 * 1024;
 const MAX_ENGINE: u64 = 2 * 1024 * 1024;
 const MAX_RESULT: u64 = 1024 * 1024;
+#[cfg(any(windows, test))]
+static RESULT_SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+#[cfg(any(windows, test))]
+fn result_path(dir: &Path, action: &str) -> PathBuf {
+    let sequence = RESULT_SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    dir.join(format!("result-{action}-{}-{sequence}.json", std::process::id()))
+}
+
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct EngineStatus {
@@ -187,7 +196,7 @@ pub fn run_in(dir: &Path, req: &RunRequest) -> Result<serde_json::Value, String>
     let mut bom = vec![0xEF, 0xBB, 0xBF];
     bom.extend_from_slice(BRIDGE.replace("\r\n", "\n").replace('\n', "\r\n").as_bytes());
     std::fs::write(&bridge, bom).map_err(|e| format!("Couldn't prepare the engine: {e}"))?;
-    let out: PathBuf = dir.join(format!("result-{}-{}.json", req.action, std::process::id()));
+    let out = result_path(dir, &req.action);
     let _ = std::fs::remove_file(&out);
     let args = bridge_args(req, dir, &out);
 
@@ -292,6 +301,15 @@ mod tests {
         assert!(!status_of(&d).installed);
         let _ = std::fs::remove_dir_all(&d);
     }
+    #[test]
+    fn parallel_engine_runs_get_distinct_result_files() {
+        let dir = Path::new("test-engine-dir");
+        let first = result_path(dir, "scan");
+        let second = result_path(dir, "scan");
+        assert_ne!(first, second);
+        assert!(first.file_name().unwrap().to_string_lossy().starts_with("result-scan-"));
+    }
+
     #[test]
     fn engine_result_reader_accepts_valid_json_and_utf8_bom() {
         let result = read_result_reader(std::io::Cursor::new(b"\xEF\xBB\xBF{\"ok\":true,\"action\":\"health\"}"), "health")
