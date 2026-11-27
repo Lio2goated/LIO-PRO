@@ -15,6 +15,7 @@ export const SHORTCUTS = [
 ];
 
 const norm = (e) => {
+  if (!e || typeof e.key !== "string" || !e.key) return null;
   const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
   if (key === "?") return "?";
   return [e.ctrlKey || e.metaKey ? "Ctrl" : null, e.altKey ? "Alt" : null, e.shiftKey ? "Shift" : null, key].filter(Boolean).join("+");
@@ -25,9 +26,12 @@ const norm = (e) => {
  * only Ctrl shortcuts and Escape work there (Delete, arrows and ? stay with the text box).
  */
 export function actionFor(e, { typing = false } = {}) {
+  // Ignore missing or malformed events rather than throwing from a global key handler.
+  if (!e || typeof e !== "object") return null;
   // IME composition owns its keys (including Ctrl+Enter and Escape) until composition ends.
   if (e.isComposing === true || e.keyCode === 229) return null;
   const k = norm(e);
+  if (!k) return null;
   const hit = SHORTCUTS.find((s) => s.keys === k);
   if (!hit) return null;
   if (typing && !(k.startsWith("Ctrl+") || k === "Escape")) return null;
