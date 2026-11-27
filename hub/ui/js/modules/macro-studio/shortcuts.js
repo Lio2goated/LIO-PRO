@@ -32,3 +32,13 @@ export function actionFor(e, { typing = false } = {}) {
   if (typing && (hit.action === "deleteStep" || hit.action === "moveLeft" || hit.action === "moveRight")) return null;
   return hit.action;
 }
+
+/** Return the timeline step selected by a navigation key, or null when it does not apply. */
+export function timelineTargetFor(e, index, count) {
+  if (e.ctrlKey || e.metaKey || e.altKey || count < 1) return null;
+  if (e.key === "ArrowRight") return Math.min(count - 1, index + 1);
+  if (e.key === "ArrowLeft") return Math.max(0, index - 1);
+  if (e.key === "Home") return 0;
+  if (e.key === "End") return count - 1;
+  return null;
+}
