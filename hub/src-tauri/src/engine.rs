@@ -210,6 +210,14 @@ pub fn run_in(dir: &Path, req: &RunRequest) -> Result<serde_json::Value, String>
         let _ = std::fs::remove_file(&out);
         return Err("Windows permission was not given, so nothing was changed.".into());
     }
+
+    if !status.success() {
+        let _ = std::fs::remove_file(&out);
+        return Err(format!(
+            "Windows PowerShell stopped with exit code {} before returning a result.",
+            status.code().map_or_else(|| "unknown".to_string(), |code| code.to_string())
+        ));
+    }
     let result_file = std::fs::File::open(&out).map_err(|_| "The engine didn't return a result. Nothing may have been changed - scan again to check.".to_string())?;
     let result = read_result_reader(result_file, &req.action);
     let _ = std::fs::remove_file(&out);
