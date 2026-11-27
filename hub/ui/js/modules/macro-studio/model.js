@@ -37,6 +37,8 @@ export const comboValue = (c) => (c ? [...c.mods, c.key].join("+") : "");
 
 /** Keyboard event -> combo (same as the website's recorder). */
 export function fromEvent(e) {
+  // AltGraph is commonly reported as Ctrl+Alt; do not mistake a typed character for a shortcut.
+  if (e.getModifierState?.("AltGraph")) return null;
   const k = e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
   if (["Control", "Alt", "Shift", "Meta", "OS"].includes(k)) return null;
   const mods = []; if (e.ctrlKey) mods.push("Ctrl"); if (e.altKey) mods.push("Alt"); if (e.shiftKey) mods.push("Shift"); if (e.metaKey) mods.push("Win");
