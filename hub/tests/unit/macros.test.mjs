@@ -143,7 +143,15 @@ test("undo / redo: every change can be undone and redone; no-ops aren't steps; l
   const big = createHistory(0); for (let i = 1; i <= 150; i++) big.commit(i);
   let undos = 0; while (big.undo() !== null) undos++; assert.equal(undos, 100);
 });
-test("storage access: blocked localStorage getters do not crash Macro Studio", () => {\n  const blocked = Object.defineProperty({}, "localStorage", { get() { throw new Error("storage disabled"); } });\n  assert.equal(getStorage(blocked), null);\n  assert.deepEqual(loadLibrary(getStorage(blocked)), { profiles: [M.blankProfile()], active: 0 });\n  assert.equal(saveLibrary(getStorage(blocked), { profiles: [M.blankProfile()], active: 0 }), false);\n  assert.equal(getStorage({ localStorage: { getItem() {}, setItem: "not a function" } }), null);\n});\n\ntest("profiles: saved on this computer; damaged data is repaired; free vs full limits match the website", () => {
+test("storage access: blocked localStorage getters do not crash Macro Studio", () => {
+  const blocked = Object.defineProperty({}, "localStorage", { get() { throw new Error("storage disabled"); } });
+  assert.equal(getStorage(blocked), null);
+  assert.deepEqual(loadLibrary(getStorage(blocked)), { profiles: [M.blankProfile()], active: 0 });
+  assert.equal(saveLibrary(getStorage(blocked), { profiles: [M.blankProfile()], active: 0 }), false);
+  assert.equal(getStorage({ localStorage: { getItem() {}, setItem: "not a function" } }), null);
+});
+
+test("profiles: saved on this computer; damaged data is repaired; free vs full limits match the website", () => {
   const store = new Map(); const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
   assert.deepEqual(loadLibrary(storage), { profiles: [M.blankProfile()], active: 0 });
   const lib = { profiles: [M.blankProfile("A"), { name: "B", macros: [mac({})], remaps: [] }], active: 1 };
