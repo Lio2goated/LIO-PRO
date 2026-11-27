@@ -8,7 +8,7 @@ import { pageHeader, platformSupport } from "../common.js";
 import * as M from "./model.js";
 import { createHistory } from "./history.js";
 import { loadLibrary, saveLibrary, limits, canAddMacro, canAddProfile, macroCount } from "./library.js";
-import { startPreview } from "./preview.js";
+import { startPreview, previewError } from "./preview.js";
 import { actionFor, SHORTCUTS } from "./shortcuts.js";
 
 export const MACRO_RULES = [
@@ -173,9 +173,8 @@ export default {
       if (ui.preview) { stopPreview(); return; }
       const m = macro();
       if (!m) { msg(status, "Select a macro first.", "err"); return; }
-      const errors = M.validate(m, profile().macros);
-      if (errors.length) { msg(status, `Fix this macro before previewing: ${errors[0]}`, "err"); return; }
-      if (!m.steps.length) { msg(status, "Add a step to preview.", "err"); return; }
+      const error = previewError(m, profile().macros);
+      if (error) { msg(status, `Fix this macro before previewing: ${error}`, "err"); return; }
       ui.log = [`Preview of “${m.name}” (inside Lio Hub only - nothing is pressed in other apps)`];
       ui.preview = startPreview(m, {
         onStep: (i, text) => { ui.playing = i; ui.log.push(`Would ${text.charAt(0).toLowerCase()}${text.slice(1)}`); drawPreview(); },
