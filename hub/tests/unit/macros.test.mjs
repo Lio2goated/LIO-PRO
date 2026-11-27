@@ -325,8 +325,8 @@ test("preview: natural completion clears queued timers and cannot finish twice",
     setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimer: (id) => cleared.push(id),
   });
-  const completion = timers.find((timer) => timer.ms === 820);
-  assert.ok(completion, "the completion timer is scheduled after the final step");
+  const completion = timers[timers.length - 1];
+  assert.equal(completion.ms, startPreview.length, "the final timer uses the planned preview duration");
   completion.fn();
   assert.deepEqual(done, [false], "natural completion reports success once");
   assert.deepEqual(cleared, [1, 2, 3, 4], "completion cancels every scheduled callback");
