@@ -24,7 +24,7 @@ export function sanitizeLibrary(raw) {
   // Give each profile a stable, readable unique name without changing its contents.
   const usedNames = new Set();
   profiles.forEach((profile) => {
-    const base = String(profile.name || "My macros").replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 40) || "My macros";
+    const base = String(profile.name || "My macros").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40) || "My macros";
     let name = base, suffix = 2;
     while (usedNames.has(name.toLowerCase())) name = `${base.slice(0, 40 - ` (${suffix})`.length)} (${suffix++})`;
     profile.name = name;
