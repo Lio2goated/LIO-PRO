@@ -191,7 +191,7 @@ export default {
         ui.preview = startPreview(m, {
           all: profile().macros,
           onStep: (i, text) => { ui.playing = i; ui.log.push(`Would ${text.charAt(0).toLowerCase()}${text.slice(1)}`); drawPreview(); },
-          onDone: (stopped) => { ui.playing = null; ui.preview = null; ui.log.push(stopped ? "Stopped." : "Done."); if (root.isConnected) render(); },
+          onDone: (stopped) => { const wasActive = !!ui.preview; ui.playing = null; ui.preview = null; ui.log.push(stopped ? "Stopped." : "Done."); if (wasActive && root.isConnected) render(); },
           onError: (error) => { ui.log.push("Preview error: " + String(error?.message || error)); render(); },
         });
       } catch (error) {
