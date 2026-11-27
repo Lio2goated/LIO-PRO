@@ -344,6 +344,9 @@ test("keyboard shortcuts: editor keys work, but typing in a text box keeps its o
   assert.equal(actionFor(k("z", { ctrlKey: true }), { typing: true }), "undo");
   assert.equal(actionFor(k("Escape"), { typing: true }), "stop");
   assert.equal(actionFor(k("a")), null);
+  assert.equal(actionFor(k("Enter", { ctrlKey: true, isComposing: true })), null, "IME composition keeps Ctrl+Enter");
+  assert.equal(actionFor(k("Escape", { isComposing: true })), null, "IME composition keeps Escape");
+  assert.equal(actionFor(k("z", { ctrlKey: true, keyCode: 229 })), null, "legacy IME composition key code is ignored");
 });
 test("held keys do not repeat destructive or preview editor actions", () => {
   for (const action of ["preview", "new", "duplicate", "deleteStep"]) {
@@ -360,6 +363,7 @@ test("macro trigger shortcuts ignore key repeat and IME composition", () => {
   assert.equal(shouldTriggerMacro({ key: "K", repeat: false }), true);
   assert.equal(shouldTriggerMacro({ key: "K", repeat: true }), false, "holding a shortcut cannot repeatedly toggle the preview");
   assert.equal(shouldTriggerMacro({ key: "K", isComposing: true }), false, "IME composition never fires a macro trigger");
+  assert.equal(shouldTriggerMacro({ key: "K", keyCode: 229 }), false, "legacy IME composition key code is ignored");
   assert.equal(shouldTriggerMacro(null), false);
 });
 
