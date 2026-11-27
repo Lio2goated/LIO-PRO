@@ -186,8 +186,10 @@ test("preview: follows the timeline, caps long waits, and Stop ends it at once",
     setTimer: (fn, ms) => { pending.push({ fn, ms }); return pending.length; },
     clearTimer: (id) => { pending[id - 1].cleared = true; } });
   early.stop();
+  // Simulate a timer callback already queued by the event loop before clearTimeout ran.
+  pending.find((t) => t.ms === 0).fn();
   pending.filter((t) => !t.cleared).forEach((t) => t.fn());
-  assert.deepEqual(neverFired, [], "stopping immediately prevents every scheduled step");
+  assert.deepEqual(neverFired, [], "stopping immediately prevents every scheduled step, even a callback already queued");
   assert.ok(pending.every((t) => t.cleared), "immediate Stop clears every scheduled timer");
 });
 test("keyboard shortcuts: editor keys work, but typing in a text box keeps its own keys", () => {
