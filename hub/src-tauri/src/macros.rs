@@ -58,7 +58,7 @@ mod tests {
         assert!(check_export(r#"{"format":"lio-macro-studio"}"#).is_ok());
         assert!(check_export(r#"{"format":"lio-macro-studio","version":1}"#).is_ok());
         assert!(check_export(r#"{"format":"lio-macro-studio","version":99}"#).is_err(), "future profile versions are refused");
-        for version in [r#"\"1\""#, "0", "-1", "1.5", "null"] {
+        for version in [r#""1""#, "0", "-1", "1.5", "null"] {
             let invalid = format!(r#"{{"format":"lio-macro-studio","version":{version}}}"#);
             assert!(check_export(&invalid).is_err(), "malformed version {version} is refused");
         }
