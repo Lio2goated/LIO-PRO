@@ -240,8 +240,14 @@ export default {
       const t = e.target; const typing = !!t?.closest?.("input, textarea, select, [contenteditable]");
       const action = actionFor(e, { typing });
       const m = macro();
+      const moveSelected = (delta) => {
+        const target = ui.step + delta;
+        if (!m || target < 0 || target >= m.steps.length) return;
+        moveStep(ui.step, target);
+        root.querySelector('[data-block="' + ui.step + '"]')?.focus();
+      };
       const run = { undo, redo, new: () => addMacro(), duplicate: duplicateMacro, save: () => { const saved = saveLibrary(storage, history.get()); msg(status, saved ? "Saved on this computer." : "Couldn’t save on this computer (storage blocked).", saved ? "ok" : "err"); },
-        preview: togglePreview, stop: stopPreview, deleteStep: () => deleteStep(ui.step), moveLeft: () => moveStep(ui.step, ui.step - 1), moveRight: () => moveStep(ui.step, ui.step + 1),
+        preview: togglePreview, stop: stopPreview, deleteStep: () => deleteStep(ui.step), moveLeft: () => moveSelected(-1), moveRight: () => moveSelected(1),
         help: () => { ui.showHelp = !ui.showHelp; render(); } };
       if (action) {
         if ((action === "deleteStep" || action.startsWith("move")) && (ui.step == null || !m)) return;
@@ -344,7 +350,7 @@ export default {
       return h("div", { class: "ms-timeline" },
         h("div", { class: "ms-ruler" }, h("span", { text: "0 s" }), h("span", { "data-test": "total", text: `${(total / 1000).toFixed(2)} s total · ${m.steps.length} step${m.steps.length === 1 ? "" : "s"}` })),
         items.length ? track : h("p", { class: "muted", text: "No steps yet. Add one below." }),
-        h("p", { id: "ms-timeline-help", class: "small muted", text: "Drag blocks to reorder. Use ← / → to move between steps, or Home / End to jump to the first or last step. Block width shows how long each step takes." }),
+        h("p", { id: "ms-timeline-help", class: "small muted", text: "Drag blocks to reorder. Use ← / → to move between steps, Home / End to jump to the first or last step, and Ctrl + ← / → to reorder the selected step. Block width shows how long each step takes." }),
         adders);
     }
 
