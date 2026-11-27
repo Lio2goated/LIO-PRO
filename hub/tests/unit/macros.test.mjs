@@ -149,6 +149,9 @@ test("storage access: blocked localStorage getters do not crash Macro Studio", (
   assert.deepEqual(loadLibrary(getStorage(blocked)), { profiles: [M.blankProfile()], active: 0 });
   assert.equal(saveLibrary(getStorage(blocked), { profiles: [M.blankProfile()], active: 0 }), false);
   assert.equal(getStorage({ localStorage: { getItem() {}, setItem: "not a function" } }), null);
+  assert.equal(getStorage({ get localStorage() { return { get getItem() { throw new Error("blocked method"); } }; } }), null);
+  assert.deepEqual(loadLibrary({ getItem() { throw new Error("read blocked"); } }), { profiles: [M.blankProfile()], active: 0 });
+  assert.equal(saveLibrary({ setItem() { throw new Error("write blocked"); } }, { profiles: [M.blankProfile()], active: 0 }), false);
 });
 
 test("profiles: saved on this computer; damaged data is repaired; free vs full limits match the website", () => {
