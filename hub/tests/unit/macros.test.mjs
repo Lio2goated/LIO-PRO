@@ -403,3 +403,12 @@ test("step inspector controls have step-specific accessible names", () => {
   assert.match(source, /"aria-label": `Move step \$\{i \+ 1\} later`/, "later control identifies its step");
   assert.match(source, /"aria-label": `Delete step \$\{i \+ 1\}`/, "delete control identifies its step");
 });
+
+
+test("profile selector and selected-step inspector have explicit accessible labels", () => {
+  const source = readFileSync(path.join(REPO, "hub/ui/js/modules/macro-studio/index.js"), "utf8");
+  assert.match(source, /id: "ms-profile-select", "data-test": "profile-select"/);
+  assert.match(source, /for: "ms-profile-select", text: "Profile"/);
+  assert.match(source, /role: "region", "aria-labelledby": "ms-step-heading"/);
+  assert.match(source, /id: "ms-step-heading", text: `Step/);
+});
