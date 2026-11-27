@@ -28,7 +28,7 @@ export function parseCombo(s) {
   if (!raw.length || raw.some((x) => !x.trim())) return null;
   const parts = raw.map((x) => x.trim());
   const mods = parts.slice(0, -1), key = parts[parts.length - 1];
-  if (mods.some((m) => !MODS.includes(m)) || new Set(mods).size !== mods.length || MODS.includes(key)) return null;
+  if (mods.some((m) => !MODS.includes(m)) || new Set(mods).size !== mods.length || MODS.includes(key) || ["Control", "Meta", "OS", "AltGraph"].includes(key)) return null;
   if (!/^([A-Z0-9]|F([1-9]|1[0-9]|2[0-4])|[A-Za-z]+)$/.test(key)) return null;
   return { mods: MODS.filter((m) => mods.includes(m)), key };
 }
