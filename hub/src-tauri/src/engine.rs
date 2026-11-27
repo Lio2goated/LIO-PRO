@@ -223,7 +223,7 @@ pub fn run_in(dir: &Path, req: &RunRequest) -> Result<serde_json::Value, String>
     std::fs::write(&bridge, bom).map_err(|e| format!("Couldn't prepare the engine: {e}"))?;
     let out = result_path(dir, &req.action);
     let _ = std::fs::remove_file(&out);
-    let args = bridge_args(req, dir, &out);
+    let args = bridge_args(&req, dir, &out);
 
     let status = if needs_admin(&req.action) {
         // Windows shows its permission prompt; nothing changes if the user says No
