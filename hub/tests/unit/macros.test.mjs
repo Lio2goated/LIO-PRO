@@ -344,6 +344,10 @@ test("keyboard shortcuts: editor keys work, but typing in a text box keeps its o
   assert.equal(actionFor(k("z", { ctrlKey: true }), { typing: true }), "undo");
   assert.equal(actionFor(k("Escape"), { typing: true }), "stop");
   assert.equal(actionFor(k("a")), null);
+  assert.equal(actionFor(null), null, "missing events are ignored");
+  assert.equal(actionFor(undefined), null, "undefined events are ignored");
+  assert.equal(actionFor({ key: null }), null, "events without a string key are ignored");
+  assert.equal(actionFor({ key: "" }), null, "events with an empty key are ignored");
   assert.equal(actionFor(k("Enter", { ctrlKey: true, isComposing: true })), null, "IME composition keeps Ctrl+Enter");
   assert.equal(actionFor(k("Escape", { isComposing: true })), null, "IME composition keeps Escape");
   assert.equal(actionFor(k("z", { ctrlKey: true, keyCode: 229 })), null, "legacy IME composition key code is ignored");
