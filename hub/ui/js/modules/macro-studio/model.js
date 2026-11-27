@@ -112,7 +112,7 @@ export function clean(d) {
     trigger: m?.trigger?.type === "pad" ? { type: "pad", buttons: (Array.isArray(m.trigger.buttons) ? m.trigger.buttons : []).map(x => Number.isInteger(x) ? x : null).slice(0, 3) } : { type: "keys", combo: String(m?.trigger?.combo || "").slice(0, 40) },
     steps: (Array.isArray(m?.steps) ? m.steps : []).slice(0, 25).map((s) => strip({ type: String(s?.type || ""), combo: s?.combo != null ? String(s.combo).slice(0, 40) : undefined, text: s?.text != null ? String(s.text).slice(0, 600) : undefined, ms: s?.ms != null ? Number(s.ms) : undefined, target: s?.target != null ? String(s.target) : undefined })),
   }));
-  const rs = (Array.isArray(d?.remaps) ? d.remaps : []).slice(0, 100).map((r) => ({ id: uniqueId(r?.id, remapIds), kind: r?.kind === "pad" ? "pad" : "key", from: r?.kind === "pad" ? Number(r.from) : String(r?.from || "").slice(0, 40), to: r?.kind === "pad" ? Number(r.to) : String(r?.to || "").slice(0, 40) }));
+  const rs = (Array.isArray(d?.remaps) ? d.remaps : []).slice(0, 100).map((r) => ({ id: uniqueId(r?.id, remapIds), kind: r?.kind === "pad" ? "pad" : "key", from: r?.kind === "pad" ? r.from : String(r?.from || "").slice(0, 40), to: r?.kind === "pad" ? r.to : String(r?.to || "").slice(0, 40) }));
   ms.forEach((m) => { if (m.enabled && validate(m, ms).length) m.enabled = false; });
   return { name: String(d?.name || "Imported macros").slice(0, 40), macros: ms, remaps: rs.filter((r) => !validateRemap(r).length) };
 }
