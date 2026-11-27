@@ -67,8 +67,8 @@ export default {
       }
       requestRender();
     }
-    const undo = () => { const v = history.undo(); if (v) { saveLibrary(storage, v); fixSelection(); msg(status, "Undone."); render(); } };
-    const redo = () => { const v = history.redo(); if (v) { saveLibrary(storage, v); fixSelection(); msg(status, "Redone."); render(); } };
+    const undo = () => { const v = history.undo(); if (v) { const saved = saveLibrary(storage, v); fixSelection(); msg(status, saved ? "Undone." : "Undone for this session, but storage is blocked.", saved ? "ok" : "err"); render(); } };
+    const redo = () => { const v = history.redo(); if (v) { const saved = saveLibrary(storage, v); fixSelection(); msg(status, saved ? "Redone." : "Redone for this session, but storage is blocked.", saved ? "ok" : "err"); render(); } };
     function fixSelection() {
       const p = profile();
       if (!p.macros.some((m) => m.id === ui.macroId)) ui.macroId = p.macros[0]?.id || null;
@@ -204,7 +204,7 @@ export default {
       const t = e.target; const typing = !!t?.closest?.("input, textarea, select, [contenteditable]");
       const action = actionFor(e, { typing });
       const m = macro();
-      const run = { undo, redo, new: () => addMacro(), duplicate: duplicateMacro, save: () => { saveLibrary(storage, history.get()); msg(status, "Saved on this computer.", "ok"); },
+      const run = { undo, redo, new: () => addMacro(), duplicate: duplicateMacro, save: () => { const saved = saveLibrary(storage, history.get()); msg(status, saved ? "Saved on this computer." : "Couldn’t save on this computer (storage blocked).", saved ? "ok" : "err"); },
         preview: togglePreview, stop: stopPreview, deleteStep: () => deleteStep(ui.step), moveLeft: () => moveStep(ui.step, ui.step - 1), moveRight: () => moveStep(ui.step, ui.step + 1),
         help: () => { ui.showHelp = !ui.showHelp; render(); } };
       if (action) {
