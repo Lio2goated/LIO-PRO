@@ -173,7 +173,7 @@ test("macro duration: every step contributes to the 30-second limit on desktop a
   const overLimit = mac({ steps: [...withinLimit.steps, { type: "keys", combo: "Ctrl+C" }] });
   assert.deepEqual(M.validate(withinLimit), [], "ten maximum-length text steps total exactly 30 seconds");
   assert.match(M.validate(overLimit).join(" "), /finish within 30 seconds/, "the extra key step exceeds the full macro duration");
-  assert.deepEqual(W.validate(withinLimit), [], "website accepts the same 30-second boundary");
+  assert.deepEqual(JSON.parse(JSON.stringify(W.validate(withinLimit))), [], "website accepts the same 30-second boundary");
   assert.match(W.validate(overLimit).join(" "), /finish within 30 seconds/, "website rejects the same over-limit macro");
 });
 
