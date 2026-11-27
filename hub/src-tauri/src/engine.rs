@@ -99,7 +99,6 @@ fn read_result_reader<R: Read>(reader: R, expected_action: &str) -> Result<serde
         return Err("The engine returned an incomplete or mismatched result.".into());
     }
     Ok(value)
-    Ok(value)
 }
 
 pub fn status_of(dir: &Path) -> EngineStatus {
