@@ -204,6 +204,11 @@ test("profiles: saved on this computer; damaged data is repaired; free vs full l
   const caseNames = sanitizeLibrary({ profiles: [M.blankProfile("Work"), M.blankProfile("work"), M.blankProfile("WORK")] });
   assert.deepEqual(caseNames.profiles.map((p) => p.name), ["Work", "work (2)", "WORK (3)"],
     "profile names differing only by letter case are repaired too");
+  const oversized = sanitizeLibrary({ profiles: Array.from({ length: 55 }, (_, i) => M.blankProfile(`Profile ${i + 1}`)), active: 54 });
+  assert.equal(oversized.profiles.length, 50, "saved libraries are capped at the supported profile limit");
+  assert.equal(oversized.active, 0, "an active index beyond the repaired profile list falls back safely");
+  assert.equal(canAddProfile({ profiles: Array.from({ length: 50 }, () => M.blankProfile()), active: 0 }, full), false,
+    "full accounts cannot exceed the 50-profile storage limit");
   const free = limits(false), full = limits(true);
   assert.deepEqual([free.maxMacros, free.maxProfiles, free.importExport], [3, 1, false]);
   assert.equal(full.importExport, true);
