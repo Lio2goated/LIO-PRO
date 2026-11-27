@@ -53,11 +53,16 @@ export default {
     // is held the redraw waits until it's released (after the click has happened).
     let pointerDown = false, pending = false;
     const onPointerDown = () => { pointerDown = true; };
-    const onPointerUp = () => { pointerDown = false; if (pending) { pending = false; setTimeout(() => { if (root.isConnected) render(); }, 0); } };
-    // A drag ends with "dragend" (no pointerup), and a cancelled press with "pointercancel"
+    const releasePointer = () => {
+      pointerDown = false;
+      if (pending) { pending = false; setTimeout(() => { if (root.isConnected) render(); }, 0); }
+    };
+    // A drag ends with "dragend", a cancelled press with "pointercancel", and focus loss
+    // can prevent the matching pointerup from reaching this document at all.
     const RELEASE = ["pointerup", "pointercancel", "dragend"];
     document.addEventListener("pointerdown", onPointerDown, true);
-    RELEASE.forEach((ev) => document.addEventListener(ev, onPointerUp, true));
+    RELEASE.forEach((ev) => document.addEventListener(ev, releasePointer, true));
+    window.addEventListener("blur", releasePointer);
     const requestRender = () => { if (pointerDown) pending = true; else render(); };
 
     function update(fn, note) {
@@ -414,6 +419,6 @@ export default {
     const offAcct = ctx.account.subscribe(() => render());
     fixSelection();
     render();
-    return () => { stopPreview(false); ui.recording?.cancel(false); document.removeEventListener("keydown", onKeyDown); document.removeEventListener("pointerdown", onPointerDown, true); RELEASE.forEach((ev) => document.removeEventListener(ev, onPointerUp, true)); offAcct(); };
+    return () => { stopPreview(false); ui.recording?.cancel(false); document.removeEventListener("keydown", onKeyDown); document.removeEventListener("pointerdown", onPointerDown, true); RELEASE.forEach((ev) => document.removeEventListener(ev, releasePointer, true)); window.removeEventListener("blur", releasePointer); offAcct(); };
   },
 };
