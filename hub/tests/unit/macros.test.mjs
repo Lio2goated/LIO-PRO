@@ -47,12 +47,17 @@ test("safety rules: identical to the website's Macro Studio for every case", () 
   const upper = mac({ id: "m4", trigger: { type: "keys", combo: "Ctrl+Alt+K" } });
   assert.ok(M.validate(lower, [upper, lower]).some((e) => /already uses/.test(e)), "shortcut duplicates ignore letter case");
 });
-test("validation handles malformed macro and remap objects without throwing", () => {
+test("validation handles malformed macro, step and remap objects without throwing", () => {
   assert.ok(M.validate(null).length);
   assert.ok(M.validate("not a macro").length);
   assert.ok(M.validate({ name: "Broken", category: "productivity", trigger: { type: "keys", combo: "Ctrl+Alt+K" }, steps: "not a list" }).some((e) => /list/.test(e)));
+  const withNullStep = mac({ steps: [null] });
+  assert.ok(M.validate(withNullStep).some((e) => /step is invalid/.test(e)));
+  assert.deepEqual(M.validate(null), JSON.parse(JSON.stringify(W.validate(null))));
+  assert.deepEqual(M.validate(withNullStep), JSON.parse(JSON.stringify(W.validate(withNullStep))));
   assert.ok(M.validateRemap(null).length);
   assert.ok(M.validateRemap([]).length);
+  assert.deepEqual(M.validateRemap(null), JSON.parse(JSON.stringify(W.validateRemap(null))));
 });
 
 test("shortcut parser rejects malformed and repeated modifiers", () => {
