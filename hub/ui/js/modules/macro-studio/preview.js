@@ -1,6 +1,11 @@
 // Preview: plays a macro on its timeline INSIDE Lio Hub only - nothing is sent to other apps.
 // Waits are real (capped at 3 s each, like the website's preview) so you can feel the timing.
-import { timeline, describeStep } from "./model.js";
+import { timeline, describeStep, validate } from "./model.js";
+
+/** First reason a macro cannot be previewed, or null when it is safe to preview in the editor. */
+export function previewError(m, all = []) {
+  return validate(m, all)[0] || null;
+}
 
 export const PREVIEW_CAP = 3000;
 
