@@ -61,6 +61,9 @@ export default {
     const requestRender = () => { if (pointerDown) pending = true; else render(); };
 
     function update(fn, note) {
+      // A preview is a snapshot of the selected macro. Stop it before changing that snapshot
+      // so queued preview callbacks cannot keep presenting stale steps after an edit.
+      stopPreview(false);
       const next = lib(); fn(next);
       if (history.commit(next)) {
         if (!saveLibrary(storage, history.get())) msg(status, "Couldn't save on this computer (storage blocked).", "err");
@@ -68,8 +71,8 @@ export default {
       }
       requestRender();
     }
-    const undo = () => { const v = history.undo(); if (v) { const saved = saveLibrary(storage, v); fixSelection(); msg(status, saved ? "Undone." : "Undone for this session, but storage is blocked.", saved ? "ok" : "err"); render(); } };
-    const redo = () => { const v = history.redo(); if (v) { const saved = saveLibrary(storage, v); fixSelection(); msg(status, saved ? "Redone." : "Redone for this session, but storage is blocked.", saved ? "ok" : "err"); render(); } };
+    const undo = () => { stopPreview(false); const v = history.undo(); if (v) { const saved = saveLibrary(storage, v); fixSelection(); msg(status, saved ? "Undone." : "Undone for this session, but storage is blocked.", saved ? "ok" : "err"); render(); } };
+    const redo = () => { stopPreview(false); const v = history.redo(); if (v) { const saved = saveLibrary(storage, v); fixSelection(); msg(status, saved ? "Redone." : "Redone for this session, but storage is blocked.", saved ? "ok" : "err"); render(); } };
     function fixSelection() {
       const p = profile();
       if (!p.macros.some((m) => m.id === ui.macroId)) ui.macroId = p.macros[0]?.id || null;
@@ -188,7 +191,7 @@ export default {
         ui.preview = startPreview(m, {
           all: profile().macros,
           onStep: (i, text) => { ui.playing = i; ui.log.push(`Would ${text.charAt(0).toLowerCase()}${text.slice(1)}`); drawPreview(); },
-          onDone: (stopped) => { ui.playing = null; ui.preview = null; ui.log.push(stopped ? "Stopped." : "Done."); render(); },
+          onDone: (stopped) => { ui.playing = null; ui.preview = null; ui.log.push(stopped ? "Stopped." : "Done."); if (root.isConnected) render(); },
           onError: (error) => { ui.log.push("Preview error: " + String(error?.message || error)); render(); },
         });
       } catch (error) {
