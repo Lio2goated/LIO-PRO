@@ -286,7 +286,7 @@ mod tests {
     }
     #[test]
     fn engine_result_reader_accepts_valid_json_and_utf8_bom() {
-        let result = read_result_reader(std::io::Cursor::new(b"\xEF\xBB\xBF{\"ok\":true}"))
+        let result = read_result_reader(std::io::Cursor::new(b"\xEF\xBB\xBF{\"ok\":true,\"action\":\"health\"}"))
             .expect("valid JSON response");
         assert_eq!(result["ok"], true);
     }
