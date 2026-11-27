@@ -114,6 +114,17 @@ test("cleaning imported data: identical to the website", () => {
   });
   assert.deepEqual(comparable(repaired), comparable(JSON.parse(JSON.stringify(W.clean(duplicated)))),
     "website and desktop preserve the same data and both replace duplicate IDs");
+  const missingIds = { macros: [mac({ id: undefined }), mac({ id: null }), mac({ id: 42 })],
+    remaps: [{ kind: "key", from: "A", to: "B" }, { id: null, kind: "key", from: "C", to: "D" }] };
+  const repairedMissing = M.clean(missingIds);
+  for (const id of [...repairedMissing.macros.map((x) => x.id), ...repairedMissing.remaps.map((x) => x.id)]) {
+    assert.equal(typeof id, "string", "missing and non-string IDs are replaced with strings");
+    assert.notEqual(id, "undefined", "missing IDs never become the literal word undefined");
+  }
+  assert.equal(new Set(repairedMissing.macros.map((x) => x.id)).size, 3);
+  assert.equal(new Set(repairedMissing.remaps.map((x) => x.id)).size, 2);
+  const websiteMissing = JSON.parse(JSON.stringify(W.clean(missingIds)));
+  assert.deepEqual(comparable(repairedMissing), comparable(websiteMissing), "website and desktop repair missing IDs consistently");
 });
 test("files: website exports open in Lio Hub, and Lio Hub exports open on the website", () => {
   const profile = { name: "Work", macros: [mac({}), mac({ id: "m2", name: "Sign-off", trigger: { type: "keys", combo: "Ctrl+Alt+G" }, steps: [{ type: "text", text: "Thanks," }, { type: "keys", combo: "Enter" }] })], remaps: [{ id: "r1", kind: "key", from: "Ctrl+A", to: "Ctrl+B" }] };
