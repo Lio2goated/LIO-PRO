@@ -9,7 +9,7 @@ import * as M from "../../ui/js/modules/macro-studio/model.js";
 import { createHistory } from "../../ui/js/modules/macro-studio/history.js";
 import { sanitizeLibrary, limits, canAddMacro, canAddProfile, macroCount, loadLibrary, saveLibrary, getStorage, KEY, uniqueProfileName } from "../../ui/js/modules/macro-studio/library.js";
 import { previewPlan, startPreview, previewError, PREVIEW_CAP } from "../../ui/js/modules/macro-studio/preview.js";
-import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, timelineFocusIndexFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
+import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, timelineFocusIndexFor, shouldTriggerMacro } from "../../ui/js/modules/macro-studio/shortcuts.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -345,6 +345,14 @@ test("keyboard shortcuts: editor keys work, but typing in a text box keeps its o
   assert.equal(actionFor(k("Escape"), { typing: true }), "stop");
   assert.equal(actionFor(k("a")), null);
 });
+test("macro trigger shortcuts ignore key repeat and IME composition", () => {
+  assert.equal(shouldTriggerMacro({ key: "K" }), true);
+  assert.equal(shouldTriggerMacro({ key: "K", repeat: false }), true);
+  assert.equal(shouldTriggerMacro({ key: "K", repeat: true }), false, "holding a shortcut cannot repeatedly toggle the preview");
+  assert.equal(shouldTriggerMacro({ key: "K", isComposing: true }), false, "IME composition never fires a macro trigger");
+  assert.equal(shouldTriggerMacro(null), false);
+});
+
 test("timeline keyboard navigation supports arrows, Home and End without trapping modified keys", () => {
   const key = (name, extra = {}) => ({ key: name, ctrlKey: false, metaKey: false, altKey: false, ...extra });
   assert.equal(timelineTargetFor(key("ArrowRight"), 0, 4), 1);
