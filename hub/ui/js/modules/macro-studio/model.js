@@ -41,7 +41,8 @@ export function fromEvent(e) {
   // Ignore missing or malformed events instead of throwing from a keyboard listener.
   if (!e || typeof e !== "object" || typeof e.key !== "string" || !e.key) return null;
   // AltGraph is commonly reported as Ctrl+Alt; do not mistake a typed character for a shortcut.
-  if (typeof e.getModifierState === "function") {
+  if ("getModifierState" in e) {
+    if (typeof e.getModifierState !== "function") return null;
     try { if (e.getModifierState("AltGraph")) return null; }
     catch { return null; } // Fail closed if the event cannot report its modifier state.
   }
