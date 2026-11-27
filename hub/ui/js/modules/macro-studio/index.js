@@ -327,8 +327,10 @@ export default {
         block.addEventListener("click", () => { ui.step = it.index; render(); root.querySelector(`[data-block="${it.index}"]`)?.focus(); });
         block.addEventListener("keydown", (e) => {
           const target = timelineTargetFor(e, it.index, items.length);
-          if (target == null || target === it.index) return;
-          e.preventDefault(); ui.step = target; render(); root.querySelector(`[data-block="${ui.step}"]`)?.focus();
+          if (target == null) return;
+          e.preventDefault();
+          if (target === it.index) return;
+          ui.step = target; render(); root.querySelector(`[data-block="${ui.step}"]`)?.focus();
         });
         block.addEventListener("dragstart", (e) => { dragFrom = it.index; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(it.index)); });
         block.addEventListener("dragover", (e) => { e.preventDefault(); block.classList.add("drop"); });
