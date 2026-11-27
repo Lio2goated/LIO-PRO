@@ -42,6 +42,13 @@ pub fn read_import(bytes: &[u8]) -> Result<String, String> {
     String::from_utf8(bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes).to_vec()).map_err(|_| "That file isn't a Lio Macro Studio export.".to_string())
 }
 
+pub fn read_import_reader<R: std::io::Read>(reader: R) -> Result<String, String> {
+    let mut bytes = Vec::with_capacity(MAX_FILE + 1);
+    reader.take((MAX_FILE + 1) as u64).read_to_end(&mut bytes)
+        .map_err(|_| "Couldn't open the file.".to_string())?;
+    read_import(&bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,5 +81,9 @@ mod tests {
         assert_eq!(read_import(b"\xEF\xBB\xBF{}").unwrap(), "{}", "byte-order mark removed");
         assert!(read_import(&[0xff, 0xfe, 0x00]).is_err());
         assert!(read_import(&vec![b' '; MAX_FILE + 1]).is_err());
+        let oversized = std::io::Cursor::new(vec![b' '; MAX_FILE + 10]);
+        assert!(read_import_reader(oversized).is_err(), "reader stops at the size limit plus one byte");
+        let valid = std::io::Cursor::new(b"{\\"format\\":\\"lio-macro-studio\\"}".to_vec());
+        assert_eq!(read_import_reader(valid).unwrap(), r#"{"format":"lio-macro-studio"}"#);
     }
 }
