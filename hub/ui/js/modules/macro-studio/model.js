@@ -48,6 +48,7 @@ export function fromEvent(e) {
 
 export function validate(m, all = []) {
   const e = [];
+  if (!m || typeof m !== "object" || Array.isArray(m)) return ["This macro is invalid. Create a new macro and try again."];
   if (!m.name || !String(m.name).trim()) e.push("Give the macro a name.");
   if (!["accessibility", "productivity", "media"].includes(m.category)) e.push("Choose Accessibility, Productivity or Media.");
   if (m.trigger?.type === "keys") {
@@ -59,7 +60,8 @@ export function validate(m, all = []) {
     const b = m.trigger.buttons || [];
     if (b.length < 2 || b.length > 3 || new Set(b).size !== b.length || b.some((x) => !(x >= 0 && x <= 16))) e.push("Controller triggers must be a combination of 2–3 different buttons (one button alone is used by games).");
   } else e.push("Choose a keyboard shortcut or a controller button combination.");
-  const steps = m.steps || [];
+  const steps = Array.isArray(m.steps) ? m.steps : [];
+  if (m.steps != null && !Array.isArray(m.steps)) e.push("Macro steps must be a list.");
   if (!steps.length) e.push("Add at least one step.");
   if (steps.length > 20) e.push("Use 20 steps or fewer.");
   let wait = 0, keySteps = 0;
@@ -82,6 +84,7 @@ export function validate(m, all = []) {
 
 export function validateRemap(r) {
   const e = [];
+  if (!r || typeof r !== "object" || Array.isArray(r)) return ["This remap is invalid. Delete it and create a new one."];
   if (r.kind === "key") {
     const a = parseCombo(r.from), b = parseCombo(r.to);
     if (!a || !b) e.push("Both keys must be valid.");
