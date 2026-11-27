@@ -143,6 +143,9 @@ test("profiles: saved on this computer; damaged data is repaired; free vs full l
   const repaired = loadLibrary(storage);
   assert.equal(repaired.profiles[0].macros[0].enabled, false, "invalid macros are disabled before saving");
   assert.equal(repaired.profiles[0].remaps.length, 0, "invalid remaps are dropped before saving");
+  const malformedPad = M.clean({ macros: [{ name: "Pad", category: "accessibility", enabled: true, trigger: { type: "pad", buttons: "not-an-array" }, steps: [{ type: "keys", combo: "Enter" }] }] });
+  assert.deepEqual(malformedPad.macros[0].trigger.buttons, [], "malformed controller button lists are repaired");
+  assert.equal(malformedPad.macros[0].enabled, false, "repaired invalid controller triggers are disabled");
   assert.equal(saveLibrary(null, lib), false, "missing storage is not reported as a successful save");
   store.set(KEY, "{broken"); assert.equal(loadLibrary(storage).profiles.length, 1);
   assert.equal(sanitizeLibrary({ profiles: [M.blankProfile()], active: 7 }).active, 0);
