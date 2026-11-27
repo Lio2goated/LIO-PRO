@@ -214,8 +214,9 @@ export default {
       btn.textContent = "Press keys…"; btn.setAttribute("aria-pressed", "true");
       const done = () => { window.removeEventListener("keydown", onKey, true); clearTimeout(timer); ui.recording = null; };
       const onKey = (e) => { const c = M.fromEvent(e); if (!c) return; e.preventDefault(); e.stopPropagation(); done(); apply(M.comboValue(c)); };
-      const timer = setTimeout(() => { done(); render(); }, 6000);
-      ui.recording = { cancel: () => { done(); render(); } };
+      const timer = setTimeout(() => { done(); if (root.isConnected) render(); }, 6000);
+      // Unmounting the module must release the listener and timer without rendering a detached view.
+      ui.recording = { cancel: (redraw = true) => { done(); if (redraw && root.isConnected) render(); } };
       window.addEventListener("keydown", onKey, true);
     }
     const onKeyDown = (e) => {
@@ -413,6 +414,6 @@ export default {
     const offAcct = ctx.account.subscribe(() => render());
     fixSelection();
     render();
-    return () => { stopPreview(false); ui.recording?.cancel(); document.removeEventListener("keydown", onKeyDown); document.removeEventListener("pointerdown", onPointerDown, true); RELEASE.forEach((ev) => document.removeEventListener(ev, onPointerUp, true)); offAcct(); };
+    return () => { stopPreview(false); ui.recording?.cancel(false); document.removeEventListener("keydown", onKeyDown); document.removeEventListener("pointerdown", onPointerDown, true); RELEASE.forEach((ev) => document.removeEventListener(ev, onPointerUp, true)); offAcct(); };
   },
 };
