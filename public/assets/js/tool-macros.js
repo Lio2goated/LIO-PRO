@@ -37,7 +37,10 @@
     // Ignore missing or malformed events instead of throwing from a keyboard listener.
     if (!e || typeof e !== "object" || typeof e.key !== "string" || !e.key) return null;
     // AltGraph is commonly reported as Ctrl+Alt; do not mistake a typed character for a shortcut.
-    if (e.getModifierState?.("AltGraph")) return null;
+    if (typeof e.getModifierState === "function") {
+      try { if (e.getModifierState("AltGraph")) return null; }
+      catch { return null; } // Fail closed if the event cannot report its modifier state.
+    }
     const k = e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
     if (["Control", "Alt", "Shift", "Meta", "OS"].includes(k)) return null;
     const mods = []; if (e.ctrlKey) mods.push("Ctrl"); if (e.altKey) mods.push("Alt"); if (e.shiftKey) mods.push("Shift"); if (e.metaKey) mods.push("Win");
