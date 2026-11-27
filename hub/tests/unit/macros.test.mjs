@@ -177,6 +177,10 @@ test("preview eligibility: invalid and empty macros are refused with a clear fir
   const duplicate = mac({ id: "other" });
   assert.match(previewError(mac(), [mac(), duplicate]), /already uses this shortcut/);
   assert.match(previewError(null), /macro is invalid/);
+  let scheduled = 0;
+  assert.throws(() => startPreview(mac({ steps: [] }), { setTimer: () => { scheduled++; return scheduled; } }), /Add at least one step/);
+  assert.equal(scheduled, 0, "invalid macros are rejected before any preview timers are scheduled");
+  assert.throws(() => startPreview(mac(), { all: [mac({ id: "duplicate" })] }), /already uses this shortcut/);
 });
 
 test("preview: follows the timeline, caps long waits, and Stop ends it at once", () => {
