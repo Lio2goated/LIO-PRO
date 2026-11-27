@@ -31,7 +31,7 @@
     if (!/^([A-Z0-9]|F([1-9]|1[0-9]|2[0-4])|[A-Za-z]+)$/.test(key)) return null;
     return { mods: MODS.filter(m => mods.includes(m)), key };
   };
-  M.comboText = (c) => c ? [...c.mods, c.key].join(" + ") : "";
+  M.comboText = (c) => c ? [...c.mods, c.key.length === 1 ? c.key.toUpperCase() : c.key].join(" + ") : "";
   M.fromEvent = (e) => {
     // AltGraph is commonly reported as Ctrl+Alt; do not mistake a typed character for a shortcut.
     if (e.getModifierState?.("AltGraph")) return null;
