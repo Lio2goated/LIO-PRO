@@ -266,12 +266,12 @@ export default {
     // ---------- drawing ----------
     function toolbar() {
       const l = lib(); const lim = limits(full());
-      const sel = h("select", { "data-test": "profile-select", "aria-label": "Profile" }, l.profiles.map((p, i) => h("option", { value: String(i), selected: i === l.active }, `${p.name} (${p.macros.length})`)));
+      const sel = h("select", { id: "ms-profile-select", "data-test": "profile-select" }, l.profiles.map((p, i) => h("option", { value: String(i), selected: i === l.active }, `${p.name} (${p.macros.length})`)));
       sel.addEventListener("change", () => switchProfile(Number(sel.value)));
       const b = (label, test, fn, attrs = {}) => h("button", { class: "btn small ghost", type: "button", "data-test": test, onclick: fn, ...attrs }, label);
       return h("div", { class: "card ms-toolbar" },
         h("div", { class: "ms-row" },
-          h("label", { class: "small muted", text: "Profile" }), sel,
+          h("label", { class: "small muted", for: "ms-profile-select", text: "Profile" }), sel,
           b("New", "profile-new", newProfile), b("Rename", "profile-rename", renameProfile), b("Duplicate", "profile-dup", duplicateProfile), b("Delete", "profile-delete", deleteProfile),
           h("span", { class: "ms-sep" }),
           b("Import…", "import", importProfile), b("Export…", "export", exportProfile),
@@ -385,8 +385,8 @@ export default {
         sel.addEventListener("change", () => set({ target: sel.value }));
         field = h("div", { class: "field" }, h("label", { for: "st-open", text: "App" }), sel);
       }
-      return h("div", { class: "ms-inspector", "data-test": "inspector" },
-        h("h3", { text: `Step ${i + 1}` }),
+      return h("div", { class: "ms-inspector", "data-test": "inspector", role: "region", "aria-labelledby": "ms-step-heading" },
+        h("h3", { id: "ms-step-heading", text: `Step ${i + 1}` }),
         h("div", { class: "field" }, h("label", { for: "st-type", text: "Type" }), typeSel), field,
         h("div", { class: "btn-row" },
           h("button", { class: "btn small ghost", type: "button", "data-test": "step-earlier", "aria-label": `Move step ${i + 1} earlier`, disabled: i === 0, onclick: () => moveStep(i, i - 1) }, "← Earlier"),
