@@ -181,6 +181,7 @@ export default {
         all: profile().macros,
         onStep: (i, text) => { ui.playing = i; ui.log.push(`Would ${text.charAt(0).toLowerCase()}${text.slice(1)}`); drawPreview(); },
         onDone: (stopped) => { ui.playing = null; ui.preview = null; ui.log.push(stopped ? "Stopped." : "Done."); render(); },
+        onError: (error) => { ui.log.push("Preview error: " + String(error?.message || error)); render(); },
       });
       render();
     }
