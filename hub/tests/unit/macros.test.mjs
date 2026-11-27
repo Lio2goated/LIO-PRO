@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as M from "../../ui/js/modules/macro-studio/model.js";
 import { createHistory } from "../../ui/js/modules/macro-studio/history.js";
-import { sanitizeLibrary, limits, canAddMacro, canAddProfile, macroCount, loadLibrary, saveLibrary, getStorage, KEY } from "../../ui/js/modules/macro-studio/library.js";
+import { sanitizeLibrary, limits, canAddMacro, canAddProfile, macroCount, loadLibrary, saveLibrary, getStorage, KEY, uniqueProfileName } from "../../ui/js/modules/macro-studio/library.js";
 import { previewPlan, startPreview, previewError, PREVIEW_CAP } from "../../ui/js/modules/macro-studio/preview.js";
 import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, timelineFocusIndexFor } from "../../ui/js/modules/macro-studio/shortcuts.js";
 
@@ -179,6 +179,15 @@ test("storage access: blocked localStorage getters do not crash Macro Studio", (
   assert.equal(getStorage({ get localStorage() { return { get getItem() { throw new Error("blocked method"); } }; } }), null);
   assert.deepEqual(loadLibrary({ getItem() { throw new Error("read blocked"); } }), { profiles: [M.blankProfile()], active: 0 });
   assert.equal(saveLibrary({ setItem() { throw new Error("write blocked"); } }, { profiles: [M.blankProfile()], active: 0 }), false);
+});
+
+test("new profile names are unique ignoring case and remain within the name limit", () => {
+  const profiles = [M.blankProfile("Work"), M.blankProfile("Work (2)"), M.blankProfile("Archive")];
+  assert.equal(uniqueProfileName(profiles, "work"), "work (3)");
+  assert.equal(uniqueProfileName(profiles, "ARCHIVE"), "ARCHIVE (2)");
+  assert.equal(uniqueProfileName(profiles, "Fresh"), "Fresh");
+  assert.equal(uniqueProfileName(profiles, "  New\\n\\tProfile  "), "New Profile");
+  assert.ok(uniqueProfileName(profiles, "x".repeat(40)).length <= 40);
 });
 
 test("profiles: saved on this computer; damaged data is repaired; free vs full limits match the website", () => {
