@@ -177,12 +177,19 @@ export default {
       const error = previewError(m, profile().macros);
       if (error) { msg(status, `Fix this macro before previewing: ${error}`, "err"); return; }
       ui.log = [`Preview of “${m.name}” (inside Lio Hub only - nothing is pressed in other apps)`];
-      ui.preview = startPreview(m, {
-        all: profile().macros,
-        onStep: (i, text) => { ui.playing = i; ui.log.push(`Would ${text.charAt(0).toLowerCase()}${text.slice(1)}`); drawPreview(); },
-        onDone: (stopped) => { ui.playing = null; ui.preview = null; ui.log.push(stopped ? "Stopped." : "Done."); render(); },
-        onError: (error) => { ui.log.push("Preview error: " + String(error?.message || error)); render(); },
-      });
+      try {
+        ui.preview = startPreview(m, {
+          all: profile().macros,
+          onStep: (i, text) => { ui.playing = i; ui.log.push(`Would ${text.charAt(0).toLowerCase()}${text.slice(1)}`); drawPreview(); },
+          onDone: (stopped) => { ui.playing = null; ui.preview = null; ui.log.push(stopped ? "Stopped." : "Done."); render(); },
+          onError: (error) => { ui.log.push("Preview error: " + String(error?.message || error)); render(); },
+        });
+      } catch (error) {
+        ui.preview = null;
+        ui.playing = null;
+        ui.log.push("Preview error: " + String(error?.message || error));
+        msg(status, "Preview couldn't start. No steps were run. " + String(error?.message || error), "err");
+      }
       render();
     }
     function drawPreview() {
