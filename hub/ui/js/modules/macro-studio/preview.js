@@ -16,7 +16,9 @@ export function previewPlan(m) {
 }
 
 /** Runs a preview. onStep(i, text) per step, onDone(stopped). Returns { stop() }. */
-export function startPreview(m, { onStep, onDone, setTimer = setTimeout, clearTimer = clearTimeout }) {
+export function startPreview(m, { onStep, onDone, all = [], setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+  const error = previewError(m, all);
+  if (error) throw new Error(error);
   const plan = previewPlan(m);
   const timers = []; let finished = false;
   const finish = (stopped) => { if (finished) return; finished = true; timers.forEach(clearTimer); onDone?.(stopped); };
