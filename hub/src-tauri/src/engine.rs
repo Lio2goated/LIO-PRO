@@ -427,13 +427,35 @@ mod tests {
         };
         assert!(validate_request(&valid).is_ok());
 
-        let invalid = RunRequest {
-            action: "scan; remove-item *".into(),
-            packs: vec!["fps".into()],
-            ids: vec![],
-            fortnite: "".into(),
-        };
-        assert!(validate_request(&invalid).is_err());
+        let invalid_requests = [
+            RunRequest {
+                action: "scan; remove-item *".into(),
+                packs: vec!["fps".into()],
+                ids: vec![],
+                fortnite: "".into(),
+            },
+            RunRequest {
+                action: "scan".into(),
+                packs: vec!["unowned-pack".into()],
+                ids: vec![],
+                fortnite: "".into(),
+            },
+            RunRequest {
+                action: "apply".into(),
+                packs: vec!["fps".into()],
+                ids: vec!["$(malicious)".into()],
+                fortnite: "".into(),
+            },
+            RunRequest {
+                action: "health".into(),
+                packs: vec![],
+                ids: vec![],
+                fortnite: "unrecognized-preset".into(),
+            },
+        ];
+        for request in invalid_requests {
+            assert!(validate_request(&request).is_err(), "rejected invalid request: {request:?}");
+        }
     }
 
     #[test]
