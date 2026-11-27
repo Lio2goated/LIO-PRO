@@ -33,6 +33,12 @@ export function actionFor(e, { typing = false } = {}) {
   return hit.action;
 }
 
+/** Prevent held keys from repeating actions that create, duplicate, delete or toggle previews. */
+export function shouldRunEditorAction(action, e) {
+  if (!action || !e) return false;
+  return !(e.repeat === true && ["preview", "new", "duplicate", "deleteStep"].includes(action));
+}
+
 /** Macro trigger shortcuts fire once per physical key press, never while IME composition is active. */
 export function shouldTriggerMacro(e) {
   return !!e && e.repeat !== true && e.isComposing !== true;
