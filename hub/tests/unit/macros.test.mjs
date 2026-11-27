@@ -216,20 +216,21 @@ test("preview: follows the timeline, caps long waits, and Stop ends it at once",
   assert.deepEqual(neverFired, [], "stopping immediately prevents every scheduled step, even a callback already queued");
   assert.ok(pending.every((t) => t.cleared), "immediate Stop clears every scheduled timer");
 });
-test("preview: a failing step callback stops and clears the remaining preview", () => {
-  const timers = []; const cleared = []; let done = null;
-  const run = startPreview(mac(), {
+test("preview: a failing step callback stops and reports the error", () => {
+  const timers = []; const cleared = []; const errors = []; let done = null;
+  startPreview(mac(), {
     onStep: () => { throw new Error("preview UI failed"); },
     onDone: (stopped) => { done = stopped; },
+    onError: (error) => errors.push(error.message),
     setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimer: (id) => cleared.push(id),
   });
-  assert.throws(() => timers.find((timer) => timer.ms === 0).fn(), /preview UI failed/);
+  assert.doesNotThrow(() => timers.find((timer) => timer.ms === 0).fn());
   assert.equal(done, true, "callback failure reports a stopped preview");
+  assert.deepEqual(errors, ["preview UI failed"], "the error is surfaced through onError");
   assert.deepEqual(cleared, [1, 2], "all scheduled timers are cancelled");
-  assert.equal(run.length > 0, true);
   timers.filter((timer) => timer.ms !== 0).forEach((timer) => timer.fn());
-  assert.equal(done, true, "later callbacks cannot finish or restart the preview");
+  assert.equal(errors.length, 1, "later callbacks cannot report duplicate errors");
 });
 
 test("preview: partial timer setup is cleaned up when the scheduler throws", () => {
