@@ -6,6 +6,17 @@ import { clean, blankProfile, FREE_LIMIT } from "./model.js";
 export const KEY = "lio-hub:macros:v1";
 export const MAX_PROFILES = 50;
 
+// Accessing localStorage itself can throw in restricted browser contexts (for example,
+// when storage is disabled by the user or the webview policy). Keep the editor usable.
+export function getStorage(root = globalThis) {
+  try {
+    const storage = root?.localStorage;
+    return storage && typeof storage.getItem === "function" && typeof storage.setItem === "function" ? storage : null;
+  } catch {
+    return null;
+  }
+}
+
 export function sanitizeLibrary(raw) {
   const profiles = (Array.isArray(raw?.profiles) ? raw.profiles : []).slice(0, MAX_PROFILES).map((p) => clean(p));
   if (!profiles.length) profiles.push(blankProfile());
