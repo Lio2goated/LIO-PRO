@@ -53,9 +53,12 @@ export default {
     // is held the redraw waits until it's released (after the click has happened).
     let pointerDown = false, pending = false;
     const onPointerDown = () => { pointerDown = true; };
-    const releasePointer = () => {
+    const releasePointer = (redraw = true) => {
       pointerDown = false;
-      if (pending) { pending = false; setTimeout(() => { if (root.isConnected) render(); }, 0); }
+      if (!pending) return false;
+      pending = false;
+      if (redraw) setTimeout(() => { if (root.isConnected) render(); }, 0);
+      return true;
     };
     // A drag ends with "dragend", a cancelled press with "pointercancel", and focus loss
     // can prevent the matching pointerup from reaching this document at all.
@@ -63,9 +66,12 @@ export default {
     document.addEventListener("pointerdown", onPointerDown, true);
     RELEASE.forEach((ev) => document.addEventListener(ev, releasePointer, true));
     const onWindowBlur = () => {
-      releasePointer();
+      const hadRecording = !!ui.recording;
+      const hadPendingRender = releasePointer(false);
       // Do not leave a global shortcut-capture listener active while Lio Hub is unfocused.
-      ui.recording?.cancel();
+      // Shortcut cancellation already redraws, so avoid scheduling a second redraw as well.
+      if (hadRecording) ui.recording.cancel();
+      else if (hadPendingRender) setTimeout(() => { if (root.isConnected) render(); }, 0);
     };
     window.addEventListener("blur", onWindowBlur);
     const requestRender = () => { if (pointerDown) pending = true; else render(); };
