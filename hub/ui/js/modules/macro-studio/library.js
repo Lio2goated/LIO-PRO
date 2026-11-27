@@ -28,6 +28,16 @@ export function limits(full) {
     ? { full: true, maxMacros: 200, maxProfiles: MAX_PROFILES, importExport: true }
     : { full: false, maxMacros: FREE_LIMIT, maxProfiles: 1, importExport: false };
 }
-export const macroCount = (lib) => lib.profiles.reduce((n, p) => n + p.macros.length, 0);
-export const canAddMacro = (lib, lim) => (lim.full ? lib.profiles[lib.active].macros.length < lim.maxMacros : macroCount(lib) < lim.maxMacros);
-export const canAddProfile = (lib, lim) => lib.profiles.length < lim.maxProfiles;
+export const macroCount = (lib) => Array.isArray(lib?.profiles)
+  ? lib.profiles.reduce((n, p) => n + (Array.isArray(p?.macros) ? p.macros.length : 0), 0)
+  : 0;
+export const canAddMacro = (lib, lim) => {
+  const profiles = Array.isArray(lib?.profiles) ? lib.profiles : [];
+  const active = Number.isInteger(lib?.active) ? profiles[lib.active] : null;
+  if (!active || !Array.isArray(active.macros) || !lim) return false;
+  return lim.full
+    ? active.macros.length < lim.maxMacros
+    : macroCount(lib) < lim.maxMacros;
+};
+export const canAddProfile = (lib, lim) =>
+  Array.isArray(lib?.profiles) && !!lim && lib.profiles.length < lim.maxProfiles;
