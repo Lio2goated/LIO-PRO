@@ -167,6 +167,16 @@ test("files: bad, foreign, newer and oversized files are refused with clear mess
   assert.ok(r.ok); assert.equal(r.disabled, 1, "imported but flagged as needing a fix");
   assert.equal(M.safeFileName("../My macros:*"), "My macros.lio-macros.json");
 });
+test("macro duration: every step contributes to the 30-second limit on desktop and website", () => {
+  const longText = "x".repeat(500);
+  const withinLimit = mac({ steps: Array.from({ length: 10 }, () => ({ type: "text", text: longText })) });
+  const overLimit = mac({ steps: [...withinLimit.steps, { type: "keys", combo: "Ctrl+C" }] });
+  assert.deepEqual(M.validate(withinLimit), [], "ten maximum-length text steps total exactly 30 seconds");
+  assert.match(M.validate(overLimit).join(" "), /finish within 30 seconds/, "the extra key step exceeds the full macro duration");
+  assert.deepEqual(W.fullApi.validate(withinLimit), [], "website accepts the same 30-second boundary");
+  assert.match(W.fullApi.validate(overLimit).join(" "), /finish within 30 seconds/, "website rejects the same over-limit macro");
+});
+
 test("timeline: waits use their exact time; blocks are in order; total adds up", () => {
   const m = mac({ steps: [{ type: "keys", combo: "Ctrl+C" }, { type: "wait", ms: 750 }, { type: "text", text: "hello" }, { type: "open", target: "notepad" }] });
   assert.deepEqual(M.timeline(m).map((t) => [t.start, t.duration]), [[0, 120], [120, 750], [870, 200], [1070, 600]]);
