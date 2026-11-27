@@ -35,7 +35,7 @@ export function actionFor(e, { typing = false } = {}) {
 
 /** Return the timeline step selected by a navigation key, or null when it does not apply. */
 export function timelineTargetFor(e, index, count) {
-  if (e.ctrlKey || e.metaKey || e.altKey || count < 1) return null;
+  if (!e || e.ctrlKey || e.metaKey || e.altKey || !Number.isInteger(count) || count < 1 || !Number.isInteger(index) || index < 0 || index >= count) return null;
   if (e.key === "ArrowRight") return Math.min(count - 1, index + 1);
   if (e.key === "ArrowLeft") return Math.max(0, index - 1);
   if (e.key === "Home") return 0;
