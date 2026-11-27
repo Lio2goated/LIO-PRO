@@ -293,16 +293,16 @@ mod tests {
     }
     #[test]
     fn engine_result_reader_requires_a_complete_result_object() {
-        assert!(read_result_reader(std::io::Cursor::new(b"null")).unwrap_err().contains("shape"));
-        assert!(read_result_reader(std::io::Cursor::new(b"{}")).unwrap_err().contains("incomplete"));
-        assert!(read_result_reader(std::io::Cursor::new(b"{\"ok\":true,\"action\":\"health\"}")).is_ok());
+        assert!(read_result_reader(std::io::Cursor::new(b"null"), "health").unwrap_err().contains("shape"));
+        assert!(read_result_reader(std::io::Cursor::new(b"{}"), "health").unwrap_err().contains("incomplete"));
+        assert!(read_result_reader(std::io::Cursor::new(b"{\"ok\":true,\"action\":\"health\"}"), "health").is_ok());
         assert!(read_result_reader(std::io::Cursor::new(b"{\"ok\":true,\"action\":\"scan\"}"), "health").unwrap_err().contains("mismatched"));
     }
     #[test]
     fn engine_result_reader_rejects_invalid_utf8_json_and_oversize() {
-        assert!(read_result_reader(std::io::Cursor::new(vec![0xff])).unwrap_err().contains("UTF-8"));
-        assert!(read_result_reader(std::io::Cursor::new(b"not json")).unwrap_err().contains("unreadable"));
-        assert!(read_result_reader(std::io::Cursor::new(vec![b' '; MAX_RESULT as usize + 1])).unwrap_err().contains("too large"));
+        assert!(read_result_reader(std::io::Cursor::new(vec![0xff]), "health").unwrap_err().contains("UTF-8"));
+        assert!(read_result_reader(std::io::Cursor::new(b"not json"), "health").unwrap_err().contains("unreadable"));
+        assert!(read_result_reader(std::io::Cursor::new(vec![b' '; MAX_RESULT as usize + 1]), "health").unwrap_err().contains("too large"));
     }
     #[test]
     fn ignores_paths_that_try_to_escape() {
