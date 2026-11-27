@@ -81,7 +81,17 @@ pub fn install_to(dir: &Path, zip_bytes: &[u8]) -> Result<EngineStatus, String> 
 
 /// Installed = the engine file is present AND still matches a tested fingerprint.
 pub fn status_of(dir: &Path) -> EngineStatus {
-    let installed = std::fs::read(dir.join("LioEngine.ps1")).map(|b| accepted_hashes().contains(&sha256_hex(&b))).unwrap_or(false);
+    // The engine file is normally tiny, but the app-local folder is writable by
+    // the current user. Bound the read even if that file was replaced or grew.
+    let installed = std::fs::File::open(dir.join("LioEngine.ps1"))
+        .ok()
+        .and_then(|file| {
+            let mut bytes = Vec::with_capacity(MAX_ENGINE as usize + 1);
+            file.take(MAX_ENGINE + 1).read_to_end(&mut bytes).ok()?;
+            if bytes.len() as u64 > MAX_ENGINE { return None; }
+            Some(accepted_hashes().contains(&sha256_hex(&bytes)))
+        })
+        .unwrap_or(false);
     EngineStatus { windows_only: true, supported: cfg!(windows), installed, version: engine_version() }
 }
 
@@ -241,6 +251,14 @@ mod tests {
         let d = tmp("edited");
         install_to(&d, &real_pack()).unwrap();
         std::fs::write(d.join("LioEngine.ps1"), b"changed").unwrap();
+        assert!(!status_of(&d).installed);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+    #[test]
+    fn oversized_engine_on_disk_is_not_loaded_or_trusted() {
+        let d = tmp("oversized");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("LioEngine.ps1"), vec![0u8; MAX_ENGINE as usize + 1]).unwrap();
         assert!(!status_of(&d).installed);
         let _ = std::fs::remove_dir_all(&d);
     }
