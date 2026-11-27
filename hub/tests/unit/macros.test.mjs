@@ -315,7 +315,7 @@ test("preview: one failed timer cancellation does not block the remaining cleanu
 
 test("preview: natural completion clears queued timers and cannot finish twice", () => {
   const timers = []; const cleared = []; const fired = []; const done = [];
-  const run = startPreview(mac({ steps: [
+  startPreview(mac({ steps: [
     { type: "keys", combo: "Ctrl+C" },
     { type: "wait", ms: 500 },
     { type: "text", text: "done" },
@@ -333,6 +333,8 @@ test("preview: natural completion clears queued timers and cannot finish twice",
   ] }));
   const expectedEnd = plan[plan.length - 1].at + plan[plan.length - 1].duration;
   assert.equal(completion.ms, expectedEnd, "the final timer uses the planned preview duration");
+  timers.slice(0, -1).forEach((timer) => timer.fn());
+  assert.deepEqual(fired, [0, 1, 2], "each timeline step runs before natural completion");
   completion.fn();
   assert.deepEqual(done, [false], "natural completion reports success once");
   assert.deepEqual(cleared, [1, 2, 3, 4], "completion cancels every scheduled callback");
