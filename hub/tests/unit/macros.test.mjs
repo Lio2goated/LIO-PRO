@@ -52,6 +52,9 @@ test("shortcut parser rejects malformed and repeated modifiers", () => {
   assert.equal(M.parseCombo("Ctrl+Meta"), null);
   assert.equal(M.parseCombo("Alt+OS"), null);
   assert.equal(M.parseCombo("Win+AltGraph"), null);
+  for (const alias of ["ctrl", "CONTROL", "Alt", "SHIFT", "win", "META", "os", "AltGraph"]) {
+    assert.equal(M.parseCombo(`Ctrl+${alias}`), null, `reject modifier alias ${alias}`);
+  }
   assert.deepEqual(M.parseCombo("Ctrl+Alt+K"), { mods: ["Ctrl", "Alt"], key: "K" });
   assert.deepEqual(M.parseCombo("Win+Shift+S"), { mods: ["Shift", "Win"], key: "S" });
 });
