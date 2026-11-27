@@ -419,6 +419,10 @@ test("timeline roving Tab stop keeps only the selected option tabbable", () => {
 test("shortcut recorder ignores AltGraph so typed characters are not captured as shortcuts", () => {
   const event = { key: "@", ctrlKey: true, altKey: true, shiftKey: false, metaKey: false, getModifierState: (name) => name === "AltGraph" };
   assert.equal(M.fromEvent(event), null);
+  for (const malformed of [null, undefined, {}, { key: null }, { key: "" }]) {
+    assert.equal(M.fromEvent(malformed), null, "desktop shortcut parsing ignores malformed events");
+    assert.equal(W.fromEvent(malformed), null, "website shortcut parsing ignores malformed events");
+  }
   const ordinary = { key: "K", ctrlKey: true, altKey: true, shiftKey: false, metaKey: false, getModifierState: () => false };
   assert.deepEqual(M.fromEvent(ordinary), { mods: ["Ctrl", "Alt"], key: "K" });
   assert.equal(W.fromEvent(event), null, "website recorder also ignores AltGraph");
