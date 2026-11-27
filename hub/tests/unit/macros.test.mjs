@@ -9,7 +9,7 @@ import * as M from "../../ui/js/modules/macro-studio/model.js";
 import { createHistory } from "../../ui/js/modules/macro-studio/history.js";
 import { sanitizeLibrary, limits, canAddMacro, canAddProfile, macroCount, loadLibrary, saveLibrary, getStorage, KEY, uniqueProfileName } from "../../ui/js/modules/macro-studio/library.js";
 import { previewPlan, startPreview, previewError, PREVIEW_CAP } from "../../ui/js/modules/macro-studio/preview.js";
-import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, timelineFocusIndexFor, shouldTriggerMacro } from "../../ui/js/modules/macro-studio/shortcuts.js";
+import { actionFor, timelineTargetFor, timelineTabIndexFor, timelineReorderTargetFor, timelineFocusIndexFor, shouldTriggerMacro, shouldRunEditorAction } from "../../ui/js/modules/macro-studio/shortcuts.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -345,6 +345,16 @@ test("keyboard shortcuts: editor keys work, but typing in a text box keeps its o
   assert.equal(actionFor(k("Escape"), { typing: true }), "stop");
   assert.equal(actionFor(k("a")), null);
 });
+test("held keys do not repeat destructive or preview editor actions", () => {
+  for (const action of ["preview", "new", "duplicate", "deleteStep"]) {
+    assert.equal(shouldRunEditorAction(action, { repeat: true }), false, `${action} is one-shot`);
+    assert.equal(shouldRunEditorAction(action, { repeat: false }), true, `${action} works on a fresh press`);
+  }
+  assert.equal(shouldRunEditorAction("undo", { repeat: true }), true, "undo may repeat normally");
+  assert.equal(shouldRunEditorAction("stop", { repeat: true }), true, "stop remains safe to repeat");
+  assert.equal(shouldRunEditorAction(null, { repeat: false }), false);
+});
+
 test("macro trigger shortcuts ignore key repeat and IME composition", () => {
   assert.equal(shouldTriggerMacro({ key: "K" }), true);
   assert.equal(shouldTriggerMacro({ key: "K", repeat: false }), true);
