@@ -54,6 +54,7 @@
   /* ---------- validation: the safety rules ---------- */
   M.validate = (m, all = []) => {
     const e = [];
+    if (!m || typeof m !== "object" || Array.isArray(m)) return ["This macro is invalid. Create a new macro and try again."];
     if (!m.name || !String(m.name).trim()) e.push("Give the macro a name.");
     if (!["accessibility", "productivity", "media"].includes(m.category)) e.push("Choose Accessibility, Productivity or Media.");
     if (m.trigger?.type === "keys") {
@@ -71,6 +72,7 @@
     let wait = 0, keySteps = 0;
     steps.forEach((s, i) => {
       const n = `Step ${i + 1}: `;
+      if (!s || typeof s !== "object" || Array.isArray(s)) { e.push(n + "step is invalid."); return; }
       if (s.type === "keys") {
         keySteps++;
         const c = M.parseCombo(s.combo);
@@ -87,6 +89,7 @@
   };
   M.validateRemap = (r) => {
     const e = [];
+    if (!r || typeof r !== "object" || Array.isArray(r)) return ["This remap is invalid. Delete it and create a new one."];
     if (r.kind === "key") {
       const a = M.parseCombo(r.from), b = M.parseCombo(r.to);
       if (!a || !b) e.push("Both keys must be valid.");
