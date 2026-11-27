@@ -116,7 +116,15 @@ async fn macro_open_file(app: tauri::AppHandle) -> Result<Option<String>, String
         let path = path.into_path().map_err(|_| "Choose a file on this computer.".to_string())?;
         let meta = std::fs::metadata(&path).map_err(|e| format!("Couldn't open the file: {e}"))?;
         if meta.len() as usize > macros::MAX_FILE { return Err("That file is too large to be a Lio Macro Studio export.".into()); }
-        let bytes = std::fs::read(&path).map_err(|e| format!("Couldn't open the file: {e}"))?;
+        // The file can change after metadata() returns. Read at most one byte
+        // beyond the import limit so a replaced/growing file cannot cause an
+        // unbounded allocation before read_import checks its size.
+        use std::io::Read;
+        let file = std::fs::File::open(&path).map_err(|e| format!("Couldn't open the file: {e}"))?;
+        let mut bytes = Vec::with_capacity(macros::MAX_FILE + 1);
+        file.take((macros::MAX_FILE + 1) as u64)
+            .read_to_end(&mut bytes)
+            .map_err(|e| format!("Couldn't open the file: {e}"))?;
         macros::read_import(&bytes).map(Some)
     }).await.map_err(|e| e.to_string())?
 }
