@@ -325,7 +325,7 @@ test("preview: natural completion clears queued timers and cannot finish twice",
     setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimer: (id) => cleared.push(id),
   });
-  const completion = timers.find((timer) => timer.ms === 740);
+  const completion = timers.find((timer) => timer.ms === 820);
   assert.ok(completion, "the completion timer is scheduled after the final step");
   completion.fn();
   assert.deepEqual(done, [false], "natural completion reports success once");
