@@ -284,3 +284,18 @@ test("preview: completion callback failures are reported after cleanup", () => {
   timers.filter((timer) => timer !== completion).forEach((timer) => timer.fn());
   assert.deepEqual(errors, ["completion UI failed"], "completion failure is reported only once");
 });
+
+test("preview: a failing error reporter cannot break timer cleanup", () => {
+  const timers = []; const cleared = []; let done = null;
+  startPreview(mac(), {
+    onStep: () => { throw new Error("step failed"); },
+    onDone: (stopped) => { done = stopped; },
+    onError: () => { throw new Error("error reporter failed"); },
+    setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimer: (id) => cleared.push(id),
+  });
+  assert.doesNotThrow(() => timers.find((timer) => timer.ms === 0).fn());
+  assert.equal(done, true, "the preview remains stopped after an error reporter failure");
+  assert.deepEqual(cleared, [1, 2], "all scheduled timers are still cleared");
+  timers.filter((timer) => timer.ms !== 0).forEach((timer) => assert.doesNotThrow(() => timer.fn()));
+});
