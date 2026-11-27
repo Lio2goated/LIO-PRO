@@ -55,6 +55,8 @@ test("validation handles malformed macro, step and remap objects without throwin
   assert.ok(M.validate(withNullStep).some((e) => /step is invalid/.test(e)));
   assert.deepEqual(M.validate(null), JSON.parse(JSON.stringify(W.validate(null))));
   assert.deepEqual(M.validate(withNullStep), JSON.parse(JSON.stringify(W.validate(withNullStep))));
+  const withBadSteps = mac({ steps: "not a list" });
+  assert.deepEqual(M.validate(withBadSteps), JSON.parse(JSON.stringify(W.validate(withBadSteps))));
   assert.ok(M.validateRemap(null).length);
   assert.ok(M.validateRemap([]).length);
   assert.deepEqual(M.validateRemap(null), JSON.parse(JSON.stringify(W.validateRemap(null))));
