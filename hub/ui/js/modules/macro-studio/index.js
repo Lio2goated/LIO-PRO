@@ -9,7 +9,7 @@ import * as M from "./model.js";
 import { createHistory } from "./history.js";
 import { loadLibrary, saveLibrary, getStorage, limits, canAddMacro, canAddProfile, macroCount } from "./library.js";
 import { startPreview, previewError } from "./preview.js";
-import { actionFor, timelineTargetFor, SHORTCUTS } from "./shortcuts.js";
+import { actionFor, timelineTargetFor, timelineTabIndexFor, SHORTCUTS } from "./shortcuts.js";
 
 export const MACRO_RULES = [
   "This version only previews steps inside Lio Hub. It does not send input to other apps.",
@@ -321,7 +321,7 @@ export default {
       items.forEach((it) => {
         const s = it.step; const bad = M.validate({ ...m, steps: [s] }, []).some((x) => x.startsWith("Step 1"));
         const block = h("button", { type: "button", class: `ms-block t-${s.type}${ui.step === it.index ? " selected" : ""}${bad ? " invalid" : ""}`, role: "option", "aria-selected": String(ui.step === it.index),
-          draggable: "true", tabindex: String(ui.step === it.index || ((!Number.isInteger(ui.step) || ui.step < 0 || ui.step >= items.length) && it.index === 0) ? 0 : -1),
+          draggable: "true", tabindex: String(timelineTabIndexFor(it.index, ui.step, items.length)),
           "data-block": String(it.index), "aria-label": `Step ${it.index + 1} of ${items.length}: ${M.describeStep(s)} (${it.duration} ms)`, title: `${M.describeStep(s)} · ${it.duration} ms` },
           h("span", { class: "ms-block-type", text: M.STEP_TYPES[s.type] || "?" }), h("span", { class: "ms-block-text", text: M.describeStep(s) }), h("span", { class: "ms-block-time", text: `${it.duration} ms` }));
         block.style.flexGrow = String(Math.max(1, it.duration));   // width follows how long the step takes
