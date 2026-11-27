@@ -182,6 +182,10 @@ pub fn needs_admin(action: &str) -> bool {
     matches!(action, "apply" | "undo")
 }
 
+fn validate_request(req: &RunRequest) -> Result<RunRequest, String> {
+    validate(&req.action, &req.packs, &req.ids, &req.fortnite)
+}
+
 /// Arguments for powershell.exe -File <bridge> ...
 pub fn bridge_args(req: &RunRequest, dir: &Path, out: &Path) -> Vec<String> {
     vec![
@@ -198,7 +202,7 @@ pub fn bridge_args(req: &RunRequest, dir: &Path, out: &Path) -> Vec<String> {
 pub fn run_in(dir: &Path, req: &RunRequest) -> Result<serde_json::Value, String> {
     // Keep this boundary safe even if a future native caller skips the Tauri
     // command's validation step and constructs RunRequest directly.
-    let req = validate(&req.action, &req.packs, &req.ids, &req.fortnite)?;
+    let req = validate_request(req)?;
 
     // The bridge file and machine-level changes are shared across invocations.
     // Serialize runs so concurrent UI requests cannot overwrite the bridge or
@@ -413,6 +417,25 @@ mod tests {
         assert!(validate("apply", &s(&["fps"]), &s(&["game-mode"]), "ultra").is_err());
         assert!(needs_admin("apply") && needs_admin("undo") && !needs_admin("scan") && !needs_admin("health"));
     }
+    #[test]
+    fn execution_boundary_revalidates_manually_constructed_requests() {
+        let valid = RunRequest {
+            action: "health".into(),
+            packs: vec![],
+            ids: vec![],
+            fortnite: "".into(),
+        };
+        assert!(validate_request(&valid).is_ok());
+
+        let invalid = RunRequest {
+            action: "scan; remove-item *".into(),
+            packs: vec!["fps".into()],
+            ids: vec![],
+            fortnite: "".into(),
+        };
+        assert!(validate_request(&invalid).is_err());
+    }
+
     #[test]
     fn bridge_args_are_separate_values() {
         let r = validate("apply", &["fps".into()], &["game-mode".into(), "game-dvr".into()], "keep").unwrap();
