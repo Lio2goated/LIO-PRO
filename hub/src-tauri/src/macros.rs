@@ -47,7 +47,7 @@ mod tests {
         assert!(check_export(r#"{"format":"lio-macro-studio"}"#).is_ok());
         assert!(check_export("anything else").is_err());
         assert!(check_export(r#"{"format":"lio-macro-studio" broken}"#).is_err(), "matching text inside malformed JSON is not enough");
-        assert!(check_export(r#"{\"format\":\"other\"}"#).is_err());
+        assert!(check_export(r#"{"format":"other"}"#).is_err());
         assert!(check_export(&"x".repeat(MAX_FILE + 1)).is_err());
     }
     #[test]
