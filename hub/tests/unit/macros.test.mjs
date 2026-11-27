@@ -299,3 +299,16 @@ test("preview: a failing error reporter cannot break timer cleanup", () => {
   assert.deepEqual(cleared, [1, 2], "all scheduled timers are still cleared");
   timers.filter((timer) => timer.ms !== 0).forEach((timer) => assert.doesNotThrow(() => timer.fn()));
 });
+
+test("preview: one failed timer cancellation does not block the remaining cleanup", () => {
+  const timers = []; const attempted = []; let done = null;
+  const run = startPreview(mac(), {
+    onDone: (stopped) => { done = stopped; },
+    setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimer: (id) => { attempted.push(id); if (id === 1) throw new Error("timer already gone"); },
+  });
+  assert.doesNotThrow(() => run.stop());
+  assert.equal(done, true, "Stop still completes when a host timer cannot be cancelled");
+  assert.deepEqual(attempted, [1, 2], "cleanup attempts every scheduled timer");
+  assert.doesNotThrow(() => timers.forEach((timer) => timer.fn()));
+});
