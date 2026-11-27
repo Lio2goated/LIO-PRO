@@ -53,6 +53,8 @@ export function fromEvent(e) {
 
 export function validate(m, all = []) {
   const e = [];
+  // Callers may pass untrusted or stale profile data; duplicate checks only use real lists.
+  const existing = Array.isArray(all) ? all : [];
   if (!m || typeof m !== "object" || Array.isArray(m)) return ["This macro is invalid. Create a new macro and try again."];
   if (!m.name || !String(m.name).trim()) e.push("Give the macro a name.");
   if (!["accessibility", "productivity", "media"].includes(m.category)) e.push("Choose Accessibility, Productivity or Media.");
@@ -60,7 +62,7 @@ export function validate(m, all = []) {
     const c = parseCombo(m.trigger.combo);
     if (!c) e.push("The shortcut isn't a valid key combination.");
     else if (!c.mods.some((x) => x === "Ctrl" || x === "Alt" || x === "Win")) e.push("Shortcuts must use Ctrl, Alt or Win, so they never take over normal typing or game keys.");
-    else if (all.some((o) => o && typeof o === "object" && o.id !== m.id && o.trigger?.type === "keys" && comboText(parseCombo(o.trigger.combo)) === comboText(c))) e.push("Another macro already uses this shortcut.");
+    else if (existing.some((o) => o && typeof o === "object" && o.id !== m.id && o.trigger?.type === "keys" && comboText(parseCombo(o.trigger.combo)) === comboText(c))) e.push("Another macro already uses this shortcut.");
   } else if (m.trigger?.type === "pad") {
     const b = m.trigger.buttons;
     if (!Array.isArray(b) || b.length < 2 || b.length > 3 || new Set(b).size !== b.length || b.some((x) => !(Number.isInteger(x) && x >= 0 && x <= 16))) e.push("Controller triggers must be a combination of 2–3 different buttons (one button alone is used by games).");
