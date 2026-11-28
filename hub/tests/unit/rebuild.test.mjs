@@ -99,7 +99,7 @@ test("Macro Studio HTTPS validator accepts safe hosts and rejects malformed auth
   for (const url of ["https://example.com", "https://Example.com:443/path", "https://[2001:db8::1]:8443"]) {
     assert.equal(validate(url), true, "accepted safe URL " + url);
   }
-  for (const url of ["http://example.com", "https://user@example.com", "https://-evil.com", "https://example.com:0", "https://example.com:70000", "https://%65xample.com", "https://éxample.com", "https://example.com\\\\@evil.test"]) {
+  for (const url of ["http://example.com", "https://user@example.com", "https://-evil.com", "https://example.com:0", "https://example.com:70000", "https://example.com:0443", "https://%65xample.com", "https://éxample.com", "https://example.com\\\\@evil.test", "https://example.com/path\\\\evil", "https://example.com/a b", "https://example.com/line\\nfeed"]) {
     assert.equal(validate(url), false, "rejected unsafe URL " + url);
   }
 });
