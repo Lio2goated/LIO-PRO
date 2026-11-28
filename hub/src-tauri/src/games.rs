@@ -82,6 +82,15 @@ fn steam_library_paths() -> Vec<PathBuf> {
     libraries
 }
 
+fn valid_steam_install_dir(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 200
+        && value != "."
+        && value != ".."
+        && !value.contains(['/', '\\', ':'])
+        && value.trim() == value
+}
+
 fn steam_games(out: &mut Vec<GameEntry>) {
     for library in steam_library_paths() {
         let apps = library.join("steamapps");
@@ -93,7 +102,7 @@ fn steam_games(out: &mut Vec<GameEntry>) {
             let Some(text) = read_manifest(&file) else { continue };
             let name = vdf_value(&text, "name").unwrap_or_else(|| "Steam game".into());
             let install_dir = vdf_value(&text, "installdir").unwrap_or_default();
-            if install_dir.is_empty() { continue; }
+            if !valid_steam_install_dir(&install_dir) { continue; }
             let path = library.join("steamapps").join("common").join(install_dir);
             add_if_valid(out, name, "Steam", path, None);
         }
@@ -161,6 +170,15 @@ mod tests {
         assert_eq!(read_bounded(std::io::Cursor::new(b"small"), 5).as_deref(), Some("small"));
         assert!(read_bounded(std::io::Cursor::new(b"larger"), 5).is_none());
         assert!(read_bounded(std::io::Cursor::new(vec![0xff, 0xfe]), 5).is_none());
+    }
+
+    #[test]
+    fn steam_install_directory_must_be_a_single_safe_name() {
+        for invalid in ["", ".", "..", "../outside", "..\\outside", "C:", " game "] {
+            assert!(!valid_steam_install_dir(invalid), "accepted unsafe install dir: {invalid}");
+        }
+        assert!(valid_steam_install_dir("Fortnite"));
+        assert!(valid_steam_install_dir("Game 2"));
     }
 
     #[test]
