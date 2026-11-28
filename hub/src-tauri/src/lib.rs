@@ -1,11 +1,12 @@
 //! Lio Hub - native shell.
 //!
 //! Native commands:
-//!   * `app_info`      - name, version and which platform the hub is running on
-//!   * `pc_analysis`   - basic, read-only PC readings (analyzer.rs)
-//!   * `macro_*_file`  - Macro Studio export / import through Save and Open dialogs (macros.rs)
-//!
-//! Each area lives in its own module, so later phases (macro engine, devices) add modules.
+//!   * `app_info`      - application version and Windows support status
+//!   * `pc_analysis`   - read-only local hardware and process readings
+//!   * `game_scan`     - read-only discovery of installed games
+//!   * `network_*`     - ping and DNS diagnostics
+//!   * optimizer commands - backed-up, verified Windows settings
+//!   * `macro_*`       - local productivity workflow import, export and execution
 
 use serde::Serialize;
 
