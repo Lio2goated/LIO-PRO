@@ -98,9 +98,43 @@ fn vdf_value(text: &str, key: &str) -> Option<String> {
     None
 }
 
+
+/// Read-only discovery for launchers that keep their games in conventional folders.
+/// This intentionally avoids crawling protected WindowsApps directories or modifying manifests.
+fn conventional_launcher_games(out: &mut Vec<GameEntry>) {
+    let pf = std::env::var_os("PROGRAMFILES").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\\Program Files"));
+    let pfx86 = std::env::var_os("PROGRAMFILES(X86)").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\\Program Files (x86)"));
+    let mut roots: Vec<(PathBuf, &str)> = Vec::new();
+
+    roots.push((pf.join("EA Games"), "EA app"));
+    roots.push((pfx86.join("Ubisoft").join("Ubisoft Game Launcher").join("games"), "Ubisoft Connect"));
+    roots.push((PathBuf::from(r"C:\\XboxGames"), "Xbox app"));
+    if let Some(system) = std::env::var_os("SYSTEMDRIVE") {
+        roots.push((PathBuf::from(system).join("XboxGames"), "Xbox app"));
+    }
+
+    for (root, launcher) in roots {
+        let Ok(entries) = fs::read_dir(&root) else { continue };
+        for entry in entries.flatten().take(1000) {
+            let path = entry.path();
+            if !path.is_dir() { continue; }
+            let name = entry.file_name().to_string_lossy().trim().to_string();
+            if name.is_empty() { continue; }
+            add_if_valid(out, name, launcher, path, None);
+        }
+    }
+
+    // Riot's common default install paths. Verify the game executable before listing it.
+    let riot = PathBuf::from(r"C:\\Riot Games");
+    add_if_valid(out, "VALORANT".into(), "Riot Client", riot.join("VALORANT").join("live"),
+        Some("VALORANT.exe"));
+    add_if_valid(out, "League of Legends".into(), "Riot Client", riot.join("League of Legends"),
+        Some("LeagueClient.exe"));
+}
+
 pub fn scan() -> Vec<GameEntry> {
     let mut games = Vec::new();
-    if cfg!(windows) { epic_games(&mut games); steam_games(&mut games); }
+    if cfg!(windows) { epic_games(&mut games); steam_games(&mut games); conventional_launcher_games(&mut games); }
     games.sort_by(|a,b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     games
 }
