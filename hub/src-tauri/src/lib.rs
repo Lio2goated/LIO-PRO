@@ -2,7 +2,6 @@
 //!
 //! Native commands:
 //!   * `app_info`      - name, version and which platform the hub is running on
-//!   * `open_lio_link` - opens a Lio Tweaks web page in the user's browser (Lio Tweaks sites only)
 //!   * `pc_analysis`   - basic, read-only PC readings (analyzer.rs)
 //!   * `macro_*_file`  - Macro Studio export / import through Save and Open dialogs (macros.rs)
 //!
@@ -12,7 +11,6 @@ use serde::Serialize;
 
 pub mod analyzer;
 pub mod games;
-pub mod links;
 pub mod macros;
 pub mod network;
 pub mod optimization;
@@ -45,13 +43,6 @@ pub fn app_info_for(name: &str, version: &str, os: &str, arch: &str) -> AppInfo 
 fn app_info(app: tauri::AppHandle) -> AppInfo {
     let pkg = app.package_info();
     app_info_for(&pkg.name, &pkg.version.to_string(), std::env::consts::OS, std::env::consts::ARCH)
-}
-
-#[tauri::command]
-fn open_lio_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
-    let safe = links::check_lio_link(&url)?;
-    use tauri_plugin_opener::OpenerExt;
-    app.opener().open_url(safe, None::<&str>).map_err(|e| format!("Couldn't open the link: {e}"))
 }
 
 #[tauri::command]
@@ -211,7 +202,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, streaming_status, game_scan, network_ping, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, capture_status, capture_disable, capture_restore, macro_run, macro_save_file, macro_open_file])
+        .invoke_handler(tauri::generate_handler![app_info, pc_analysis, streaming_status, game_scan, network_ping, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, capture_status, capture_disable, capture_restore, macro_run, macro_save_file, macro_open_file])
         .run(tauri::generate_context!())
         .expect("error while running Lio Hub");
 }
