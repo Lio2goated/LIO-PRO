@@ -128,4 +128,26 @@ mod tests {
         let valid = std::io::Cursor::new(b"{\"format\":\"lio-macro-studio\"}".to_vec());
         assert_eq!(read_import_reader(valid).unwrap(), r#"{"format":"lio-macro-studio"}"#);
     }
+    #[test]
+    fn validates_only_bounded_desktop_actions() {
+        let safe = vec![
+            MacroStep::CopyText { text: "Hello".into() },
+            MacroStep::LaunchApp { app: "notepad".into() },
+            MacroStep::OpenUrl { url: "https://example.com/tools".into() },
+            MacroStep::Wait { milliseconds: 500 },
+        ];
+        assert!(validate_steps(&safe).is_ok());
+        assert!(validate_steps(&[]).is_err());
+        assert!(validate_steps(&[MacroStep::LaunchApp { app: "cmd".into() }]).is_err());
+        assert!(validate_steps(&[MacroStep::OpenUrl { url: "javascript:alert(1)".into() }]).is_err());
+        assert!(validate_steps(&[MacroStep::OpenUrl { url: "https://example.com@evil.test".into() }]).is_err());
+        assert!(validate_steps(&[MacroStep::Wait { milliseconds: 10_001 }]).is_err());
+        assert!(validate_steps(&[
+            MacroStep::Wait { milliseconds: 10_000 },
+            MacroStep::Wait { milliseconds: 10_000 },
+            MacroStep::Wait { milliseconds: 10_000 },
+            MacroStep::Wait { milliseconds: 1 },
+        ]).is_err());
+    }
+
 }
