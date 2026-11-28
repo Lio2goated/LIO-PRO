@@ -24,6 +24,8 @@ let installedGames = null;
 let pingResult = null;
 let pingHost = "1.1.1.1";
 let powerPlans = null;
+let macroProfiles = loadMacroProfiles();
+let macroDraft = [];
 const invoke = async (name, args={}) => {
   const fn = window.__TAURI__?.core?.invoke;
   if (!fn) throw new Error("Native desktop commands are available when Lio Hub is running as its Windows app.");
@@ -96,7 +98,59 @@ async function restorePowerPlan(){
  try{powerPlans=await invoke("power_plan_restore");renderPage();}
  catch(e){showError(e.message||String(e));}
 }
-function networkPage(){
+function loadMacroProfiles(){
+ try{const value=JSON.parse(localStorage.getItem("lio-hub-macros-v1")||"[]");return Array.isArray(value)?value.filter(x=>x&&typeof x.name==="string"&&Array.isArray(x.steps)):[];}
+ catch{return [];}
+}
+function saveMacroProfiles(){localStorage.setItem("lio-hub-macros-v1",JSON.stringify(macroProfiles));}
+function stepLabel(step){
+ if(step.type==="copy_text")return "Copy text snippet";
+ if(step.type==="launch_app")return "Launch "+({notepad:"Notepad",calculator:"Calculator",file_explorer:"File Explorer"}[step.app]||step.app);
+ if(step.type==="open_url")return "Open "+step.url;
+ if(step.type==="wait")return "Wait "+step.milliseconds+" ms";
+ return "Unknown step";
+}
+function macroPage(){
+ const saved=macroProfiles.length?macroProfiles.map(m=>`<article class="macro-card"><div class="macro-card-head"><div><b>${esc(m.name)}</b><small>${m.steps.length} step(s)</small></div><div class="macro-actions"><button class="btn run-macro" data-id="${esc(m.id)}">Run</button><button class="btn secondary delete-macro" data-id="${esc(m.id)}">Delete</button></div></div><ol>${m.steps.map(s=>`<li>${esc(stepLabel(s))}</li>`).join("")}</ol></article>`).join(""):'<div class="notice">No saved macros yet. Create a desktop workflow below.</div>';
+ const draft=macroDraft.length?`<ol class="draft-steps">${macroDraft.map((s,i)=>`<li><span>${esc(stepLabel(s))}</span><button class="text-button remove-step" data-index="${i}">Remove</button></li>`).join("")}</ol>`:'<p class="muted">Your new macro steps will appear here.</p>';
+ return `<div class="page-heading"><div class="eyebrow">DESKTOP PRODUCTIVITY</div><h1>Macro Studio</h1><p>Create simple desktop workflows that copy snippets, launch common apps, open secure links and wait between steps.</p></div><div class="notice">Macros only run when you press Run. They do not automate gameplay, interact with anti-cheat software or simulate competitive game inputs.</div><div class="section-head"><div><h2>Saved macros</h2><p>Stored locally on this PC in this app profile</p></div></div><div class="macro-list">${saved}</div><div class="section-head"><div><h2>Create a macro</h2><p>Build a small workflow from safe actions</p></div></div><div class="panel macro-builder"><label for="macro-name">Macro name</label><input id="macro-name" maxlength="60" placeholder="Example: Stream setup"><label for="macro-action">Action type</label><select id="macro-action"><option value="copy_text">Copy text snippet</option><option value="launch_app">Launch an app</option><option value="open_url">Open HTTPS website</option><option value="wait">Wait</option></select><label for="macro-value" id="macro-value-label">Text to copy</label><textarea id="macro-value" rows="3" maxlength="10000" placeholder="Paste your text snippet here"></textarea><button class="btn secondary" id="add-step">Add step</button><div class="section-head"><div><h2>Workflow steps</h2><p>${macroDraft.length} / 25 steps</p></div></div>${draft}<button class="btn" id="save-macro" ${macroDraft.length?"":"disabled"}>Save macro</button></div>`;
+}
+function updateMacroInput(){
+ const action=document.getElementById("macro-action");const value=document.getElementById("macro-value");const label=document.getElementById("macro-value-label");if(!action||!value||!label)return;
+ const type=action.value;
+ if(type==="launch_app"){label.textContent="Choose app";value.outerHTML='<select id="macro-value"><option value="notepad">Notepad</option><option value="calculator">Calculator</option><option value="file_explorer">File Explorer</option></select>';}
+ else if(type==="wait"){label.textContent="Wait duration in milliseconds";value.outerHTML='<input id="macro-value" type="number" min="0" max="10000" value="500">';}
+ else {label.textContent=type==="open_url"?"HTTPS website address":"Text to copy";value.outerHTML=type==="open_url"?'<input id="macro-value" maxlength="2048" placeholder="https://example.com">':'<textarea id="macro-value" rows="3" maxlength="10000" placeholder="Paste your text snippet here"></textarea>';}
+}
+function addMacroStep(){
+ const type=document.getElementById("macro-action")?.value;const value=document.getElementById("macro-value")?.value??"";
+ if(macroDraft.length>=25){showError("A macro can contain up to 25 steps.");return;}
+ let step;
+ if(type==="copy_text"){if(!value.trim()){showError("Enter some text for this step.");return;}step={type:"copy_text",text:value};}
+ else if(type==="launch_app")step={type:"launch_app",app:value};
+ else if(type==="open_url")step={type:"open_url",url:value.trim()};
+ else if(type==="wait"){const n=Number(value);if(!Number.isInteger(n)||n<0||n>10000){showError("Wait must be between 0 and 10,000 milliseconds.");return;}step={type:"wait",milliseconds:n};}
+ else return;
+ macroDraft.push(step);renderPage();
+}
+function saveMacro(){
+ const name=document.getElementById("macro-name")?.value.trim();
+ if(!name){showError("Give your macro a name first.");return;}
+ if(!macroDraft.length){showError("Add at least one step first.");return;}
+ macroProfiles.push({id:crypto.randomUUID(),name,steps:[...macroDraft]});
+ try{saveMacroProfiles();macroDraft=[];renderPage();}
+ catch(e){showError("Couldn't save this macro in local app storage.");}
+}
+async function runMacroProfile(id){
+ const profile=macroProfiles.find(m=>m.id===id);if(!profile)return;
+ if(!window.confirm(`Run "${profile.name}"? It may copy text, launch an app or open a website.`))return;
+ try{await invoke("macro_run",{steps:profile.steps});showError(`Finished running "${profile.name}".`);}
+ catch(e){showError(e.message||String(e));}
+}
+function deleteMacroProfile(id){
+ macroProfiles=macroProfiles.filter(m=>m.id!==id);saveMacroProfiles();renderPage();
+}
+\nfunction networkPage(){
  const r=pingResult;
  const metric=(label,value,unit="")=>`<article class="stat"><span>${label}</span><strong>${value}${unit}</strong></article>`;
  const result=r?`<div class="stats network-stats">${metric("AVERAGE",r.average_ms===null?"No replies":r.average_ms.toFixed(1)," ms")}${metric("JITTER",r.jitter_ms===null?"—":r.jitter_ms.toFixed(1)," ms")}${metric("PACKET LOSS",r.packet_loss_percent.toFixed(0),"%")}${metric("REPLIES",r.received+" / "+r.sent)}</div><p class="footnote">Tested ${esc(r.host)}. Results reflect this connection and route at the time of testing.</p>`:'<div class="notice">Run a five-packet ping test to measure latency and packet loss.</div>';
@@ -137,14 +191,14 @@ function showError(message){
 }
 function renderPage(){
  const page=document.getElementById("page"); if(!page)return;
- page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="network"?networkPage():current==="fps"?powerPage():modulePage();
+ page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="network"?networkPage():current==="fps"?powerPage():current==="macros"?macroPage():modulePage();
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
  page.querySelector("#run-ping")?.addEventListener("click",runPing);
  page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
  page.querySelector("#restore-power")?.addEventListener("click",restorePowerPlan);
- page.querySelectorAll(".use-plan").forEach(b=>b.addEventListener("click",()=>usePowerPlan(b.dataset.guid)));
+ page.querySelectorAll(".use-plan").forEach(b=>b.addEventListener("click",()=>usePowerPlan(b.dataset.guid)));\n page.querySelector("#macro-action")?.addEventListener("change",updateMacroInput);\n page.querySelector("#add-step")?.addEventListener("click",addMacroStep);\n page.querySelector("#save-macro")?.addEventListener("click",saveMacro);\n page.querySelectorAll(".remove-step").forEach(b=>b.addEventListener("click",()=>{macroDraft.splice(Number(b.dataset.index),1);renderPage();}));\n page.querySelectorAll(".run-macro").forEach(b=>b.addEventListener("click",()=>runMacroProfile(b.dataset.id)));\n page.querySelectorAll(".delete-macro").forEach(b=>b.addEventListener("click",()=>deleteMacroProfile(b.dataset.id)));
  page.querySelector("#back")?.addEventListener("click",()=>{current="dashboard";layout();renderPage();});
 }
 layout();renderPage();
