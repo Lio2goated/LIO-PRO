@@ -12,7 +12,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | Game Library | Read-only detection from Epic and Steam manifests plus common EA app, Ubisoft Connect, Xbox and Riot install folders |
 | Game Optimizer | Reversible Windows Game Mode and Game DVR background-capture settings, with local backups and verification |
 | FPS Optimizer | Lists Windows power plans and switches/restores the active plan with a local backup |
-| Network & Ping | Five ICMP requests with average latency, jitter and packet loss |
+| Network & Ping | Five ICMP requests plus Windows DNS resolution timing and returned addresses |
 | Macro Studio | Local workflows for copying text, launching approved Windows apps, opening user-supplied HTTPS links and waiting |
 | Streaming Center | Local OBS Studio process detection |
 | Live Monitor | Two-second refresh for CPU, memory, storage, adapter names and top processes |
@@ -25,7 +25,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 - Game detection covers common launcher locations. Custom libraries and protected WindowsApps installs may not appear.
 - Game Mode and background capture changes affect Windows user settings. Each change requires confirmation, backs up the original values, verifies the result and provides a restore action.
 - Power plans can affect power use, heat and battery life. Switching plans does not guarantee higher FPS.
-- Network tests measure the selected host and current route. They do not change ISP routing or guarantee lower game ping.
+- Network tests measure the selected host, DNS resolution, latency, jitter and packet loss. Route tracing is not available yet. They do not change ISP routing or guarantee lower game ping.
 - Live Monitor does not yet report in-game FPS, GPU utilization or temperatures.
 - OBS detection only checks whether the OBS process is running. It does not read stream keys, scenes or recordings.
 - Macro Studio is for desktop productivity. It does not automate competitive gameplay, interact with anti-cheat software or bypass protections.
