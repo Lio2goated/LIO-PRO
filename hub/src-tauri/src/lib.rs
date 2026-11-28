@@ -4,7 +4,6 @@
 //!   * `app_info`      - name, version and which platform the hub is running on
 //!   * `open_lio_link` - opens a Lio Tweaks web page in the user's browser (Lio Tweaks sites only)
 //!   * `pc_analysis`   - basic, read-only PC readings (analyzer.rs)
-//!   * `engine_*`      - the Lio Tweaks Optimizer engine, Windows only (engine.rs)
 //!   * `macro_*_file`  - Macro Studio export / import through Save and Open dialogs (macros.rs)
 //!
 //! Each area lives in its own module, so later phases (macro engine, devices) add modules.
@@ -12,7 +11,6 @@
 use serde::Serialize;
 
 pub mod analyzer;
-pub mod engine;
 pub mod games;
 pub mod links;
 pub mod macros;
@@ -131,44 +129,6 @@ fn power_plan_restore(app: tauri::AppHandle) -> Result<Vec<optimization::PowerPl
     optimization::restore(&power_backup_path(&app)?)
 }
 
-fn engine_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    use tauri::Manager;
-    app.path().app_local_data_dir().map(|d| d.join("engine")).map_err(|e| format!("Couldn't find Lio Hub's data folder: {e}"))
-}
-
-#[tauri::command]
-fn engine_status(app: tauri::AppHandle) -> Result<engine::EngineStatus, String> {
-    Ok(engine::status_of(&engine_dir(&app)?))
-}
-
-#[tauri::command]
-fn engine_install(app: tauri::AppHandle, zip_base64: String) -> Result<engine::EngineStatus, String> {
-    use base64::Engine as _;
-    if !cfg!(windows) {
-        return Err("The Lio Tweaks Optimizer works on Windows only.".into());
-    }
-    if zip_base64.len() > engine::MAX_ZIP * 4 / 3 + 8 {
-        return Err("That download is too large to be a Lio Tweaks pack.".into());
-    }
-    let bytes = base64::engine::general_purpose::STANDARD.decode(zip_base64.as_bytes()).map_err(|_| "That download was damaged.".to_string())?;
-    engine::install_to(&engine_dir(&app)?, &bytes)
-}
-
-#[tauri::command]
-fn engine_remove(app: tauri::AppHandle) -> Result<engine::EngineStatus, String> {
-    let d = engine_dir(&app)?;
-    engine::remove_from(&d)?;
-    Ok(engine::status_of(&d))
-}
-
-#[tauri::command]
-async fn engine_run(app: tauri::AppHandle, action: String, packs: Vec<String>, ids: Vec<String>, fortnite: String) -> Result<serde_json::Value, String> {
-    let req = engine::validate(&action, &packs, &ids, &fortnite)?;
-    let dir = engine_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || engine::run_in(&dir, &req)).await.map_err(|e| e.to_string())?
-}
-
-
 #[tauri::command]
 async fn macro_run(app: tauri::AppHandle, steps: Vec<macros::MacroStep>) -> Result<(), String> {
     macros::validate_steps(&steps)?;
@@ -246,7 +206,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, game_scan, network_ping, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, capture_status, capture_disable, capture_restore, macro_run, engine_status, engine_install, engine_remove, engine_run, macro_save_file, macro_open_file])
+        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, game_scan, network_ping, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, capture_status, capture_disable, capture_restore, macro_run, macro_save_file, macro_open_file])
         .run(tauri::generate_context!())
         .expect("error while running Lio Hub");
 }
