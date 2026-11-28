@@ -144,8 +144,19 @@ async function restorePowerPlan(){
  try{powerPlans=await invoke("power_plan_restore");renderPage();}
  catch(e){showError(e.message||String(e));}
 }
+function isValidMacroStepShape(step){
+ if(!step||typeof step!=="object")return false;
+ if(step.type==="copy_text")return typeof step.text==="string"&&step.text.length<=10000;
+ if(step.type==="launch_app")return ["notepad","calculator","file_explorer"].includes(step.app);
+ if(step.type==="open_url")return typeof step.url==="string"&&step.url.length<=2048;
+ if(step.type==="wait")return Number.isSafeInteger(step.milliseconds)&&step.milliseconds>=0&&step.milliseconds<=10000;
+ return false;
+}
+function isValidMacroShape(macro){
+ return !!macro&&typeof macro==="object"&&typeof macro.name==="string"&&macro.name.trim().length>0&&macro.name.length<=60&&Array.isArray(macro.steps)&&macro.steps.length>0&&macro.steps.length<=25&&macro.steps.every(isValidMacroStepShape);
+}
 function loadMacroProfiles(){
- try{const value=JSON.parse(localStorage.getItem("lio-hub-macros-v1")||"[]");return Array.isArray(value)?value.filter(x=>x&&typeof x.name==="string"&&Array.isArray(x.steps)):[];}
+ try{const value=JSON.parse(localStorage.getItem("lio-hub-macros-v1")||"[]");return Array.isArray(value)?value.filter(isValidMacroShape):[];}
  catch{return [];}
 }
 function saveMacroProfiles(){localStorage.setItem("lio-hub-macros-v1",JSON.stringify(macroProfiles));}
@@ -197,7 +208,7 @@ async function importMacroProfiles(){
   const contents=await invoke("macro_open_file");if(!contents)return;
   const data=JSON.parse(contents);
   if(data.format!=="lio-macro-studio"||!Array.isArray(data.macros)||data.macros.length>200)throw new Error("That file is not a supported Lio Macro Studio profile.");
-  const imported=data.macros.filter(m=>m&&typeof m.name==="string"&&m.name.length<=60&&Array.isArray(m.steps)&&m.steps.length>0&&m.steps.length<=25);
+  const imported=data.macros.filter(isValidMacroShape);
   if(imported.length!==data.macros.length)throw new Error("Some macros have an invalid name or step list.");
   macroProfiles=imported.map(m=>({id:crypto.randomUUID(),name:m.name,steps:m.steps}));
   saveMacroProfiles();renderPage();showSuccess("Imported "+macroProfiles.length+" macro(s).");
