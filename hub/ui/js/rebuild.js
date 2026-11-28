@@ -23,6 +23,7 @@ let appInfo = null;
 let installedGames = null;
 let pingResult = null;
 let pingHost = "1.1.1.1";
+let powerPlans = null;
 const invoke = async (name, args={}) => {
   const fn = window.__TAURI__?.core?.invoke;
   if (!fn) throw new Error("Native desktop commands are available when Lio Hub is running as its Windows app.");
@@ -74,6 +75,27 @@ const descriptions = {
  void:["Void AI","An assistant for PC optimization plus a controlled coding workspace.","Local model support will be optional. Hosted model providers may have their own usage limits and costs."],
  settings:["Settings","Control local data, permissions, backups and restore points.","The settings panel will include local data management and restore controls."]
 };
+function powerPage(){
+ const list=powerPlans===null?'<div class="notice">Power plans have not been scanned yet.</div>':powerPlans.length===0?'<div class="notice">Windows did not return any power plans.</div>':`<div class="plan-list">${powerPlans.map(p=>`<article class="plan-row"><div><b>${esc(p.name)}</b><small>${esc(p.guid)}</small></div><div class="plan-actions">${p.active?'<span class="pill ready">ACTIVE</span>':`<button class="btn secondary use-plan" data-guid="${esc(p.guid)}">Use this plan</button>`}</div></article>`).join("")}</div>`;
+ return `<div class="page-heading"><div class="eyebrow">REVERSIBLE WINDOWS SETTINGS</div><h1>FPS Optimizer</h1><p>Start with a real Windows power setting. Lio Hub saves your original plan before switching so you can restore it.</p></div><div class="notice">Power plans affect power use, heat and battery life. A high-performance plan does not guarantee higher FPS and may increase power consumption.</div><div class="section-head"><div><h2>Windows power plans</h2><p>Detected directly from Windows</p></div><button class="btn secondary" id="scan-power">↻ Scan plans</button></div>${list}<div class="section-head"><div><h2>Restore</h2><p>Return to the plan that was active before your first Lio Hub change</p></div><button class="btn secondary" id="restore-power">Restore original plan</button></div>`;
+}
+async function scanPowerPlans(){
+ const b=document.getElementById("scan-power");if(b){b.disabled=true;b.textContent="Scanning…";}
+ try{powerPlans=await invoke("power_plans");}
+ catch(e){showError(e.message||String(e));}
+ finally{if(current==="fps")renderPage();}
+}
+async function usePowerPlan(guid){
+ const chosen=powerPlans?.find(p=>p.guid===guid);if(!chosen)return;
+ if(!window.confirm(`Switch Windows to "${chosen.name}"? Lio Hub will save the currently active plan so it can be restored.`))return;
+ try{powerPlans=await invoke("power_plan_apply",{guid});renderPage();}
+ catch(e){showError(e.message||String(e));}
+}
+async function restorePowerPlan(){
+ if(!window.confirm("Restore the Windows power plan that was active before your first Lio Hub power-plan change?"))return;
+ try{powerPlans=await invoke("power_plan_restore");renderPage();}
+ catch(e){showError(e.message||String(e));}
+}
 function networkPage(){
  const r=pingResult;
  const metric=(label,value,unit="")=>`<article class="stat"><span>${label}</span><strong>${value}${unit}</strong></article>`;
@@ -115,11 +137,14 @@ function showError(message){
 }
 function renderPage(){
  const page=document.getElementById("page"); if(!page)return;
- page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="network"?networkPage():modulePage();
+ page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="network"?networkPage():current==="fps"?powerPage():modulePage();
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
  page.querySelector("#run-ping")?.addEventListener("click",runPing);
+ page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
+ page.querySelector("#restore-power")?.addEventListener("click",restorePowerPlan);
+ page.querySelectorAll(".use-plan").forEach(b=>b.addEventListener("click",()=>usePowerPlan(b.dataset.guid)));
  page.querySelector("#back")?.addEventListener("click",()=>{current="dashboard";layout();renderPage();});
 }
 layout();renderPage();
