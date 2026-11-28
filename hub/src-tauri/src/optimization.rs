@@ -150,6 +150,13 @@ fn registry_write(key: &str, name: &str, reg_type: &str, data: &str) -> Result<(
     Ok(())
 }
 
+fn rollback_message(error: String, rollback: Result<(), String>) -> String {
+    match rollback {
+        Ok(()) => format!("{error} The original settings were restored."),
+        Err(restore_error) => format!("{error} Automatic restore also failed: {restore_error}. Use the Restore original settings action."),
+    }
+}
+
 fn registry_restore(item: &RegistryBackup) -> Result<(),String> {
     if let (Some(kind),Some(data)) = (&item.reg_type,&item.data) {
         registry_write(&item.key,&item.name,kind,data)
@@ -185,17 +192,20 @@ pub fn game_mode_enable(backup_path:&Path)->Result<GameModeStatus,String>{
     }
     for (key,name) in GAME_MODE_VALUES {
         if let Err(error)=registry_write(key,name,"REG_DWORD","1"){
-            let _=game_mode_restore(backup_path);
-            return Err(error);
+            let rollback=game_mode_restore(backup_path).map(|_|());
+            return Err(rollback_message(error,rollback));
         }
     }
     let verified=match game_mode_status(backup_path) {
         Ok(status) => status,
-        Err(error) => { let _=game_mode_restore(backup_path); return Err(error); }
+        Err(error) => {
+            let rollback=game_mode_restore(backup_path).map(|_|());
+            return Err(rollback_message(error,rollback));
+        }
     };
     if !verified.enabled {
-        let _=game_mode_restore(backup_path);
-        return Err("Windows did not confirm that Game Mode was enabled. The original settings were restored.".into());
+        let rollback=game_mode_restore(backup_path).map(|_|());
+        return Err(rollback_message("Windows did not confirm that Game Mode was enabled.".into(),rollback));
     }
     Ok(verified)
 }
@@ -249,17 +259,20 @@ pub fn capture_disable(backup_path: &Path) -> Result<CaptureStatus, String> {
     }
     for (key,name) in GAME_CAPTURE_VALUES {
         if let Err(error) = registry_write(key,name,"REG_DWORD","0") {
-            let _ = capture_restore(backup_path);
-            return Err(error);
+            let rollback = capture_restore(backup_path).map(|_|());
+            return Err(rollback_message(error, rollback));
         }
     }
     let verified = match capture_status(backup_path) {
         Ok(status) => status,
-        Err(error) => { let _=capture_restore(backup_path); return Err(error); }
+        Err(error) => {
+            let rollback = capture_restore(backup_path).map(|_|());
+            return Err(rollback_message(error, rollback));
+        }
     };
     if verified.background_capture_enabled {
-        let _ = capture_restore(backup_path);
-        return Err("Windows did not confirm that background capture was disabled. The original settings were restored.".into());
+        let rollback = capture_restore(backup_path).map(|_|());
+        return Err(rollback_message("Windows did not confirm that background capture was disabled.".into(), rollback));
     }
     Ok(verified)
 }
