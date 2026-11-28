@@ -2,7 +2,7 @@
   "name": "lio-hub",
   "private": true,
   "version": "0.1.0",
-  "description": "Lio Hub - the desktop software hub for Lio Tweaks and Lio devices (Tauri 2).",
+  "description": "Lio Hub - offline Windows PC and gaming utility (Tauri 2).",
   "type": "module",
   "scripts": {
     "tauri": "tauri",
