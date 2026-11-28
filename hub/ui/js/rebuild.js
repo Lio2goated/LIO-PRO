@@ -204,6 +204,7 @@ function saveMacro(){
  const name=document.getElementById("macro-name")?.value.trim();
  if(!name){showError("Give your macro a name first.");return;}
  if(!macroDraft.length){showError("Add at least one step first.");return;}
+ if(!isValidMacroShape({name,steps:macroDraft})){showError("This macro exceeds the 30-second total wait limit or contains an invalid step.");return;}
  const previous=macroProfiles;
  macroProfiles=[...previous,{id:crypto.randomUUID(),name,steps:[...macroDraft]}];
  try{saveMacroProfiles();macroDraft=[];renderPage();}
