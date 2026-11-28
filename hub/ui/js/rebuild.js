@@ -240,7 +240,10 @@ function renderPage(){
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
  page.querySelector("#run-ping")?.addEventListener("click",runPing);
- page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);\n page.querySelector("#scan-game-mode")?.addEventListener("click",scanGameMode);\n page.querySelector("#enable-game-mode")?.addEventListener("click",enableGameMode);\n page.querySelector("#restore-game-mode")?.addEventListener("click",restoreGameMode);
+ page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
+ page.querySelector("#scan-game-mode")?.addEventListener("click",scanGameMode);
+ page.querySelector("#enable-game-mode")?.addEventListener("click",enableGameMode);
+ page.querySelector("#restore-game-mode")?.addEventListener("click",restoreGameMode);
  page.querySelector("#restore-power")?.addEventListener("click",restorePowerPlan);
  page.querySelectorAll(".use-plan").forEach(b=>b.addEventListener("click",()=>usePowerPlan(b.dataset.guid)));
  page.querySelector("#macro-action")?.addEventListener("change",updateMacroInput);
