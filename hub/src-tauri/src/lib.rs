@@ -65,6 +65,11 @@ fn game_scan() -> Vec<games::GameEntry> {
 }
 
 #[tauri::command]
+async fn streaming_status() -> Result<analyzer::StreamingStatus, String> {
+    tauri::async_runtime::spawn_blocking(analyzer::streaming_status).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn pc_analysis() -> Result<analyzer::Analysis, String> {
     tauri::async_runtime::spawn_blocking(analyzer::analyze).await.map_err(|e| e.to_string())?
 }
@@ -206,7 +211,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, game_scan, network_ping, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, capture_status, capture_disable, capture_restore, macro_run, macro_save_file, macro_open_file])
+        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, streaming_status, game_scan, network_ping, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, capture_status, capture_disable, capture_restore, macro_run, macro_save_file, macro_open_file])
         .run(tauri::generate_context!())
         .expect("error while running Lio Hub");
 }
