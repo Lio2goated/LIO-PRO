@@ -98,6 +98,26 @@ test("Macro Studio validates HTTPS links before saving or importing", async () =
   assert.match(ui, /Enter a valid HTTPS website address/);
 });
 
+test("Macro Studio import rejects unsupported profile versions", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const start = ui.indexOf("function isSupportedMacroImport(data){");
+  const end = ui.indexOf("async function importMacroProfiles(){", start);
+  assert.ok(start >= 0 && end > start, "import version validator is present");
+  const validate = runInNewContext(ui.slice(start, end) + "\nisSupportedMacroImport", {
+    isValidMacroShape: macro => macro && macro.valid === true,
+    Number,
+    Array
+  });
+  assert.equal(validate({ format: "lio-macro-studio", macros: [], version: 1 }), true);
+  assert.equal(validate({ format: "lio-macro-studio", macros: [] }), true, "legacy profiles without a version remain supported");
+  assert.equal(validate({ format: "lio-macro-studio", macros: [], version: 1.0 }), true);
+  for (const version of [0, 2, 1.5, "1", null]) {
+    assert.equal(validate({ format: "lio-macro-studio", macros: [], version }), false, "rejected unsupported version " + version);
+  }
+  assert.equal(validate({ format: "other", macros: [], version: 1 }), false);
+  assert.equal(validate({ format: "lio-macro-studio", macros: [{}], version: 1 }), false, "invalid macro shapes are rejected");
+});
+
 test("Macro Studio HTTPS validator accepts safe hosts and rejects malformed authorities", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   const start = ui.indexOf("function isValidMacroHttpsUrl(value){");
