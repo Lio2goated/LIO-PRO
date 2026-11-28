@@ -41,6 +41,7 @@ fn parse_times(output: &str) -> Vec<f64> {
 pub struct DnsResult {
     pub host: String,
     pub lookup_ms: f64,
+    pub is_ip_literal: bool,
     pub addresses: Vec<String>,
 }
 
@@ -53,7 +54,7 @@ pub fn dns_lookup(host: &str) -> Result<DnsResult, String> {
     // IP literals do not need DNS resolution. Return them directly rather than
     // passing an unbracketed IPv6 address to the socket-address resolver.
     if let Ok(ip) = host.parse::<std::net::IpAddr>() {
-        return Ok(DnsResult { host: host.to_string(), lookup_ms: 0.0, addresses: vec![ip.to_string()] });
+        return Ok(DnsResult { host: host.to_string(), lookup_ms: 0.0, is_ip_literal: true, addresses: vec![ip.to_string()] });
     }
     let resolved = (host, 0u16).to_socket_addrs()
         .map_err(|_| "DNS lookup failed. Check the hostname and your DNS connection.".to_string())?;
@@ -68,6 +69,7 @@ pub fn dns_lookup(host: &str) -> Result<DnsResult, String> {
     Ok(DnsResult {
         host: host.to_string(),
         lookup_ms: (start.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0,
+        is_ip_literal: false,
         addresses,
     })
 }
