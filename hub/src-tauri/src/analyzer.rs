@@ -64,6 +64,26 @@ fn detect_gpu_names() -> Vec<String> {
 #[cfg(not(windows))]
 fn detect_gpu_names() -> Vec<String> { Vec::new() }
 
+
+#[derive(Serialize, Debug, Clone)]
+pub struct StreamingStatus {
+    pub obs_running: bool,
+    pub process_names: Vec<String>,
+}
+
+/// Detects OBS Studio by its process name. This is read-only and does not inspect stream keys,
+/// scene contents, recordings or other private OBS data.
+pub fn streaming_status() -> Result<StreamingStatus, String> {
+    let mut sys = System::new().map_err(|e| format!("Couldn't inspect running applications: {e}"))?;
+    sys.refresh_processes(ProcessesToUpdate::All, true);
+    let process_names: Vec<String> = sys.processes().values()
+        .map(|p| p.name().to_string_lossy().into_owned())
+        .filter(|name| matches!(name.to_ascii_lowercase().as_str(), "obs64.exe" | "obs.exe"))
+        .take(8)
+        .collect();
+    Ok(StreamingStatus { obs_running: !process_names.is_empty(), process_names })
+}
+
 pub fn analyze() -> Result<Analysis, String> {
     let mut sys = System::new().map_err(|e| format!("Couldn't read this computer's information: {e}"))?;
     sys.refresh_cpu_usage();
