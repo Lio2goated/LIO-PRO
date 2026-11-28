@@ -2,7 +2,7 @@ name: Lio Hub rebuild checks
 
 concurrency:
   group: lio-hub-rebuild-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 on:
   push:
