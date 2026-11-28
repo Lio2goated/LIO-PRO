@@ -16,11 +16,11 @@ fn extract_guid(text: &str) -> Option<String> {
     let bytes=text.as_bytes();
     if bytes.len()<36 { return None; }
     for start in 0..=bytes.len()-36 {
-        let s=&text[start..start+36];
-        let valid=s.chars().enumerate().all(|(i,c)| {
-            if [8,13,18,23].contains(&i) { c=='-' } else { c.is_ascii_hexdigit() }
+        let s=&bytes[start..start+36];
+        let valid=s.iter().enumerate().all(|(i,c)| {
+            if [8,13,18,23].contains(&i) { *c==b'-' } else { c.is_ascii_hexdigit() }
         });
-        if valid { return Some(s.to_ascii_lowercase()); }
+        if valid { return std::str::from_utf8(s).ok().map(str::to_ascii_lowercase); }
     }
     None
 }
