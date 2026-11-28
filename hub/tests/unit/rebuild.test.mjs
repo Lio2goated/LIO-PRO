@@ -83,6 +83,8 @@ test("Macro Studio validates HTTPS links before saving or importing", async () =
   assert.match(ui, /function isValidMacroHttpsUrl\(value\)/);
   assert.match(ui, /parsed\.protocol!==\"https:\"/);
   assert.match(ui, /authority\.includes\(\"@\"\)/);
+  assert.match(ui, /x00-\\x7f/);
+  assert.match(ui, /parts\[0\]\.toLowerCase\(\)!==host\.toLowerCase\(\)/);
   assert.match(ui, /if\(step\.type===\"open_url\"\)return isValidMacroHttpsUrl\(step\.url\)/);
   assert.match(ui, /Enter a valid HTTPS website address/);
 });
