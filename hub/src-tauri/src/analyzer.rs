@@ -171,11 +171,11 @@ mod tests {
     }
     #[test]
     fn audio_endpoint_names_are_trimmed_deduplicated_and_bounded() {
-        let parsed = super::parse_audio_devices("  Speakers (USB)  \\n\\nMicrophone (USB)\\nSpeakers (USB)\\n");
+        let parsed = super::parse_audio_devices("  Speakers (USB)  \n\nMicrophone (USB)\nSpeakers (USB)\n");
         assert_eq!(parsed, vec!["Speakers (USB)", "Microphone (USB)"]);
         let long = "x".repeat(201);
         assert!(super::parse_audio_devices(&long).is_empty());
-        let many = (0..30).map(|i| format!("Device {i}")).collect::<Vec<_>>().join("\\n");
+        let many = (0..30).map(|i| format!("Device {i}")).collect::<Vec<_>>().join("\n");
         assert_eq!(super::parse_audio_devices(&many).len(), 24);
     }
 
