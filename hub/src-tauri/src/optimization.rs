@@ -59,10 +59,10 @@ fn save_backup(path:&Path, guid:&str)->Result<(),String>{
 }
 
 pub fn apply(guid:&str, backup_path:&Path)->Result<Vec<PowerPlan>,String>{
-    let plans=plans()?;
-    let chosen=plans.iter().find(|p|p.guid==guid).ok_or("That power plan is not available on this PC.")?;
-    let active=plans.iter().find(|p|p.active).ok_or("Couldn't identify the current power plan.")?;
-    if chosen.active{return Ok(plans);}
+    let current_plans=plans()?;
+    let chosen=current_plans.iter().find(|p|p.guid==guid).ok_or("That power plan is not available on this PC.")?;
+    let active=current_plans.iter().find(|p|p.active).ok_or("Couldn't identify the current power plan.")?;
+    if chosen.active{return Ok(current_plans);}
     if !backup_path.exists(){save_backup(backup_path,&active.guid)?;}
     run_powercfg(&["/setactive",&chosen.guid])?;
     plans()
@@ -71,8 +71,8 @@ pub fn apply(guid:&str, backup_path:&Path)->Result<Vec<PowerPlan>,String>{
 pub fn restore(backup_path:&Path)->Result<Vec<PowerPlan>,String>{
     let raw=fs::read(backup_path).map_err(|_|"No saved power-plan restore point was found.".to_string())?;
     let backup:Backup=serde_json::from_slice(&raw).map_err(|_|"The saved power-plan restore point is damaged.".to_string())?;
-    let plans=plans()?;
-    let original=plans.iter().find(|p|p.guid==backup.original_guid).ok_or("The original power plan is no longer available on this PC.")?;
+    let current_plans=plans()?;
+    let original=current_plans.iter().find(|p|p.guid==backup.original_guid).ok_or("The original power plan is no longer available on this PC.")?;
     run_powercfg(&["/setactive",&original.guid])?;
     fs::remove_file(backup_path).map_err(|e|format!("Restored the plan, but couldn't remove the old restore point: {e}"))?;
     plans()
