@@ -77,6 +77,25 @@ fn power_backup_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, Strin
         .map_err(|e| format!("Couldn't find Lio Hub's local backup folder: {e}"))
 }
 
+
+fn game_mode_backup_path(app:&tauri::AppHandle)->Result<std::path::PathBuf,String>{
+    use tauri::Manager;
+    app.path().app_local_data_dir().map(|d|d.join("restore").join("game-mode.json"))
+        .map_err(|e|format!("Couldn't find Lio Hub's local backup folder: {e}"))
+}
+#[tauri::command]
+fn game_mode_status(app:tauri::AppHandle)->Result<optimization::GameModeStatus,String>{
+    optimization::game_mode_status(&game_mode_backup_path(&app)?)
+}
+#[tauri::command]
+fn game_mode_enable(app:tauri::AppHandle)->Result<optimization::GameModeStatus,String>{
+    optimization::game_mode_enable(&game_mode_backup_path(&app)?)
+}
+#[tauri::command]
+fn game_mode_restore(app:tauri::AppHandle)->Result<optimization::GameModeStatus,String>{
+    optimization::game_mode_restore(&game_mode_backup_path(&app)?)
+}
+
 #[tauri::command]
 fn power_plans() -> Result<Vec<optimization::PowerPlan>, String> {
     optimization::plans()
@@ -208,7 +227,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, game_scan, network_ping, power_plans, power_plan_apply, power_plan_restore, macro_run, engine_status, engine_install, engine_remove, engine_run, macro_save_file, macro_open_file])
+        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, game_scan, network_ping, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, macro_run, engine_status, engine_install, engine_remove, engine_run, macro_save_file, macro_open_file])
         .run(tauri::generate_context!())
         .expect("error while running Lio Hub");
 }
