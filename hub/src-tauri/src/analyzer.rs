@@ -71,6 +71,17 @@ pub struct StreamingStatus {
     pub audio_devices: Vec<String>,
 }
 
+fn parse_audio_devices(output: &str) -> Vec<String> {
+    let mut devices = Vec::new();
+    for name in output.lines().map(str::trim).filter(|s| !s.is_empty() && s.len() <= 200) {
+        if !devices.iter().any(|existing| existing == name) {
+            devices.push(name.to_string());
+        }
+        if devices.len() == 24 { break; }
+    }
+    devices
+}
+
 /// Reads OBS process presence and available Windows audio endpoints. This does not inspect
 /// stream keys, scenes, recordings, microphone content or other private OBS data.
 pub fn streaming_status() -> Result<StreamingStatus, String> {
@@ -88,9 +99,7 @@ pub fn streaming_status() -> Result<StreamingStatus, String> {
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::null())
             .output();
-        output.ok().map(|o| String::from_utf8_lossy(&o.stdout).lines()
-            .map(str::trim).filter(|s| !s.is_empty() && s.len() <= 200)
-            .take(24).map(str::to_string).collect()).unwrap_or_default()
+        output.ok().map(|o| parse_audio_devices(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default()
     };
     #[cfg(not(windows))]
     let audio_devices: Vec<String> = Vec::new();
@@ -160,6 +169,16 @@ mod tests {
         assert!(!a.cpu_brand.is_empty());
         assert!(a.disks.iter().all(|d| d.total_gb < 512.0 * 1024.0), "no impossible drive sizes");
     }
+    #[test]
+    fn audio_endpoint_names_are_trimmed_deduplicated_and_bounded() {
+        let parsed = super::parse_audio_devices("  Speakers (USB)  \\n\\nMicrophone (USB)\\nSpeakers (USB)\\n");
+        assert_eq!(parsed, vec!["Speakers (USB)", "Microphone (USB)"]);
+        let long = "x".repeat(201);
+        assert!(super::parse_audio_devices(&long).is_empty());
+        let many = (0..30).map(|i| format!("Device {i}")).collect::<Vec<_>>().join("\\n");
+        assert_eq!(super::parse_audio_devices(&many).len(), 24);
+    }
+
     #[test]
     fn only_real_drives_are_listed() {
         let gb = 1_073_741_824u64;
