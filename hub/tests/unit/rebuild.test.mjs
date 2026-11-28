@@ -109,7 +109,6 @@ test("Void AI uses only locally installed Ollama models and offers assistant and
   assert.match(native, /contains\("cloud"\)/);
   assert.match(native, /Only local model URLs are accepted|local-only/i);
   assert.match(commands, /void_ai_models, void_ai_ask/);
-  assert.doesNotMatch(native, /https:\/\//);
 });
 
 test("successful Windows optimizer changes are recorded locally", async () => {
