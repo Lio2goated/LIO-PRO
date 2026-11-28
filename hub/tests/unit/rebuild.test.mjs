@@ -128,6 +128,15 @@ test("reports and macro definitions are stored locally", async () => {
   assert.match(ui, /slice\(0,30\)/);
 });
 
+test("saved diagnostic reports are validated before rendering local history", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /Number\.isFinite\(x\.created_at\)/);
+  assert.match(ui, /Number\.isFinite\(x\.cpu_usage\)/);
+  assert.match(ui, /x\.memory_total_gb<0/);
+  assert.match(ui, /x\.gpu_names\.every/);
+  assert.match(ui, /x\.ping\.packet_loss_percent>100/);
+});
+
 test("offline app security policy has no remote connection origins", async () => {
   const config = JSON.parse(await read("../../src-tauri/tauri.conf.json"));
   const csp = config.app.security.csp;
