@@ -58,6 +58,16 @@ fn save_backup(path:&Path, guid:&str)->Result<(),String>{
     fs::rename(&tmp,path).map_err(|e|format!("Couldn't finalize the restore point: {e}"))
 }
 
+fn rollback_power_plan(guid: &str) -> Result<(), String> {
+    run_powercfg(&["/setactive", guid])?;
+    let verified = plans()?;
+    if verified.iter().any(|plan| plan.guid == guid && plan.active) {
+        Ok(())
+    } else {
+        Err("Windows did not confirm that the previous power plan was restored.".into())
+    }
+}
+
 pub fn apply(guid:&str, backup_path:&Path)->Result<Vec<PowerPlan>,String>{
     let current_plans=plans()?;
     let chosen=current_plans.iter().find(|p|p.guid==guid).ok_or("That power plan is not available on this PC.")?;
@@ -69,17 +79,17 @@ pub fn apply(guid:&str, backup_path:&Path)->Result<Vec<PowerPlan>,String>{
     let verified = match plans() {
         Ok(value) => value,
         Err(error) => {
-            let rollback = run_powercfg(&["/setactive", &original_guid]);
+            let rollback = rollback_power_plan(&original_guid);
             return Err(match rollback {
-                Ok(_) => format!("Couldn't verify the selected power plan ({error}). The previous plan was restored."),
+                Ok(()) => format!("Couldn't verify the selected power plan ({error}). The previous plan was restored and verified."),
                 Err(rollback_error) => format!("Couldn't verify the selected power plan ({error}) and automatic restore failed ({rollback_error}). Use Restore original power plan."),
             });
         }
     };
     if !verified.iter().any(|p|p.guid==chosen.guid && p.active) {
-        let rollback = run_powercfg(&["/setactive",&original_guid]);
+        let rollback = rollback_power_plan(&original_guid);
         return Err(match rollback {
-            Ok(_) => "Windows did not confirm the selected power plan. The previous plan was restored.".into(),
+            Ok(()) => "Windows did not confirm the selected power plan. The previous plan was restored and verified.".into(),
             Err(error) => format!("Windows did not confirm the selected power plan and automatic restore failed: {error}. Use Restore original power plan."),
         });
     }
