@@ -15,8 +15,8 @@
 - Frontend: local HTML, CSS, and JavaScript assets.
 - Native system layer: Rust.
 - Windows integration: narrowly scoped native commands and PowerShell only where needed, with strict validation and explicit elevation for privileged changes.
-- Local storage: versioned JSON or SQLite data under the user's application data directory. No account or cloud database.
-- Packaging: signed/release-ready Windows NSIS installer when signing is available.
+- Local storage: browser local storage for app history/macros and bounded local files for Windows restore data. No account or cloud database.
+- Packaging: Windows NSIS installer. Code signing is not configured yet; Windows may show an unknown-publisher warning.
 
 ## Main navigation
 
@@ -35,43 +35,41 @@
 ## Core capabilities
 
 ### Dashboard and hardware detection
-- Detect Windows version, CPU, GPU, memory, disks, display refresh rate, power mode, and available storage.
-- Show a clear system readiness summary and current monitoring status.
-- Explain when hardware or a driver is the limiting factor instead of promising impossible gains.
+- Current: read-only CPU, GPU adapter names, memory, storage and uptime summary.
+- Deferred: display refresh rate, live GPU utilization/temperature and in-game FPS sources.
+- Show only readings actually available from Windows; explain when hardware or a driver may be the limiting factor instead of promising impossible gains.
 
 ### Game Library and game-specific optimization
-- Discover installed games from supported launchers and common install locations.
-- Show detected games and their actual install locations.
-- Run game-specific scans and apply supported Windows optimizations directly, with a separate backup and restore record for each setting.
-- Do not build preset optimization profiles or bundles. No game memory editing, anti-cheat interaction, aim automation, or unfair gameplay macros.
+- Current: detect games from Epic and Steam manifests plus common EA, Ubisoft, Xbox and Riot install locations.
+- Custom libraries and protected WindowsApps installs may not appear.
+- Current Game Optimizer controls Windows Game Mode and Game DVR capture settings with backup, verification and restore.
+- Per-game setting detection and per-game optimization actions remain deferred. Do not build preset optimization profiles or bundles. No game memory editing, anti-cheat interaction, aim automation, or unfair gameplay macros.
 
 ### FPS Optimizer
-- Provide individually explained, hardware-aware recommendations.
-- Separate safe reversible changes from advanced changes that require explicit confirmation.
-- Record before/after values, verify each change, and provide one-click restore.
-- Never advertise a guaranteed FPS multiplier. Report measured changes only when a valid before/after test exists.
+- Current: list available Windows power plans and switch/restore the active plan with a local backup and verification.
+- Broader hardware-aware recommendations and automated before/after benchmarking remain deferred.
+- Explain power, heat and battery tradeoffs. Never advertise a guaranteed FPS multiplier.
 
 ### Network & Ping
-- Measure latency, jitter, packet loss, DNS resolution, and route quality to selected endpoints.
-- Offer safe DNS and Windows network recommendations with backups and rollback.
-- Explain that internet routing, Wi-Fi, ISP congestion, and game servers limit ping; the app cannot guarantee a ping reduction.
-- Do not silently reset adapters, alter firewall rules, or disable security features.
+- Current: five ICMP requests, average latency, jitter, packet loss, Windows DNS lookup timing/address results, and bounded Windows route trace.
+- DNS changes and other network configuration controls remain deferred; current diagnostics do not change network settings.
+- Explain that internet routing, Wi-Fi, ISP congestion and game servers limit ping; the app cannot guarantee a ping reduction.
 
 ### Macro Studio
-- Create, edit, import/export, and run user-defined desktop productivity macros.
-- Include hotkeys, text snippets, window actions, delays, and explicit stop/pause controls.
-- Keep macros outside protected game processes and do not provide recoil scripts, rapid-fire, aim assistance, anti-cheat bypasses, or gameplay automation that confers unfair advantage.
+- Current: create, edit, import/export and manually run workflows for copying text, launching approved Windows apps, opening user-supplied HTTPS links and waiting.
+- Hotkeys, window manipulation, pause/stop controls and arbitrary automation are not implemented.
+- Keep macros for desktop productivity only; no recoil scripts, rapid-fire, aim assistance, anti-cheat bypasses or gameplay automation.
 
 ### Streaming Center and Live Monitor
-- Detect OBS where possible and show streaming setup guidance.
-- Monitor CPU, GPU, RAM, disk activity, temperatures when supported, network latency, and available FPS sources.
-- Clearly label unavailable or estimated metrics; never invent readings.
+- Current Streaming Center: read-only OBS process detection and Windows audio endpoint names.
+- Current Live Monitor: two-second refresh for CPU, memory, storage availability, adapter names and top processes.
+- Stream readiness tests, microphone loopback, GPU utilization/temperature, disk activity, in-game FPS and integrated network telemetry are deferred. Never invent readings.
 
 ### Reports and safety
 - Keep local optimization history and diagnostic reports.
 - Every system change follows scan -> backup -> apply -> verify -> rollback-on-failure.
 - Show exact settings and values changed.
-- Provide restore points for each operation and a restore-all option.
+- Provide a local restore record for each supported Windows operation. A restore-all control is not currently implemented.
 - Never disable antivirus, Windows Defender, updates, firewall, or core security protections as an FPS tweak.
 
 ## Void AI
@@ -79,16 +77,13 @@
 ### In-app assistant
 - Explain PC readings, game-specific scans, optimization options, and network tests.
 - Use the local hardware and app state only with user consent.
-- Offer local-model support through a compatible local runtime where available.
-- Optionally support user-configured hosted model providers. Hosted use is optional and may have provider limits or costs.
-- No hidden data upload. Show what context is being sent before a hosted request.
+- Current: optional Ollama integration on 127.0.0.1 using only models already installed on the PC.
+- No hosted model providers, cloud inference, automatic file uploads or remote context transfer. Ollama and a local model must be installed separately.
 
 ### Coding assistant
-- Work only in an explicitly selected project workspace.
-- Read project files, propose edits, show diffs, run allowlisted tests/build commands, and explain results.
-- Require confirmation before writing files or running commands that modify the environment.
-- Never run arbitrary elevated commands, access credentials, or silently transmit source code.
-- Make model/provider choice configurable; do not promise unlimited hosted inference.
+- Current: explain, draft and review code in the chat response only.
+- The app does not browse project workspaces, edit files, execute code or run build commands.
+- Never execute generated commands or access credentials. Model/provider choice is limited to installed local Ollama models.
 
 ## Engineering quality gates
 
