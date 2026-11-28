@@ -66,10 +66,22 @@ pub fn apply(guid:&str, backup_path:&Path)->Result<Vec<PowerPlan>,String>{
     if !backup_path.exists(){save_backup(backup_path,&active.guid)?;}
     let original_guid=active.guid.clone();
     run_powercfg(&["/setactive",&chosen.guid])?;
-    let verified=plans()?;
+    let verified = match plans() {
+        Ok(value) => value,
+        Err(error) => {
+            let rollback = run_powercfg(&["/setactive", &original_guid]);
+            return Err(match rollback {
+                Ok(_) => format!("Couldn't verify the selected power plan ({error}). The previous plan was restored."),
+                Err(rollback_error) => format!("Couldn't verify the selected power plan ({error}) and automatic restore failed ({rollback_error}). Use Restore original power plan."),
+            });
+        }
+    };
     if !verified.iter().any(|p|p.guid==chosen.guid && p.active) {
-        let _=run_powercfg(&["/setactive",&original_guid]);
-        return Err("Windows did not confirm the selected power plan. The previous plan was restored.".into());
+        let rollback = run_powercfg(&["/setactive",&original_guid]);
+        return Err(match rollback {
+            Ok(_) => "Windows did not confirm the selected power plan. The previous plan was restored.".into(),
+            Err(error) => format!("Windows did not confirm the selected power plan and automatic restore failed: {error}. Use Restore original power plan."),
+        });
     }
     Ok(verified)
 }
@@ -145,8 +157,9 @@ fn registry_restore(item: &RegistryBackup) -> Result<(),String> {
         let output=Command::new("reg.exe").args(["delete",&item.key,"/v",&item.name,"/f"]).output()
             .map_err(|e|format!("Couldn't restore a Windows gaming setting: {e}"))?;
         if !output.status.success() {
-            let message=String::from_utf8_lossy(&output.stderr).to_string();
-            if message.to_lowercase().contains("unable to find") || message.to_lowercase().contains("cannot find") { return Ok(()); }
+            let message=format!("{} {}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+            let lower=message.to_lowercase();
+            if lower.contains("unable to find") || lower.contains("cannot find") { return Ok(()); }
             return Err(message.trim().to_string());
         }
         Ok(())
@@ -195,6 +208,12 @@ pub fn game_mode_restore(backup_path:&Path)->Result<GameModeStatus,String>{
     let backup:RegistryBackupSet=serde_json::from_slice(&raw).map_err(|_|"The Game Mode backup is damaged.".to_string())?;
     if backup.values.len()!=GAME_MODE_VALUES.len(){return Err("The Game Mode backup has an unexpected format.".into());}
     for item in &backup.values { registry_restore(item)?; }
+    let verified: Vec<_> = GAME_MODE_VALUES.iter().map(|(k,n)|registry_read(k,n)).collect::<Result<_,_>>()?;
+    for (saved,current) in backup.values.iter().zip(verified.iter()) {
+        if saved.reg_type != current.reg_type || saved.data != current.data {
+            return Err("Windows did not confirm the original Game Mode settings. The restore point was kept.".into());
+        }
+    }
     fs::remove_file(backup_path).map_err(|e|format!("Settings restored, but the backup could not be removed: {e}"))?;
     game_mode_status(backup_path)
 }
