@@ -36,6 +36,37 @@ fn parse_times(output: &str) -> Vec<f64> {
     }).collect()
 }
 
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DnsResult {
+    pub host: String,
+    pub lookup_ms: f64,
+    pub addresses: Vec<String>,
+}
+
+/// Measures the operating system's DNS resolution for the selected host.
+pub fn dns_lookup(host: &str) -> Result<DnsResult, String> {
+    use std::net::ToSocketAddrs;
+    use std::time::Instant;
+    validate_host(host)?;
+    let start = Instant::now();
+    let resolved = (host, 0u16).to_socket_addrs()
+        .map_err(|_| "DNS lookup failed. Check the hostname and your DNS connection.".to_string())?;
+    let mut addresses = Vec::new();
+    for address in resolved.take(8) {
+        let value = address.ip().to_string();
+        if !addresses.contains(&value) { addresses.push(value); }
+    }
+    if addresses.is_empty() {
+        return Err("DNS returned no addresses for that host.".into());
+    }
+    Ok(DnsResult {
+        host: host.to_string(),
+        lookup_ms: (start.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0,
+        addresses,
+    })
+}
+
 pub fn ping(host: &str) -> Result<PingResult, String> {
     validate_host(host)?;
     let mut cmd = if cfg!(windows) { let mut c=Command::new("ping"); c.args(["-n","5","-w","1200",host]); c }
