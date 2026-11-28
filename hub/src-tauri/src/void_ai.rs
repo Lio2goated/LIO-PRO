@@ -77,19 +77,20 @@ fn decode_chunked(input: &[u8]) -> Result<Vec<u8>, String> {
         cursor = line_end + 2;
         if size == 0 { break; }
         let end = cursor.checked_add(size).ok_or("Chunk size overflow.")?;
-        if end + 2 > input.len() || &input[end..end + 2] != b"\r\n" {
+        let framed_end = end.checked_add(2).ok_or("Chunk size overflow.")?;
+        if framed_end > input.len() || &input[end..framed_end] != b"\r\n" {
             return Err("The local AI response had incomplete chunk data.".into());
         }
         output.extend_from_slice(&input[cursor..end]);
         if output.len() > MAX_RESPONSE { return Err("The local AI response exceeded the safety size limit.".into()); }
-        cursor = end + 2;
+        cursor = framed_end;
     }
     Ok(output)
 }
 
 fn valid_model_name(name: &str) -> bool {
     !name.is_empty() && name.len() <= 128
-        && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'/' | b'.' | b'_' | b'-'))
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'.' | b'_' | b'-'))
         && !name.to_ascii_lowercase().contains("cloud")
 }
 
