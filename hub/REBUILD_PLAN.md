@@ -5,7 +5,7 @@
 - Rebuild the Windows desktop application as a fresh, offline-first product.
 - Keep the black and purple Lio visual identity.
 - No accounts, login, subscriptions, Supabase, telemetry, or required cloud connection.
-- Core system information, game detection, optimization profiles, backups, restore, macros, and monitoring work locally.
+- Core system information, game detection, direct optimizations, backups, restore, macros, and monitoring work locally.
 - Void AI has two roles: an in-app PC/gaming assistant and a separate coding workspace for the Lio Hub project.
 - Build the complete product before asking the owner to download and test an installer.
 
@@ -39,11 +39,11 @@
 - Show a clear system readiness summary and current monitoring status.
 - Explain when hardware or a driver is the limiting factor instead of promising impossible gains.
 
-### Game Library and game profiles
+### Game Library and game-specific optimization
 - Discover installed games from supported launchers and common install locations.
-- Allow manual add/remove when detection misses a game.
-- Store per-game recommendations and reversible Windows settings.
-- Profiles change supported operating-system settings only; no game memory editing, anti-cheat interaction, aim automation, or unfair gameplay macros.
+- Show detected games and their actual install locations.
+- Run game-specific scans and apply supported Windows optimizations directly, with a separate backup and restore record for each setting.
+- Do not build preset optimization profiles or bundles. No game memory editing, anti-cheat interaction, aim automation, or unfair gameplay macros.
 
 ### FPS Optimizer
 - Provide individually explained, hardware-aware recommendations.
@@ -77,7 +77,7 @@
 ## Void AI
 
 ### In-app assistant
-- Explain PC readings, game profiles, optimization options, and network tests.
+- Explain PC readings, game-specific scans, optimization options, and network tests.
 - Use the local hardware and app state only with user consent.
 - Offer local-model support through a compatible local runtime where available.
 - Optionally support user-configured hosted model providers. Hosted use is optional and may have provider limits or costs.
@@ -103,7 +103,7 @@
 1. Create a clean application foundation and remove account/cloud dependencies from the rebuilt app.
 2. Implement shared Windows detection, local storage, permissions, backup journal, and restore engine.
 3. Build the full navigation and dashboard.
-4. Implement game detection and safe per-game profiles.
+4. Implement game detection and direct game-specific optimizations without preset profiles.
 5. Implement FPS and network diagnostics with reversible recommendations.
 6. Implement desktop Macro Studio with safeguards.
 7. Implement streaming and live monitoring.
