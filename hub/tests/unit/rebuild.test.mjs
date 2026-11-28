@@ -78,6 +78,14 @@ test("macro import and saved local data validate every step shape", async () => 
   assert.match(ui, /data\.macros\.filter\(isValidMacroShape\)/);
 });
 
+test("macro validation enforces the Windows runner cumulative wait limit", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /const totalWait=macro\.steps\.reduce/);
+  assert.match(ui, /return totalWait<=30000/);
+  const native = await read("../../src-tauri/src/macros.rs");
+  assert.match(native, /total_wait > 30_000/);
+});
+
 test("settings expose local change-history management without deleting restore backups", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /CHANGE HISTORY/);
