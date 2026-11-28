@@ -16,6 +16,7 @@ pub mod macros;
 pub mod network;
 pub mod optimization;
 pub mod platform;
+pub mod void_ai;
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct AppInfo {
@@ -44,6 +45,16 @@ pub fn app_info_for(name: &str, version: &str, os: &str, arch: &str) -> AppInfo 
 fn app_info(app: tauri::AppHandle) -> AppInfo {
     let pkg = app.package_info();
     app_info_for(&pkg.name, &pkg.version.to_string(), std::env::consts::OS, std::env::consts::ARCH)
+}
+
+#[tauri::command]
+async fn void_ai_models() -> Result<Vec<void_ai::LocalModel>, String> {
+    tauri::async_runtime::spawn_blocking(void_ai::models).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn void_ai_ask(model: String, prompt: String, mode: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || void_ai::ask(&model, &prompt, &mode)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -213,7 +224,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![app_info, pc_analysis, streaming_status, game_scan, network_ping, network_dns, network_trace, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, capture_status, capture_disable, capture_restore, macro_run, macro_save_file, macro_open_file])
+        .invoke_handler(tauri::generate_handler![app_info, pc_analysis, streaming_status, game_scan, network_ping, network_dns, network_trace, void_ai_models, void_ai_ask, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, capture_status, capture_disable, capture_restore, macro_run, macro_save_file, macro_open_file])
         .run(tauri::generate_context!())
         .expect("error while running Lio Hub");
 }
