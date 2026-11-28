@@ -176,8 +176,11 @@ fn validate_registry_backup(values: &[RegistryBackup], expected: &[(&str, &str)]
             return Err("The saved Windows settings backup does not match the settings managed by Lio Hub.".into());
         }
         match (&item.reg_type, &item.data) {
-            (Some(kind), Some(data)) if kind == "REG_DWORD" && !data.is_empty()
-                && data.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'x' || byte == b'X') => {},
+            (Some(kind), Some(data))
+                if kind == "REG_DWORD"
+                    && data.strip_prefix("0x")
+                        .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                        .is_some() => {},
             (None, None) => {},
             _ => return Err("The saved Windows settings backup contains an invalid registry value.".into()),
         }
@@ -358,6 +361,23 @@ mod tests {
             reg_type: None,
             data: None,
         }], &GAME_MODE_VALUES).is_err());
+
+        for malformed in ["", "x", "0x", "0x1x", "0x100000000", "0x-1"] {
+            let invalid = RegistryBackup {
+                key: GAME_MODE_VALUES[0].0.into(),
+                name: GAME_MODE_VALUES[0].1.into(),
+                reg_type: Some("REG_DWORD".into()),
+                data: Some(malformed.into()),
+            };
+            let missing = RegistryBackup {
+                key: GAME_MODE_VALUES[1].0.into(),
+                name: GAME_MODE_VALUES[1].1.into(),
+                reg_type: None,
+                data: None,
+            };
+            assert!(validate_registry_backup(&[invalid, missing], &GAME_MODE_VALUES).is_err(),
+                "malformed DWORD {malformed} must be rejected");
+        }
     }
 
     #[test]
