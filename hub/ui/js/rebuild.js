@@ -53,7 +53,7 @@ function stat(label,value,sub){return `<article class="stat"><span>${label}</spa
 function dashboard(){
  const a=analysis;
  const cards = [
-  ["games","Game Library","Find installed games and create dedicated profiles.","READY"],
+  ["games","Game Library","Find supported games installed on this PC.","READY"],
   ["optimizer","Game Optimizer","Apply real Windows gaming optimizations.","PARTIAL"],
   ["fps","FPS Optimizer","Hardware-aware performance recommendations.","PARTIAL"],
   ["network","Network & Ping","Measure latency, jitter and packet loss.","READY"],
