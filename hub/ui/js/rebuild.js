@@ -24,6 +24,7 @@ let installedGames = null;
 let pingResult = null;
 let pingHost = "1.1.1.1";
 let powerPlans = null;
+let gameMode = null;
 let macroProfiles = loadMacroProfiles();
 let macroDraft = [];
 const invoke = async (name, args={}) => {
@@ -52,7 +53,7 @@ function dashboard(){
  const a=analysis;
  const cards = [
   ["games","Game Library","Find installed games and create dedicated profiles.","READY"],
-  ["optimizer","Game Optimizer","Review safe Windows settings for gaming.","IN DEVELOPMENT"],
+  ["optimizer","Game Optimizer","Apply real Windows gaming optimizations.","PARTIAL"],
   ["fps","FPS Optimizer","Hardware-aware performance recommendations.","PARTIAL"],
   ["network","Network & Ping","Measure latency, jitter and packet loss.","READY"],
   ["macros","Macro Studio","Build desktop productivity workflows.","READY"],
@@ -66,7 +67,7 @@ function dashboard(){
  <p class="footnote">Lio Hub will only report performance changes that are measured. No guaranteed FPS multipliers or ping reductions.</p>`;
 }
 const descriptions = {
- games:["Game Library","Discover supported game installations and build profiles.","The game scanner and profile editor are being implemented. No games are being changed yet."],
+ games:["Game Library","Detect games installed on this PC.","The library identifies supported installations. It does not create optimization presets or change game files."],
  optimizer:["Game Optimizer","Review operating-system settings that can affect gaming responsiveness.","Each proposed change will show its exact value, impact, backup and restore option before it can be applied."],
  fps:["FPS Optimizer","Find the real bottlenecks affecting frame rate and consistency.","Recommendations will be based on your CPU, GPU, memory, storage and display. FPS gains depend on the hardware and game."],
  network:["Network & Ping","Measure connection quality instead of promising impossible ping reductions.","The diagnostics will measure latency, jitter, packet loss and DNS response. Your ISP, Wi-Fi, route and game server still affect ping."],
@@ -77,6 +78,27 @@ const descriptions = {
  void:["Void AI","An assistant for PC optimization plus a controlled coding workspace.","Local model support will be optional. Hosted model providers may have their own usage limits and costs."],
  settings:["Settings","Control local data, permissions, backups and restore points.","The settings panel will include local data management and restore controls."]
 };
+
+function gameOptimizerPage(){
+ const status=gameMode===null?'<div class="notice">Scan Windows Game Mode to read the current settings.</div>':`<div class="stats">${stat("WINDOWS GAME MODE",gameMode.enabled?"ENABLED":"NOT ENABLED","AllowAutoGameMode registry setting")}${stat("RESTORE POINT",gameMode.backed_up?"SAVED":"NOT SAVED","Original registry values")}</div>`;
+ return `<div class="page-heading"><div class="eyebrow">REAL WINDOWS SETTINGS</div><h1>Game Optimizer</h1><p>Change Windows gaming settings directly. No preset profiles and no fake performance claims.</p></div><div class="notice">This control enables Windows Game Mode by setting two current-user Windows values. Lio Hub backs up their original values first and can restore them exactly. It does not guarantee more FPS.</div><div class="section-head"><div><h2>Windows Game Mode</h2><p>Helps Windows prioritize gaming activity on supported systems</p></div><button class="btn secondary" id="scan-game-mode">Scan settings</button></div>${status}<div class="action-row"><button class="btn" id="enable-game-mode">Enable Game Mode</button><button class="btn secondary" id="restore-game-mode">Restore original settings</button></div><p class="footnote">Changes are limited to your Windows user account. No administrator permission is requested.</p>`;
+}
+async function scanGameMode(){
+ try{gameMode=await invoke("game_mode_status");}
+ catch(e){showError(e.message||String(e));}
+ finally{if(current==="optimizer")renderPage();}
+}
+async function enableGameMode(){
+ if(!window.confirm("Enable Windows Game Mode? Lio Hub will back up the current registry values first so you can restore them."))return;
+ try{gameMode=await invoke("game_mode_enable");renderPage();}
+ catch(e){showError(e.message||String(e));}
+}
+async function restoreGameMode(){
+ if(!window.confirm("Restore the exact Windows Game Mode registry values saved before the change?"))return;
+ try{gameMode=await invoke("game_mode_restore");renderPage();}
+ catch(e){showError(e.message||String(e));}
+}
+
 function powerPage(){
  const list=powerPlans===null?'<div class="notice">Power plans have not been scanned yet.</div>':powerPlans.length===0?'<div class="notice">Windows did not return any power plans.</div>':`<div class="plan-list">${powerPlans.map(p=>`<article class="plan-row"><div><b>${esc(p.name)}</b><small>${esc(p.guid)}</small></div><div class="plan-actions">${p.active?'<span class="pill ready">ACTIVE</span>':`<button class="btn secondary use-plan" data-guid="${esc(p.guid)}">Use this plan</button>`}</div></article>`).join("")}</div>`;
  return `<div class="page-heading"><div class="eyebrow">REVERSIBLE WINDOWS SETTINGS</div><h1>FPS Optimizer</h1><p>Start with a real Windows power setting. Lio Hub saves your original plan before switching so you can restore it.</p></div><div class="notice">Power plans affect power use, heat and battery life. A high-performance plan does not guarantee higher FPS and may increase power consumption.</div><div class="section-head"><div><h2>Windows power plans</h2><p>Detected directly from Windows</p></div><button class="btn secondary" id="scan-power">↻ Scan plans</button></div>${list}<div class="section-head"><div><h2>Restore</h2><p>Return to the plan that was active before your first Lio Hub change</p></div><button class="btn secondary" id="restore-power">Restore original plan</button></div>`;
@@ -213,12 +235,12 @@ function showError(message){
 }
 function renderPage(){
  const page=document.getElementById("page"); if(!page)return;
- page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="network"?networkPage():current==="fps"?powerPage():current==="macros"?macroPage():modulePage();
+ page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="macros"?macroPage():modulePage();
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
  page.querySelector("#run-ping")?.addEventListener("click",runPing);
- page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
+ page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);\n page.querySelector("#scan-game-mode")?.addEventListener("click",scanGameMode);\n page.querySelector("#enable-game-mode")?.addEventListener("click",enableGameMode);\n page.querySelector("#restore-game-mode")?.addEventListener("click",restoreGameMode);
  page.querySelector("#restore-power")?.addEventListener("click",restorePowerPlan);
  page.querySelectorAll(".use-plan").forEach(b=>b.addEventListener("click",()=>usePowerPlan(b.dataset.guid)));
  page.querySelector("#macro-action")?.addEventListener("change",updateMacroInput);
