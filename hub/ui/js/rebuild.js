@@ -1,0 +1,96 @@
+const nav = [
+  ["dashboard","Dashboard","layout"],["games","Game Library","games"],["optimizer","Game Optimizer","zap"],
+  ["fps","FPS Optimizer","gauge"],["network","Network & Ping","wifi"],["macros","Macro Studio","keyboard"],
+  ["streaming","Streaming Center","video"],["monitor","Live Monitor","activity"],["reports","Reports","file"],
+  ["void","Void AI","brain"],["settings","Settings","settings"]
+];
+const icons = {
+ layout:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+ games:'<path d="M6 12h4m-2-2v4m7-1h.01M18 10h.01"/><path d="M7 7h10a4 4 0 0 1 3.8 5.2l-1 3A2 2 0 0 1 17 16l-2-2H9l-2 2a2 2 0 0 1-2.8-.8l-1-3A4 4 0 0 1 7 7Z"/>',
+ zap:'<path d="m13 2-3 9h7l-6 11 2-9H6l7-11Z"/>', gauge:'<path d="M12 14 16 8"/><path d="M20.2 15a9 9 0 1 0-16.4 0"/><path d="M12 14a2 2 0 1 0 0 .01"/>',
+ wifi:'<path d="M5 9a11 11 0 0 1 14 0M8 12a6.5 6.5 0 0 1 8 0m-5 4a2 2 0 0 1 2 0"/><path d="M12 19h.01"/>',
+ keyboard:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M9 9h.01M12 9h.01M15 9h.01M18 9h.01M6 12h.01M9 12h.01M12 12h.01M15 12h.01M18 12h.01M8 15h8"/>',
+ video:'<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+ activity:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8m-8 4h8"/>',
+ brain:'<path d="M12 18V5a3 3 0 0 0-5.8-1A4 4 0 0 0 4 11a4 4 0 0 0 2 7 3 3 0 0 0 6 0Zm0-13a3 3 0 0 1 5.8-1A4 4 0 0 1 20 11a4 4 0 0 1-2 7 3 3 0 0 1-6 0"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/>'
+};
+const icon = name => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';
+const root = document.getElementById("app");
+let current = "dashboard";
+let analysis = null;
+let appInfo = null;
+const invoke = async (name, args={}) => {
+  const fn = window.__TAURI__?.core?.invoke;
+  if (!fn) throw new Error("Native desktop commands are available when Lio Hub is running as its Windows app.");
+  return fn(name,args);
+};
+const esc = value => String(value ?? "Unknown").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function layout(){
+  root.innerHTML = `<div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">L</div><div><b>LIO HUB</b><small>PERFORMANCE CENTER</small></div></div>
+      <div class="nav-label">WORKSPACE</div>
+      <nav>${nav.map(([id,label,ic])=>`<button class="nav-item ${current===id?'active':''}" data-page="${id}">${icon(ic)}<span>${label}</span>${id==="void"?'<i class="new-dot"></i>':''}</button>`).join("")}</nav>
+      <div class="sidebar-bottom"><span class="status-dot"></span><span>LOCAL MODE</span><small>No account required</small></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><span class="crumb">LIO HUB</span><span class="slash">/</span><b>${nav.find(x=>x[0]===current)?.[1]}</b></div><div class="top-status"><span class="status-dot"></span> Offline-first</div></header>
+      <section id="page" class="page" tabindex="-1"></section>
+    </main>
+  </div>`;
+  root.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
+}
+function stat(label,value,sub){return `<article class="stat"><span>${label}</span><strong>${value}</strong><small>${sub}</small></article>`;}
+function dashboard(){
+ const a=analysis;
+ const cards = [
+  ["games","Game Library","Find installed games and create dedicated profiles.","READY"],
+  ["optimizer","Game Optimizer","Review safe Windows settings for gaming.","IN DEVELOPMENT"],
+  ["fps","FPS Optimizer","Hardware-aware performance recommendations.","IN DEVELOPMENT"],
+  ["network","Network & Ping","Measure latency, jitter and packet loss.","IN DEVELOPMENT"],
+  ["macros","Macro Studio","Build desktop productivity workflows.","IN DEVELOPMENT"],
+  ["void","Void AI","Local assistant and controlled coding workspace.","PLANNED"]
+ ];
+ return `<div class="welcome"><div><div class="eyebrow">YOUR PC. YOUR SETTINGS. YOUR CONTROL.</div><h1>Welcome to <span>Lio Hub</span></h1><p>Transparent PC optimization with local diagnostics, reversible changes and no account.</p></div><div class="welcome-orb">LIO<span>+</span></div></div>
+ <div class="section-head"><div><h2>System overview</h2><p>Read-only information from this PC</p></div><button class="btn secondary" id="refresh">↻ Refresh scan</button></div>
+ ${a?`<div class="stats">${stat("PROCESSOR",esc(a.cpu_brand),a.cores_logical+" logical cores")}${stat("MEMORY",a.memory_used_gb.toFixed(1)+" / "+a.memory_total_gb.toFixed(1)+" GB","Currently in use")}${stat("CPU LOAD",a.cpu_usage.toFixed(1)+"%","Current reading")}${stat("UPTIME",a.uptime_hours+" hrs","Since last boot")}</div>`:'<div class="notice">System scan has not run yet. Select Refresh scan to read your PC information.</div>'}
+ <div class="section-head"><div><h2>Hub modules</h2><p>Core tools and development status</p></div></div>
+ <div class="module-grid">${cards.map(([id,title,desc,status])=>`<button class="module" data-page="${id}"><div class="module-top"><span class="module-icon">${icon(nav.find(x=>x[0]===id)[2])}</span><span class="pill ${status==='READY'?'ready':''}">${status}</span></div><h3>${title}</h3><p>${desc}</p><span class="module-open">Open module →</span></button>`).join("")}</div>
+ <p class="footnote">Lio Hub will only report performance changes that are measured. No guaranteed FPS multipliers or ping reductions.</p>`;
+}
+const descriptions = {
+ games:["Game Library","Discover supported game installations and build profiles.","The game scanner and profile editor are being implemented. No games are being changed yet."],
+ optimizer:["Game Optimizer","Review operating-system settings that can affect gaming responsiveness.","Each proposed change will show its exact value, impact, backup and restore option before it can be applied."],
+ fps:["FPS Optimizer","Find the real bottlenecks affecting frame rate and consistency.","Recommendations will be based on your CPU, GPU, memory, storage and display. FPS gains depend on the hardware and game."],
+ network:["Network & Ping","Measure connection quality instead of promising impossible ping reductions.","The diagnostics will measure latency, jitter, packet loss and DNS response. Your ISP, Wi-Fi, route and game server still affect ping."],
+ macros:["Macro Studio","Create desktop productivity automations with clear controls.","The macro builder will support safe desktop workflows, hotkeys and text snippets. It will not automate competitive gameplay or bypass anti-cheat."],
+ streaming:["Streaming Center","Prepare your PC and OBS setup for stable streams.","OBS detection and stream-readiness checks are planned."],
+ monitor:["Live Monitor","See real hardware readings while you play or stream.","Live CPU, memory, disk, GPU and supported temperature readings are being connected."],
+ reports:["Reports","Keep a local history of diagnostics and changes.","Reports will be stored on this PC and will include before-and-after values."],
+ void:["Void AI","An assistant for PC optimization plus a controlled coding workspace.","Local model support will be optional. Hosted model providers may have their own usage limits and costs."],
+ settings:["Settings","Control local data, permissions, backups and restore points.","The settings panel will include local data management and restore controls."]
+};
+function modulePage(){
+ const [title,sub,body]=descriptions[current]||descriptions.dashboard;
+ return `<div class="page-heading"><div class="eyebrow">LIO HUB MODULE</div><h1>${title}</h1><p>${sub}</p></div><div class="panel"><div class="panel-icon">${icon(nav.find(x=>x[0]===current)[2])}</div><span class="pill">BUILDING</span><h2>${title} is being built</h2><p>${body}</p><p class="muted">This screen is intentionally marked as in development. It does not show pretend controls or claim that an optimization has been applied.</p><button class="btn secondary" id="back">← Back to dashboard</button></div>`;
+}
+async function refreshScan(){
+ const btn=document.getElementById("refresh"); if(btn){btn.disabled=true;btn.textContent="Scanning…";}
+ try { analysis=await invoke("pc_analysis"); }
+ catch(e){ showError(e.message||String(e)); }
+ finally { if(current==="dashboard"){layout();renderPage();} }
+}
+function showError(message){
+ const old=document.querySelector(".error-banner"); if(old)old.remove();
+ const page=document.getElementById("page"); if(page)page.insertAdjacentHTML("afterbegin",`<div class="notice error-banner">${esc(message)}</div>`);
+}
+function renderPage(){
+ const page=document.getElementById("page"); if(!page)return;
+ page.innerHTML=current==="dashboard"?dashboard():modulePage();
+ page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
+ page.querySelector("#refresh")?.addEventListener("click",refreshScan);
+ page.querySelector("#back")?.addEventListener("click",()=>{current="dashboard";layout();renderPage();});
+}
+layout();renderPage();
+invoke("app_info").then(v=>{appInfo=v;}).catch(()=>{});
