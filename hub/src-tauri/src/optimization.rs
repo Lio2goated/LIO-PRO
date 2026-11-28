@@ -196,6 +196,64 @@ pub fn game_mode_restore(backup_path:&Path)->Result<GameModeStatus,String>{
     game_mode_status(backup_path)
 }
 
+
+const GAME_CAPTURE_VALUES: [(&str, &str); 2] = [
+    (r"HKCU\System\GameConfigStore", "GameDVR_Enabled"),
+    (r"HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled"),
+];
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct CaptureStatus {
+    pub background_capture_enabled: bool,
+    pub backed_up: bool,
+}
+
+pub fn capture_status(backup_path: &Path) -> Result<CaptureStatus, String> {
+    if !cfg!(windows) { return Err("Windows background capture controls are available on Windows only.".into()); }
+    let values: Vec<_> = GAME_CAPTURE_VALUES.iter().map(|(k,n)| registry_read(k,n)).collect::<Result<_,_>>()?;
+    let enabled = values.iter().any(|v| v.data.as_deref().is_some_and(|d| d == "0x1" || d == "1"));
+    Ok(CaptureStatus { background_capture_enabled: enabled, backed_up: backup_path.exists() })
+}
+
+pub fn capture_disable(backup_path: &Path) -> Result<CaptureStatus, String> {
+    if !cfg!(windows) { return Err("Windows background capture controls are available on Windows only.".into()); }
+    if !backup_path.exists() {
+        let values = GAME_CAPTURE_VALUES.iter().map(|(k,n)| registry_read(k,n)).collect::<Result<Vec<_>,_>>()?;
+        let backup = RegistryBackupSet { values };
+        if let Some(parent) = backup_path.parent() { fs::create_dir_all(parent).map_err(|e| format!("Couldn't create the restore folder: {e}"))?; }
+        let tmp = backup_path.with_extension("tmp");
+        fs::write(&tmp, serde_json::to_vec(&backup).map_err(|e| e.to_string())?).map_err(|e| format!("Couldn't save the capture settings backup: {e}"))?;
+        fs::rename(tmp, backup_path).map_err(|e| format!("Couldn't finalize the capture settings backup: {e}"))?;
+    }
+    for (key,name) in GAME_CAPTURE_VALUES {
+        if let Err(error) = registry_write(key,name,"REG_DWORD","0") {
+            let _ = capture_restore(backup_path);
+            return Err(error);
+        }
+    }
+    let verified = capture_status(backup_path)?;
+    if verified.background_capture_enabled {
+        let _ = capture_restore(backup_path);
+        return Err("Windows did not confirm that background capture was disabled. The original settings were restored.".into());
+    }
+    Ok(verified)
+}
+
+pub fn capture_restore(backup_path: &Path) -> Result<CaptureStatus, String> {
+    let raw = fs::read(backup_path).map_err(|_| "No saved background capture backup was found.".to_string())?;
+    let backup: RegistryBackupSet = serde_json::from_slice(&raw).map_err(|_| "The background capture backup is damaged.".to_string())?;
+    if backup.values.len() != GAME_CAPTURE_VALUES.len() { return Err("The background capture backup has an unexpected format.".into()); }
+    for item in &backup.values { registry_restore(item)?; }
+    let verified_values: Vec<_> = GAME_CAPTURE_VALUES.iter().map(|(k,n)| registry_read(k,n)).collect::<Result<_,_>>()?;
+    for (saved, current) in backup.values.iter().zip(verified_values.iter()) {
+        if saved.reg_type != current.reg_type || saved.data != current.data {
+            return Err("Windows did not confirm the original background capture settings. The restore point was kept.".into());
+        }
+    }
+    fs::remove_file(backup_path).map_err(|e| format!("Settings restored, but the backup could not be removed: {e}"))?;
+    capture_status(backup_path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
