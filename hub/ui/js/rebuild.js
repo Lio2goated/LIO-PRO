@@ -20,6 +20,7 @@ const root = document.getElementById("app");
 let current = "dashboard";
 let analysis = null;
 let appInfo = null;
+let installedGames = null;
 const invoke = async (name, args={}) => {
   const fn = window.__TAURI__?.core?.invoke;
   if (!fn) throw new Error("Native desktop commands are available when Lio Hub is running as its Windows app.");
@@ -71,6 +72,17 @@ const descriptions = {
  void:["Void AI","An assistant for PC optimization plus a controlled coding workspace.","Local model support will be optional. Hosted model providers may have their own usage limits and costs."],
  settings:["Settings","Control local data, permissions, backups and restore points.","The settings panel will include local data management and restore controls."]
 };
+function gamesPage(){
+ const games=installedGames;
+ const content=games===null?'<div class="notice">Game scan has not run yet.</div>':games.length===0?'<div class="notice">No supported Epic Games or Steam installations were found. You can still add manual game profiles in a future update.</div>':`<div class="game-list">${games.map(g=>`<article class="game-row"><div class="game-badge">${icon("games")}</div><div class="game-details"><b>${esc(g.name)}</b><span>${esc(g.launcher)} · ${esc(g.install_path)}</span>${g.executable?`<small>Executable verified</small>`:'<small>Install folder found · executable not verified</small>'}</div><span class="pill ready">DETECTED</span></article>`).join("")}</div>`;
+ return `<div class="page-heading"><div class="eyebrow">LOCAL GAME DISCOVERY</div><h1>Game Library</h1><p>Read-only scan of Epic Games and Steam installation records. Nothing is modified.</p></div><div class="section-head"><div><h2>Installed games</h2><p>Detected from local launcher manifests</p></div><button class="btn secondary" id="scan-games">↻ Scan games</button></div>${content}<p class="footnote">Game detection currently checks standard Epic Games manifests and Steam library folders. Some launchers and custom installs may not appear yet.</p>`;
+}
+async function scanGames(){
+ const btn=document.getElementById("scan-games");if(btn){btn.disabled=true;btn.textContent="Scanning…";}
+ try{installedGames=await invoke("game_scan");}
+ catch(e){showError(e.message||String(e));}
+ finally{if(current==="games"){renderPage();}}
+}
 function modulePage(){
  const [title,sub,body]=descriptions[current]||descriptions.dashboard;
  return `<div class="page-heading"><div class="eyebrow">LIO HUB MODULE</div><h1>${title}</h1><p>${sub}</p></div><div class="panel"><div class="panel-icon">${icon(nav.find(x=>x[0]===current)[2])}</div><span class="pill">BUILDING</span><h2>${title} is being built</h2><p>${body}</p><p class="muted">This screen is intentionally marked as in development. It does not show pretend controls or claim that an optimization has been applied.</p><button class="btn secondary" id="back">← Back to dashboard</button></div>`;
@@ -87,9 +99,10 @@ function showError(message){
 }
 function renderPage(){
  const page=document.getElementById("page"); if(!page)return;
- page.innerHTML=current==="dashboard"?dashboard():modulePage();
+ page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():modulePage();
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
+ page.querySelector("#scan-games")?.addEventListener("click",scanGames);
  page.querySelector("#back")?.addEventListener("click",()=>{current="dashboard";layout();renderPage();});
 }
 layout();renderPage();
