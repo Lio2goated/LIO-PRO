@@ -34,6 +34,7 @@ let monitorTimer = null;
 let monitorBusy = false;
 let streamStatus = null;
 let savedReports = loadReports();
+let changeHistory = loadChangeHistory();
 const invoke = async (name, args={}) => {
   const fn = window.__TAURI__?.core?.invoke;
   if (!fn) throw new Error("Native desktop commands are available when Lio Hub is running as its Windows app.");
@@ -99,12 +100,12 @@ async function scanCapture(){
 }
 async function disableCapture(){
  if(!window.confirm("Disable Windows Game DVR background capture? Xbox Game Bar background clips may stop working. Lio Hub will back up the exact original registry values first."))return;
- try{captureStatus=await invoke("capture_disable");renderPage();}
+ try{captureStatus=await invoke("capture_disable");recordChange("Disabled Windows background capture");renderPage();}
  catch(e){showError(e.message||String(e));}
 }
 async function restoreCapture(){
  if(!window.confirm("Restore the exact Windows background capture settings saved before the change?"))return;
- try{captureStatus=await invoke("capture_restore");renderPage();}
+ try{captureStatus=await invoke("capture_restore");recordChange("Restored Windows background capture settings");renderPage();}
  catch(e){showError(e.message||String(e));}
 }
 
@@ -115,12 +116,12 @@ async function scanGameMode(){
 }
 async function enableGameMode(){
  if(!window.confirm("Enable Windows Game Mode? Lio Hub will back up the current registry values first so you can restore them."))return;
- try{gameMode=await invoke("game_mode_enable");renderPage();}
+ try{gameMode=await invoke("game_mode_enable");recordChange("Enabled Windows Game Mode");renderPage();}
  catch(e){showError(e.message||String(e));}
 }
 async function restoreGameMode(){
  if(!window.confirm("Restore the exact Windows Game Mode registry values saved before the change?"))return;
- try{gameMode=await invoke("game_mode_restore");renderPage();}
+ try{gameMode=await invoke("game_mode_restore");recordChange("Restored Windows Game Mode settings");renderPage();}
  catch(e){showError(e.message||String(e));}
 }
 
@@ -137,12 +138,12 @@ async function scanPowerPlans(){
 async function usePowerPlan(guid){
  const chosen=powerPlans?.find(p=>p.guid===guid);if(!chosen)return;
  if(!window.confirm(`Switch Windows to "${chosen.name}"? Lio Hub will save the currently active plan so it can be restored.`))return;
- try{powerPlans=await invoke("power_plan_apply",{guid});renderPage();}
+ try{powerPlans=await invoke("power_plan_apply",{guid});recordChange("Changed Windows power plan to "+chosen.name);renderPage();}
  catch(e){showError(e.message||String(e));}
 }
 async function restorePowerPlan(){
  if(!window.confirm("Restore the Windows power plan that was active before your first Lio Hub power-plan change?"))return;
- try{powerPlans=await invoke("power_plan_restore");renderPage();}
+ try{powerPlans=await invoke("power_plan_restore");recordChange("Restored original Windows power plan");renderPage();}
  catch(e){showError(e.message||String(e));}
 }
 function isValidMacroStepShape(step){
@@ -284,8 +285,27 @@ function loadReports(){
  catch{return [];}
 }
 function persistReports(){localStorage.setItem("lio-hub-reports-v1",JSON.stringify(savedReports.slice(0,30)));}
+function loadChangeHistory(){
+ try{const value=JSON.parse(localStorage.getItem("lio-hub-change-history-v1")||"[]");return Array.isArray(value)?value.filter(x=>x&&typeof x.label==="string"&&x.label.length<=100&&typeof x.created_at==="string").slice(0,100):[];}
+ catch{return [];}
+}
+function recordChange(label){
+ const previous=changeHistory;changeHistory=[{id:crypto.randomUUID(),label,created_at:new Date().toISOString()},...changeHistory].slice(0,100);
+ try{localStorage.setItem("lio-hub-change-history-v1",JSON.stringify(changeHistory));}
+ catch{changeHistory=previous;showError("The Windows change succeeded, but its local history entry could not be saved.");}
+}
+function changeHistoryMarkup(){
+ if(!changeHistory.length)return '<div class="notice">No Windows changes have been recorded yet. Successful Lio Hub setting changes will appear here.</div>';
+ return changeHistory.map(item=>'<article class="macro-card"><div class="macro-card-head"><b>'+esc(item.label)+'</b><small>'+esc(new Date(item.created_at).toLocaleString())+'</small></div></article>').join("");
+}
 function settingsPage(){
  return `<div class="page-heading"><div class="eyebrow">LOCAL APP CONTROLS</div><h1>Settings</h1><p>Manage data stored by Lio Hub on this PC. Restore points are kept separately so clearing reports or macros does not remove Windows rollback data.</p></div><div class="stats">${stat("APP MODE","OFFLINE-FIRST","No account or cloud database")}${stat("SAVED MACROS",String(macroProfiles.length),"Stored in local app storage")}${stat("SAVED REPORTS",String(savedReports.length),"Maximum 30 snapshots")}</div><div class="section-head"><div><h2>Local data</h2><p>These actions only affect Lio Hub's saved macros and reports</p></div></div><div class="panel"><div class="action-row"><button class="btn secondary" id="clear-macros-settings" ${macroProfiles.length?"":"disabled"}>Delete all saved macros</button><button class="btn secondary" id="clear-reports-settings" ${savedReports.length?"":"disabled"}>Delete all reports</button></div><p class="footnote">Windows Game Mode, background capture and power-plan restore points are not deleted by these controls.</p></div><div class="section-head"><div><h2>Privacy</h2><p>Core diagnostics run locally. There is no telemetry upload or account sign-in in this rebuild.</p></div></div>`;
+}
+function clearChangeHistory(){
+ if(!window.confirm("Clear local Windows change history? This does not change Windows settings or remove restore backups."))return;
+ const previous=changeHistory;changeHistory=[];
+ try{localStorage.setItem("lio-hub-change-history-v1","[]");renderPage();}
+ catch(e){changeHistory=previous;showError("Couldn't clear change history: "+e.message);}
 }
 function clearAllMacros(){
  if(!window.confirm("Delete every saved Macro Studio workflow from this PC? This cannot be undone."))return;
@@ -299,7 +319,7 @@ function reportsPage(){
   const pingLine=r.ping?`<p class="muted">Ping to ${esc(r.ping.host)}: ${r.ping.average_ms===null?"no replies":r.ping.average_ms.toFixed(1)+" ms"} average · ${r.ping.packet_loss_percent.toFixed(0)}% loss</p>`:'<p class="muted">No network measurement included</p>';
   return `<article class="macro-card"><div class="macro-card-head"><div><b>${esc(new Date(r.created_at).toLocaleString())}</b><small>${esc(r.cpu_brand)} · ${r.memory_used_gb.toFixed(1)} / ${r.memory_total_gb.toFixed(1)} GB RAM</small></div><button class="btn secondary delete-report" data-id="${esc(r.id)}">Delete</button></div><p class="muted">CPU ${r.cpu_usage.toFixed(1)}% · ${esc((r.gpu_names||[]).join(", ")||"GPU not detected")}</p>${pingLine}</article>`;
  }).join(""):'<div class="notice">No reports saved yet. Run a system scan, then save a local report.</div>';
- return `<div class="page-heading"><div class="eyebrow">LOCAL DIAGNOSTIC HISTORY</div><h1>Reports</h1><p>Save snapshots of system readings on this PC. Reports stay in this app's local storage.</p></div><div class="action-row"><button class="btn" id="save-report" ${analysis?"":"disabled"}>Save current report</button><button class="btn secondary" id="clear-reports" ${savedReports.length?"":"disabled"}>Clear report history</button></div><div class="section-head"><div><h2>Saved reports</h2><p>${savedReports.length} of 30 local snapshots</p></div></div><div class="macro-list">${items}</div>`;
+ return `<div class="page-heading"><div class="eyebrow">LOCAL DIAGNOSTIC HISTORY</div><h1>Reports</h1><p>Save local system snapshots and review successful Windows setting changes. Everything stays on this PC.</p></div><div class="action-row"><button class="btn" id="save-report" ${analysis?"":"disabled"}>Save current report</button><button class="btn secondary" id="clear-reports" ${savedReports.length?"":"disabled"}>Clear report history</button></div><div class="section-head"><div><h2>Windows change history</h2><p>${changeHistory.length} of 100 recent actions</p></div></div><div class="macro-list">${changeHistoryMarkup()}</div><div class="action-row"><button class="btn secondary" id="clear-change-history" ${changeHistory.length?"":"disabled"}>Clear change history</button></div><div class="section-head"><div><h2>Saved reports</h2><p>${savedReports.length} of 30 local snapshots</p></div></div><div class="macro-list">${items}</div>`;
 }
 function saveCurrentReport(){
  if(!analysis){showError("Run a system scan before saving a report.");return;}
@@ -402,6 +422,7 @@ function renderPage(){
  page.querySelector("#clear-reports-settings")?.addEventListener("click",clearReports);
  page.querySelector("#save-report")?.addEventListener("click",saveCurrentReport);
  page.querySelector("#clear-reports")?.addEventListener("click",clearReports);
+ page.querySelector("#clear-change-history")?.addEventListener("click",clearChangeHistory);
  page.querySelectorAll(".delete-report").forEach(b=>b.addEventListener("click",()=>deleteReport(b.dataset.id)));
  page.querySelector("#scan-obs")?.addEventListener("click",scanObs);
  page.querySelector("#start-monitor")?.addEventListener("click",startLiveMonitor);
