@@ -85,6 +85,17 @@ test("settings expose local change-history management without deleting restore b
   assert.match(ui, /Clear local Windows change history\? This does not change Windows settings or remove restore backups/);
 });
 
+test("module descriptions match shipped diagnostics and do not advertise completed work as planned", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /traces up to 12 network hops/);
+  assert.match(ui, /lists available Windows audio endpoint names/);
+  assert.match(ui, /GPU utilization, temperatures and in-game FPS are not available yet/);
+  assert.match(ui, /review up to 100 successful Windows setting changes/);
+  assert.doesNotMatch(ui, /Route tracing is still being built/);
+  assert.doesNotMatch(ui, /audio device checks are still being built/);
+  assert.doesNotMatch(ui, /A full change history is still being built/);
+});
+
 test("successful Windows optimizer changes are recorded locally", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /lio-hub-change-history-v1/);
