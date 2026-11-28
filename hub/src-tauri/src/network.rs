@@ -50,6 +50,11 @@ pub fn dns_lookup(host: &str) -> Result<DnsResult, String> {
     use std::time::Instant;
     validate_host(host)?;
     let start = Instant::now();
+    // IP literals do not need DNS resolution. Return them directly rather than
+    // passing an unbracketed IPv6 address to the socket-address resolver.
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        return Ok(DnsResult { host: host.to_string(), lookup_ms: 0.0, addresses: vec![ip.to_string()] });
+    }
     let resolved = (host, 0u16).to_socket_addrs()
         .map_err(|_| "DNS lookup failed. Check the hostname and your DNS connection.".to_string())?;
     let mut addresses = Vec::new();
@@ -103,6 +108,12 @@ mod tests {
         assert!(validate_host("1.1.1.1").is_ok());
         assert!(validate_host("dns.google").is_ok());
         assert!(validate_host("2001:4860:4860::8888").is_ok());
+    }
+    #[test]
+    fn dns_ip_literals_do_not_go_through_hostname_resolution() {
+        let result = dns_lookup("2001:4860:4860::8888").unwrap();
+        assert_eq!(result.addresses, vec!["2001:4860:4860::8888"]);
+        assert_eq!(result.lookup_ms, 0.0);
     }
     #[test]
     fn parses_windows_and_unix_ping_times() {
