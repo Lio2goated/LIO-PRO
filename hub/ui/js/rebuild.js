@@ -177,9 +177,10 @@ function isValidMacroHttpsUrl(value){
   return host.split(".").every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label));
  }catch{return false;}
 }
+function utf8ByteLength(value){return new TextEncoder().encode(value).length;}
 function isValidMacroStepShape(step){
  if(!step||typeof step!=="object")return false;
- if(step.type==="copy_text")return typeof step.text==="string"&&step.text.length<=10000;
+ if(step.type==="copy_text")return typeof step.text==="string"&&utf8ByteLength(step.text)<=10000;
  if(step.type==="launch_app")return ["notepad","calculator","file_explorer"].includes(step.app);
  if(step.type==="open_url")return isValidMacroHttpsUrl(step.url);
  if(step.type==="wait")return Number.isSafeInteger(step.milliseconds)&&step.milliseconds>=0&&step.milliseconds<=10000;
@@ -218,7 +219,7 @@ function addMacroStep(){
  const type=document.getElementById("macro-action")?.value;const value=document.getElementById("macro-value")?.value??"";
  if(macroDraft.length>=25){showError("A macro can contain up to 25 steps.");return;}
  let step;
- if(type==="copy_text"){if(!value.trim()){showError("Enter some text for this step.");return;}step={type:"copy_text",text:value};}
+ if(type==="copy_text"){if(!value.trim()){showError("Enter some text for this step.");return;}if(utf8ByteLength(value)>10000){showError("A text snippet can contain up to 10,000 UTF-8 bytes.");return;}step={type:"copy_text",text:value};}
  else if(type==="launch_app")step={type:"launch_app",app:value};
  else if(type==="open_url"){const url=value.trim();if(!isValidMacroHttpsUrl(url)){showError("Enter a valid HTTPS website address.");return;}step={type:"open_url",url};}
  else if(type==="wait"){const n=Number(value);if(!Number.isInteger(n)||n<0||n>10000){showError("Wait must be between 0 and 10,000 milliseconds.");return;}step={type:"wait",milliseconds:n};}
