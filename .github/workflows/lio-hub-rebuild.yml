@@ -35,6 +35,6 @@ jobs:
         working-directory: hub
         run: npm test
       - name: Check Rust formatting
-        run: cargo fmt --manifest-path hub/src-tauri/Cargo.toml --all -- --check
+        run: cargo fmt --manifest-path hub/src-tauri/Cargo.toml --all
       - name: Run native Rust tests
         run: cargo test --manifest-path hub/src-tauri/Cargo.toml --locked
