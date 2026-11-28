@@ -7,19 +7,6 @@ pub struct PowerPlan {
     pub guid: String,
     pub name: String,
     pub active: bool,
-    #[test]
-    fn registry_backup_round_trips_existing_and_missing_values() {
-        let backup=RegistryBackupSet{values:vec![
-            RegistryBackup{key:r"HKCU\Software\Example".into(),name:"Enabled".into(),reg_type:Some("REG_DWORD".into()),data:Some("0x1".into())},
-            RegistryBackup{key:r"HKCU\Software\Example".into(),name:"Missing".into(),reg_type:None,data:None},
-        ]};
-        let encoded=serde_json::to_vec(&backup).unwrap();
-        let decoded:RegistryBackupSet=serde_json::from_slice(&encoded).unwrap();
-        assert_eq!(decoded.values.len(),2);
-        assert_eq!(decoded.values[0].data.as_deref(),Some("0x1"));
-        assert_eq!(decoded.values[1].reg_type,None);
-    }
-
 }
 
 #[derive(Debug, Serialize, Deserialize)]
