@@ -392,9 +392,10 @@ function voidAiPage(){
 }
 async function scanVoidModels(){
  const button=document.getElementById("scan-void-models");if(button){button.disabled=true;button.textContent="Checking…";}
+ let errorMessage="";
  try{voidModels=await invoke("void_ai_models");if(!voidModels.some(m=>m.name===selectedVoidModel))selectedVoidModel=voidModels[0]?.name||"";voidResponse="";}
- catch(e){voidModels=[];showError(e.message||String(e));}
- finally{if(current==="void")renderPage();}
+ catch(e){voidModels=[];errorMessage=e.message||String(e);}
+ finally{if(current==="void"){renderPage();if(errorMessage)showError(errorMessage);}}
 }
 async function askVoid(){
  const model=document.getElementById("void-model")?.value||selectedVoidModel;
@@ -403,9 +404,10 @@ async function askVoid(){
  if(!model){showError("Scan for an installed local model first.");return;}
  if(!prompt.trim()){showError("Enter a question or coding task first.");return;}
  selectedVoidModel=model;voidPrompt=prompt;voidMode=mode;voidBusy=true;voidResponse="";renderPage();
+ let errorMessage="";
  try{voidResponse=await invoke("void_ai_ask",{model,prompt,mode});}
- catch(e){showError(e.message||String(e));}
- finally{voidBusy=false;if(current==="void")renderPage();}
+ catch(e){errorMessage=e.message||String(e);}
+ finally{voidBusy=false;if(current==="void"){renderPage();if(errorMessage)showError(errorMessage);}}
 }
 function modulePage(){
  const [title,sub,body]=descriptions[current]||descriptions.dashboard;
