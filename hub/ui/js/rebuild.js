@@ -155,7 +155,7 @@ async function restorePowerPlan(){
 function isValidMacroHttpsUrl(value){
  if(typeof value!=="string"||value.length>2048||value!==value.trim()||!value.startsWith("https://"))return false;
  const authority=value.slice(8).split(/[/?#]/,1)[0];
- if(!authority||authority.includes("@")||authority.includes("\\\\"))return false;
+ if(!authority||authority.includes("@")||authority.includes("\\"))return false;
  try{
   const parsed=new URL(value);
   if(parsed.protocol!=="https:"||parsed.username||parsed.password||!parsed.hostname)return false;
