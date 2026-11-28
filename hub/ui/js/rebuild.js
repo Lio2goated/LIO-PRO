@@ -253,6 +253,7 @@ async function importMacroProfiles(){
   const data=JSON.parse(contents);
   if(!isSupportedMacroImport(data))throw new Error("That file is not a supported Lio Macro Studio profile or uses an unsupported version.");
   const imported=data.macros;
+  if(macroProfiles.length&&!window.confirm("Importing these macros will replace the "+macroProfiles.length+" macros currently saved on this PC. Export them first if you want to keep a separate copy. Continue?"))return;
   const previous=macroProfiles;
   macroProfiles=imported.map(m=>({id:crypto.randomUUID(),name:m.name,steps:m.steps}));
   try{saveMacroProfiles();}catch(error){macroProfiles=previous;throw new Error("Couldn't save imported macros in local app storage.");}
