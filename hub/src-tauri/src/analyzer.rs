@@ -24,6 +24,7 @@ pub struct Analysis {
     pub os_name: String,
     pub os_version: String,
     pub cpu_brand: String,
+    pub gpu_names: Vec<String>,
     pub cores_physical: Option<usize>,
     pub cores_logical: usize,
     pub cpu_usage: f32,
@@ -46,6 +47,22 @@ pub fn is_real_drive(fs: &str, total_bytes: u64) -> bool {
 fn gb(bytes: u64) -> f64 {
     (bytes as f64 / 1_073_741_824.0 * 10.0).round() / 10.0
 }
+
+#[cfg(windows)]
+fn detect_gpu_names() -> Vec<String> {
+    let output = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance -ClassName Win32_VideoController | Select-Object -ExpandProperty Name"])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .output();
+    let Ok(output) = output else { return Vec::new() };
+    String::from_utf8_lossy(&output.stdout).lines()
+        .map(str::trim).filter(|s| !s.is_empty() && s.len() <= 200)
+        .take(8).map(str::to_string).collect()
+}
+
+#[cfg(not(windows))]
+fn detect_gpu_names() -> Vec<String> { Vec::new() }
 
 pub fn analyze() -> Result<Analysis, String> {
     let mut sys = System::new().map_err(|e| format!("Couldn't read this computer's information: {e}"))?;
@@ -84,6 +101,7 @@ pub fn analyze() -> Result<Analysis, String> {
     Ok(Analysis {
         os_name: System::name().unwrap_or_else(|_| "Unknown".into()),
         os_version: System::long_os_version().or_else(|_| System::os_version()).unwrap_or_default(),
+        gpu_names: detect_gpu_names(),
         cpu_brand: cpus.first().map(|c| c.brand().trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| "Unknown processor".into()),
         cores_physical: System::physical_core_count().ok(),
         cores_logical: logical,
