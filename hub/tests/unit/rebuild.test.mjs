@@ -75,6 +75,13 @@ test("macro import and saved local data validate every step shape", async () => 
   assert.match(ui, /data\.macros\.filter\(isValidMacroShape\)/);
 });
 
+test("settings expose local change-history management without deleting restore backups", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /CHANGE HISTORY/);
+  assert.match(ui, /id="clear-change-history-settings"/);
+  assert.match(ui, /Clear local Windows change history\? This does not change Windows settings or remove restore backups/);
+});
+
 test("successful Windows optimizer changes are recorded locally", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /lio-hub-change-history-v1/);
