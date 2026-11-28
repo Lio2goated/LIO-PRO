@@ -152,11 +152,30 @@ async function restorePowerPlan(){
  try{powerPlans=await invoke("power_plan_restore");recordChange("Restored original Windows power plan");renderPage();}
  catch(e){showError(e.message||String(e));}
 }
+function isValidMacroHttpsUrl(value){
+ if(typeof value!=="string"||value.length>2048||value!==value.trim()||!value.startsWith("https://"))return false;
+ const authority=value.slice(8).split(/[/?#]/,1)[0];
+ if(!authority||authority.includes("@")||authority.includes("\\\\"))return false;
+ try{
+  const parsed=new URL(value);
+  if(parsed.protocol!=="https:"||parsed.username||parsed.password||!parsed.hostname)return false;
+  if(parsed.hostname.startsWith("[")&&parsed.hostname.endsWith("]")){
+   const suffix=authority.slice(authority.indexOf("]")+1);
+   return suffix===""||(suffix.startsWith(":")&&/^:[1-9][0-9]{0,4}$/.test(suffix)&&Number(suffix.slice(1))<=65535);
+  }
+  const parts=authority.split(":");
+  if(parts.length>2)return false;
+  if(parts.length===2&&(!/^[1-9][0-9]{0,4}$/.test(parts[1])||Number(parts[1])>65535))return false;
+  const host=parsed.hostname;
+  if(host.length>253)return false;
+  return host.split(".").every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label));
+ }catch{return false;}
+}
 function isValidMacroStepShape(step){
  if(!step||typeof step!=="object")return false;
  if(step.type==="copy_text")return typeof step.text==="string"&&step.text.length<=10000;
  if(step.type==="launch_app")return ["notepad","calculator","file_explorer"].includes(step.app);
- if(step.type==="open_url")return typeof step.url==="string"&&step.url.length<=2048;
+ if(step.type==="open_url")return isValidMacroHttpsUrl(step.url);
  if(step.type==="wait")return Number.isSafeInteger(step.milliseconds)&&step.milliseconds>=0&&step.milliseconds<=10000;
  return false;
 }
@@ -195,7 +214,7 @@ function addMacroStep(){
  let step;
  if(type==="copy_text"){if(!value.trim()){showError("Enter some text for this step.");return;}step={type:"copy_text",text:value};}
  else if(type==="launch_app")step={type:"launch_app",app:value};
- else if(type==="open_url")step={type:"open_url",url:value.trim()};
+ else if(type==="open_url"){const url=value.trim();if(!isValidMacroHttpsUrl(url)){showError("Enter a valid HTTPS website address.");return;}step={type:"open_url",url};}
  else if(type==="wait"){const n=Number(value);if(!Number.isInteger(n)||n<0||n>10000){showError("Wait must be between 0 and 10,000 milliseconds.");return;}step={type:"wait",milliseconds:n};}
  else return;
  macroDraft.push(step);renderPage();
