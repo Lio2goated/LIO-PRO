@@ -30,6 +30,7 @@ let macroProfiles = loadMacroProfiles();
 let macroDraft = [];
 let monitorTimer = null;
 let monitorBusy = false;
+let streamStatus = null;
 const invoke = async (name, args={}) => {
   const fn = window.__TAURI__?.core?.invoke;
   if (!fn) throw new Error("Native desktop commands are available when Lio Hub is running as its Windows app.");
@@ -240,6 +241,16 @@ async function scanGames(){
  catch(e){showError(e.message||String(e));}
  finally{if(current==="games"){renderPage();}}
 }
+function streamingPage(){
+ const status=streamStatus===null?'<div class="notice">Scan running applications to check whether OBS Studio is open.</div>':streamStatus.obs_running?'<div class="stats">'+stat("OBS STUDIO","RUNNING","Detected locally")+'</div><div class="notice">OBS is open. Lio Hub does not read stream keys, scenes or recordings.</div>':'<div class="stats">'+stat("OBS STUDIO","NOT DETECTED","OBS may not be installed or open")+'</div>';
+ return `<div class="page-heading"><div class="eyebrow">STREAMING CENTER</div><h1>Streaming Center</h1><p>Check whether OBS Studio is running on this PC.</p></div><div class="section-head"><div><h2>OBS Studio detection</h2><p>Read-only local process check</p></div><button class="btn secondary" id="scan-obs">Scan for OBS</button></div>${status}<div class="notice">Stream readiness checks, audio device checks and encoder recommendations are still being built. This scan does not access private OBS settings or stream credentials.</div>`;
+}
+async function scanObs(){
+ const btn=document.getElementById("scan-obs");if(btn){btn.disabled=true;btn.textContent="Scanning…";}
+ try{streamStatus=await invoke("streaming_status");}
+ catch(e){showError(e.message||String(e));}
+ finally{if(current==="streaming")renderPage();}
+}
 function monitorContent(){
  const a=analysis;
  if(!a)return '<div class="notice">Start monitoring to collect hardware readings from this PC.</div>';
@@ -282,7 +293,7 @@ function showError(message){
 }
 function renderPage(){
  const page=document.getElementById("page"); if(!page)return;
- page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="macros"?macroPage():current==="monitor"?monitorPage():modulePage();
+ page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="macros"?macroPage():current==="monitor"?monitorPage():current==="streaming"?streamingPage():modulePage();
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
@@ -304,6 +315,7 @@ function renderPage(){
  page.querySelectorAll(".remove-step").forEach(b=>b.addEventListener("click",()=>{macroDraft.splice(Number(b.dataset.index),1);renderPage();}));
  page.querySelectorAll(".run-macro").forEach(b=>b.addEventListener("click",()=>runMacroProfile(b.dataset.id)));
  page.querySelectorAll(".delete-macro").forEach(b=>b.addEventListener("click",()=>deleteMacroProfile(b.dataset.id)));
+ page.querySelector("#scan-obs")?.addEventListener("click",scanObs);
  page.querySelector("#start-monitor")?.addEventListener("click",startLiveMonitor);
  page.querySelector("#stop-monitor")?.addEventListener("click",()=>{stopLiveMonitor();renderPage();});
  page.querySelector("#back")?.addEventListener("click",()=>{current="dashboard";layout();renderPage();});
