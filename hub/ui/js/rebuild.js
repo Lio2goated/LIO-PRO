@@ -53,9 +53,9 @@ function dashboard(){
  const cards = [
   ["games","Game Library","Find installed games and create dedicated profiles.","READY"],
   ["optimizer","Game Optimizer","Review safe Windows settings for gaming.","IN DEVELOPMENT"],
-  ["fps","FPS Optimizer","Hardware-aware performance recommendations.","IN DEVELOPMENT"],
-  ["network","Network & Ping","Measure latency, jitter and packet loss.","IN DEVELOPMENT"],
-  ["macros","Macro Studio","Build desktop productivity workflows.","IN DEVELOPMENT"],
+  ["fps","FPS Optimizer","Hardware-aware performance recommendations.","PARTIAL"],
+  ["network","Network & Ping","Measure latency, jitter and packet loss.","READY"],
+  ["macros","Macro Studio","Build desktop productivity workflows.","READY"],
   ["void","Void AI","Local assistant and controlled coding workspace.","PLANNED"]
  ];
  return `<div class="welcome"><div><div class="eyebrow">YOUR PC. YOUR SETTINGS. YOUR CONTROL.</div><h1>Welcome to <span>Lio Hub</span></h1><p>Transparent PC optimization with local diagnostics, reversible changes and no account.</p></div><div class="welcome-orb">LIO<span>+</span></div></div>
