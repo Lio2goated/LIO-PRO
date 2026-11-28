@@ -56,6 +56,14 @@ test("streaming center detects OBS locally without reading stream secrets", asyn
   assert.match(analyzer, /does not inspect stream keys/);
 });
 
+test("macro import and saved local data validate every step shape", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /function isValidMacroStepShape\(step\)/);
+  assert.match(ui, /function isValidMacroShape\(macro\)/);
+  assert.match(ui, /value\.filter\(isValidMacroShape\)/);
+  assert.match(ui, /data\.macros\.filter\(isValidMacroShape\)/);
+});
+
 test("reports and macro definitions are stored locally", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /lio-hub-reports-v1/);
