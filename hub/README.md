@@ -12,20 +12,20 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | Game Library | Read-only detection from Epic and Steam manifests plus common EA app, Ubisoft Connect, Xbox and Riot install folders |
 | Game Optimizer | Reversible Windows Game Mode and Game DVR background-capture settings, with local backups and verification |
 | FPS Optimizer | Lists Windows power plans and switches/restores the active plan with a local backup |
-| Network & Ping | Five ICMP requests plus Windows DNS resolution timing and returned addresses |
+| Network & Ping | Five ICMP requests plus Windows DNS resolution timing, returned addresses and bounded route trace (up to 12 hops) |
 | Macro Studio | Local workflows for copying text, launching approved Windows apps, opening user-supplied HTTPS links and waiting |
 | Streaming Center | Local OBS Studio process detection |
 | Live Monitor | Two-second refresh for CPU, memory, storage, adapter names and top processes |
 | Reports | Saves up to 30 local diagnostic snapshots |
 | Void AI | Planned; no cloud model or data upload is active |
-| Settings | Planned; local data controls and restore management will be expanded |
+| Settings | Local macro and report data management; Windows restore backups are preserved |
 
 ## Important limitations
 
 - Game detection covers common launcher locations. Custom libraries and protected WindowsApps installs may not appear.
 - Game Mode and background capture changes affect Windows user settings. Each change requires confirmation, backs up the original values, verifies the result and provides a restore action.
 - Power plans can affect power use, heat and battery life. Switching plans does not guarantee higher FPS.
-- Network tests measure the selected host, DNS resolution, latency, jitter and packet loss. Route tracing is not available yet. They do not change ISP routing or guarantee lower game ping.
+- Network tests measure the selected host, DNS resolution, latency, jitter and packet loss. Route tracing uses Windows tracert with a 12-hop and per-hop timeout limit. They do not change ISP routing or guarantee lower game ping.
 - Live Monitor does not yet report in-game FPS, GPU utilization or temperatures.
 - OBS detection only checks whether the OBS process is running. It does not read stream keys, scenes or recordings.
 - Macro Studio is for desktop productivity. It does not automate competitive gameplay, interact with anti-cheat software or bypass protections.
