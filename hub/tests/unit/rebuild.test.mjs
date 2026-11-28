@@ -75,6 +75,16 @@ test("macro import and saved local data validate every step shape", async () => 
   assert.match(ui, /data\.macros\.filter\(isValidMacroShape\)/);
 });
 
+test("successful Windows optimizer changes are recorded locally", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /lio-hub-change-history-v1/);
+  assert.match(ui, /function recordChange\(label\)/);
+  assert.match(ui, /recordChange\("Enabled Windows Game Mode"\)/);
+  assert.match(ui, /recordChange\("Disabled Windows background capture"\)/);
+  assert.match(ui, /recordChange\("Restored original Windows power plan"\)/);
+  assert.match(ui, /id="clear-change-history"/);
+});
+
 test("reports and macro definitions are stored locally", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /lio-hub-reports-v1/);
