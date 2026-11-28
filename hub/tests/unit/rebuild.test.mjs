@@ -23,6 +23,16 @@ test("gaming optimizations use direct reversible settings, not preset profiles",
   assert.doesNotMatch(native, /engine_(?:status|install|remove|run)/);
 });
 
+test("network diagnostics expose both ping and DNS lookup", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const native = await read("../../src-tauri/src/network.rs");
+  const commands = await read("../../src-tauri/src/lib.rs");
+  assert.match(ui, /invoke\("network_ping"/);
+  assert.match(ui, /invoke\("network_dns"/);
+  assert.match(native, /pub fn dns_lookup/);
+  assert.match(commands, /network_dns/);
+});
+
 test("game library scans the documented common launchers", async () => {
   const games = await read("../../src-tauri/src/games.rs");
   for (const launcher of ["Epic Games", "Steam", "EA app", "Ubisoft Connect", "Xbox app", "Riot Client"]) {
