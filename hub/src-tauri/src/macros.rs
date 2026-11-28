@@ -15,16 +15,32 @@ pub enum MacroStep {
     Wait { milliseconds: u64 },
 }
 
+fn valid_port(port: &str) -> bool {
+    !port.is_empty()
+        && port.bytes().all(|b| b.is_ascii_digit())
+        && port.parse::<u16>().is_ok_and(|value| value != 0)
+}
+
 fn valid_https_host(authority: &str) -> bool {
     if authority.is_empty() || authority.contains('@') || !authority.is_ascii() {
         return false;
     }
+
+    // Bracketed IPv6 literals are valid URL authorities; colons in an IPv6
+    // address must not be mistaken for a port separator.
+    if let Some(literal) = authority.strip_prefix('[') {
+        let Some((address, suffix)) = literal.split_once(']') else { return false };
+        if address.parse::<std::net::Ipv6Addr>().is_err() {
+            return false;
+        }
+        return suffix.is_empty()
+            || suffix.strip_prefix(':').is_some_and(valid_port);
+    }
+
     let mut parts = authority.split(':');
     let hostname = parts.next().unwrap_or("");
     if let Some(port) = parts.next() {
-        if port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit())
-            || port.parse::<u16>().map_or(true, |value| value == 0) || parts.next().is_some()
-        {
+        if !valid_port(port) || parts.next().is_some() {
             return false;
         }
     }
@@ -141,6 +157,19 @@ mod tests {
         assert!(check_export(r#"{"format":"other"}"#).is_err());
         assert!(check_export(&"x".repeat(MAX_FILE + 1)).is_err());
     }
+    #[test]
+    fn https_authorities_accept_ipv6_and_validate_ports() {
+        assert!(valid_https_host("example.com"));
+        assert!(valid_https_host("example.com:443"));
+        assert!(valid_https_host("[2001:db8::1]"));
+        assert!(valid_https_host("[2001:db8::1]:8443"));
+        assert!(!valid_https_host("[not-ipv6]"));
+        assert!(!valid_https_host("[2001:db8::1]:0"));
+        assert!(!valid_https_host("example.com:70000"));
+        assert!(!valid_https_host("example.com:443:80"));
+        assert!(!valid_https_host("user@example.com"));
+    }
+
     #[test]
     fn imports_are_small_text_files() {
         assert_eq!(read_import(b"{\"a\":1}").unwrap(), "{\"a\":1}");
