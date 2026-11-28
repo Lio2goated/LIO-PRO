@@ -1,6 +1,6 @@
 //! Safe, read-only network latency diagnostics.
 use serde::Serialize;
-use std::{process::Command, time::Duration};
+use std::process::Command;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct PingResult {
