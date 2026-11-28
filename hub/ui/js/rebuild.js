@@ -113,7 +113,7 @@ function stepLabel(step){
 function macroPage(){
  const saved=macroProfiles.length?macroProfiles.map(m=>`<article class="macro-card"><div class="macro-card-head"><div><b>${esc(m.name)}</b><small>${m.steps.length} step(s)</small></div><div class="macro-actions"><button class="btn run-macro" data-id="${esc(m.id)}">Run</button><button class="btn secondary delete-macro" data-id="${esc(m.id)}">Delete</button></div></div><ol>${m.steps.map(s=>`<li>${esc(stepLabel(s))}</li>`).join("")}</ol></article>`).join(""):'<div class="notice">No saved macros yet. Create a desktop workflow below.</div>';
  const draft=macroDraft.length?`<ol class="draft-steps">${macroDraft.map((s,i)=>`<li><span>${esc(stepLabel(s))}</span><button class="text-button remove-step" data-index="${i}">Remove</button></li>`).join("")}</ol>`:'<p class="muted">Your new macro steps will appear here.</p>';
- return `<div class="page-heading"><div class="eyebrow">DESKTOP PRODUCTIVITY</div><h1>Macro Studio</h1><p>Create simple desktop workflows that copy snippets, launch common apps, open secure links and wait between steps.</p></div><div class="notice">Macros only run when you press Run. They do not automate gameplay, interact with anti-cheat software or simulate competitive game inputs.</div><div class="section-head"><div><h2>Saved macros</h2><p>Stored locally on this PC in this app profile</p></div></div><div class="macro-list">${saved}</div><div class="section-head"><div><h2>Create a macro</h2><p>Build a small workflow from safe actions</p></div></div><div class="panel macro-builder"><label for="macro-name">Macro name</label><input id="macro-name" maxlength="60" placeholder="Example: Stream setup"><label for="macro-action">Action type</label><select id="macro-action"><option value="copy_text">Copy text snippet</option><option value="launch_app">Launch an app</option><option value="open_url">Open HTTPS website</option><option value="wait">Wait</option></select><label for="macro-value" id="macro-value-label">Text to copy</label><textarea id="macro-value" rows="3" maxlength="10000" placeholder="Paste your text snippet here"></textarea><button class="btn secondary" id="add-step">Add step</button><div class="section-head"><div><h2>Workflow steps</h2><p>${macroDraft.length} / 25 steps</p></div></div>${draft}<button class="btn" id="save-macro" ${macroDraft.length?"":"disabled"}>Save macro</button></div>`;
+ return `<div class="page-heading"><div class="eyebrow">DESKTOP PRODUCTIVITY</div><h1>Macro Studio</h1><p>Create simple desktop workflows that copy snippets, launch common apps, open secure links and wait between steps.</p></div><div class="notice">Macros only run when you press Run. They do not automate gameplay, interact with anti-cheat software or simulate competitive game inputs.</div><div class="section-head"><div><h2>Saved macros</h2><p>Stored locally on this PC in this app profile</p></div><div class="macro-actions"><button class="btn secondary" id="import-macros">Import</button><button class="btn secondary" id="export-macros">Export</button></div></div><div class="macro-list">${saved}</div><div class="section-head"><div><h2>Create a macro</h2><p>Build a small workflow from safe actions</p></div></div><div class="panel macro-builder"><label for="macro-name">Macro name</label><input id="macro-name" maxlength="60" placeholder="Example: Stream setup"><label for="macro-action">Action type</label><select id="macro-action"><option value="copy_text">Copy text snippet</option><option value="launch_app">Launch an app</option><option value="open_url">Open HTTPS website</option><option value="wait">Wait</option></select><label for="macro-value" id="macro-value-label">Text to copy</label><textarea id="macro-value" rows="3" maxlength="10000" placeholder="Paste your text snippet here"></textarea><button class="btn secondary" id="add-step">Add step</button><div class="section-head"><div><h2>Workflow steps</h2><p>${macroDraft.length} / 25 steps</p></div></div>${draft}<button class="btn" id="save-macro" ${macroDraft.length?"":"disabled"}>Save macro</button></div>`;
 }
 function updateMacroInput(){
  const action=document.getElementById("macro-action");const value=document.getElementById("macro-value");const label=document.getElementById("macro-value-label");if(!action||!value||!label)return;
@@ -141,10 +141,31 @@ function saveMacro(){
  try{saveMacroProfiles();macroDraft=[];renderPage();}
  catch(e){showError("Couldn't save this macro in local app storage.");}
 }
+async function exportMacroProfiles(){
+ const contents=JSON.stringify({format:"lio-macro-studio",version:1,macros:macroProfiles},null,2);
+ try{const name=await invoke("macro_save_file",{contents,fileName:"Lio Hub macros"});if(name)showSuccess("Exported "+name);}
+ catch(e){showError(e.message||String(e));}
+}
+async function importMacroProfiles(){
+ try{
+  const contents=await invoke("macro_open_file");if(!contents)return;
+  const data=JSON.parse(contents);
+  if(data.format!=="lio-macro-studio"||!Array.isArray(data.macros)||data.macros.length>200)throw new Error("That file is not a supported Lio Macro Studio profile.");
+  const imported=data.macros.filter(m=>m&&typeof m.name==="string"&&m.name.length<=60&&Array.isArray(m.steps)&&m.steps.length>0&&m.steps.length<=25);
+  if(imported.length!==data.macros.length)throw new Error("Some macros have an invalid name or step list.");
+  macroProfiles=imported.map(m=>({id:crypto.randomUUID(),name:m.name,steps:m.steps}));
+  saveMacroProfiles();renderPage();showSuccess("Imported "+macroProfiles.length+" macro(s).");
+ }catch(e){showError(e.message||String(e));}
+}
+function showSuccess(message){
+ const page=document.getElementById("page");if(!page)return;
+ const old=page.querySelector(".success-banner");if(old)old.remove();
+ page.insertAdjacentHTML("afterbegin",`<div class="notice success-banner">${esc(message)}</div>`);
+}
 async function runMacroProfile(id){
  const profile=macroProfiles.find(m=>m.id===id);if(!profile)return;
  if(!window.confirm(`Run "${profile.name}"? It may copy text, launch an app or open a website.`))return;
- try{await invoke("macro_run",{steps:profile.steps});showError(`Finished running "${profile.name}".`);}
+ try{await invoke("macro_run",{steps:profile.steps});showSuccess(`Finished running "${profile.name}".`);}
  catch(e){showError(e.message||String(e));}
 }
 function deleteMacroProfile(id){
@@ -198,7 +219,7 @@ function renderPage(){
  page.querySelector("#run-ping")?.addEventListener("click",runPing);
  page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
  page.querySelector("#restore-power")?.addEventListener("click",restorePowerPlan);
- page.querySelectorAll(".use-plan").forEach(b=>b.addEventListener("click",()=>usePowerPlan(b.dataset.guid)));\n page.querySelector("#macro-action")?.addEventListener("change",updateMacroInput);\n page.querySelector("#add-step")?.addEventListener("click",addMacroStep);\n page.querySelector("#save-macro")?.addEventListener("click",saveMacro);\n page.querySelectorAll(".remove-step").forEach(b=>b.addEventListener("click",()=>{macroDraft.splice(Number(b.dataset.index),1);renderPage();}));\n page.querySelectorAll(".run-macro").forEach(b=>b.addEventListener("click",()=>runMacroProfile(b.dataset.id)));\n page.querySelectorAll(".delete-macro").forEach(b=>b.addEventListener("click",()=>deleteMacroProfile(b.dataset.id)));
+ page.querySelectorAll(".use-plan").forEach(b=>b.addEventListener("click",()=>usePowerPlan(b.dataset.guid)));\n page.querySelector("#macro-action")?.addEventListener("change",updateMacroInput);\n page.querySelector("#import-macros")?.addEventListener("click",importMacroProfiles);\n page.querySelector("#export-macros")?.addEventListener("click",exportMacroProfiles);\n page.querySelector("#add-step")?.addEventListener("click",addMacroStep);\n page.querySelector("#save-macro")?.addEventListener("click",saveMacro);\n page.querySelectorAll(".remove-step").forEach(b=>b.addEventListener("click",()=>{macroDraft.splice(Number(b.dataset.index),1);renderPage();}));\n page.querySelectorAll(".run-macro").forEach(b=>b.addEventListener("click",()=>runMacroProfile(b.dataset.id)));\n page.querySelectorAll(".delete-macro").forEach(b=>b.addEventListener("click",()=>deleteMacroProfile(b.dataset.id)));
  page.querySelector("#back")?.addEventListener("click",()=>{current="dashboard";layout();renderPage();});
 }
 layout();renderPage();
