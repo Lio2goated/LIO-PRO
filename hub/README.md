@@ -2,7 +2,7 @@
 
 Lio Hub is an offline-first Windows desktop utility built with Tauri 2, Rust, HTML, CSS and JavaScript.
 
-It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not require a Lio Tweaks website account, subscription, Supabase project, cloud database or telemetry. Core diagnostics and local tools are designed to work without an internet connection.
+It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not require a Lio Tweaks website account, subscription, Supabase project, cloud database or telemetry. PC scans, Windows optimizations, Macro Studio and local reports work without an internet connection. Network ping and DNS tests require a working connection; user-supplied HTTPS macro links open online only when the user runs them.
 
 ## Current modules
 
