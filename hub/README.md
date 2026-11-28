@@ -34,7 +34,8 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 ## Safety and privacy
 
 - Core app features are local-first and do not require an account or internet access.
-- There is no analytics or telemetry collection in the rebuilt app.\n- Void AI sends prompts only to a local Ollama service on 127.0.0.1. It does not call hosted AI providers or automatically upload files. Ollama and a local model must be installed separately.
+- There is no analytics or telemetry collection in the rebuilt app.
+- Void AI sends prompts only to a local Ollama service on 127.0.0.1. It does not call hosted AI providers or automatically upload files. Ollama and a local model must be installed separately.
 - System changes are explicit, backed up where applicable, verified and reversible.
 - The app does not disable Windows Defender, Windows Firewall or Windows Update.
 - Macro definitions and diagnostic reports are stored locally on this PC.
