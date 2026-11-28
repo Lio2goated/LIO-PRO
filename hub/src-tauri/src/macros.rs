@@ -15,6 +15,30 @@ pub enum MacroStep {
     Wait { milliseconds: u64 },
 }
 
+fn valid_https_host(authority: &str) -> bool {
+    if authority.is_empty() || authority.contains('@') || !authority.is_ascii() {
+        return false;
+    }
+    let mut parts = authority.split(':');
+    let hostname = parts.next().unwrap_or("");
+    if let Some(port) = parts.next() {
+        if port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit())
+            || port.parse::<u16>().map_or(true, |value| value == 0) || parts.next().is_some()
+        {
+            return false;
+        }
+    }
+    if hostname.is_empty() || hostname.len() > 253 {
+        return false;
+    }
+    hostname.split('.').all(|label| {
+        !label.is_empty() && label.len() <= 63
+            && label.as_bytes()[0].is_ascii_alphanumeric()
+            && label.as_bytes()[label.len() - 1].is_ascii_alphanumeric()
+            && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    })
+}
+
 pub fn validate_steps(steps: &[MacroStep]) -> Result<(), String> {
     if steps.is_empty() || steps.len() > 25 {
         return Err("A macro must contain between 1 and 25 steps.".into());
@@ -30,10 +54,9 @@ pub fn validate_steps(steps: &[MacroStep]) -> Result<(), String> {
                 let Some((scheme, rest)) = url.split_once("://") else { return Err("Macro links must use HTTPS.".into()) };
                 if scheme != "https" { return Err("Macro links must use HTTPS.".into()); }
                 let host = rest.split(|c| matches!(c, '/' | '?' | '#')).next().unwrap_or("");
-                if host.is_empty() || host.contains('@') || !host.is_ascii()
-                    || !host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':'))
-                    || host.starts_with('.') || host.ends_with('.') || host.contains("..")
-                { return Err("That macro link has an invalid hostname.".into()); }
+                if !valid_https_host(host) {
+                    return Err("That macro link has an invalid hostname or port.".into());
+                }
             },
             MacroStep::Wait { milliseconds } if *milliseconds <= 10_000 => {
                 total_wait = total_wait.saturating_add(*milliseconds);
@@ -129,6 +152,15 @@ mod tests {
         let valid = std::io::Cursor::new(b"{\"format\":\"lio-macro-studio\"}".to_vec());
         assert_eq!(read_import_reader(valid).unwrap(), r#"{"format":"lio-macro-studio"}"#);
     }
+    #[test]
+    fn validates_https_hosts_and_ports() {
+        assert!(valid_https_host("example.com"));
+        assert!(valid_https_host("example.com:443"));
+        for host in ["", "-evil.com", "evil-.com", "a..b", "example.com:abc", "example.com:70000", "example.com:443:80", "user@example.com"] {
+            assert!(!valid_https_host(host), "accepted {host}");
+        }
+    }
+
     #[test]
     fn validates_only_bounded_desktop_actions() {
         let safe = vec![
