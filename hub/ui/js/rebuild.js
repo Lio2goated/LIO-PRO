@@ -22,6 +22,7 @@ let analysis = null;
 let appInfo = null;
 let installedGames = null;
 let pingResult = null;
+let dnsResult = null;
 let pingHost = "1.1.1.1";
 let powerPlans = null;
 let gameMode = null;
@@ -221,7 +222,16 @@ function networkPage(){
  const r=pingResult;
  const metric=(label,value,unit="")=>`<article class="stat"><span>${label}</span><strong>${value}${unit}</strong></article>`;
  const result=r?`<div class="stats network-stats">${metric("AVERAGE",r.average_ms===null?"No replies":r.average_ms.toFixed(1)," ms")}${metric("JITTER",r.jitter_ms===null?"—":r.jitter_ms.toFixed(1)," ms")}${metric("PACKET LOSS",r.packet_loss_percent.toFixed(0),"%")}${metric("REPLIES",r.received+" / "+r.sent)}</div><p class="footnote">Tested ${esc(r.host)}. Results reflect this connection and route at the time of testing.</p>`:'<div class="notice">Run a five-packet ping test to measure latency and packet loss.</div>';
- return `<div class="page-heading"><div class="eyebrow">CONNECTION DIAGNOSTICS</div><h1>Network & Ping</h1><p>Measure real network latency, jitter and packet loss. This tool does not claim to change your ISP route or guarantee lower game ping.</p></div><div class="panel network-panel"><label for="ping-host">Test hostname or IP address</label><div class="ping-form"><input id="ping-host" value="${esc(pingHost)}" maxlength="253" spellcheck="false" placeholder="1.1.1.1"><button class="btn" id="run-ping">Run ping test</button></div><p class="muted">Default target is Cloudflare DNS. You can also test your router or a game server address if you know it.</p></div><div class="section-head"><div><h2>Latest measurement</h2><p>Five ICMP echo requests</p></div></div>${result}`;
+ const dns=dnsResult?`<div class="stats">${metric("DNS LOOKUP",dnsResult.lookup_ms.toFixed(1)," ms")}</div><p class="footnote">Resolved ${esc(dnsResult.host)} to: ${dnsResult.addresses.map(esc).join(", ")}</p>`:'<div class="notice">Run a DNS lookup to measure how quickly Windows resolves a hostname.</div>';
+ return `<div class="page-heading"><div class="eyebrow">CONNECTION DIAGNOSTICS</div><h1>Network & Ping</h1><p>Measure real network latency, jitter, packet loss and DNS lookup time. These tools do not change your ISP route or guarantee lower game ping.</p></div><div class="panel network-panel"><label for="ping-host">Test hostname or IP address</label><div class="ping-form"><input id="ping-host" value="${esc(pingHost)}" maxlength="253" spellcheck="false" placeholder="1.1.1.1"><button class="btn" id="run-ping">Run ping test</button><button class="btn secondary" id="run-dns">DNS lookup</button></div><p class="muted">Default target is Cloudflare DNS. You can also test your router or a game server address if you know it.</p></div><div class="section-head"><div><h2>Ping measurement</h2><p>Five ICMP echo requests</p></div></div>${result}<div class="section-head"><div><h2>DNS resolution</h2><p>Uses the Windows DNS resolver</p></div></div>${dns}`;
+}
+async function runDns(){
+ const input=document.getElementById("ping-host");if(!input)return;
+ pingHost=input.value.trim();
+ const btn=document.getElementById("run-dns");if(btn){btn.disabled=true;btn.textContent="Resolving…";}
+ try{dnsResult=await invoke("network_dns",{host:pingHost});}
+ catch(e){showError(e.message||String(e));}
+ finally{if(current==="network")renderPage();}
 }
 async function runPing(){
  const input=document.getElementById("ping-host"); if(!input)return;
@@ -333,6 +343,7 @@ function renderPage(){
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
  page.querySelector("#run-ping")?.addEventListener("click",runPing);
+ page.querySelector("#run-dns")?.addEventListener("click",runDns);
  page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
  page.querySelector("#scan-game-mode")?.addEventListener("click",scanGameMode);
  page.querySelector("#scan-capture")?.addEventListener("click",scanCapture);
