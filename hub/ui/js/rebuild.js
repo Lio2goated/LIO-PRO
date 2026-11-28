@@ -241,7 +241,8 @@ function networkPage(){
  const metric=(label,value,unit="")=>`<article class="stat"><span>${label}</span><strong>${value}${unit}</strong></article>`;
  const result=r?`<div class="stats network-stats">${metric("AVERAGE",r.average_ms===null?"No replies":r.average_ms.toFixed(1)," ms")}${metric("JITTER",r.jitter_ms===null?"—":r.jitter_ms.toFixed(1)," ms")}${metric("PACKET LOSS",r.packet_loss_percent.toFixed(0),"%")}${metric("REPLIES",r.received+" / "+r.sent)}</div><p class="footnote">Tested ${esc(r.host)}. Results reflect this connection and route at the time of testing.</p>`:'<div class="notice">Run a five-packet ping test to measure latency and packet loss.</div>';
  const dns=dnsResult?`<div class="stats">${metric(dnsResult.is_ip_literal?"DNS LOOKUP":"DNS LOOKUP",dnsResult.is_ip_literal?"NOT NEEDED":dnsResult.lookup_ms.toFixed(1),dnsResult.is_ip_literal?"":" ms")}</div><p class="footnote">${dnsResult.is_ip_literal?"The entered value is already an IP address. No DNS request was needed.":"Resolved "+esc(dnsResult.host)+" to: "+dnsResult.addresses.map(esc).join(", ")}</p>`:'<div class="notice">Run a DNS lookup to measure how quickly Windows resolves a hostname.</div>';
- const trace=traceResult?`<div class="notice"><b>Route trace to ${esc(traceResult.host)}</b><ol class="trace-list">${traceResult.hops.map(h=>`<li>${esc(h)}</li>`).join("")}</ol></div>`:"<div class=\"notice\">Route trace has not run yet. It checks up to 12 network hops and does not change your connection.</div>";\n return `<div class="page-heading"><div class="eyebrow">CONNECTION DIAGNOSTICS</div><h1>Network & Ping</h1><p>Measure real network latency, jitter, packet loss, DNS lookup time and the route Windows sees. These tools do not change your ISP route or guarantee lower game ping.</p></div><div class="panel network-panel"><label for="ping-host">Test hostname or IP address</label><div class="ping-form"><input id="ping-host" value="${esc(pingHost)}" maxlength="253" spellcheck="false" placeholder="1.1.1.1"><button class="btn" id="run-ping">Run ping test</button><button class="btn secondary" id="run-dns">DNS lookup</button><button class="btn secondary" id="run-trace">Trace route</button></div><p class="muted">Default target is Cloudflare DNS. You can also test your router or a game server address if you know it. Route trace can take several seconds.</p></div><div class="section-head"><div><h2>Ping measurement</h2><p>Five ICMP echo requests</p></div></div>${result}<div class="section-head"><div><h2>DNS resolution</h2><p>Uses the Windows DNS resolver</p></div></div>${dns}<div class="section-head"><div><h2>Route trace</h2><p>Windows route diagnostic, maximum 12 hops</p></div></div>${trace}`;
+ const trace=traceResult?`<div class="notice"><b>Route trace to ${esc(traceResult.host)}</b><ol class="trace-list">${traceResult.hops.map(h=>`<li>${esc(h)}</li>`).join("")}</ol></div>`:"<div class=\"notice\">Route trace has not run yet. It checks up to 12 network hops and does not change your connection.</div>";
+ return `<div class="page-heading"><div class="eyebrow">CONNECTION DIAGNOSTICS</div><h1>Network & Ping</h1><p>Measure real network latency, jitter, packet loss, DNS lookup time and the route Windows sees. These tools do not change your ISP route or guarantee lower game ping.</p></div><div class="panel network-panel"><label for="ping-host">Test hostname or IP address</label><div class="ping-form"><input id="ping-host" value="${esc(pingHost)}" maxlength="253" spellcheck="false" placeholder="1.1.1.1"><button class="btn" id="run-ping">Run ping test</button><button class="btn secondary" id="run-dns">DNS lookup</button><button class="btn secondary" id="run-trace">Trace route</button></div><p class="muted">Default target is Cloudflare DNS. You can also test your router or a game server address if you know it. Route trace can take several seconds.</p></div><div class="section-head"><div><h2>Ping measurement</h2><p>Five ICMP echo requests</p></div></div>${result}<div class="section-head"><div><h2>DNS resolution</h2><p>Uses the Windows DNS resolver</p></div></div>${dns}<div class="section-head"><div><h2>Route trace</h2><p>Windows route diagnostic, maximum 12 hops</p></div></div>${trace}`;
 }
 async function runDns(){
  const input=document.getElementById("ping-host");if(!input)return;
@@ -251,7 +252,15 @@ async function runDns(){
  catch(e){showError(e.message||String(e));}
  finally{if(current==="network")renderPage();}
 }
-async function runTrace(){\n const input=document.getElementById("ping-host");if(!input)return;\n pingHost=input.value.trim();\n const btn=document.getElementById("run-trace");if(btn){btn.disabled=true;btn.textContent="Tracing…";}\n try{traceResult=await invoke("network_trace",{host:pingHost});}\n catch(e){showError(e.message||String(e));}\n finally{if(current==="network")renderPage();}\n}\nasync function runPing(){
+async function runTrace(){
+ const input=document.getElementById("ping-host");if(!input)return;
+ pingHost=input.value.trim();
+ const btn=document.getElementById("run-trace");if(btn){btn.disabled=true;btn.textContent="Tracing…";}
+ try{traceResult=await invoke("network_trace",{host:pingHost});}
+ catch(e){showError(e.message||String(e));}
+ finally{if(current==="network")renderPage();}
+}
+async function runPing(){
  const input=document.getElementById("ping-host"); if(!input)return;
  pingHost=input.value.trim();
  const btn=document.getElementById("run-ping");btn.disabled=true;btn.textContent="Testing…";
@@ -370,7 +379,8 @@ function renderPage(){
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
  page.querySelector("#run-ping")?.addEventListener("click",runPing);
- page.querySelector("#run-dns")?.addEventListener("click",runDns);\n page.querySelector("#run-trace")?.addEventListener("click",runTrace);
+ page.querySelector("#run-dns")?.addEventListener("click",runDns);
+ page.querySelector("#run-trace")?.addEventListener("click",runTrace);
  page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
  page.querySelector("#scan-game-mode")?.addEventListener("click",scanGameMode);
  page.querySelector("#scan-capture")?.addEventListener("click",scanCapture);
