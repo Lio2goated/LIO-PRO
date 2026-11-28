@@ -98,6 +98,22 @@ test("Macro Studio validates HTTPS links before saving or importing", async () =
   assert.match(ui, /Enter a valid HTTPS website address/);
 });
 
+test("Macro Studio caps locally saved profiles at 200", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /value\.filter\(isValidMacroShape\)\.slice\(0,200\)/);
+  assert.match(ui, /macroProfiles\.length>=200/);
+  assert.match(ui, /up to 200 macros/);
+  const start = ui.indexOf("function isSupportedMacroImport(data){");
+  const end = ui.indexOf("async function importMacroProfiles(){", start);
+  const validate = runInNewContext(ui.slice(start, end) + "\nisSupportedMacroImport", {
+    isValidMacroShape: macro => macro && macro.valid === true,
+    Number,
+    Array
+  });
+  assert.equal(validate({ format: "lio-macro-studio", macros: Array(200).fill({ valid: true }), version: 1 }), true);
+  assert.equal(validate({ format: "lio-macro-studio", macros: Array(201).fill({ valid: true }), version: 1 }), false);
+});
+
 test("Macro Studio text limits match the native UTF-8 byte limit", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   const start = ui.indexOf("function utf8ByteLength(value){");
