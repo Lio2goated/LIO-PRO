@@ -1,6 +1,16 @@
 //! Reversible Windows power-plan and Game Mode controls with local restore points.
 use serde::{Deserialize, Serialize};
-use std::{fs, path::Path, process::Command};
+use std::{fs, io::Read, path::Path, process::Command};
+
+const MAX_BACKUP_BYTES: usize = 64 * 1024;
+
+fn read_bounded_backup(path: &Path) -> Result<Vec<u8>, ()> {
+    let file = fs::File::open(path).map_err(|_| ())?;
+    let mut bytes = Vec::with_capacity(4096);
+    file.take((MAX_BACKUP_BYTES + 1) as u64).read_to_end(&mut bytes).map_err(|_| ())?;
+    if bytes.len() > MAX_BACKUP_BYTES { return Err(()); }
+    Ok(bytes)
+}
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct PowerPlan {
@@ -80,7 +90,7 @@ fn rollback_power_plan(guid: &str) -> Result<(), String> {
 pub fn apply(guid:&str, backup_path:&Path)->Result<Vec<PowerPlan>,String>{
     let current_plans=plans()?;
     if backup_path.exists() {
-        let raw=fs::read(backup_path).map_err(|_|"The saved power-plan restore point could not be read.".to_string())?;
+        let raw=read_bounded_backup(backup_path).map_err(|_|"The saved power-plan restore point could not be read or is too large.".to_string())?;
         let backup:Backup=serde_json::from_slice(&raw).map_err(|_|"The saved power-plan restore point is damaged.".to_string())?;
         validate_power_backup(&backup,&current_plans)?;
     }
@@ -111,7 +121,7 @@ pub fn apply(guid:&str, backup_path:&Path)->Result<Vec<PowerPlan>,String>{
 }
 
 pub fn restore(backup_path:&Path)->Result<Vec<PowerPlan>,String>{
-    let raw=fs::read(backup_path).map_err(|_|"No saved power-plan restore point was found.".to_string())?;
+    let raw=read_bounded_backup(backup_path).map_err(|_|"No saved power-plan restore point was found.".to_string())?;
     let backup:Backup=serde_json::from_slice(&raw).map_err(|_|"The saved power-plan restore point is damaged.".to_string())?;
     let current_plans=plans()?;
     let original=current_plans.iter().find(|p|p.guid==backup.original_guid).ok_or("The original power plan is no longer available on this PC.")?;
@@ -228,7 +238,7 @@ pub fn game_mode_status(backup_path:&Path)->Result<GameModeStatus,String>{
 pub fn game_mode_enable(backup_path:&Path)->Result<GameModeStatus,String>{
     if !cfg!(windows){return Err("Windows Game Mode controls are available on Windows only.".into());}
     if backup_path.exists() {
-        let raw=fs::read(backup_path).map_err(|_|"The saved Game Mode backup could not be read. No changes were made.".to_string())?;
+        let raw=read_bounded_backup(backup_path).map_err(|_|"The saved Game Mode backup could not be read or too large. No changes were made.".to_string())?;
         let existing:RegistryBackupSet=serde_json::from_slice(&raw).map_err(|_|"The saved Game Mode backup is damaged. No changes were made.".to_string())?;
         validate_registry_backup(&existing.values,&GAME_MODE_VALUES)?;
     } else {
@@ -263,7 +273,7 @@ pub fn game_mode_enable(backup_path:&Path)->Result<GameModeStatus,String>{
 struct RegistryBackupSet { values: Vec<RegistryBackup> }
 
 pub fn game_mode_restore(backup_path:&Path)->Result<GameModeStatus,String>{
-    let raw=fs::read(backup_path).map_err(|_|"No saved Game Mode settings backup was found.".to_string())?;
+    let raw=read_bounded_backup(backup_path).map_err(|_|"No saved Game Mode settings backup was found.".to_string())?;
     let backup:RegistryBackupSet=serde_json::from_slice(&raw).map_err(|_|"The Game Mode backup is damaged.".to_string())?;
     validate_registry_backup(&backup.values, &GAME_MODE_VALUES)?;
     for item in &backup.values { registry_restore(item)?; }
@@ -299,7 +309,7 @@ pub fn capture_status(backup_path: &Path) -> Result<CaptureStatus, String> {
 pub fn capture_disable(backup_path: &Path) -> Result<CaptureStatus, String> {
     if !cfg!(windows) { return Err("Windows background capture controls are available on Windows only.".into()); }
     if backup_path.exists() {
-        let raw=fs::read(backup_path).map_err(|_|"The saved background capture backup could not be read. No changes were made.".to_string())?;
+        let raw=read_bounded_backup(backup_path).map_err(|_|"The saved background capture backup could not be read or too large. No changes were made.".to_string())?;
         let existing:RegistryBackupSet=serde_json::from_slice(&raw).map_err(|_|"The saved background capture backup is damaged. No changes were made.".to_string())?;
         validate_registry_backup(&existing.values,&GAME_CAPTURE_VALUES)?;
     } else {
@@ -348,6 +358,17 @@ pub fn capture_restore(backup_path: &Path) -> Result<CaptureStatus, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bounded_backup_reader_rejects_oversized_data() {
+        use std::io::Write;
+        let path = std::env::temp_dir().join(format!("lio-hub-backup-test-{}.json", std::process::id()));
+        let mut file = fs::File::create(&path).unwrap();
+        file.write_all(&vec![b'x'; MAX_BACKUP_BYTES + 1]).unwrap();
+        drop(file);
+        assert!(read_bounded_backup(&path).is_err());
+        fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn power_plan_backup_must_reference_an_available_valid_plan() {
