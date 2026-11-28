@@ -70,6 +70,15 @@ fn rollback_power_plan(guid: &str) -> Result<(), String> {
 
 pub fn apply(guid:&str, backup_path:&Path)->Result<Vec<PowerPlan>,String>{
     let current_plans=plans()?;
+    if backup_path.exists() {
+        let raw=fs::read(backup_path).map_err(|_|"The saved power-plan restore point could not be read.".to_string())?;
+        let backup:Backup=serde_json::from_slice(&raw).map_err(|_|"The saved power-plan restore point is damaged.".to_string())?;
+        let normalized=extract_guid(&backup.original_guid).filter(|value| value == &backup.original_guid.to_ascii_lowercase());
+        if normalized.as_deref()!=Some(backup.original_guid.to_ascii_lowercase().as_str())
+            || !current_plans.iter().any(|plan|plan.guid==backup.original_guid.to_ascii_lowercase()) {
+            return Err("The saved power-plan restore point is invalid or its original plan is unavailable. No changes were made.".into());
+        }
+    }
     let chosen=current_plans.iter().find(|p|p.guid==guid).ok_or("That power plan is not available on this PC.")?;
     let active=current_plans.iter().find(|p|p.active).ok_or("Couldn't identify the current power plan.")?;
     if chosen.active{return Ok(current_plans);}
@@ -213,7 +222,11 @@ pub fn game_mode_status(backup_path:&Path)->Result<GameModeStatus,String>{
 
 pub fn game_mode_enable(backup_path:&Path)->Result<GameModeStatus,String>{
     if !cfg!(windows){return Err("Windows Game Mode controls are available on Windows only.".into());}
-    if !backup_path.exists(){
+    if backup_path.exists() {
+        let raw=fs::read(backup_path).map_err(|_|"The saved Game Mode backup could not be read. No changes were made.".to_string())?;
+        let existing:RegistryBackupSet=serde_json::from_slice(&raw).map_err(|_|"The saved Game Mode backup is damaged. No changes were made.".to_string())?;
+        validate_registry_backup(&existing.values,&GAME_MODE_VALUES)?;
+    } else {
         let values=GAME_MODE_VALUES.iter().map(|(k,n)|registry_read(k,n)).collect::<Result<Vec<_>,_>>()?;
         let backup=RegistryBackupSet{values};
         if let Some(parent)=backup_path.parent(){fs::create_dir_all(parent).map_err(|e|format!("Couldn't create the restore folder: {e}"))?;}
@@ -280,7 +293,11 @@ pub fn capture_status(backup_path: &Path) -> Result<CaptureStatus, String> {
 
 pub fn capture_disable(backup_path: &Path) -> Result<CaptureStatus, String> {
     if !cfg!(windows) { return Err("Windows background capture controls are available on Windows only.".into()); }
-    if !backup_path.exists() {
+    if backup_path.exists() {
+        let raw=fs::read(backup_path).map_err(|_|"The saved background capture backup could not be read. No changes were made.".to_string())?;
+        let existing:RegistryBackupSet=serde_json::from_slice(&raw).map_err(|_|"The saved background capture backup is damaged. No changes were made.".to_string())?;
+        validate_registry_backup(&existing.values,&GAME_CAPTURE_VALUES)?;
+    } else {
         let values = GAME_CAPTURE_VALUES.iter().map(|(k,n)| registry_read(k,n)).collect::<Result<Vec<_>,_>>()?;
         let backup = RegistryBackupSet { values };
         if let Some(parent) = backup_path.parent() { fs::create_dir_all(parent).map_err(|e| format!("Couldn't create the restore folder: {e}"))?; }
