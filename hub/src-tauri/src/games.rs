@@ -1,0 +1,121 @@
+//! Read-only game discovery for common Windows launchers.
+use serde::Serialize;
+use std::{fs, path::{Path, PathBuf}};
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct GameEntry {
+    pub name: String,
+    pub launcher: String,
+    pub install_path: String,
+    pub executable: Option<String>,
+}
+
+fn add_if_valid(out: &mut Vec<GameEntry>, name: String, launcher: &str, path: PathBuf, exe_rel: Option<&str>) {
+    if !path.is_dir() { return; }
+    if out.iter().any(|g| g.install_path.eq_ignore_ascii_case(&path.to_string_lossy())) { return; }
+    let exe = exe_rel.map(|p| path.join(p)).filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned());
+    out.push(GameEntry { name, launcher: launcher.into(), install_path: path.to_string_lossy().into_owned(), executable: exe });
+}
+
+fn epic_games(out: &mut Vec<GameEntry>) {
+    let mut roots = Vec::new();
+    if let Ok(pd) = std::env::var("PROGRAMDATA") {
+        roots.push(PathBuf::from(pd).join("Epic").join("EpicGamesLauncher").join("Data").join("Manifests"));
+    }
+    for root in roots {
+        let Ok(entries) = fs::read_dir(root) else { continue };
+        for entry in entries.flatten().take(500) {
+            let p = entry.path();
+            if p.extension().and_then(|s| s.to_str()) != Some("item") { continue; }
+            let Ok(raw) = fs::read_to_string(&p) else { continue };
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) else { continue };
+            let name = v.get("DisplayName").and_then(|x| x.as_str()).unwrap_or("Epic game");
+            let app = v.get("AppName").and_then(|x| x.as_str()).unwrap_or("");
+            let install = v.get("InstallLocation").and_then(|x| x.as_str()).unwrap_or("");
+            if install.is_empty() { continue; }
+            let exe = if app.eq_ignore_ascii_case("Fortnite") {
+                Some("FortniteGame/Binaries/Win64/FortniteClient-Win64-Shipping.exe")
+            } else { None };
+            add_if_valid(out, name.to_string(), "Epic Games", PathBuf::from(install), exe);
+        }
+    }
+}
+
+fn steam_library_paths() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(p) = std::env::var_os("PROGRAMFILES(X86)") { roots.push(PathBuf::from(p).join("Steam")); }
+    if let Some(p) = std::env::var_os("PROGRAMFILES") { roots.push(PathBuf::from(p).join("Steam")); }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") { roots.push(PathBuf::from(local).join("Steam")); }
+    let mut libraries = Vec::new();
+    for root in roots {
+        if root.join("steamapps").is_dir() { libraries.push(root.clone()); }
+        let vdf = root.join("steamapps").join("libraryfolders.vdf");
+        let Ok(text) = fs::read_to_string(vdf) else { continue };
+        for line in text.lines().take(1000) {
+            let trimmed = line.trim();
+            if !trimmed.contains("\"path\"") { continue; }
+            if let Some((_, rest)) = trimmed.split_once("\"path\"") {
+                let value = rest.trim().trim_start_matches('"').trim();
+                if let Some(end) = value.find('"') {
+                    let path = value[..end].replace("\\\\", "\\");
+                    let candidate = PathBuf::from(path);
+                    if candidate.join("steamapps").is_dir() { libraries.push(candidate); }
+                }
+            }
+        }
+    }
+    libraries.sort();
+    libraries.dedup();
+    libraries
+}
+
+fn steam_games(out: &mut Vec<GameEntry>) {
+    for library in steam_library_paths() {
+        let apps = library.join("steamapps");
+        let Ok(entries) = fs::read_dir(apps) else { continue };
+        for entry in entries.flatten().take(5000) {
+            let file = entry.path();
+            let Some(filename) = file.file_name().and_then(|s| s.to_str()) else { continue };
+            if !filename.starts_with("appmanifest_") || file.extension().and_then(|s| s.to_str()) != Some("acf") { continue; }
+            let Ok(text) = fs::read_to_string(&file) else { continue };
+            let name = vdf_value(&text, "name").unwrap_or_else(|| "Steam game".into());
+            let install_dir = vdf_value(&text, "installdir").unwrap_or_default();
+            if install_dir.is_empty() { continue; }
+            let path = library.join("steamapps").join("common").join(install_dir);
+            add_if_valid(out, name, "Steam", path, None);
+        }
+    }
+}
+
+fn vdf_value(text: &str, key: &str) -> Option<String> {
+    for line in text.lines().take(2000) {
+        let t = line.trim();
+        let mut parts = t.split('"').filter(|s| !s.is_empty());
+        if parts.next()? == key { return parts.next().map(str::to_string); }
+    }
+    None
+}
+
+pub fn scan() -> Vec<GameEntry> {
+    let mut games = Vec::new();
+    if cfg!(windows) { epic_games(&mut games); steam_games(&mut games); }
+    games.sort_by(|a,b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    games
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn parses_steam_vdf_values() {
+        let v = "\"AppState\"\n{\n  \"name\" \"Fortnite Test\"\n  \"installdir\" \"Example\"\n}";
+        assert_eq!(vdf_value(v, "name").as_deref(), Some("Fortnite Test"));
+        assert_eq!(vdf_value(v, "installdir").as_deref(), Some("Example"));
+    }
+    #[test]
+    fn nonexistent_install_is_not_added() {
+        let mut games = Vec::new();
+        add_if_valid(&mut games, "Missing".into(), "Test", Path::new("Z:/lio-hub-no-such-game").to_path_buf(), None);
+        assert!(games.is_empty());
+    }
+}
