@@ -254,7 +254,7 @@ mod tests {
     use super::*;
     #[test]
     fn macro_system_helpers_are_resolved_only_from_windows_system32() {
-        let root = std::path::Path::new(r"C:\\Windows");
+        let root = std::path::Path::new(r"C:\Windows");
         assert_eq!(
             windows_system_executable_path(root, "notepad.exe").unwrap(),
             root.join("System32").join("notepad.exe")
