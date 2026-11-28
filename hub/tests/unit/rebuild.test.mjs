@@ -33,6 +33,17 @@ test("network diagnostics expose both ping and DNS lookup", async () => {
   assert.match(commands, /network_dns/);
 });
 
+test("network diagnostics expose bounded Windows route tracing", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const native = await read("../../src-tauri/src/network.rs");
+  const commands = await read("../../src-tauri/src/lib.rs");
+  assert.match(ui, /invoke\("network_trace"/);
+  assert.match(ui, /id="run-trace"/);
+  assert.match(native, /\.args\(\["-d", "-h", "12", "-w", "700", host\]\)/);
+  assert.match(native, /pub fn trace_route/);
+  assert.match(commands, /network_trace/);
+});
+
 test("game library scans the documented common launchers", async () => {
   const games = await read("../../src-tauri/src/games.rs");
   for (const launcher of ["Epic Games", "Steam", "EA app", "Ubisoft Connect", "Xbox app", "Riot Client"]) {
