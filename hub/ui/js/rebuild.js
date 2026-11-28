@@ -153,7 +153,7 @@ async function restorePowerPlan(){
  catch(e){showError(e.message||String(e));}
 }
 function isValidMacroHttpsUrl(value){
- if(typeof value!=="string"||value.length>2048||value!==value.trim()||!value.startsWith("https://"))return false;
+ if(typeof value!=="string"||value.length>2048||value!==value.trim()||/[\u0000-\u0020\u007f]/.test(value)||value.includes("\\")||!value.startsWith("https://"))return false;
  const authority=value.slice(8).split(/[/?#]/,1)[0];
  if(!authority||!/^[\x00-\x7f]+$/.test(authority)||authority.includes("@")||authority.includes("\\"))return false;
  try{
