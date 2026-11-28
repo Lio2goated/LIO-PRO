@@ -99,6 +99,38 @@ pub fn ping(host: &str) -> Result<PingResult, String> {
         min_ms: min, average_ms: avg, max_ms: max, jitter_ms: jitter })
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct TraceResult {
+    pub host: String,
+    pub hops: Vec<String>,
+}
+
+/// Runs a bounded, read-only Windows route trace. It never changes network settings.
+pub fn trace_route(host: &str) -> Result<TraceResult, String> {
+    validate_host(host)?;
+    if !cfg!(windows) {
+        return Err("Route tracing is currently supported on Windows only.".into());
+    }
+    let output = Command::new("tracert")
+        .args(["-d", "-h", "12", "-w", "700", host])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .map_err(|e| format!("Couldn't start the Windows route trace: {e}"))?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    let hops = text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .filter(|line| line.chars().any(|c| c.is_ascii_digit()))
+        .take(16)
+        .map(|line| line.chars().take(200).collect::<String>())
+        .collect::<Vec<_>>();
+    if hops.is_empty() {
+        return Err("Windows returned no route trace results. Check the hostname and network connection.".into());
+    }
+    Ok(TraceResult { host: host.to_string(), hops })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
