@@ -64,8 +64,14 @@ pub fn apply(guid:&str, backup_path:&Path)->Result<Vec<PowerPlan>,String>{
     let active=current_plans.iter().find(|p|p.active).ok_or("Couldn't identify the current power plan.")?;
     if chosen.active{return Ok(current_plans);}
     if !backup_path.exists(){save_backup(backup_path,&active.guid)?;}
+    let original_guid=active.guid.clone();
     run_powercfg(&["/setactive",&chosen.guid])?;
-    plans()
+    let verified=plans()?;
+    if !verified.iter().any(|p|p.guid==chosen.guid && p.active) {
+        let _=run_powercfg(&["/setactive",&original_guid]);
+        return Err("Windows did not confirm the selected power plan. The previous plan was restored.".into());
+    }
+    Ok(verified)
 }
 
 pub fn restore(backup_path:&Path)->Result<Vec<PowerPlan>,String>{
@@ -74,8 +80,12 @@ pub fn restore(backup_path:&Path)->Result<Vec<PowerPlan>,String>{
     let current_plans=plans()?;
     let original=current_plans.iter().find(|p|p.guid==backup.original_guid).ok_or("The original power plan is no longer available on this PC.")?;
     run_powercfg(&["/setactive",&original.guid])?;
+    let verified=plans()?;
+    if !verified.iter().any(|p|p.guid==backup.original_guid && p.active) {
+        return Err("Windows did not confirm the original power plan. The restore point was kept.".into());
+    }
     fs::remove_file(backup_path).map_err(|e|format!("Restored the plan, but couldn't remove the old restore point: {e}"))?;
-    plans()
+    Ok(verified)
 }
 
 
