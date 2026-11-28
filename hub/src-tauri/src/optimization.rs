@@ -58,6 +58,15 @@ fn save_backup(path:&Path, guid:&str)->Result<(),String>{
     fs::rename(&tmp,path).map_err(|e|format!("Couldn't finalize the restore point: {e}"))
 }
 
+fn validate_power_backup(backup: &Backup, current_plans: &[PowerPlan]) -> Result<(), String> {
+    let normalized = backup.original_guid.to_ascii_lowercase();
+    if extract_guid(&backup.original_guid).as_deref() != Some(normalized.as_str())
+        || !current_plans.iter().any(|plan| plan.guid == normalized) {
+        return Err("The saved power-plan restore point is invalid or its original plan is unavailable. No changes were made.".into());
+    }
+    Ok(())
+}
+
 fn rollback_power_plan(guid: &str) -> Result<(), String> {
     run_powercfg(&["/setactive", guid])?;
     let verified = plans()?;
@@ -73,11 +82,7 @@ pub fn apply(guid:&str, backup_path:&Path)->Result<Vec<PowerPlan>,String>{
     if backup_path.exists() {
         let raw=fs::read(backup_path).map_err(|_|"The saved power-plan restore point could not be read.".to_string())?;
         let backup:Backup=serde_json::from_slice(&raw).map_err(|_|"The saved power-plan restore point is damaged.".to_string())?;
-        let normalized=extract_guid(&backup.original_guid).filter(|value| value == &backup.original_guid.to_ascii_lowercase());
-        if normalized.as_deref()!=Some(backup.original_guid.to_ascii_lowercase().as_str())
-            || !current_plans.iter().any(|plan|plan.guid==backup.original_guid.to_ascii_lowercase()) {
-            return Err("The saved power-plan restore point is invalid or its original plan is unavailable. No changes were made.".into());
-        }
+        validate_power_backup(&backup,&current_plans)?;
     }
     let chosen=current_plans.iter().find(|p|p.guid==guid).ok_or("That power plan is not available on this PC.")?;
     let active=current_plans.iter().find(|p|p.active).ok_or("Couldn't identify the current power plan.")?;
@@ -343,6 +348,20 @@ pub fn capture_restore(backup_path: &Path) -> Result<CaptureStatus, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn power_plan_backup_must_reference_an_available_valid_plan() {
+        let plans = vec![PowerPlan {
+            guid: "381b4222-f694-41f0-9685-ff5bb260df2e".into(),
+            name: "Balanced".into(),
+            active: true,
+        }];
+        let valid = Backup { original_guid: plans[0].guid.clone() };
+        assert!(validate_power_backup(&valid, &plans).is_ok());
+        assert!(validate_power_backup(&Backup { original_guid: "not-a-guid".into() }, &plans).is_err());
+        assert!(validate_power_backup(&Backup { original_guid: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa".into() }, &plans).is_err());
+        assert!(validate_power_backup(&Backup { original_guid: format!("x{}", plans[0].guid) }, &plans).is_err());
+    }
 
     #[test]
     fn extracts_only_guid_shape_without_unicode_boundary_panics() {
