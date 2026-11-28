@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("rebuilt app exposes the requested core modules", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  for (const name of ["Dashboard", "Game Library", "Game Optimizer", "FPS Optimizer", "Network & Ping", "Macro Studio", "Streaming Center", "Live Monitor", "Reports", "Void AI", "Settings"]) {
+    assert.ok(ui.includes(name), `missing module: ${name}`);
+  }
+});
+
+test("gaming optimizations use direct reversible settings, not preset profiles", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const native = await read("../../src-tauri/src/lib.rs");
+  assert.match(ui, /invoke\("game_mode_enable"\)/);
+  assert.match(ui, /invoke\("capture_disable"\)/);
+  assert.match(ui, /invoke\("power_plan_apply"/);
+  assert.match(ui, /invoke\("power_plan_restore"\)/);
+  assert.match(native, /game_mode_restore/);
+  assert.match(native, /capture_restore/);
+  assert.doesNotMatch(native, /engine_(?:status|install|remove|run)/);
+});
+
+test("game library scans the documented common launchers", async () => {
+  const games = await read("../../src-tauri/src/games.rs");
+  for (const launcher of ["Epic Games", "Steam", "EA app", "Ubisoft Connect", "Xbox app", "Riot Client"]) {
+    assert.ok(games.includes(launcher), `missing launcher: ${launcher}`);
+  }
+});
+
+test("live monitor refreshes local hardware readings and cleans up on navigation", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /setInterval\(refreshMonitor,2000\)/);
+  assert.match(ui, /function stopLiveMonitor\(\)/);
+  assert.match(ui, /pc_analysis/);
+});
+
+test("streaming center detects OBS locally without reading stream secrets", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const analyzer = await read("../../src-tauri/src/analyzer.rs");
+  assert.match(ui, /invoke\("streaming_status"\)/);
+  assert.match(analyzer, /obs64\.exe/);
+  assert.match(analyzer, /obs\.exe/);
+  assert.match(analyzer, /does not inspect stream keys/);
+});
+
+test("reports and macro definitions are stored locally", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /lio-hub-reports-v1/);
+  assert.match(ui, /lio-hub-macros-v1/);
+  assert.match(ui, /slice\(0,30\)/);
+});
+
+test("offline app security policy has no remote connection origins", async () => {
+  const config = JSON.parse(await read("../../src-tauri/tauri.conf.json"));
+  const csp = config.app.security.csp;
+  assert.match(csp, /connect-src ipc: http:\/\/ipc\.localhost/);
+  assert.doesNotMatch(csp, /https?:\/\//);
+  const native = await read("../../src-tauri/src/lib.rs");
+  assert.doesNotMatch(native, /open_lio_link|pub mod links/);
+});
