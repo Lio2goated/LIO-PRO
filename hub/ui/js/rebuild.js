@@ -31,6 +31,7 @@ let macroDraft = [];
 let monitorTimer = null;
 let monitorBusy = false;
 let streamStatus = null;
+let savedReports = loadReports();
 const invoke = async (name, args={}) => {
   const fn = window.__TAURI__?.core?.invoke;
   if (!fn) throw new Error("Native desktop commands are available when Lio Hub is running as its Windows app.");
@@ -241,6 +242,29 @@ async function scanGames(){
  catch(e){showError(e.message||String(e));}
  finally{if(current==="games"){renderPage();}}
 }
+function loadReports(){
+ try{const value=JSON.parse(localStorage.getItem("lio-hub-reports-v1")||"[]");return Array.isArray(value)?value.filter(x=>x&&typeof x.id==="string"&&typeof x.created_at==="number").slice(0,30):[];}
+ catch{return [];}
+}
+function persistReports(){localStorage.setItem("lio-hub-reports-v1",JSON.stringify(savedReports.slice(0,30)));}
+function reportsPage(){
+ const items=savedReports.length?savedReports.map(r=>`<article class="macro-card"><div class="macro-card-head"><div><b>${esc(new Date(r.created_at).toLocaleString())}</b><small>${esc(r.cpu_brand)} · ${r.memory_used_gb.toFixed(1)} / ${r.memory_total_gb.toFixed(1)} GB RAM</small></div><button class="btn secondary delete-report" data-id="${esc(r.id)}">Delete</button></div><p class="muted">CPU ${r.cpu_usage.toFixed(1)}% · ${esc((r.gpu_names||[]).join(", ")||"GPU not detected")}</p>${r.ping?`<p class="muted">Ping to ${esc(r.ping.host)}: ${r.ping.average_ms===null?"no replies":r.ping.average_ms.toFixed(1)+" ms"} average · ${r.ping.packet_loss_percent.toFixed(0)}% loss</p>`:"<p class=\\"muted\\">No network measurement included</p>"}</article>`).join(""):'<div class="notice">No reports saved yet. Run a system scan, then save a local report.</div>';
+ return `<div class="page-heading"><div class="eyebrow">LOCAL DIAGNOSTIC HISTORY</div><h1>Reports</h1><p>Save snapshots of system readings on this PC. Reports stay in this app's local storage.</p></div><div class="action-row"><button class="btn" id="save-report" ${analysis?"":"disabled"}>Save current report</button><button class="btn secondary" id="clear-reports" ${savedReports.length?"":"disabled"}>Clear report history</button></div><div class="section-head"><div><h2>Saved reports</h2><p>${savedReports.length} of 30 local snapshots</p></div></div><div class="macro-list">${items}</div>`;
+}
+function saveCurrentReport(){
+ if(!analysis){showError("Run a system scan before saving a report.");return;}
+ const report={id:crypto.randomUUID(),created_at:Date.now(),cpu_brand:analysis.cpu_brand,cpu_usage:analysis.cpu_usage,memory_total_gb:analysis.memory_total_gb,memory_used_gb:analysis.memory_used_gb,gpu_names:analysis.gpu_names||[],disks:analysis.disks||[],top_processes:analysis.top_processes||[],ping:pingResult?{host:pingResult.host,average_ms:pingResult.average_ms,packet_loss_percent:pingResult.packet_loss_percent}:null};
+ savedReports=[report,...savedReports].slice(0,30);
+ try{persistReports();renderPage();showSuccess("Saved a local diagnostic report.");}
+ catch(e){savedReports=savedReports.slice(1);showError("Couldn't save the report in local app storage.");}
+}
+function deleteReport(id){
+ savedReports=savedReports.filter(r=>r.id!==id);persistReports();renderPage();
+}
+function clearReports(){
+ if(!window.confirm("Delete all locally saved diagnostic reports? This cannot be undone."))return;
+ savedReports=[];persistReports();renderPage();
+}
 function streamingPage(){
  const status=streamStatus===null?'<div class="notice">Scan running applications to check whether OBS Studio is open.</div>':streamStatus.obs_running?'<div class="stats">'+stat("OBS STUDIO","RUNNING","Detected locally")+'</div><div class="notice">OBS is open. Lio Hub does not read stream keys, scenes or recordings.</div>':'<div class="stats">'+stat("OBS STUDIO","NOT DETECTED","OBS may not be installed or open")+'</div>';
  return `<div class="page-heading"><div class="eyebrow">STREAMING CENTER</div><h1>Streaming Center</h1><p>Check whether OBS Studio is running on this PC.</p></div><div class="section-head"><div><h2>OBS Studio detection</h2><p>Read-only local process check</p></div><button class="btn secondary" id="scan-obs">Scan for OBS</button></div>${status}<div class="notice">Stream readiness checks, audio device checks and encoder recommendations are still being built. This scan does not access private OBS settings or stream credentials.</div>`;
@@ -293,7 +317,7 @@ function showError(message){
 }
 function renderPage(){
  const page=document.getElementById("page"); if(!page)return;
- page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="macros"?macroPage():current==="monitor"?monitorPage():current==="streaming"?streamingPage():modulePage();
+ page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="macros"?macroPage():current==="monitor"?monitorPage():current==="streaming"?streamingPage():current==="reports"?reportsPage():modulePage();
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
@@ -315,6 +339,9 @@ function renderPage(){
  page.querySelectorAll(".remove-step").forEach(b=>b.addEventListener("click",()=>{macroDraft.splice(Number(b.dataset.index),1);renderPage();}));
  page.querySelectorAll(".run-macro").forEach(b=>b.addEventListener("click",()=>runMacroProfile(b.dataset.id)));
  page.querySelectorAll(".delete-macro").forEach(b=>b.addEventListener("click",()=>deleteMacroProfile(b.dataset.id)));
+ page.querySelector("#save-report")?.addEventListener("click",saveCurrentReport);
+ page.querySelector("#clear-reports")?.addEventListener("click",clearReports);
+ page.querySelectorAll(".delete-report").forEach(b=>b.addEventListener("click",()=>deleteReport(b.dataset.id)));
  page.querySelector("#scan-obs")?.addEventListener("click",scanObs);
  page.querySelector("#start-monitor")?.addEventListener("click",startLiveMonitor);
  page.querySelector("#stop-monitor")?.addEventListener("click",()=>{stopLiveMonitor();renderPage();});
