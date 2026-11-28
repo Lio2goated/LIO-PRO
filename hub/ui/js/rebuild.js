@@ -81,7 +81,7 @@ const descriptions = {
  streaming:["Streaming Center","Check whether OBS Studio is running.","OBS process detection is available. Stream readiness, audio device checks and encoder recommendations are still being built."],
  monitor:["Live Monitor","See real hardware readings while you play or stream.","Live CPU, memory, disk, GPU and supported temperature readings are being connected."],
  reports:["Reports","Keep a local history of diagnostic snapshots.","Save up to 30 local system snapshots with CPU, memory, GPU adapter names, storage and optional ping results. A full change history is still being built."],
- void:["Void AI","An assistant for PC optimization plus a controlled coding workspace.","Local model support will be optional. Hosted model providers may have their own usage limits and costs."],
+ void:["Void AI","A planned local assistant for PC optimization and controlled coding tasks.","No hosted AI connection or automatic file upload is active in this build."],
  settings:["Settings","Control local data, permissions, backups and restore points.","The settings panel will include local data management and restore controls."]
 };
 
