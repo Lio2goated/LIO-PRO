@@ -1,3 +1,4 @@
+use serde::Deserialize;
 //! Macro Studio files: export (Save dialog) and import (Open dialog).
 //! Only plain-text Lio Macro Studio files, at most 1 MB. The interface checks the content
 //! (format, version, safety rules) before using it.
@@ -27,7 +28,7 @@ pub fn validate_steps(steps: &[MacroStep]) -> Result<(), String> {
             MacroStep::OpenUrl { url } => {
                 let Some((scheme, rest)) = url.split_once("://") else { return Err("Macro links must use HTTPS.".into()) };
                 if scheme != "https" { return Err("Macro links must use HTTPS.".into()); }
-                let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+                let host = rest.split(|c| matches!(c, '/' | '?' | '#')).next().unwrap_or("");
                 if host.is_empty() || host.contains('@') || !host.is_ascii()
                     || !host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':'))
                     || host.starts_with('.') || host.ends_with('.') || host.contains("..")
