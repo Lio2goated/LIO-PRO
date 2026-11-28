@@ -89,11 +89,13 @@ fn steam_games(out: &mut Vec<GameEntry>) {
 
 fn vdf_value(text: &str, key: &str) -> Option<String> {
     for line in text.lines().take(2000) {
-        let t = line.trim();
-        let mut parts = t.split('"').filter(|s| !s.is_empty());
-        if let Some(found_key) = parts.next() {
-            if found_key == key { return parts.next().map(str::to_string); }
-        }
+        let line = line.trim();
+        let Some(after_open) = line.strip_prefix('"') else { continue };
+        let Some((found_key, after_key)) = after_open.split_once('"') else { continue };
+        if found_key != key { continue; }
+        let value = after_key.trim().strip_prefix('"')?;
+        let (value, _) = value.split_once('"')?;
+        return Some(value.to_string());
     }
     None
 }
