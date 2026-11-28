@@ -155,19 +155,21 @@ async function restorePowerPlan(){
 function isValidMacroHttpsUrl(value){
  if(typeof value!=="string"||value.length>2048||value!==value.trim()||!value.startsWith("https://"))return false;
  const authority=value.slice(8).split(/[/?#]/,1)[0];
- if(!authority||authority.includes("@")||authority.includes("\\"))return false;
+ if(!authority||!/^[\x00-\x7f]+$/.test(authority)||authority.includes("@")||authority.includes("\\"))return false;
  try{
   const parsed=new URL(value);
   if(parsed.protocol!=="https:"||parsed.username||parsed.password||!parsed.hostname)return false;
   if(parsed.hostname.startsWith("[")&&parsed.hostname.endsWith("]")){
-   const suffix=authority.slice(authority.indexOf("]")+1);
+   const close=authority.indexOf("]");
+   if(authority.slice(0,close+1).toLowerCase()!==parsed.hostname.toLowerCase())return false;
+   const suffix=authority.slice(close+1);
    return suffix===""||(suffix.startsWith(":")&&/^:[1-9][0-9]{0,4}$/.test(suffix)&&Number(suffix.slice(1))<=65535);
   }
   const parts=authority.split(":");
   if(parts.length>2)return false;
   if(parts.length===2&&(!/^[1-9][0-9]{0,4}$/.test(parts[1])||Number(parts[1])>65535))return false;
   const host=parsed.hostname;
-  if(host.length>253)return false;
+  if(parts[0].toLowerCase()!==host.toLowerCase()||host.length>253)return false;
   return host.split(".").every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label));
  }catch{return false;}
 }
