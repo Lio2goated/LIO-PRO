@@ -68,10 +68,11 @@ fn detect_gpu_names() -> Vec<String> { Vec::new() }
 pub struct StreamingStatus {
     pub obs_running: bool,
     pub process_names: Vec<String>,
+    pub audio_devices: Vec<String>,
 }
 
-/// Detects OBS Studio by its process name. This is read-only and does not inspect stream keys,
-/// scene contents, recordings or other private OBS data.
+/// Reads OBS process presence and available Windows audio endpoints. This does not inspect
+/// stream keys, scenes, recordings, microphone content or other private OBS data.
 pub fn streaming_status() -> Result<StreamingStatus, String> {
     let mut sys = System::new().map_err(|e| format!("Couldn't inspect running applications: {e}"))?;
     sys.refresh_processes(ProcessesToUpdate::All, true);
@@ -80,7 +81,20 @@ pub fn streaming_status() -> Result<StreamingStatus, String> {
         .filter(|name| matches!(name.to_ascii_lowercase().as_str(), "obs64.exe" | "obs.exe"))
         .take(8)
         .collect();
-    Ok(StreamingStatus { obs_running: !process_names.is_empty(), process_names })
+    #[cfg(windows)]
+    let audio_devices = {
+        let output = std::process::Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-Command", "Get-PnpDevice -Class AudioEndpoint -Status OK | Select-Object -ExpandProperty FriendlyName"])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .output();
+        output.ok().map(|o| String::from_utf8_lossy(&o.stdout).lines()
+            .map(str::trim).filter(|s| !s.is_empty() && s.len() <= 200)
+            .take(24).map(str::to_string).collect()).unwrap_or_default()
+    };
+    #[cfg(not(windows))]
+    let audio_devices: Vec<String> = Vec::new();
+    Ok(StreamingStatus { obs_running: !process_names.is_empty(), process_names, audio_devices })
 }
 
 pub fn analyze() -> Result<Analysis, String> {
