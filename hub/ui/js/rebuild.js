@@ -287,8 +287,17 @@ async function scanGames(){
  finally{if(current==="games"){renderPage();}}
 }
 function loadReports(){
- try{const value=JSON.parse(localStorage.getItem("lio-hub-reports-v1")||"[]");return Array.isArray(value)?value.filter(x=>x&&typeof x.id==="string"&&typeof x.created_at==="number").slice(0,30):[];}
- catch{return [];}
+ try{
+  const value=JSON.parse(localStorage.getItem("lio-hub-reports-v1")||"[]");
+  if(!Array.isArray(value))return [];
+  return value.filter(x=>{
+   if(!x||typeof x!=="object"||typeof x.id!=="string"||x.id.length>100||!Number.isFinite(x.created_at)||typeof x.cpu_brand!=="string"||!Number.isFinite(x.cpu_usage)||!Number.isFinite(x.memory_total_gb)||x.memory_total_gb<0||!Number.isFinite(x.memory_used_gb)||x.memory_used_gb<0)return false;
+   if(!Array.isArray(x.gpu_names)||!x.gpu_names.every(name=>typeof name==="string"&&name.length<=300))return false;
+   if(!Array.isArray(x.disks)||!Array.isArray(x.top_processes))return false;
+   if(x.ping!==null&&x.ping!==undefined&&(!x.ping||typeof x.ping.host!=="string"||x.ping.host.length>253||(x.ping.average_ms!==null&&!Number.isFinite(x.ping.average_ms))||!Number.isFinite(x.ping.packet_loss_percent)||x.ping.packet_loss_percent<0||x.ping.packet_loss_percent>100))return false;
+   return true;
+  }).slice(0,30);
+ }catch{return [];}
 }
 function persistReports(){localStorage.setItem("lio-hub-reports-v1",JSON.stringify(savedReports.slice(0,30)));}
 function loadChangeHistory(){
