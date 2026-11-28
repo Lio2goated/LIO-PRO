@@ -147,6 +147,20 @@ fn power_plan_restore(app: tauri::AppHandle) -> Result<Vec<optimization::PowerPl
     optimization::restore(&power_backup_path(&app)?)
 }
 
+fn windows_system_executable_path(windows_dir: &std::path::Path, name: &str) -> Result<std::path::PathBuf, String> {
+    if !["clip.exe", "notepad.exe", "calc.exe", "explorer.exe"].contains(&name) {
+        return Err("That Windows helper is not in the safe launch list.".into());
+    }
+    Ok(windows_dir.join("System32").join(name))
+}
+
+fn windows_directory() -> Result<std::path::PathBuf, String> {
+    let root = std::env::var_os("WINDIR")
+        .or_else(|| std::env::var_os("SystemRoot"))
+        .ok_or("Windows system directory could not be located.")?;
+    Ok(std::path::PathBuf::from(root))
+}
+
 #[tauri::command]
 async fn macro_run(app: tauri::AppHandle, steps: Vec<macros::MacroStep>) -> Result<(), String> {
     macros::validate_steps(&steps)?;
@@ -157,7 +171,9 @@ async fn macro_run(app: tauri::AppHandle, steps: Vec<macros::MacroStep>) -> Resu
             match step {
                 macros::MacroStep::CopyText { text } => {
                     if !cfg!(windows) { return Err("Clipboard macro steps are currently supported on Windows only.".into()); }
-                    let mut child = std::process::Command::new("clip.exe")
+                    let clip = windows_system_executable_path(&windows_directory()?, "clip.exe")?;
+                    if !clip.is_file() { return Err("Windows clipboard helper was not found in System32.".into()); }
+                    let mut child = std::process::Command::new(clip)
                         .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null())
                         .stderr(std::process::Stdio::null()).spawn()
                         .map_err(|e| format!("Couldn't start the Windows clipboard helper: {e}"))?;
@@ -175,7 +191,11 @@ async fn macro_run(app: tauri::AppHandle, steps: Vec<macros::MacroStep>) -> Resu
                         "file_explorer" => "explorer.exe",
                         _ => return Err("That app is not in the safe launch list.".into()),
                     };
-                    std::process::Command::new(executable).spawn()
+                    let system_executable = windows_system_executable_path(&windows_directory()?, executable)?;
+                    if !system_executable.is_file() {
+                        return Err(format!("{executable} was not found in the Windows System32 folder."));
+                    }
+                    std::process::Command::new(system_executable).spawn()
                         .map_err(|e| format!("Couldn't launch {executable}: {e}"))?;
                 }
                 macros::MacroStep::OpenUrl { url } => {
@@ -232,6 +252,21 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn macro_system_helpers_are_resolved_only_from_windows_system32() {
+        let root = std::path::Path::new(r"C:\\Windows");
+        assert_eq!(
+            windows_system_executable_path(root, "notepad.exe").unwrap(),
+            root.join("System32").join("notepad.exe")
+        );
+        assert_eq!(
+            windows_system_executable_path(root, "clip.exe").unwrap(),
+            root.join("System32").join("clip.exe")
+        );
+        assert!(windows_system_executable_path(root, "evil.exe").is_err());
+        assert!(windows_system_executable_path(root, "..\\evil.exe").is_err());
+    }
+
     #[test]
     fn app_info_reports_platform() {
         let i = app_info_for("Lio Hub", "0.1.0", "windows", "x86_64");
