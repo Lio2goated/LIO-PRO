@@ -121,21 +121,27 @@ const GAME_MODE_VALUES: [(&str, &str); 2] = [
     (r"HKCU\Software\Microsoft\GameBar", "AutoGameModeEnabled"),
 ];
 
-fn registry_read(key: &str, name: &str) -> RegistryBackup {
+fn registry_read(key: &str, name: &str) -> Result<RegistryBackup,String> {
     let output = Command::new("reg.exe").args(["query", key, "/v", name]).output();
     let mut backup = RegistryBackup { key:key.into(), name:name.into(), reg_type:None, data:None };
-    let Ok(output) = output else { return backup };
-    if !output.status.success() { return backup; }
+    let output=output.map_err(|e|format!("Couldn't read the Windows gaming setting: {e}"))?;
+    if !output.status.success() {
+        let message=format!("{} {}",String::from_utf8_lossy(&output.stdout),String::from_utf8_lossy(&output.stderr)).to_lowercase();
+        if message.contains("unable to find") || message.contains("cannot find") {
+            return Ok(backup);
+        }
+        return Err(format!("Couldn't safely read the original Windows setting {name}. No changes were made."));
+    }
     let text = String::from_utf8_lossy(&output.stdout);
     for line in text.lines() {
         let fields: Vec<&str> = line.split_whitespace().collect();
         if fields.len() >= 3 && fields[0].eq_ignore_ascii_case(name) {
             backup.reg_type = Some(fields[1].to_string());
             backup.data = Some(fields[2..].join(" "));
-            break;
+            return Ok(backup);
         }
     }
-    backup
+    Err(format!("Windows returned an unreadable value for {name}. No changes were made."))
 }
 
 fn registry_write(key: &str, name: &str, reg_type: &str, data: &str) -> Result<(),String> {
@@ -162,7 +168,7 @@ fn registry_restore(item: &RegistryBackup) -> Result<(),String> {
 
 pub fn game_mode_status(backup_path:&Path)->Result<GameModeStatus,String>{
     if !cfg!(windows){return Err("Windows Game Mode controls are available on Windows only.".into());}
-    let values:Vec<_>=GAME_MODE_VALUES.iter().map(|(k,n)|registry_read(k,n)).collect();
+    let values:Vec<_>=GAME_MODE_VALUES.iter().map(|(k,n)|registry_read(k,n)).collect::<Result<_,_>>()?;
     let enabled=values.len()==GAME_MODE_VALUES.len() && values.iter().all(|v|v.data.as_deref().is_some_and(|d|d=="0x1"||d=="1"));
     Ok(GameModeStatus{enabled,backed_up:backup_path.exists()})
 }
@@ -170,7 +176,8 @@ pub fn game_mode_status(backup_path:&Path)->Result<GameModeStatus,String>{
 pub fn game_mode_enable(backup_path:&Path)->Result<GameModeStatus,String>{
     if !cfg!(windows){return Err("Windows Game Mode controls are available on Windows only.".into());}
     if !backup_path.exists(){
-        let backup=RegistryBackupSet{values:GAME_MODE_VALUES.iter().map(|(k,n)|registry_read(k,n)).collect()};
+        let values=GAME_MODE_VALUES.iter().map(|(k,n)|registry_read(k,n)).collect::<Result<Vec<_>,_>>()?;
+        let backup=RegistryBackupSet{values};
         if let Some(parent)=backup_path.parent(){fs::create_dir_all(parent).map_err(|e|format!("Couldn't create the restore folder: {e}"))?;}
         let tmp=backup_path.with_extension("tmp");
         fs::write(&tmp,serde_json::to_vec(&backup).map_err(|e|e.to_string())?).map_err(|e|format!("Couldn't save the gaming settings backup: {e}"))?;
