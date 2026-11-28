@@ -16,6 +16,7 @@ pub mod engine;
 pub mod games;
 pub mod links;
 pub mod macros;
+pub mod network;
 pub mod platform;
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -52,6 +53,11 @@ fn open_lio_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
     let safe = links::check_lio_link(&url)?;
     use tauri_plugin_opener::OpenerExt;
     app.opener().open_url(safe, None::<&str>).map_err(|e| format!("Couldn't open the link: {e}"))
+}
+
+#[tauri::command]
+async fn network_ping(host: String) -> Result<network::PingResult, String> {
+    tauri::async_runtime::spawn_blocking(move || network::ping(&host)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -134,7 +140,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, game_scan, engine_status, engine_install, engine_remove, engine_run, macro_save_file, macro_open_file])
+        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, game_scan, network_ping, engine_status, engine_install, engine_remove, engine_run, macro_save_file, macro_open_file])
         .run(tauri::generate_context!())
         .expect("error while running Lio Hub");
 }
