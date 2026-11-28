@@ -14,7 +14,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | FPS Optimizer | Lists Windows power plans and switches/restores the active plan with a local backup |
 | Network & Ping | Five ICMP requests plus Windows DNS resolution timing, returned addresses and bounded route trace (up to 12 hops) |
 | Macro Studio | Local workflows for copying text, launching approved Windows apps, opening user-supplied HTTPS links and waiting |
-| Streaming Center | Local OBS Studio process detection |
+| Streaming Center | Local OBS Studio process detection and read-only listing of available Windows audio endpoints |
 | Live Monitor | Two-second refresh for CPU, memory, storage, adapter names and top processes |
 | Reports | Saves up to 30 local diagnostic snapshots and records up to 100 successful Windows setting changes |
 | Void AI | Planned; no cloud model or data upload is active |
