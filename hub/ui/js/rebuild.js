@@ -79,13 +79,13 @@ const descriptions = {
  games:["Game Library","Detect games installed on this PC.","The library identifies supported installations. It does not create optimization presets or change game files."],
  optimizer:["Game Optimizer","Apply direct, reversible Windows gaming optimizations.","Windows Game Mode and background capture controls now scan current values, save restore points, apply changes and verify the result."],
  fps:["FPS Optimizer","Review Windows power settings that can affect performance.","The app can inspect available Windows power plans and switch plans with a saved restore point. No FPS increase is guaranteed."],
- network:["Network & Ping","Measure latency, jitter, packet loss and DNS lookup time.","The tool runs five ICMP pings and measures Windows DNS resolution. Route tracing is still being built."],
+ network:["Network & Ping","Measure latency, jitter, packet loss and DNS lookup time.","The tool runs five ICMP pings, measures Windows DNS resolution and traces up to 12 network hops."],
  macros:["Macro Studio","Create desktop productivity automations with clear controls.","Build workflows that copy text, launch approved apps, open HTTPS links and wait between steps. Hotkeys are not available yet."],
- streaming:["Streaming Center","Check whether OBS Studio is running.","OBS process detection is available. Stream readiness, audio device checks and encoder recommendations are still being built."],
- monitor:["Live Monitor","See real hardware readings while you play or stream.","Live CPU, memory, disk, GPU and supported temperature readings are being connected."],
- reports:["Reports","Keep a local history of diagnostic snapshots.","Save up to 30 local system snapshots with CPU, memory, GPU adapter names, storage and optional ping results. A full change history is still being built."],
+ streaming:["Streaming Center","Check whether OBS Studio is running.","Checks whether OBS is running and lists available Windows audio endpoint names. It does not test microphone audio or inspect OBS settings."],
+ monitor:["Live Monitor","See real hardware readings while you play or stream.","Refreshes CPU, memory, storage availability, GPU adapter names and top processes. GPU utilization, temperatures and in-game FPS are not available yet."],
+ reports:["Reports","Keep a local history of diagnostic snapshots.","Save up to 30 local system snapshots and review up to 100 successful Windows setting changes. Both histories stay on this PC."],
  void:["Void AI","A planned local assistant for PC optimization and controlled coding tasks.","No hosted AI connection or automatic file upload is active in this build."],
- settings:["Settings","Control local data, permissions, backups and restore points.","The settings panel will include local data management and restore controls."]
+ settings:["Settings","Control local data, permissions, backups and restore points.","Manage saved macros, reports and change history. Windows restore backups are preserved separately."]
 };
 
 function gameOptimizerPage(){
