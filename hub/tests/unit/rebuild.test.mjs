@@ -57,7 +57,7 @@ test("offline app security policy has no remote connection origins", async () =>
   const config = JSON.parse(await read("../../src-tauri/tauri.conf.json"));
   const csp = config.app.security.csp;
   assert.match(csp, /connect-src ipc: http:\/\/ipc\.localhost/);
-  assert.doesNotMatch(csp, /https?:\/\//);
+  assert.doesNotMatch(csp, /https?:\/\/(?!ipc\.localhost)/);
   const native = await read("../../src-tauri/src/lib.rs");
   assert.doesNotMatch(native, /open_lio_link|pub mod links/);
 });
