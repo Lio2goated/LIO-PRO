@@ -1,4 +1,4 @@
-//! Reversible Windows power-plan selection. No registry edits or elevated commands.
+//! Reversible Windows power-plan and Game Mode controls with local restore points.
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path, process::Command};
 
@@ -197,11 +197,26 @@ pub fn game_mode_restore(backup_path:&Path)->Result<GameModeStatus,String>{
 }
 
 #[cfg(test)]
-mod tests{
+mod tests {
     use super::*;
-    #[test] fn extracts_only_guid_shape(){
-        assert_eq!(extract_guid("Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e (Balanced)"),Some("381b4222-f694-41f0-9685-ff5bb260df2e".into()));
-        assert_eq!(extract_guid("no plan listed"),None);
-        assert_eq!(extract_guid("😀 scheme 381b4222-f694-41f0-9685-ff5bb260df2e"),Some("381b4222-f694-41f0-9685-ff5bb260df2e".into()));
+
+    #[test]
+    fn extracts_only_guid_shape_without_unicode_boundary_panics() {
+        assert_eq!(extract_guid("Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e (Balanced)"), Some("381b4222-f694-41f0-9685-ff5bb260df2e".into()));
+        assert_eq!(extract_guid("no plan listed"), None);
+        assert_eq!(extract_guid("😀 scheme 381b4222-f694-41f0-9685-ff5bb260df2e"), Some("381b4222-f694-41f0-9685-ff5bb260df2e".into()));
+    }
+
+    #[test]
+    fn registry_backup_round_trips_existing_and_missing_values() {
+        let backup = RegistryBackupSet { values: vec![
+            RegistryBackup { key: r"HKCU\Software\Example".into(), name: "Enabled".into(), reg_type: Some("REG_DWORD".into()), data: Some("0x1".into()) },
+            RegistryBackup { key: r"HKCU\Software\Example".into(), name: "Missing".into(), reg_type: None, data: None },
+        ] };
+        let encoded = serde_json::to_vec(&backup).unwrap();
+        let decoded: RegistryBackupSet = serde_json::from_slice(&encoded).unwrap();
+        assert_eq!(decoded.values.len(), 2);
+        assert_eq!(decoded.values[0].data.as_deref(), Some("0x1"));
+        assert_eq!(decoded.values[1].reg_type, None);
     }
 }
