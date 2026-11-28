@@ -116,6 +116,7 @@ mod tests {
         let result = dns_lookup("2001:4860:4860::8888").unwrap();
         assert_eq!(result.addresses, vec!["2001:4860:4860::8888"]);
         assert_eq!(result.lookup_ms, 0.0);
+        assert!(result.is_ip_literal);
     }
     #[test]
     fn parses_windows_and_unix_ping_times() {
