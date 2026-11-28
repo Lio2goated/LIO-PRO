@@ -108,10 +108,8 @@ fn conventional_launcher_games(out: &mut Vec<GameEntry>) {
 
     roots.push((pf.join("EA Games"), "EA app"));
     roots.push((pfx86.join("Ubisoft").join("Ubisoft Game Launcher").join("games"), "Ubisoft Connect"));
-    roots.push((PathBuf::from(r"C:\XboxGames"), "Xbox app"));
-    if let Some(system) = std::env::var_os("SYSTEMDRIVE") {
-        roots.push((PathBuf::from(format!("{}\\XboxGames", system.to_string_lossy().trim_end_matches('\\').trim_end_matches('/'))), "Xbox app"));
-    }
+    let system = std::env::var_os("SYSTEMDRIVE").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("C:\\"));
+    roots.push((system.join("XboxGames"), "Xbox app"));
 
     for (root, launcher) in roots {
         let Ok(entries) = fs::read_dir(&root) else { continue };
