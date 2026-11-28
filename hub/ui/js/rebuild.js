@@ -71,7 +71,7 @@ const descriptions = {
  games:["Game Library","Detect games installed on this PC.","The library identifies supported installations. It does not create optimization presets or change game files."],
  optimizer:["Game Optimizer","Apply direct, reversible Windows gaming optimizations.","Windows Game Mode and background capture controls now scan current values, save restore points, apply changes and verify the result."],
  fps:["FPS Optimizer","Review Windows power settings that can affect performance.","The app can inspect available Windows power plans and switch plans with a saved restore point. No FPS increase is guaranteed."],
- network:["Network & Ping","Measure connection latency to a chosen host.","The current tool runs a real ping test. Jitter, packet loss, route analysis and DNS checks are still being built."],
+ network:["Network & Ping","Measure latency, jitter and packet loss to a chosen host.","The current tool runs five real ICMP pings and reports average latency, jitter and packet loss. DNS and route analysis are still being built."],
  macros:["Macro Studio","Create desktop productivity automations with clear controls.","The macro builder will support safe desktop workflows, hotkeys and text snippets. It will not automate competitive gameplay or bypass anti-cheat."],
  streaming:["Streaming Center","Prepare your PC and OBS setup for stable streams.","OBS detection and stream-readiness checks are planned."],
  monitor:["Live Monitor","See real hardware readings while you play or stream.","Live CPU, memory, disk, GPU and supported temperature readings are being connected."],
