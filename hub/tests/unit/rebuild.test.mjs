@@ -103,6 +103,7 @@ test("Void AI uses only locally installed Ollama models and offers assistant and
   assert.match(ui, /invoke\("void_ai_models"\)/);
   assert.match(ui, /invoke\("void_ai_ask"/);
   assert.match(ui, /Void AI Coding Assistant/);
+  assert.match(ui, /Local AI can use substantial RAM and CPU/);
   assert.match(native, /127\.0\.0\.1:11434/);
   assert.match(native, /\/api\/tags/);
   assert.match(native, /\/api\/generate/);
