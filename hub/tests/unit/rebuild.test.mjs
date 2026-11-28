@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { runInNewContext } from "node:vm";
 import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
@@ -87,6 +88,20 @@ test("Macro Studio validates HTTPS links before saving or importing", async () =
   assert.match(ui, /parts\[0\]\.toLowerCase\(\)!==host\.toLowerCase\(\)/);
   assert.match(ui, /if\(step\.type===\"open_url\"\)return isValidMacroHttpsUrl\(step\.url\)/);
   assert.match(ui, /Enter a valid HTTPS website address/);
+});
+
+test("Macro Studio HTTPS validator accepts safe hosts and rejects malformed authorities", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const start = ui.indexOf("function isValidMacroHttpsUrl(value){");
+  const end = ui.indexOf("function isValidMacroStepShape(step){", start);
+  assert.ok(start >= 0 && end > start, "HTTPS validator source is present");
+  const validate = runInNewContext(ui.slice(start, end) + "\nisValidMacroHttpsUrl", { URL });
+  for (const url of ["https://example.com", "https://Example.com:443/path", "https://[2001:db8::1]:8443"]) {
+    assert.equal(validate(url), true, "accepted safe URL " + url);
+  }
+  for (const url of ["http://example.com", "https://user@example.com", "https://-evil.com", "https://example.com:0", "https://example.com:70000", "https://%65xample.com", "https://éxample.com", "https://example.com\\\\@evil.test"]) {
+    assert.equal(validate(url), false, "rejected unsafe URL " + url);
+  }
 });
 
 test("macro validation enforces the Windows runner cumulative wait limit", async () => {
