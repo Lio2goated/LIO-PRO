@@ -17,7 +17,7 @@ pub struct PingResult {
 pub fn validate_host(host: &str) -> Result<(), String> {
     if host.is_empty() || host.len() > 253 || !host.is_ascii()
         || !host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':'))
-        || host.starts_with('.') || host.ends_with('.') || host.contains("..")
+        || host.starts_with('.') || host.starts_with('-') || host.ends_with('.') || host.contains("..")
     {
         return Err("Enter a valid hostname or IP address.".into());
     }
@@ -66,7 +66,7 @@ mod tests {
     use super::*;
     #[test]
     fn rejects_shell_metacharacters_and_bad_hosts() {
-        for host in ["", "bad host", "example.com; whoami", "$(cmd)", "a..b", ".hidden"] {
+        for host in ["", "bad host", "example.com; whoami", "$(cmd)", "a..b", ".hidden", "-t"] {
             assert!(validate_host(host).is_err(), "accepted {host}");
         }
         assert!(validate_host("1.1.1.1").is_ok());
