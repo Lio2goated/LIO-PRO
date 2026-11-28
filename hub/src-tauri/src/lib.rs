@@ -130,6 +130,49 @@ async fn engine_run(app: tauri::AppHandle, action: String, packs: Vec<String>, i
     tauri::async_runtime::spawn_blocking(move || engine::run_in(&dir, &req)).await.map_err(|e| e.to_string())?
 }
 
+
+#[tauri::command]
+async fn macro_run(app: tauri::AppHandle, steps: Vec<macros::MacroStep>) -> Result<(), String> {
+    macros::validate_steps(&steps)?;
+    use std::io::Write;
+    use tauri_plugin_opener::OpenerExt;
+    for step in steps {
+        match step {
+            macros::MacroStep::CopyText { text } => {
+                if !cfg!(windows) { return Err("Clipboard macro steps are currently supported on Windows only.".into()); }
+                let mut child = std::process::Command::new("clip.exe")
+                    .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null()).spawn()
+                    .map_err(|e| format!("Couldn't start the Windows clipboard helper: {e}"))?;
+                if let Some(mut input) = child.stdin.take() {
+                    input.write_all(text.as_bytes()).map_err(|e| format!("Couldn't copy the text: {e}"))?;
+                }
+                let status = child.wait().map_err(|e| format!("Couldn't finish copying the text: {e}"))?;
+                if !status.success() { return Err("Windows couldn't copy that text to the clipboard.".into()); }
+            }
+            macros::MacroStep::LaunchApp { app: target } => {
+                if !cfg!(windows) { return Err("App launch macro steps are currently supported on Windows only.".into()); }
+                let executable = match target.as_str() {
+                    "notepad" => "notepad.exe",
+                    "calculator" => "calc.exe",
+                    "file_explorer" => "explorer.exe",
+                    _ => return Err("That app is not in the safe launch list.".into()),
+                };
+                std::process::Command::new(executable).spawn()
+                    .map_err(|e| format!("Couldn't launch {executable}: {e}"))?;
+            }
+            macros::MacroStep::OpenUrl { url } => {
+                app.opener().open_url(url, None::<&str>)
+                    .map_err(|e| format!("Couldn't open the macro link: {e}"))?;
+            }
+            macros::MacroStep::Wait { milliseconds } => {
+                std::thread::sleep(std::time::Duration::from_millis(milliseconds));
+            }
+        }
+    }
+    Ok(())
+}
+
 #[tauri::command]
 async fn macro_save_file(app: tauri::AppHandle, contents: String, file_name: String) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
@@ -163,7 +206,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, game_scan, network_ping, power_plans, power_plan_apply, power_plan_restore, engine_status, engine_install, engine_remove, engine_run, macro_save_file, macro_open_file])
+        .invoke_handler(tauri::generate_handler![app_info, open_lio_link, pc_analysis, game_scan, network_ping, power_plans, power_plan_apply, power_plan_restore, macro_run, engine_status, engine_install, engine_remove, engine_run, macro_save_file, macro_open_file])
         .run(tauri::generate_context!())
         .expect("error while running Lio Hub");
 }
