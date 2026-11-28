@@ -21,6 +21,8 @@ let current = "dashboard";
 let analysis = null;
 let appInfo = null;
 let installedGames = null;
+let pingResult = null;
+let pingHost = "1.1.1.1";
 const invoke = async (name, args={}) => {
   const fn = window.__TAURI__?.core?.invoke;
   if (!fn) throw new Error("Native desktop commands are available when Lio Hub is running as its Windows app.");
@@ -72,6 +74,20 @@ const descriptions = {
  void:["Void AI","An assistant for PC optimization plus a controlled coding workspace.","Local model support will be optional. Hosted model providers may have their own usage limits and costs."],
  settings:["Settings","Control local data, permissions, backups and restore points.","The settings panel will include local data management and restore controls."]
 };
+function networkPage(){
+ const r=pingResult;
+ const metric=(label,value,unit="")=>`<article class="stat"><span>${label}</span><strong>${value}${unit}</strong></article>`;
+ const result=r?`<div class="stats network-stats">${metric("AVERAGE",r.average_ms===null?"No replies":r.average_ms.toFixed(1)," ms")}${metric("JITTER",r.jitter_ms===null?"—":r.jitter_ms.toFixed(1)," ms")}${metric("PACKET LOSS",r.packet_loss_percent.toFixed(0),"%")}${metric("REPLIES",r.received+" / "+r.sent)}</div><p class="footnote">Tested ${esc(r.host)}. Results reflect this connection and route at the time of testing.</p>`:'<div class="notice">Run a five-packet ping test to measure latency and packet loss.</div>';
+ return `<div class="page-heading"><div class="eyebrow">CONNECTION DIAGNOSTICS</div><h1>Network & Ping</h1><p>Measure real network latency, jitter and packet loss. This tool does not claim to change your ISP route or guarantee lower game ping.</p></div><div class="panel network-panel"><label for="ping-host">Test hostname or IP address</label><div class="ping-form"><input id="ping-host" value="${esc(pingHost)}" maxlength="253" spellcheck="false" placeholder="1.1.1.1"><button class="btn" id="run-ping">Run ping test</button></div><p class="muted">Default target is Cloudflare DNS. You can also test your router or a game server address if you know it.</p></div><div class="section-head"><div><h2>Latest measurement</h2><p>Five ICMP echo requests</p></div></div>${result}`;
+}
+async function runPing(){
+ const input=document.getElementById("ping-host"); if(!input)return;
+ pingHost=input.value.trim();
+ const btn=document.getElementById("run-ping");btn.disabled=true;btn.textContent="Testing…";
+ try{pingResult=await invoke("network_ping",{host:pingHost});}
+ catch(e){showError(e.message||String(e));}
+ finally{if(current==="network"){renderPage();}}
+}
 function gamesPage(){
  const games=installedGames;
  const content=games===null?'<div class="notice">Game scan has not run yet.</div>':games.length===0?'<div class="notice">No supported Epic Games or Steam installations were found. You can still add manual game profiles in a future update.</div>':`<div class="game-list">${games.map(g=>`<article class="game-row"><div class="game-badge">${icon("games")}</div><div class="game-details"><b>${esc(g.name)}</b><span>${esc(g.launcher)} · ${esc(g.install_path)}</span>${g.executable?`<small>Executable verified</small>`:'<small>Install folder found · executable not verified</small>'}</div><span class="pill ready">DETECTED</span></article>`).join("")}</div>`;
@@ -99,10 +115,11 @@ function showError(message){
 }
 function renderPage(){
  const page=document.getElementById("page"); if(!page)return;
- page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():modulePage();
+ page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="network"?networkPage():modulePage();
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
+ page.querySelector("#run-ping")?.addEventListener("click",runPing);
  page.querySelector("#back")?.addEventListener("click",()=>{current="dashboard";layout();renderPage();});
 }
 layout();renderPage();
