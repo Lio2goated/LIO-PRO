@@ -96,6 +96,22 @@ test("module descriptions match shipped diagnostics and do not advertise complet
   assert.doesNotMatch(ui, /A full change history is still being built/);
 });
 
+test("Void AI uses only locally installed Ollama models and offers assistant and coding modes", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const native = await read("../../src-tauri/src/void_ai.rs");
+  const commands = await read("../../src-tauri/src/lib.rs");
+  assert.match(ui, /invoke\("void_ai_models"\)/);
+  assert.match(ui, /invoke\("void_ai_ask"/);
+  assert.match(ui, /Void AI Coding Assistant/);
+  assert.match(native, /127\.0\.0\.1:11434/);
+  assert.match(native, /\/api\/tags/);
+  assert.match(native, /\/api\/generate/);
+  assert.match(native, /contains\("cloud"\)/);
+  assert.match(native, /Only local model URLs are accepted|local-only/i);
+  assert.match(commands, /void_ai_models, void_ai_ask/);
+  assert.doesNotMatch(native, /https:\/\//);
+});
+
 test("successful Windows optimizer changes are recorded locally", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /lio-hub-change-history-v1/);
