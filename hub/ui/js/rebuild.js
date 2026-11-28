@@ -28,6 +28,8 @@ let gameMode = null;
 let captureStatus = null;
 let macroProfiles = loadMacroProfiles();
 let macroDraft = [];
+let monitorTimer = null;
+let monitorBusy = false;
 const invoke = async (name, args={}) => {
   const fn = window.__TAURI__?.core?.invoke;
   if (!fn) throw new Error("Native desktop commands are available when Lio Hub is running as its Windows app.");
@@ -35,6 +37,7 @@ const invoke = async (name, args={}) => {
 };
 const esc = value => String(value ?? "Unknown").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function layout(){
+  stopLiveMonitor();
   root.innerHTML = `<div class="shell">
     <aside class="sidebar">
       <div class="brand"><div class="brand-mark">L</div><div><b>LIO HUB</b><small>PERFORMANCE CENTER</small></div></div>
@@ -237,6 +240,32 @@ async function scanGames(){
  catch(e){showError(e.message||String(e));}
  finally{if(current==="games"){renderPage();}}
 }
+function monitorContent(){
+ const a=analysis;
+ if(!a)return '<div class="notice">Start monitoring to collect hardware readings from this PC.</div>';
+ const disks=(a.disks||[]).map(d=>`<article class="stat"><span>DISK · ${esc(d.mount)}</span><strong>${d.free_gb.toFixed(1)} GB free</strong><small>${d.total_gb.toFixed(1)} GB total</small></article>`).join("");
+ const processes=(a.top_processes||[]).map(p=>`<tr><td>${esc(p.name)}</td><td>${p.cpu.toFixed(1)}%</td><td>${p.memory_mb} MB</td></tr>`).join("");
+ return `<div class="stats">${stat("CPU LOAD",a.cpu_usage.toFixed(1)+"%","Current system reading")}${stat("MEMORY",a.memory_used_gb.toFixed(1)+" / "+a.memory_total_gb.toFixed(1)+" GB","Used / total")}${stat("PROCESSOR",esc(a.cpu_brand),a.cores_logical+" logical cores")}${stat("GRAPHICS",esc((a.gpu_names||[]).join(", ")||"Not detected"),"Adapter name only")}</div><div class="section-head"><div><h2>Storage</h2><p>Available space on detected drives</p></div></div><div class="stats">${disks||'<div class="notice">No supported local drives detected.</div>'}</div><div class="section-head"><div><h2>Top processes</h2><p>Sorted by CPU use during the latest sample</p></div></div><div class="table-wrap"><table><thead><tr><th>Process</th><th>CPU</th><th>Memory</th></tr></thead><tbody>${processes||'<tr><td colspan="3">No process data</td></tr>'}</tbody></table></div><p class="footnote">Readings refresh every two seconds while monitoring is active. GPU utilization, frame rate and temperatures are not yet available from this monitor.</p>`;
+}
+function monitorPage(){
+ return `<div class="page-heading"><div class="eyebrow">HARDWARE TELEMETRY</div><h1>Live Monitor</h1><p>Watch CPU, memory, storage and top process readings from your PC.</p></div><div class="action-row"><button class="btn" id="start-monitor" ${monitorTimer?"disabled":""}>Start monitoring</button><button class="btn secondary" id="stop-monitor" ${monitorTimer?"":"disabled"}>Stop monitoring</button></div><div id="monitor-content">${monitorContent()}</div>`;
+}
+async function refreshMonitor(){
+ if(monitorBusy||current!=="monitor")return;
+ monitorBusy=true;
+ try{analysis=await invoke("pc_analysis");}
+ catch(e){if(current==="monitor")showError(e.message||String(e));}
+ finally{monitorBusy=false;if(current==="monitor"){const el=document.getElementById("monitor-content");if(el)el.innerHTML=monitorContent();}}
+}
+function startLiveMonitor(){
+ if(monitorTimer)return;
+ refreshMonitor();
+ monitorTimer=setInterval(refreshMonitor,2000);
+ renderPage();
+}
+function stopLiveMonitor(){
+ if(monitorTimer){clearInterval(monitorTimer);monitorTimer=null;}
+}
 function modulePage(){
  const [title,sub,body]=descriptions[current]||descriptions.dashboard;
  return `<div class="page-heading"><div class="eyebrow">LIO HUB MODULE</div><h1>${title}</h1><p>${sub}</p></div><div class="panel"><div class="panel-icon">${icon(nav.find(x=>x[0]===current)[2])}</div><span class="pill">BUILDING</span><h2>${title} is being built</h2><p>${body}</p><p class="muted">This screen is intentionally marked as in development. It does not show pretend controls or claim that an optimization has been applied.</p><button class="btn secondary" id="back">← Back to dashboard</button></div>`;
@@ -253,7 +282,7 @@ function showError(message){
 }
 function renderPage(){
  const page=document.getElementById("page"); if(!page)return;
- page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="macros"?macroPage():modulePage();
+ page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="macros"?macroPage():current==="monitor"?monitorPage():modulePage();
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
@@ -275,6 +304,8 @@ function renderPage(){
  page.querySelectorAll(".remove-step").forEach(b=>b.addEventListener("click",()=>{macroDraft.splice(Number(b.dataset.index),1);renderPage();}));
  page.querySelectorAll(".run-macro").forEach(b=>b.addEventListener("click",()=>runMacroProfile(b.dataset.id)));
  page.querySelectorAll(".delete-macro").forEach(b=>b.addEventListener("click",()=>deleteMacroProfile(b.dataset.id)));
+ page.querySelector("#start-monitor")?.addEventListener("click",startLiveMonitor);
+ page.querySelector("#stop-monitor")?.addEventListener("click",()=>{stopLiveMonitor();renderPage();});
  page.querySelector("#back")?.addEventListener("click",()=>{current="dashboard";layout();renderPage();});
 }
 layout();renderPage();
