@@ -25,6 +25,7 @@ let pingResult = null;
 let pingHost = "1.1.1.1";
 let powerPlans = null;
 let gameMode = null;
+let captureStatus = null;
 let macroProfiles = loadMacroProfiles();
 let macroDraft = [];
 const invoke = async (name, args={}) => {
@@ -80,9 +81,26 @@ const descriptions = {
 };
 
 function gameOptimizerPage(){
- const status=gameMode===null?'<div class="notice">Scan Windows Game Mode to read the current settings.</div>':`<div class="stats">${stat("WINDOWS GAME MODE",gameMode.enabled?"ENABLED":"NOT ENABLED","AllowAutoGameMode registry setting")}${stat("RESTORE POINT",gameMode.backed_up?"SAVED":"NOT SAVED","Original registry values")}</div>`;
- return `<div class="page-heading"><div class="eyebrow">REAL WINDOWS SETTINGS</div><h1>Game Optimizer</h1><p>Change Windows gaming settings directly. No preset profiles and no fake performance claims.</p></div><div class="notice">This control enables Windows Game Mode by setting two current-user Windows values. Lio Hub backs up their original values first and can restore them exactly. It does not guarantee more FPS.</div><div class="section-head"><div><h2>Windows Game Mode</h2><p>Helps Windows prioritize gaming activity on supported systems</p></div><button class="btn secondary" id="scan-game-mode">Scan settings</button></div>${status}<div class="action-row"><button class="btn" id="enable-game-mode">Enable Game Mode</button><button class="btn secondary" id="restore-game-mode">Restore original settings</button></div><p class="footnote">Changes are limited to your Windows user account. No administrator permission is requested.</p>`;
+ const status=gameMode===null?'<div class="notice">Scan Windows Game Mode to read the current settings.</div>':'<div class="stats">'+stat("WINDOWS GAME MODE",gameMode.enabled?"ENABLED":"NOT ENABLED","Both registry values verified")+stat("RESTORE POINT",gameMode.backed_up?"SAVED":"NOT SAVED","Original registry values")+'</div>';
+ const capture=captureStatus===null?'<div class="notice">Background capture has not been scanned yet.</div>':'<div class="stats">'+stat("BACKGROUND CAPTURE",captureStatus.background_capture_enabled?"ENABLED":"DISABLED","Windows Game DVR capture")+stat("RESTORE POINT",captureStatus.backed_up?"SAVED":"NOT SAVED","Original capture values")+'</div>';
+ return '<div class="page-heading"><div class="eyebrow">REAL WINDOWS SETTINGS</div><h1>Game Optimizer</h1><p>Change Windows gaming settings directly. No preset profiles and no fake performance claims.</p></div><div class="notice">Game Mode is backed up before it is enabled. Changes are verified and can be restored. No guaranteed FPS gains.</div><div class="section-head"><div><h2>Windows Game Mode</h2><p>Helps Windows prioritize gaming activity on supported systems</p></div><button class="btn secondary" id="scan-game-mode">Scan settings</button></div>'+status+'<div class="action-row"><button class="btn" id="enable-game-mode">Enable Game Mode</button><button class="btn secondary" id="restore-game-mode">Restore original settings</button></div><p class="footnote">Changes are limited to your Windows user account. No administrator permission is requested.</p><div class="section-head"><div><h2>Windows background capture</h2><p>Disable Game DVR background recording to reduce capture activity</p></div><button class="btn secondary" id="scan-capture">Scan settings</button></div><div class="notice">This disables Windows Game DVR background capture only. Xbox Game Bar background clips may stop working. OBS recording and streaming are not changed. Performance gains are not guaranteed.</div>'+capture+'<div class="action-row"><button class="btn" id="disable-capture">Disable background capture</button><button class="btn secondary" id="restore-capture">Restore original capture settings</button></div>';
 }
+async function scanCapture(){
+ try{captureStatus=await invoke("capture_status");}
+ catch(e){showError(e.message||String(e));}
+ finally{if(current==="optimizer")renderPage();}
+}
+async function disableCapture(){
+ if(!window.confirm("Disable Windows Game DVR background capture? Xbox Game Bar background clips may stop working. Lio Hub will back up the exact original registry values first."))return;
+ try{captureStatus=await invoke("capture_disable");renderPage();}
+ catch(e){showError(e.message||String(e));}
+}
+async function restoreCapture(){
+ if(!window.confirm("Restore the exact Windows background capture settings saved before the change?"))return;
+ try{captureStatus=await invoke("capture_restore");renderPage();}
+ catch(e){showError(e.message||String(e));}
+}
+
 async function scanGameMode(){
  try{gameMode=await invoke("game_mode_status");}
  catch(e){showError(e.message||String(e));}
@@ -242,6 +260,9 @@ function renderPage(){
  page.querySelector("#run-ping")?.addEventListener("click",runPing);
  page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
  page.querySelector("#scan-game-mode")?.addEventListener("click",scanGameMode);
+ page.querySelector("#scan-capture")?.addEventListener("click",scanCapture);
+ page.querySelector("#disable-capture")?.addEventListener("click",disableCapture);
+ page.querySelector("#restore-capture")?.addEventListener("click",restoreCapture);
  page.querySelector("#enable-game-mode")?.addEventListener("click",enableGameMode);
  page.querySelector("#restore-game-mode")?.addEventListener("click",restoreGameMode);
  page.querySelector("#restore-power")?.addEventListener("click",restorePowerPlan);
