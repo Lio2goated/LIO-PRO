@@ -16,7 +16,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | Macro Studio | Local workflows for copying text, launching approved Windows apps, opening user-supplied HTTPS links and waiting |
 | Streaming Center | Local OBS Studio process detection |
 | Live Monitor | Two-second refresh for CPU, memory, storage, adapter names and top processes |
-| Reports | Saves up to 30 local diagnostic snapshots |
+| Reports | Saves up to 30 local diagnostic snapshots and records up to 100 successful Windows setting changes |
 | Void AI | Planned; no cloud model or data upload is active |
 | Settings | Local macro and report data management; Windows restore backups are preserved |
 
