@@ -144,6 +144,12 @@ mod tests {
         assert!(validate_host("2001:4860:4860::8888").is_ok());
     }
     #[test]
+    fn route_trace_rejects_invalid_hosts_before_running() {
+        assert!(trace_route("-d").is_err());
+        assert!(trace_route("example.com;whoami").is_err());
+    }
+
+    #[test]
     fn dns_ip_literals_do_not_go_through_hostname_resolution() {
         let result = dns_lookup("2001:4860:4860::8888").unwrap();
         assert_eq!(result.addresses, vec!["2001:4860:4860::8888"]);
