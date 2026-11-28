@@ -140,7 +140,7 @@ fn registry_restore(item: &RegistryBackup) -> Result<(),String> {
 pub fn game_mode_status(backup_path:&Path)->Result<GameModeStatus,String>{
     if !cfg!(windows){return Err("Windows Game Mode controls are available on Windows only.".into());}
     let values:Vec<_>=GAME_MODE_VALUES.iter().map(|(k,n)|registry_read(k,n)).collect();
-    let enabled=values.iter().any(|v|v.name=="AllowAutoGameMode" && v.data.as_deref().is_some_and(|d|d=="0x1"||d=="1"));
+    let enabled=values.len()==GAME_MODE_VALUES.len() && values.iter().all(|v|v.data.as_deref().is_some_and(|d|d=="0x1"||d=="1"));
     Ok(GameModeStatus{enabled,backed_up:backup_path.exists()})
 }
 
@@ -159,7 +159,12 @@ pub fn game_mode_enable(backup_path:&Path)->Result<GameModeStatus,String>{
             return Err(error);
         }
     }
-    game_mode_status(backup_path)
+    let verified=game_mode_status(backup_path)?;
+    if !verified.enabled {
+        let _=game_mode_restore(backup_path);
+        return Err("Windows did not confirm that Game Mode was enabled. The original settings were restored.".into());
+    }
+    Ok(verified)
 }
 
 #[derive(Debug, Serialize, Deserialize)]
