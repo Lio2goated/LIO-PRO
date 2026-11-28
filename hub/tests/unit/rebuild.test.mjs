@@ -98,6 +98,18 @@ test("Macro Studio validates HTTPS links before saving or importing", async () =
   assert.match(ui, /Enter a valid HTTPS website address/);
 });
 
+test("Macro Studio text limits match the native UTF-8 byte limit", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const start = ui.indexOf("function utf8ByteLength(value){");
+  const end = ui.indexOf("function isValidMacroShape(macro){", start);
+  assert.ok(start >= 0 && end > start, "UTF-8 macro validator is present");
+  const validate = runInNewContext(ui.slice(start, end) + "\nisValidMacroStepShape", { TextEncoder });
+  assert.equal(validate({ type: "copy_text", text: "a".repeat(10000) }), true);
+  assert.equal(validate({ type: "copy_text", text: "a".repeat(10001) }), false);
+  assert.equal(validate({ type: "copy_text", text: "é".repeat(5000) }), true);
+  assert.equal(validate({ type: "copy_text", text: "é".repeat(5001) }), false, "multibyte text is measured in bytes");
+});
+
 test("Macro Studio import rejects unsupported profile versions", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   const start = ui.indexOf("function isSupportedMacroImport(data){");
