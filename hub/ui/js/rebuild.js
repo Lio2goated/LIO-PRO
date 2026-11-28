@@ -194,9 +194,10 @@ function saveMacro(){
  const name=document.getElementById("macro-name")?.value.trim();
  if(!name){showError("Give your macro a name first.");return;}
  if(!macroDraft.length){showError("Add at least one step first.");return;}
- macroProfiles.push({id:crypto.randomUUID(),name,steps:[...macroDraft]});
+ const previous=macroProfiles;
+ macroProfiles=[...previous,{id:crypto.randomUUID(),name,steps:[...macroDraft]}];
  try{saveMacroProfiles();macroDraft=[];renderPage();}
- catch(e){showError("Couldn't save this macro in local app storage.");}
+ catch(e){macroProfiles=previous;showError("Couldn't save this macro in local app storage.");}
 }
 async function exportMacroProfiles(){
  const contents=JSON.stringify({format:"lio-macro-studio",version:1,macros:macroProfiles},null,2);
@@ -210,8 +211,10 @@ async function importMacroProfiles(){
   if(data.format!=="lio-macro-studio"||!Array.isArray(data.macros)||data.macros.length>200)throw new Error("That file is not a supported Lio Macro Studio profile.");
   const imported=data.macros.filter(isValidMacroShape);
   if(imported.length!==data.macros.length)throw new Error("Some macros have an invalid name or step list.");
+  const previous=macroProfiles;
   macroProfiles=imported.map(m=>({id:crypto.randomUUID(),name:m.name,steps:m.steps}));
-  saveMacroProfiles();renderPage();showSuccess("Imported "+macroProfiles.length+" macro(s).");
+  try{saveMacroProfiles();}catch(error){macroProfiles=previous;throw new Error("Couldn't save imported macros in local app storage.");}
+  renderPage();showSuccess("Imported "+macroProfiles.length+" macro(s).");
  }catch(e){showError(e.message||String(e));}
 }
 function showSuccess(message){
@@ -226,7 +229,10 @@ async function runMacroProfile(id){
  catch(e){showError(e.message||String(e));}
 }
 function deleteMacroProfile(id){
- macroProfiles=macroProfiles.filter(m=>m.id!==id);saveMacroProfiles();renderPage();
+ const previous=macroProfiles;
+ macroProfiles=previous.filter(m=>m.id!==id);
+ try{saveMacroProfiles();renderPage();}
+ catch(e){macroProfiles=previous;showError("Couldn't update saved macros in local app storage.");}
 }
 
 function networkPage(){
@@ -273,7 +279,10 @@ function settingsPage(){
 }
 function clearAllMacros(){
  if(!window.confirm("Delete every saved Macro Studio workflow from this PC? This cannot be undone."))return;
- macroProfiles=[];saveMacroProfiles();renderPage();
+ const previous=macroProfiles;
+ macroProfiles=[];
+ try{saveMacroProfiles();renderPage();}
+ catch(e){macroProfiles=previous;showError("Couldn't clear saved macros in local app storage.");}
 }
 function reportsPage(){
  const items=savedReports.length?savedReports.map(r=>{
@@ -291,11 +300,17 @@ function saveCurrentReport(){
  catch(e){savedReports=previous;showError("Couldn't save the report in local app storage.");}
 }
 function deleteReport(id){
- savedReports=savedReports.filter(r=>r.id!==id);persistReports();renderPage();
+ const previous=savedReports;
+ savedReports=previous.filter(r=>r.id!==id);
+ try{persistReports();renderPage();}
+ catch(e){savedReports=previous;showError("Couldn't update report history in local app storage.");}
 }
 function clearReports(){
  if(!window.confirm("Delete all locally saved diagnostic reports? This cannot be undone."))return;
- savedReports=[];persistReports();renderPage();
+ const previous=savedReports;
+ savedReports=[];
+ try{persistReports();renderPage();}
+ catch(e){savedReports=previous;showError("Couldn't clear report history in local app storage.");}
 }
 function streamingPage(){
  const status=streamStatus===null?'<div class="notice">Scan running applications to check whether OBS Studio is open.</div>':streamStatus.obs_running?'<div class="stats">'+stat("OBS STUDIO","RUNNING","Detected locally")+'</div><div class="notice">OBS is open. Lio Hub does not read stream keys, scenes or recordings.</div>':'<div class="stats">'+stat("OBS STUDIO","NOT DETECTED","OBS may not be installed or open")+'</div>';
