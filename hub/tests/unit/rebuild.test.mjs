@@ -65,6 +65,9 @@ test("streaming center detects OBS locally without reading stream secrets", asyn
   assert.match(analyzer, /obs64\.exe/);
   assert.match(analyzer, /obs\.exe/);
   assert.match(analyzer, /does not inspect stream keys/);
+  assert.match(analyzer, /Get-PnpDevice -Class AudioEndpoint -Status OK/);
+  assert.match(analyzer, /pub audio_devices: Vec<String>/);
+  assert.match(ui, /Available audio endpoints/);
 });
 
 test("macro import and saved local data validate every step shape", async () => {
