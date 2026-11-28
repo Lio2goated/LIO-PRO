@@ -17,7 +17,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | Streaming Center | Local OBS Studio process detection and read-only listing of available Windows audio endpoints |
 | Live Monitor | Two-second refresh for CPU, memory, storage, adapter names and top processes |
 | Reports | Saves up to 30 local diagnostic snapshots and records up to 100 successful Windows setting changes |
-| Void AI | Planned; no cloud model or data upload is active |
+| Void AI | Optional local Ollama integration for assistant and coding modes; connects only to 127.0.0.1 and uses models already installed locally |
 | Settings | Local macro and report data management; Windows restore backups are preserved |
 
 ## Important limitations
@@ -34,7 +34,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 ## Safety and privacy
 
 - Core app features are local-first and do not require an account or internet access.
-- There is no analytics or telemetry collection in the rebuilt app.
+- There is no analytics or telemetry collection in the rebuilt app.\n- Void AI sends prompts only to a local Ollama service on 127.0.0.1. It does not call hosted AI providers or automatically upload files. Ollama and a local model must be installed separately.
 - System changes are explicit, backed up where applicable, verified and reversible.
 - The app does not disable Windows Defender, Windows Firewall or Windows Update.
 - Macro definitions and diagnostic reports are stored locally on this PC.
