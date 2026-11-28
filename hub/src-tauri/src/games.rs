@@ -91,7 +91,9 @@ fn vdf_value(text: &str, key: &str) -> Option<String> {
     for line in text.lines().take(2000) {
         let t = line.trim();
         let mut parts = t.split('"').filter(|s| !s.is_empty());
-        if parts.next()? == key { return parts.next().map(str::to_string); }
+        if let Some(found_key) = parts.next() {
+            if found_key == key { return parts.next().map(str::to_string); }
+        }
     }
     None
 }
