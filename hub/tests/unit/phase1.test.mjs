@@ -192,12 +192,12 @@ test("only the test environment is configured; no production values or secrets a
     assert.ok(!JWT.test(t), `${path.relative(HUB, f)} contains a key-like token`);
   }
 });
-test("the app may only connect to the test Supabase project and the test site", () => {
+test("the rebuilt desktop shell has no cloud connection requirement", () => {
   const csp = JSON.parse(readFileSync(path.join(HUB, "src-tauri/tauri.conf.json"), "utf8")).app.security.csp;
   const connect = csp.split(";").map((x) => x.trim()).find((x) => x.startsWith("connect-src")).split(/\s+/).slice(1);
-  assert.deepEqual(connect, ["ipc:", "http://ipc.localhost", env().supabaseUrl, env().siteUrl]);
-  assert.ok(isLioLink(env().siteUrl + "/#/pro"));
-  assert.ok(!isLioLink("https://evil--liostweaks.netlify.app/"));
+  assert.deepEqual(connect, ["ipc:", "http://ipc.localhost"]);
+  assert.ok(!csp.includes("https://"));
+  assert.ok(!csp.includes("supabase"));
 });
 test("shared files are identical to the website's and the engine fingerprint is current", () => {
   assert.deepEqual(syncCheck({ check: true }), []);
