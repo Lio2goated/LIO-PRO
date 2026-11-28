@@ -341,7 +341,7 @@ pub fn capture_disable(backup_path: &Path) -> Result<CaptureStatus, String> {
 }
 
 pub fn capture_restore(backup_path: &Path) -> Result<CaptureStatus, String> {
-    let raw = fs::read(backup_path).map_err(|_| "No saved background capture backup was found.".to_string())?;
+    let raw = read_bounded_backup(backup_path).map_err(|_| "No saved background capture backup was found or it is too large.".to_string())?;
     let backup: RegistryBackupSet = serde_json::from_slice(&raw).map_err(|_| "The background capture backup is damaged.".to_string())?;
     validate_registry_backup(&backup.values, &GAME_CAPTURE_VALUES)?;
     for item in &backup.values { registry_restore(item)?; }
