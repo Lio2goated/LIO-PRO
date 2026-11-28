@@ -1,6 +1,19 @@
 //! Read-only game discovery for common Windows launchers.
 use serde::Serialize;
-use std::{fs, path::PathBuf};
+use std::{fs, io::Read, path::{Path, PathBuf}};
+
+const MAX_MANIFEST_BYTES: usize = 1_000_000;
+
+fn read_bounded<R: Read>(reader: R, max_bytes: usize) -> Option<String> {
+    let mut bytes = Vec::with_capacity(max_bytes.min(8192));
+    reader.take((max_bytes + 1) as u64).read_to_end(&mut bytes).ok()?;
+    if bytes.len() > max_bytes { return None; }
+    String::from_utf8(bytes).ok()
+}
+
+fn read_manifest(path: &Path) -> Option<String> {
+    read_bounded(fs::File::open(path).ok()?, MAX_MANIFEST_BYTES)
+}
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct GameEntry {
@@ -11,7 +24,7 @@ pub struct GameEntry {
 }
 
 fn add_if_valid(out: &mut Vec<GameEntry>, name: String, launcher: &str, path: PathBuf, exe_rel: Option<&str>) {
-    if !path.is_dir() { return; }
+    if !path.is_dir() || name.is_empty() || name.len() > 200 || path.as_os_str().len() > 4096 { return; }
     if out.iter().any(|g| g.install_path.eq_ignore_ascii_case(&path.to_string_lossy())) { return; }
     let exe = exe_rel.map(|p| path.join(p)).filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned());
     out.push(GameEntry { name, launcher: launcher.into(), install_path: path.to_string_lossy().into_owned(), executable: exe });
@@ -27,7 +40,7 @@ fn epic_games(out: &mut Vec<GameEntry>) {
         for entry in entries.flatten().take(500) {
             let p = entry.path();
             if p.extension().and_then(|s| s.to_str()) != Some("item") { continue; }
-            let Ok(raw) = fs::read_to_string(&p) else { continue };
+            let Some(raw) = read_manifest(&p) else { continue };
             let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) else { continue };
             let name = v.get("DisplayName").and_then(|x| x.as_str()).unwrap_or("Epic game");
             let app = v.get("AppName").and_then(|x| x.as_str()).unwrap_or("");
@@ -50,7 +63,7 @@ fn steam_library_paths() -> Vec<PathBuf> {
     for root in roots {
         if root.join("steamapps").is_dir() { libraries.push(root.clone()); }
         let vdf = root.join("steamapps").join("libraryfolders.vdf");
-        let Ok(text) = fs::read_to_string(vdf) else { continue };
+        let Some(text) = read_manifest(&vdf) else { continue };
         for line in text.lines().take(1000) {
             let trimmed = line.trim();
             if !trimmed.contains("\"path\"") { continue; }
@@ -77,7 +90,7 @@ fn steam_games(out: &mut Vec<GameEntry>) {
             let file = entry.path();
             let Some(filename) = file.file_name().and_then(|s| s.to_str()) else { continue };
             if !filename.starts_with("appmanifest_") || file.extension().and_then(|s| s.to_str()) != Some("acf") { continue; }
-            let Ok(text) = fs::read_to_string(&file) else { continue };
+            let Some(text) = read_manifest(&file) else { continue };
             let name = vdf_value(&text, "name").unwrap_or_else(|| "Steam game".into());
             let install_dir = vdf_value(&text, "installdir").unwrap_or_default();
             if install_dir.is_empty() { continue; }
