@@ -12,6 +12,14 @@ test("rebuilt app exposes the requested core modules", async () => {
   }
 });
 
+test("dashboard links to every shipped module", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const dashboard = ui.slice(ui.indexOf("function dashboard(){"), ui.indexOf("const descriptions ="));
+  for (const id of ["games", "optimizer", "fps", "network", "macros", "streaming", "monitor", "reports", "void", "settings"]) {
+    assert.match(dashboard, new RegExp('\\["' + id + '",'));
+  }
+});
+
 test("gaming optimizations use direct reversible settings, not preset profiles", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   const native = await read("../../src-tauri/src/lib.rs");
