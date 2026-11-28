@@ -1,5 +1,4 @@
-//! Basic PC analysis - READ ONLY, works without an account, on Windows and macOS.
-//! (The full Windows check comes from the Lio Tweaks engine for pack owners.)
+//! Read-only local PC analysis for the Windows desktop utility.
 
 use serde::Serialize;
 use sysinfo::{Disks, ProcessesToUpdate, System};
