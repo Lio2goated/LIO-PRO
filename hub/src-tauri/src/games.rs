@@ -157,6 +157,13 @@ mod tests {
     use super::*;
     use std::path::Path;
     #[test]
+    fn bounded_manifest_reader_rejects_oversized_and_invalid_utf8() {
+        assert_eq!(read_bounded(std::io::Cursor::new(b"small"), 5).as_deref(), Some("small"));
+        assert!(read_bounded(std::io::Cursor::new(b"larger"), 5).is_none());
+        assert!(read_bounded(std::io::Cursor::new(vec![0xff, 0xfe]), 5).is_none());
+    }
+
+    #[test]
     fn parses_steam_vdf_values() {
         let v = "\"AppState\"\n{\n  \"name\" \"Fortnite Test\"\n  \"installdir\" \"Example\"\n}";
         assert_eq!(vdf_value(v, "name").as_deref(), Some("Fortnite Test"));
