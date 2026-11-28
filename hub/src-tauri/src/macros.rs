@@ -17,6 +17,7 @@ pub enum MacroStep {
 
 fn valid_port(port: &str) -> bool {
     !port.is_empty()
+        && !port.starts_with('0')
         && port.bytes().all(|b| b.is_ascii_digit())
         && port.parse::<u16>().is_ok_and(|value| value != 0)
 }
@@ -67,6 +68,12 @@ pub fn validate_steps(steps: &[MacroStep]) -> Result<(), String> {
             MacroStep::LaunchApp { app } if ["notepad", "calculator", "file_explorer"].contains(&app.as_str()) => {},
             MacroStep::LaunchApp { .. } => return Err("That app is not in the safe launch list.".into()),
             MacroStep::OpenUrl { url } => {
+                if url.len() > 2_048 || url.trim() != url || !url.is_ascii()
+                    || url.bytes().any(|byte| byte.is_ascii_control() || byte.is_ascii_whitespace())
+                    || url.contains('\\')
+                {
+                    return Err("Macro links must be valid HTTPS addresses up to 2,048 bytes.".into());
+                }
                 let Some((scheme, rest)) = url.split_once("://") else { return Err("Macro links must use HTTPS.".into()) };
                 if scheme != "https" { return Err("Macro links must use HTTPS.".into()); }
                 let host = rest.split(|c| matches!(c, '/' | '?' | '#')).next().unwrap_or("");
@@ -167,6 +174,7 @@ mod tests {
         assert!(!valid_https_host("[2001:db8::1]:0"));
         assert!(!valid_https_host("example.com:70000"));
         assert!(!valid_https_host("example.com:443:80"));
+        assert!(!valid_https_host("example.com:0443"));
         assert!(!valid_https_host("user@example.com"));
     }
 
@@ -203,6 +211,10 @@ mod tests {
         assert!(validate_steps(&[MacroStep::LaunchApp { app: "cmd".into() }]).is_err());
         assert!(validate_steps(&[MacroStep::OpenUrl { url: "javascript:alert(1)".into() }]).is_err());
         assert!(validate_steps(&[MacroStep::OpenUrl { url: "https://example.com@evil.test".into() }]).is_err());
+        for url in [" https://example.com", "https://example.com ", "https://example.com\\@evil.test", "https://example.com\n.evil", "https://éxample.com"] {
+            assert!(validate_steps(&[MacroStep::OpenUrl { url: url.into() }]).is_err(), "accepted invalid URL {url:?}");
+        }
+        assert!(validate_steps(&[MacroStep::OpenUrl { url: format!("https://example.com/{}", "a".repeat(2_050)) }]).is_err());
         assert!(validate_steps(&[MacroStep::Wait { milliseconds: 10_001 }]).is_err());
         assert!(validate_steps(&[
             MacroStep::Wait { milliseconds: 10_000 },
