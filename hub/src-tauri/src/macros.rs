@@ -4,6 +4,46 @@
 
 pub const MAX_FILE: usize = 1_000_000;
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum MacroStep {
+    CopyText { text: String },
+    LaunchApp { app: String },
+    OpenUrl { url: String },
+    Wait { milliseconds: u64 },
+}
+
+pub fn validate_steps(steps: &[MacroStep]) -> Result<(), String> {
+    if steps.is_empty() || steps.len() > 25 {
+        return Err("A macro must contain between 1 and 25 steps.".into());
+    }
+    let mut total_wait = 0u64;
+    for step in steps {
+        match step {
+            MacroStep::CopyText { text } if text.len() <= 10_000 => {},
+            MacroStep::CopyText { .. } => return Err("A text snippet can contain up to 10,000 bytes.".into()),
+            MacroStep::LaunchApp { app } if ["notepad", "calculator", "file_explorer"].contains(&app.as_str()) => {},
+            MacroStep::LaunchApp { .. } => return Err("That app is not in the safe launch list.".into()),
+            MacroStep::OpenUrl { url } => {
+                let Some((scheme, rest)) = url.split_once("://") else { return Err("Macro links must use HTTPS.".into()) };
+                if scheme != "https" { return Err("Macro links must use HTTPS.".into()); }
+                let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+                if host.is_empty() || host.contains('@') || !host.is_ascii()
+                    || !host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':'))
+                    || host.starts_with('.') || host.ends_with('.') || host.contains("..")
+                { return Err("That macro link has an invalid hostname.".into()); }
+            },
+            MacroStep::Wait { milliseconds } if *milliseconds <= 10_000 => {
+                total_wait = total_wait.saturating_add(*milliseconds);
+                if total_wait > 30_000 { return Err("A macro can contain up to 30 seconds of total waiting.".into()); }
+            },
+            MacroStep::Wait { .. } => return Err("A single wait step can be up to 10 seconds.".into()),
+        }
+    }
+    Ok(())
+}
+
+
 /// Keeps a suggested file name to letters, numbers, spaces, dots and dashes.
 pub fn safe_file_name(name: &str) -> String {
     let base: String = name.chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '.' | '-' | '_')).take(60).collect();
