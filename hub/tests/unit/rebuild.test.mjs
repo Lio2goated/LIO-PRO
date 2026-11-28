@@ -134,7 +134,10 @@ test("saved diagnostic reports are validated before rendering local history", as
   assert.match(ui, /Number\.isFinite\(x\.created_at\)/);
   assert.match(ui, /Number\.isFinite\(x\.cpu_usage\)/);
   assert.match(ui, /x\.memory_total_gb<0/);
-  assert.match(ui, /x\.gpu_names\.every/);
+  assert.match(ui, /x\.gpu_names\.length>8/);
+  assert.match(ui, /x\.disks\.every/);
+  assert.match(ui, /x\.top_processes\.every/);
+  assert.match(ui, /x\.cpu_usage>100/);
   assert.match(ui, /x\.ping\.packet_loss_percent>100/);
 });
 
