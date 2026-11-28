@@ -192,7 +192,7 @@ function isValidMacroShape(macro){
  return totalWait<=30000;
 }
 function loadMacroProfiles(){
- try{const value=JSON.parse(localStorage.getItem("lio-hub-macros-v1")||"[]");return Array.isArray(value)?value.filter(isValidMacroShape):[];}
+ try{const value=JSON.parse(localStorage.getItem("lio-hub-macros-v1")||"[]");return Array.isArray(value)?value.filter(isValidMacroShape).slice(0,200):[];}
  catch{return [];}
 }
 function saveMacroProfiles(){localStorage.setItem("lio-hub-macros-v1",JSON.stringify(macroProfiles));}
@@ -227,6 +227,7 @@ function addMacroStep(){
  macroDraft.push(step);renderPage();
 }
 function saveMacro(){
+ if(macroProfiles.length>=200){showError("Lio Hub can store up to 200 macros.");return;}
  const name=document.getElementById("macro-name")?.value.trim();
  if(!name){showError("Give your macro a name first.");return;}
  if(!macroDraft.length){showError("Add at least one step first.");return;}
