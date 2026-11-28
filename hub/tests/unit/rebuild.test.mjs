@@ -133,7 +133,7 @@ test("saved diagnostic reports are validated before rendering local history", as
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /Number\.isFinite\(x\.created_at\)/);
   assert.match(ui, /Number\.isFinite\(x\.cpu_usage\)/);
-  assert.match(ui, /x\.memory_total_gb<0/);
+  assert.match(ui, /x\.memory_total_gb<=0/);
   assert.match(ui, /x\.gpu_names\.length>8/);
   assert.match(ui, /x\.disks\.every/);
   assert.match(ui, /x\.top_processes\.every/);
