@@ -84,7 +84,7 @@ test("macro import and saved local data validate every step shape", async () => 
   assert.match(ui, /function isValidMacroStepShape\(step\)/);
   assert.match(ui, /function isValidMacroShape\(macro\)/);
   assert.match(ui, /value\.filter\(isValidMacroShape\)/);
-  assert.match(ui, /data\.macros\.filter\(isValidMacroShape\)/);
+  assert.match(ui, /data\.macros\.every\(isValidMacroShape\)/);
 });
 
 test("Macro Studio validates HTTPS links before saving or importing", async () => {
