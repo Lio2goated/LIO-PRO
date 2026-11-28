@@ -247,6 +247,13 @@ function loadReports(){
  catch{return [];}
 }
 function persistReports(){localStorage.setItem("lio-hub-reports-v1",JSON.stringify(savedReports.slice(0,30)));}
+function settingsPage(){
+ return `<div class="page-heading"><div class="eyebrow">LOCAL APP CONTROLS</div><h1>Settings</h1><p>Manage data stored by Lio Hub on this PC. Restore points are kept separately so clearing reports or macros does not remove Windows rollback data.</p></div><div class="stats">${stat("APP MODE","OFFLINE-FIRST","No account or cloud database")}${stat("SAVED MACROS",String(macroProfiles.length),"Stored in local app storage")}${stat("SAVED REPORTS",String(savedReports.length),"Maximum 30 snapshots")}</div><div class="section-head"><div><h2>Local data</h2><p>These actions only affect Lio Hub's saved macros and reports</p></div></div><div class="panel"><div class="action-row"><button class="btn secondary" id="clear-macros-settings" ${macroProfiles.length?"":"disabled"}>Delete all saved macros</button><button class="btn secondary" id="clear-reports-settings" ${savedReports.length?"":"disabled"}>Delete all reports</button></div><p class="footnote">Windows Game Mode, background capture and power-plan restore points are not deleted by these controls.</p></div><div class="section-head"><div><h2>Privacy</h2><p>Core diagnostics run locally. There is no telemetry upload or account sign-in in this rebuild.</p></div></div>`;
+}
+function clearAllMacros(){
+ if(!window.confirm("Delete every saved Macro Studio workflow from this PC? This cannot be undone."))return;
+ macroProfiles=[];saveMacroProfiles();renderPage();
+}
 function reportsPage(){
  const items=savedReports.length?savedReports.map(r=>{
   const pingLine=r.ping?`<p class="muted">Ping to ${esc(r.ping.host)}: ${r.ping.average_ms===null?"no replies":r.ping.average_ms.toFixed(1)+" ms"} average · ${r.ping.packet_loss_percent.toFixed(0)}% loss</p>`:'<p class="muted">No network measurement included</p>';
@@ -320,7 +327,7 @@ function showError(message){
 }
 function renderPage(){
  const page=document.getElementById("page"); if(!page)return;
- page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="macros"?macroPage():current==="monitor"?monitorPage():current==="streaming"?streamingPage():current==="reports"?reportsPage():modulePage();
+ page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="macros"?macroPage():current==="monitor"?monitorPage():current==="streaming"?streamingPage():current==="reports"?reportsPage():current==="settings"?settingsPage():modulePage();
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
@@ -342,6 +349,8 @@ function renderPage(){
  page.querySelectorAll(".remove-step").forEach(b=>b.addEventListener("click",()=>{macroDraft.splice(Number(b.dataset.index),1);renderPage();}));
  page.querySelectorAll(".run-macro").forEach(b=>b.addEventListener("click",()=>runMacroProfile(b.dataset.id)));
  page.querySelectorAll(".delete-macro").forEach(b=>b.addEventListener("click",()=>deleteMacroProfile(b.dataset.id)));
+ page.querySelector("#clear-macros-settings")?.addEventListener("click",clearAllMacros);
+ page.querySelector("#clear-reports-settings")?.addEventListener("click",clearReports);
  page.querySelector("#save-report")?.addEventListener("click",saveCurrentReport);
  page.querySelector("#clear-reports")?.addEventListener("click",clearReports);
  page.querySelectorAll(".delete-report").forEach(b=>b.addEventListener("click",()=>deleteReport(b.dataset.id)));
