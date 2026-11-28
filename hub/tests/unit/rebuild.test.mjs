@@ -78,6 +78,15 @@ test("macro import and saved local data validate every step shape", async () => 
   assert.match(ui, /data\.macros\.filter\(isValidMacroShape\)/);
 });
 
+test("Macro Studio validates HTTPS links before saving or importing", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /function isValidMacroHttpsUrl\(value\)/);
+  assert.match(ui, /parsed\.protocol!==\"https:\"/);
+  assert.match(ui, /authority\.includes\(\"@\"\)/);
+  assert.match(ui, /if\(step\.type===\"open_url\"\)return isValidMacroHttpsUrl\(step\.url\)/);
+  assert.match(ui, /Enter a valid HTTPS website address/);
+});
+
 test("macro validation enforces the Windows runner cumulative wait limit", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /const totalWait=macro\.steps\.reduce/);
