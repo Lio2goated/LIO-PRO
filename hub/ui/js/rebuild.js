@@ -264,9 +264,10 @@ function reportsPage(){
 function saveCurrentReport(){
  if(!analysis){showError("Run a system scan before saving a report.");return;}
  const report={id:crypto.randomUUID(),created_at:Date.now(),cpu_brand:analysis.cpu_brand,cpu_usage:analysis.cpu_usage,memory_total_gb:analysis.memory_total_gb,memory_used_gb:analysis.memory_used_gb,gpu_names:analysis.gpu_names||[],disks:analysis.disks||[],top_processes:analysis.top_processes||[],ping:pingResult?{host:pingResult.host,average_ms:pingResult.average_ms,packet_loss_percent:pingResult.packet_loss_percent}:null};
- savedReports=[report,...savedReports].slice(0,30);
+ const previous=savedReports;
+ savedReports=[report,...previous].slice(0,30);
  try{persistReports();renderPage();showSuccess("Saved a local diagnostic report.");}
- catch(e){savedReports=savedReports.slice(1);showError("Couldn't save the report in local app storage.");}
+ catch(e){savedReports=previous;showError("Couldn't save the report in local app storage.");}
 }
 function deleteReport(id){
  savedReports=savedReports.filter(r=>r.id!==id);persistReports();renderPage();
