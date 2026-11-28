@@ -167,6 +167,24 @@ fn rollback_message(error: String, rollback: Result<(), String>) -> String {
     }
 }
 
+fn validate_registry_backup(values: &[RegistryBackup], expected: &[(&str, &str)]) -> Result<(), String> {
+    if values.len() != expected.len() {
+        return Err("The saved Windows settings backup has an unexpected format.".into());
+    }
+    for (item, (key, name)) in values.iter().zip(expected.iter()) {
+        if item.key != *key || item.name != *name {
+            return Err("The saved Windows settings backup does not match the settings managed by Lio Hub.".into());
+        }
+        match (&item.reg_type, &item.data) {
+            (Some(kind), Some(data)) if kind == "REG_DWORD" && !data.is_empty()
+                && data.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'x' || byte == b'X') => {},
+            (None, None) => {},
+            _ => return Err("The saved Windows settings backup contains an invalid registry value.".into()),
+        }
+    }
+    Ok(())
+}
+
 fn registry_restore(item: &RegistryBackup) -> Result<(),String> {
     if let (Some(kind),Some(data)) = (&item.reg_type,&item.data) {
         registry_write(&item.key,&item.name,kind,data)
@@ -226,7 +244,7 @@ struct RegistryBackupSet { values: Vec<RegistryBackup> }
 pub fn game_mode_restore(backup_path:&Path)->Result<GameModeStatus,String>{
     let raw=fs::read(backup_path).map_err(|_|"No saved Game Mode settings backup was found.".to_string())?;
     let backup:RegistryBackupSet=serde_json::from_slice(&raw).map_err(|_|"The Game Mode backup is damaged.".to_string())?;
-    if backup.values.len()!=GAME_MODE_VALUES.len(){return Err("The Game Mode backup has an unexpected format.".into());}
+    validate_registry_backup(&backup.values, &GAME_MODE_VALUES)?;
     for item in &backup.values { registry_restore(item)?; }
     let verified: Vec<_> = GAME_MODE_VALUES.iter().map(|(k,n)|registry_read(k,n)).collect::<Result<_,_>>()?;
     for (saved,current) in backup.values.iter().zip(verified.iter()) {
@@ -290,7 +308,7 @@ pub fn capture_disable(backup_path: &Path) -> Result<CaptureStatus, String> {
 pub fn capture_restore(backup_path: &Path) -> Result<CaptureStatus, String> {
     let raw = fs::read(backup_path).map_err(|_| "No saved background capture backup was found.".to_string())?;
     let backup: RegistryBackupSet = serde_json::from_slice(&raw).map_err(|_| "The background capture backup is damaged.".to_string())?;
-    if backup.values.len() != GAME_CAPTURE_VALUES.len() { return Err("The background capture backup has an unexpected format.".into()); }
+    validate_registry_backup(&backup.values, &GAME_CAPTURE_VALUES)?;
     for item in &backup.values { registry_restore(item)?; }
     let verified_values: Vec<_> = GAME_CAPTURE_VALUES.iter().map(|(k,n)| registry_read(k,n)).collect::<Result<_,_>>()?;
     for (saved, current) in backup.values.iter().zip(verified_values.iter()) {
@@ -311,6 +329,35 @@ mod tests {
         assert_eq!(extract_guid("Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e (Balanced)"), Some("381b4222-f694-41f0-9685-ff5bb260df2e".into()));
         assert_eq!(extract_guid("no plan listed"), None);
         assert_eq!(extract_guid("😀 scheme 381b4222-f694-41f0-9685-ff5bb260df2e"), Some("381b4222-f694-41f0-9685-ff5bb260df2e".into()));
+    }
+
+    #[test]
+    fn registry_restore_rejects_tampered_targets_and_types() {
+        let valid = RegistryBackup {
+            key: GAME_MODE_VALUES[0].0.into(),
+            name: GAME_MODE_VALUES[0].1.into(),
+            reg_type: Some("REG_DWORD".into()),
+            data: Some("0x1".into()),
+        };
+        assert!(validate_registry_backup(&[valid.clone(), RegistryBackup {
+            key: GAME_MODE_VALUES[1].0.into(),
+            name: GAME_MODE_VALUES[1].1.into(),
+            reg_type: None,
+            data: None,
+        }], &GAME_MODE_VALUES).is_ok());
+
+        let mut tampered = valid.clone();
+        tampered.key = r"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run".into();
+        assert!(validate_registry_backup(&[tampered, valid.clone()], &GAME_MODE_VALUES).is_err());
+
+        let mut bad_type = valid;
+        bad_type.reg_type = Some("REG_SZ".into());
+        assert!(validate_registry_backup(&[bad_type, RegistryBackup {
+            key: GAME_MODE_VALUES[1].0.into(),
+            name: GAME_MODE_VALUES[1].1.into(),
+            reg_type: None,
+            data: None,
+        }], &GAME_MODE_VALUES).is_err());
     }
 
     #[test]
