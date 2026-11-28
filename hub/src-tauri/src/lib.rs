@@ -23,7 +23,7 @@ pub struct AppInfo {
     /// "windows" | "macos" | "linux" | "ios" | "android"
     pub os: String,
     pub arch: String,
-    /// true when this platform is one Lio Hub is built for (Windows, macOS, iOS, Android)
+    /// true when this platform has the full supported Windows desktop feature set
     pub supported: bool,
     pub debug: bool,
 }
