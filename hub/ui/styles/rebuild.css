@@ -17,3 +17,5 @@
 .success-banner{background:#12251b;border-color:#286544;color:#c9f7da}
 
 .action-row{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.action-row .btn{min-width:190px}
+
+.device-list{display:grid;gap:8px;list-style:none;margin:0;padding:0}.device-list li{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow-wrap:anywhere;color:var(--text)}
