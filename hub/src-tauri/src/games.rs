@@ -1,6 +1,6 @@
 //! Read-only game discovery for common Windows launchers.
 use serde::Serialize;
-use std::{fs, path::{Path, PathBuf}};
+use std::{fs, path::PathBuf};
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct GameEntry {
@@ -108,6 +108,7 @@ pub fn scan() -> Vec<GameEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
     #[test]
     fn parses_steam_vdf_values() {
         let v = "\"AppState\"\n{\n  \"name\" \"Fortnite Test\"\n  \"installdir\" \"Example\"\n}";
