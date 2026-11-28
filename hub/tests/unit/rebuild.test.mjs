@@ -98,6 +98,18 @@ test("Macro Studio validates HTTPS links before saving or importing", async () =
   assert.match(ui, /Enter a valid HTTPS website address/);
 });
 
+test("Macro Studio confirms before replacing existing macros during import", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const start = ui.indexOf("async function importMacroProfiles(){");
+  const end = ui.indexOf("\nfunction showSuccess", start);
+  assert.ok(start >= 0 && end > start, "macro import function is present");
+  const importer = ui.slice(start, end);
+  const confirmation = importer.indexOf("window.confirm(");
+  const mutation = importer.indexOf("macroProfiles=imported.map");
+  assert.ok(confirmation >= 0 && mutation > confirmation, "confirmation must happen before replacing saved macros");
+  assert.match(importer, /Export them first if you want to keep a separate copy/);
+});
+
 test("Macro Studio caps locally saved profiles at 200", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /value\.filter\(isValidMacroShape\)\.slice\(0,200\)/);
