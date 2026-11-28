@@ -69,7 +69,7 @@ function dashboard(){
  const cards = [
   ["games","Game Library","Find supported games installed on this PC.","READY"],
   ["optimizer","Game Optimizer","Apply real Windows gaming optimizations.","PARTIAL"],
-  ["fps","FPS Optimizer","Hardware-aware performance recommendations.","PARTIAL"],
+  ["fps","FPS Optimizer","Review Windows power settings that can affect performance.","PARTIAL"],
   ["network","Network & Ping","Measure latency, jitter and packet loss.","READY"],
   ["macros","Macro Studio","Build desktop productivity workflows.","READY"],
   ["void","Void AI","Optional local assistant and coding workspace.","LOCAL"]
