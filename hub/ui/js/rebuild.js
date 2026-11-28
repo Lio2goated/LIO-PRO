@@ -240,13 +240,17 @@ async function exportMacroProfiles(){
  try{const name=await invoke("macro_save_file",{contents,fileName:"Lio Hub macros"});if(name)showSuccess("Exported "+name);}
  catch(e){showError(e.message||String(e));}
 }
+function isSupportedMacroImport(data){
+ if(!data||typeof data!=="object"||data.format!=="lio-macro-studio"||!Array.isArray(data.macros)||data.macros.length>200)return false;
+ if(data.version!==undefined&&(!Number.isInteger(data.version)||data.version!==1))return false;
+ return data.macros.every(isValidMacroShape);
+}
 async function importMacroProfiles(){
  try{
   const contents=await invoke("macro_open_file");if(!contents)return;
   const data=JSON.parse(contents);
-  if(data.format!=="lio-macro-studio"||!Array.isArray(data.macros)||data.macros.length>200)throw new Error("That file is not a supported Lio Macro Studio profile.");
-  const imported=data.macros.filter(isValidMacroShape);
-  if(imported.length!==data.macros.length)throw new Error("Some macros have an invalid name or step list.");
+  if(!isSupportedMacroImport(data))throw new Error("That file is not a supported Lio Macro Studio profile or uses an unsupported version.");
+  const imported=data.macros;
   const previous=macroProfiles;
   macroProfiles=imported.map(m=>({id:crypto.randomUUID(),name:m.name,steps:m.steps}));
   try{saveMacroProfiles();}catch(error){macroProfiles=previous;throw new Error("Couldn't save imported macros in local app storage.");}
