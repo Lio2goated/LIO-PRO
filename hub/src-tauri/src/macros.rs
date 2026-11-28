@@ -1,7 +1,8 @@
-use serde::Deserialize;
 //! Macro Studio files: export (Save dialog) and import (Open dialog).
 //! Only plain-text Lio Macro Studio files, at most 1 MB. The interface checks the content
 //! (format, version, safety rules) before using it.
+
+use serde::Deserialize;
 
 pub const MAX_FILE: usize = 1_000_000;
 
