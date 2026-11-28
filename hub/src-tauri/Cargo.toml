@@ -1,7 +1,7 @@
 [package]
 name = "lio-hub"
 version = "0.1.0"
-description = "Lio Hub - desktop software hub for Lio Tweaks and Lio devices"
+description = "Lio Hub - offline Windows PC and gaming utility"
 authors = ["Lio Tweaks"]
 edition = "2021"
 publish = false
