@@ -28,9 +28,9 @@ fn parse_times(output: &str) -> Vec<f64> {
     output.lines().filter_map(|line| {
         let lower = line.to_ascii_lowercase();
         let marker = lower.find("time")?;
-        let after = &lower[marker + 4..];
-        let after = after.trim_start_matches(|c: char| c == ' ' || c == '=' || c == '<');
+        let after = lower[marker + 4..].trim_start();
         if after.starts_with('<') { return Some(1.0); }
+        let after = after.trim_start_matches('=').trim_start();
         let token: String = after.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
         token.parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0 && *v < 120_000.0)
     }).collect()
@@ -157,8 +157,8 @@ mod tests {
         assert!(result.is_ip_literal);
     }
     #[test]
-    fn parses_windows_and_unix_ping_times() {
-        let sample = "Reply from 1.1.1.1: bytes=32 time=12ms TTL=58\n64 bytes from 1.1.1.1: icmp_seq=1 ttl=58 time=14.5 ms";
-        assert_eq!(parse_times(sample), vec![12.0,14.5]);
+    fn parses_windows_and_unix_ping_times_including_sub_millisecond_replies() {
+        let sample = "Reply from 1.1.1.1: bytes=32 time=12ms TTL=58\n64 bytes from 1.1.1.1: icmp_seq=1 ttl=58 time=14.5 ms\nReply from 192.168.1.1: bytes=32 time<1ms TTL=64";
+        assert_eq!(parse_times(sample), vec![12.0,14.5,1.0]);
     }
 }
