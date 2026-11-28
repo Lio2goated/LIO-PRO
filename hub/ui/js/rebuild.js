@@ -171,7 +171,8 @@ async function runMacroProfile(id){
 function deleteMacroProfile(id){
  macroProfiles=macroProfiles.filter(m=>m.id!==id);saveMacroProfiles();renderPage();
 }
-\nfunction networkPage(){
+
+function networkPage(){
  const r=pingResult;
  const metric=(label,value,unit="")=>`<article class="stat"><span>${label}</span><strong>${value}${unit}</strong></article>`;
  const result=r?`<div class="stats network-stats">${metric("AVERAGE",r.average_ms===null?"No replies":r.average_ms.toFixed(1)," ms")}${metric("JITTER",r.jitter_ms===null?"—":r.jitter_ms.toFixed(1)," ms")}${metric("PACKET LOSS",r.packet_loss_percent.toFixed(0),"%")}${metric("REPLIES",r.received+" / "+r.sent)}</div><p class="footnote">Tested ${esc(r.host)}. Results reflect this connection and route at the time of testing.</p>`:'<div class="notice">Run a five-packet ping test to measure latency and packet loss.</div>';
@@ -219,7 +220,15 @@ function renderPage(){
  page.querySelector("#run-ping")?.addEventListener("click",runPing);
  page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
  page.querySelector("#restore-power")?.addEventListener("click",restorePowerPlan);
- page.querySelectorAll(".use-plan").forEach(b=>b.addEventListener("click",()=>usePowerPlan(b.dataset.guid)));\n page.querySelector("#macro-action")?.addEventListener("change",updateMacroInput);\n page.querySelector("#import-macros")?.addEventListener("click",importMacroProfiles);\n page.querySelector("#export-macros")?.addEventListener("click",exportMacroProfiles);\n page.querySelector("#add-step")?.addEventListener("click",addMacroStep);\n page.querySelector("#save-macro")?.addEventListener("click",saveMacro);\n page.querySelectorAll(".remove-step").forEach(b=>b.addEventListener("click",()=>{macroDraft.splice(Number(b.dataset.index),1);renderPage();}));\n page.querySelectorAll(".run-macro").forEach(b=>b.addEventListener("click",()=>runMacroProfile(b.dataset.id)));\n page.querySelectorAll(".delete-macro").forEach(b=>b.addEventListener("click",()=>deleteMacroProfile(b.dataset.id)));
+ page.querySelectorAll(".use-plan").forEach(b=>b.addEventListener("click",()=>usePowerPlan(b.dataset.guid)));
+ page.querySelector("#macro-action")?.addEventListener("change",updateMacroInput);
+ page.querySelector("#import-macros")?.addEventListener("click",importMacroProfiles);
+ page.querySelector("#export-macros")?.addEventListener("click",exportMacroProfiles);
+ page.querySelector("#add-step")?.addEventListener("click",addMacroStep);
+ page.querySelector("#save-macro")?.addEventListener("click",saveMacro);
+ page.querySelectorAll(".remove-step").forEach(b=>b.addEventListener("click",()=>{macroDraft.splice(Number(b.dataset.index),1);renderPage();}));
+ page.querySelectorAll(".run-macro").forEach(b=>b.addEventListener("click",()=>runMacroProfile(b.dataset.id)));
+ page.querySelectorAll(".delete-macro").forEach(b=>b.addEventListener("click",()=>deleteMacroProfile(b.dataset.id)));
  page.querySelector("#back")?.addEventListener("click",()=>{current="dashboard";layout();renderPage();});
 }
 layout();renderPage();
