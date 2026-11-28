@@ -161,7 +161,9 @@ function isValidMacroStepShape(step){
  return false;
 }
 function isValidMacroShape(macro){
- return !!macro&&typeof macro==="object"&&typeof macro.name==="string"&&macro.name.trim().length>0&&macro.name.length<=60&&Array.isArray(macro.steps)&&macro.steps.length>0&&macro.steps.length<=25&&macro.steps.every(isValidMacroStepShape);
+ if(!macro||typeof macro!=="object"||typeof macro.name!=="string"||!macro.name.trim()||macro.name.length>60||!Array.isArray(macro.steps)||macro.steps.length===0||macro.steps.length>25||!macro.steps.every(isValidMacroStepShape))return false;
+ const totalWait=macro.steps.reduce((total,step)=>total+(step.type==="wait"?step.milliseconds:0),0);
+ return totalWait<=30000;
 }
 function loadMacroProfiles(){
  try{const value=JSON.parse(localStorage.getItem("lio-hub-macros-v1")||"[]");return Array.isArray(value)?value.filter(isValidMacroShape):[];}
