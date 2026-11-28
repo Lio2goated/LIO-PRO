@@ -82,8 +82,7 @@ fn parse_audio_devices(output: &str) -> Vec<String> {
     devices
 }
 
-/// Reads OBS process presence and available Windows audio endpoints. This does not inspect
-/// stream keys, scenes, recordings, microphone content or other private OBS data.
+/// Reads OBS process presence and available Windows audio endpoints. This does not inspect stream keys, scenes, recordings, microphone content or other private OBS data.
 pub fn streaming_status() -> Result<StreamingStatus, String> {
     let mut sys = System::new().map_err(|e| format!("Couldn't inspect running applications: {e}"))?;
     sys.refresh_processes(ProcessesToUpdate::All, true);
