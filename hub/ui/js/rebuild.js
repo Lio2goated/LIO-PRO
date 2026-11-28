@@ -72,7 +72,11 @@ function dashboard(){
   ["fps","FPS Optimizer","Review Windows power settings that can affect performance.","PARTIAL"],
   ["network","Network & Ping","Measure latency, jitter and packet loss.","READY"],
   ["macros","Macro Studio","Build desktop productivity workflows.","READY"],
-  ["void","Void AI","Optional local assistant and coding workspace.","LOCAL"]
+  ["streaming","Streaming Center","Check OBS and Windows audio endpoints.","PARTIAL"],
+  ["monitor","Live Monitor","Track CPU, memory, storage and processes.","PARTIAL"],
+  ["reports","Reports","Save and review local diagnostic snapshots.","READY"],
+  ["void","Void AI","Optional local assistant and coding workspace.","LOCAL"],
+  ["settings","Settings","Manage local data and restore information.","READY"]
  ];
  return `<div class="welcome"><div><div class="eyebrow">YOUR PC. YOUR SETTINGS. YOUR CONTROL.</div><h1>Welcome to <span>Lio Hub</span></h1><p>Transparent PC optimization with local diagnostics, reversible changes and no account.</p></div><div class="welcome-orb">LIO<span>+</span></div></div>
  <div class="section-head"><div><h2>System overview</h2><p>Read-only information from this PC</p></div><button class="btn secondary" id="refresh">↻ Refresh scan</button></div>
