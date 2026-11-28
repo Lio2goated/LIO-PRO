@@ -176,7 +176,10 @@ pub fn game_mode_enable(backup_path:&Path)->Result<GameModeStatus,String>{
             return Err(error);
         }
     }
-    let verified=game_mode_status(backup_path)?;
+    let verified=match game_mode_status(backup_path) {
+        Ok(status) => status,
+        Err(error) => { let _=game_mode_restore(backup_path); return Err(error); }
+    };
     if !verified.enabled {
         let _=game_mode_restore(backup_path);
         return Err("Windows did not confirm that Game Mode was enabled. The original settings were restored.".into());
@@ -231,7 +234,10 @@ pub fn capture_disable(backup_path: &Path) -> Result<CaptureStatus, String> {
             return Err(error);
         }
     }
-    let verified = capture_status(backup_path)?;
+    let verified = match capture_status(backup_path) {
+        Ok(status) => status,
+        Err(error) => { let _=capture_restore(backup_path); return Err(error); }
+    };
     if verified.background_capture_enabled {
         let _ = capture_restore(backup_path);
         return Err("Windows did not confirm that background capture was disabled. The original settings were restored.".into());
