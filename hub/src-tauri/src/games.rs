@@ -87,7 +87,9 @@ fn valid_steam_install_dir(value: &str) -> bool {
         && value.len() <= 200
         && value != "."
         && value != ".."
-        && !value.contains(['/', '\\', ':'])
+        && !value.contains('/')
+        && !value.contains('\\')
+        && !value.contains(':')
         && value.trim() == value
 }
 
