@@ -338,5 +338,5 @@ test("local reports preserve operating system and CPU core details while accepti
   assert.match(ui, /cores_logical:analysis\.cores_logical/);
   assert.match(ui, /x\.cores_logical!==undefined/);
   assert.match(ui, /x\.os_version!==undefined/);
-  assert.match(ui, /physical \/ \$\{r\.cores_logical\} logical cores/);
+  assert.match(ui, /physical \/ \$\{r\.cores_logical\?\?"\?"\} logical cores/);
 });
