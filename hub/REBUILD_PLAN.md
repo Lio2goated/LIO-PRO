@@ -47,6 +47,13 @@
 - Current Game Optimizer controls Windows Game Mode and Game DVR capture settings with backup, verification and restore. A one-click recommended setup applies both settings sequentially and reports partial failure honestly.
 - Current: for games with a verified executable path, set the Windows per-app high-performance GPU preference with an exact local backup, verification and restore. Users can select an executable from inside a detected game's install folder; selections are stored locally. Broader per-game setting detection remains deferred. Do not build preset optimization profiles or bundles. No game memory editing, anti-cheat interaction, aim automation, or unfair gameplay macros.
 
+### Controller and keyboard/mouse setup
+- Current: a dedicated setup screen for PlayStation and Xbox controllers plus keyboard and mouse.
+- Current: read-only controller discovery through the browser Gamepad API when exposed by the Windows desktop runtime; reports controller name, mapping type, button count and axis count.
+- Current: interactive keyboard and mouse presence checks that display only the last input category/key name and do not store typed text.
+- Current: Fortnite setup guidance for controller layouts, dead zones, keyboard binds, Windows pointer acceleration, supported polling-rate configuration and monitor refresh rate.
+- Deferred: native HID/GameInput enumeration, editable OS-wide remapping, per-device configuration persistence and hardware-backed latency measurement. Do not synthesize competitive game inputs, automate building/editing, or interact with game/anti-cheat processes.
+
 ### FPS Optimizer
 - Current: list available Windows power plans and switch/restore the active plan with a local backup and verification.
 - Broader hardware-aware recommendations and automated before/after benchmarking remain deferred.
