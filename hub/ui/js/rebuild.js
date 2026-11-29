@@ -791,6 +791,7 @@ function renderPage(){
 
  const keyboardTest=page.querySelector("#keyboard-test");
  keyboardTest?.addEventListener("keydown",e=>{
+  if(e.key===" ")e.preventDefault();
   const out=page.querySelector("#keyboard-test-status");if(!out)return;
   const key=e.key===" "?"Space":e.key.length===1?"Printable key":e.key;
   out.textContent="Key detected: "+key+(e.repeat?" (held)":"");
