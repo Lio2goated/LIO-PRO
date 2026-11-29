@@ -217,6 +217,12 @@ fn official_download_url(resource_id: &str) -> Result<&'static str, String> {
         "intel-dsa" => Ok("https://www.intel.com/content/www/us/en/support/detect.html"),
         "obs-download" => Ok("https://obsproject.com/download"),
         "windows-drivers" => Ok("https://support.microsoft.com/en-us/windows"),
+        "hp-drivers" => Ok("https://support.hp.com/us-en/drivers"),
+        "dell-drivers" => Ok("https://www.dell.com/support/home/en-us?app=drivers"),
+        "lenovo-drivers" => Ok("https://pcsupport.lenovo.com/us/en/"),
+        "asus-drivers" => Ok("https://www.asus.com/support/download-center/"),
+        "acer-drivers" => Ok("https://www.acer.com/us-en/support/drivers-and-manuals"),
+        "msi-drivers" => Ok("https://www.msi.com/support/download/"),
         _ => Err("That download resource is not in Lio Hub's official-source list.".into()),
     }
 }
