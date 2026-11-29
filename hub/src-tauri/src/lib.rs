@@ -12,6 +12,7 @@ use serde::Serialize;
 
 pub mod analyzer;
 pub mod games;
+pub mod game_graphics;
 pub mod macros;
 pub mod network;
 pub mod optimization;
@@ -75,6 +76,30 @@ async fn network_ping(host: String) -> Result<network::PingResult, String> {
 #[tauri::command]
 fn game_scan() -> Vec<games::GameEntry> {
     games::scan()
+}
+
+fn game_gpu_backup_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    use tauri::Manager;
+    app.path().app_local_data_dir().map(|d| d.join("restore").join("game-gpu"))
+        .map_err(|e| format!("Couldn't find Lio Hub's local backup folder: {e}"))
+}
+
+#[tauri::command]
+async fn game_gpu_status(app: tauri::AppHandle, executable: String) -> Result<game_graphics::GameGpuStatus, String> {
+    let directory = game_gpu_backup_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || game_graphics::status(&executable, &directory)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn game_gpu_high_performance(app: tauri::AppHandle, executable: String) -> Result<game_graphics::GameGpuStatus, String> {
+    let directory = game_gpu_backup_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || game_graphics::set_high_performance(&executable, &directory)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn game_gpu_restore(app: tauri::AppHandle, executable: String) -> Result<game_graphics::GameGpuStatus, String> {
+    let directory = game_gpu_backup_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || game_graphics::restore(&executable, &directory)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -244,7 +269,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![app_info, pc_analysis, streaming_status, game_scan, network_ping, network_dns, network_trace, void_ai_models, void_ai_ask, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, capture_status, capture_disable, capture_restore, macro_run, macro_save_file, macro_open_file])
+        .invoke_handler(tauri::generate_handler![app_info, pc_analysis, streaming_status, game_scan, game_gpu_status, game_gpu_high_performance, game_gpu_restore, network_ping, network_dns, network_trace, void_ai_models, void_ai_ask, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, capture_status, capture_disable, capture_restore, macro_run, macro_save_file, macro_open_file])
         .run(tauri::generate_context!())
         .expect("error while running Lio Hub");
 }
