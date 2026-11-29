@@ -25,6 +25,13 @@ pub struct NetworkAdapterInfo {
     pub driver_date: String,
 }
 
+fn truncate_utf8(value: &mut String, max_bytes: usize) {
+    if value.len() <= max_bytes { return; }
+    let mut boundary = max_bytes;
+    while !value.is_char_boundary(boundary) { boundary -= 1; }
+    value.truncate(boundary);
+}
+
 /// Reads a bounded list of physical network adapters and their installed driver metadata.
 pub fn adapters() -> Result<Vec<NetworkAdapterInfo>, String> {
     if !cfg!(windows) {
@@ -48,12 +55,12 @@ pub fn adapters() -> Result<Vec<NetworkAdapterInfo>, String> {
         .map_err(|_| "Windows returned unreadable network adapter information.".to_string())?;
     Ok(parsed.into_iter().filter(|a| !a.name.trim().is_empty())
         .map(|mut a| {
-            a.name.truncate(200);
-            a.manufacturer.truncate(200);
-            a.enabled.truncate(20);
-            a.speed.truncate(40);
-            a.driver_version.truncate(80);
-            a.driver_date.truncate(80);
+            truncate_utf8(&mut a.name, 200);
+            truncate_utf8(&mut a.manufacturer, 200);
+            truncate_utf8(&mut a.enabled, 20);
+            truncate_utf8(&mut a.speed, 40);
+            truncate_utf8(&mut a.driver_version, 80);
+            truncate_utf8(&mut a.driver_date, 80);
             a
         }).take(16).collect())
 }
@@ -178,6 +185,14 @@ pub fn trace_route(host: &str) -> Result<TraceResult, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn adapter_metadata_truncation_preserves_utf8_boundaries() {
+        let mut value = "é".repeat(120);
+        truncate_utf8(&mut value, 201);
+        assert!(value.len() <= 201);
+        assert!(value.is_char_boundary(value.len()));
+    }
+
     #[test]
     fn network_adapter_inventory_deserializes_bounded_driver_metadata() {
         let json = r#"[{"Name":"Intel Wi-Fi","Manufacturer":"Intel","Enabled":"True","Speed":"866 Mbps","DriverVersion":"23.4.0","DriverDate":"2026-01-01"}]"#;
