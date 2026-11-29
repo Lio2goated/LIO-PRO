@@ -1,6 +1,6 @@
 const nav = [
   ["dashboard","Dashboard","layout"],["games","Game Library","games"],["optimizer","Game Optimizer","zap"],
-  ["fps","FPS Optimizer","gauge"],["downloads","Downloads Center","download"],["network","Network & Ping","wifi"],["macros","Macro Studio","keyboard"],
+  ["fps","FPS Optimizer","gauge"],["downloads","Downloads Center","file"],["network","Network & Ping","wifi"],["macros","Macro Studio","keyboard"],
   ["streaming","Streaming Center","video"],["monitor","Live Monitor","activity"],["reports","Reports","file"],
   ["void","Void AI","brain"],["settings","Settings","settings"]
 ];
