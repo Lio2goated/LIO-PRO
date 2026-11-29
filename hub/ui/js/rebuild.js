@@ -77,6 +77,7 @@ function dashboard(){
  const a=analysis;
  const cards = [
   ["games","Game Library","Find supported games installed on this PC.","READY"],
+  ["inputs","Controller & KBM","Check PlayStation, Xbox, keyboard and mouse input devices.","READY"],
   ["fortnite","Fortnite Tweaks","Manage supported Fortnite and Windows gaming settings.","READY"],
   ["optimizer","Game Optimizer","Apply reversible Windows gaming settings.","READY"],
   ["downloads","Downloads Center","Open official GPU, OEM and streaming software downloads.","READY"],
