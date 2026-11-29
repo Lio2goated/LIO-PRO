@@ -502,6 +502,18 @@ test("Network & Ping detects physical adapters and displays driver details", asy
   assert.match(commands, /network_adapters/);
 });
 
+test("FPS Optimizer offers a one-click reversible Windows gaming setup", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /id="apply-fps-boost"/);
+  assert.match(ui, /async function applyFpsBoost\(\)/);
+  assert.match(ui, /invoke\("power_plans"\)/);
+  assert.match(ui, /invoke\("game_mode_enable"\)/);
+  assert.match(ui, /invoke\("capture_disable"\)/);
+  assert.match(ui, /invoke\("power_plan_apply"/);
+  assert.match(ui, /Original settings will be backed up/);
+  assert.match(ui, /This cannot guarantee an FPS increase/);
+});
+
 test("FPS Optimizer includes a hardware scan and cautious actionable recommendations", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /function fpsRecommendations\(\)/);
