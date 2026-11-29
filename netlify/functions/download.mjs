@@ -1,11 +1,10 @@
 // GET /api/download?product=fps
-// Sends a pack zip ONLY to logged-in users who bought it (or the
-// Ultimate Bundle), or who are Pro members. The zips are stored inside
-// this server code, so they can't be downloaded from the public website.
+// Sends a pack zip ONLY to logged-in users whose purchases include it
+// (see netlify/lib/entitlements.mjs), or who are Pro members. The zips are
+// stored inside this server code, so they can't be downloaded from the public website.
 import { supabaseAdmin, json, getUserFromRequest, missingEnv } from "../lib/server.mjs";
-import { DOWNLOADS } from "../lib/downloads-data.mjs";
-
-const BUNDLED = ["fps", "input", "network"];   // included in the Ultimate Bundle
+import { DOWNLOADS, INSTALLERS, INSTALLER_RELEASED } from "../lib/downloads-data.mjs";
+import { getEntitlements } from "../lib/entitlements.mjs";
 
 export default async (req) => {
   if (req.method !== "GET") return json(405, { error: "Method not allowed" });
@@ -16,8 +15,12 @@ export default async (req) => {
     return json(500, { error: `Downloads aren't fully set up yet. Missing in Netlify: ${missing.join(", ")}` });
   }
 
-  const product = new URL(req.url).searchParams.get("product") || "";
-  const file = DOWNLOADS[product];
+  const q = new URL(req.url).searchParams;
+  const product = q.get("product") || "";
+  const installer = q.get("format") === "installer";
+  // The Windows installer is only handed out once it's tested on Windows AND signed (packs-src/release.json)
+  if (installer && !INSTALLER_RELEASED) return json(404, { error: "The Windows installer isn't released yet. Download the zip version from your Dashboard." });
+  const file = Object.hasOwn(installer ? INSTALLERS : DOWNLOADS, product) ? (installer ? INSTALLERS : DOWNLOADS)[product] : null;
   if (!file) return json(404, { error: "That download doesn't exist." });
 
   const user = await getUserFromRequest(req);
@@ -25,24 +28,15 @@ export default async (req) => {
 
   try {
     const db = supabaseAdmin();
-    let { data: profile, error: pErr } = await db.from("profiles").select("membership, gift_pro_until").eq("id", user.id).maybeSingle();
-    if (pErr && /gift_pro_until/.test(pErr.message || "")) ({ data: profile } = await db.from("profiles").select("membership").eq("id", user.id).maybeSingle());
-    const giftActive = profile?.gift_pro_until && new Date(profile.gift_pro_until) > new Date();
-    let allowed = profile?.membership === "pro" || !!giftActive;   // paid Pro or admin-gifted Pro
-
-    if (!allowed) {
-      const ids = BUNDLED.includes(product) ? [product, "ultimate"] : [product];
-      const { data: owned, error } = await db.from("purchases").select("id").eq("user_id", user.id).in("product_id", ids).limit(1);
-      if (error) throw error;
-      allowed = (owned || []).length > 0;
-    }
+    const ent = await getEntitlements(db, user.id);
+    const allowed = ent.keys.has(`pack:${product}`);
     if (!allowed) return json(403, { error: "You haven't bought this pack yet." });
 
     console.log(`Download ${product} by ${user.id}`);
     return new Response(Buffer.from(file.base64, "base64"), {
       status: 200,
       headers: {
-        "Content-Type": "application/zip",
+        "Content-Type": installer ? "application/vnd.microsoft.portable-executable" : "application/zip",
         "Content-Disposition": `attachment; filename="${file.filename}"`,
         "Cache-Control": "no-store"
       }

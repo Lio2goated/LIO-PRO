@@ -1,0 +1,9 @@
+{
+  "supabaseUrl": "https://YOUR_TEST_PROJECT_ID.supabase.co",
+  "supabaseKey": "sb_publishable_YOUR_TEST_PUBLISHABLE_KEY",
+  "stripePaymentLink": "https://buy.stripe.com/test_YOUR_PRO_TEST_LINK",
+  "paymentLinks": {
+    "bundle": "https://buy.stripe.com/test_YOUR_BUNDLE_TEST_LINK",
+    "fps": "https://buy.stripe.com/test_YOUR_FPS_TEST_LINK"
+  }
+}

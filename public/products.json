@@ -1,80 +1,364 @@
 [
   {
-    "id": "fps",
-    "name": "FPS Boost Pack",
-    "price": 9.99,
-    "icon": "🚀",
-    "tagline": "One-click app that fixes the settings that actually hold games back — and shows you each result.",
+    "id": "ultimate-tweaks",
+    "slug": "lio-ultimate-tweaks",
+    "name": "Lio Ultimate Tweaks",
+    "status": "coming-soon",
+    "price": 34.99,
+    "kind": "windows-app",
+    "category": "pc",
+    "art": "crown",
+    "tagline": "Every Windows tweak pack in one app, with a single Ultimate Optimization button and Undo All.",
+    "description": "The Lio Tweaks Optimizer with every PC optimization: FPS, input delay and network settings, the FPS Boost, Network Boost and PC Health Check tabs, presets, and the Lio Control Center. Each change is explained, applied only after you confirm, checked with Windows, and can be undone.",
     "features": [
-      "Monitor set to its highest refresh rate (fixes 144Hz screens stuck at 60Hz)",
-      "High-performance power mode (laptops: Best performance)",
-      "Fortnite: uses your strongest graphics card",
-      "Fortnite settings: V-Sync & motion blur off, frame cap matched to your monitor, graphics presets",
-      "Windows optimizations for windowed/borderless games",
-      "Game DVR off, Game Mode on, GPU scheduling, fewer animations, no Windows pop-ups",
-      "Every change verified, backed up, and undoable"
+      "Everything in Lio FPS Boost and Lio Ping Reducer",
+      "Input delay settings: USB devices awake, mouse acceleration off, fast key repeat, Sticky Keys pop-up off",
+      "Presets: Balanced Gaming, Performance Mode, Competitive Gaming",
+      "FPS Boost, Network Boost and PC Health Check tabs",
+      "Lio Control Center: desktop shortcuts, PC controls, live performance (Fortnite Mode turns shortcuts off while Fortnite runs)",
+      "Restore point, backup of every setting, Undo per change and Undo All"
     ],
-    "filename": "Lio-Tweaks-FPS-Boost-Pack.zip",
-    "paymentLink": "https://buy.stripe.com/3cI9AT8SkbYgctv0QR0Jq02",
-    "platform": "PC only · Windows 10/11"
+    "compat": [
+      "Windows 10 and 11 PCs (64-bit)",
+      "Not for PS5, Xbox, Mac or Chromebook"
+    ],
+    "downloads": [
+      "ultimate"
+    ],
+    "grants": [
+      "pack:fps",
+      "pack:input",
+      "pack:network",
+      "pack:ultimate"
+    ],
+    "tested": "Built and tested automatically on Windows Server 2022 and 2025 test machines. Not yet tested on a real gaming PC."
   },
   {
-    "id": "input",
-    "name": "Input Delay Pack",
-    "price": 7.99,
-    "icon": "🎯",
-    "tagline": "Sharper, more consistent mouse, keyboard and controller response.",
+    "id": "bundle",
+    "slug": "ultimate-bundle",
+    "name": "Ultimate Bundle",
+    "status": "paused",
+    "price": 59.99,
+    "kind": "bundle",
+    "category": "bundle",
+    "art": "bundle",
+    "tagline": "Every released Lio Tweaks product in one purchase: PC, controller, macros and PlayStation.",
+    "description": "One purchase for the Lio Tweaks products listed below. Products released later are not automatically included — this page always lists exactly what the bundle contains.",
+    "features": [
+      "Lio Ultimate Tweaks (all Windows tweak packs)",
+      "Lio Aim Optimizer and Lio Controller Optimizer",
+      "Lio Macro Studio",
+      "PlayStation Optimization (Lio PS5 Optimizer full version)"
+    ],
+    "compat": [
+      "Windows tools: Windows 10 and 11",
+      "Browser tools: Chrome, Edge or Firefox on a computer",
+      "PlayStation tool: phone or computer browser next to your PS5"
+    ],
+    "includes": [
+      "ultimate-tweaks",
+      "aim",
+      "controller",
+      "macro",
+      "playstation"
+    ],
+    "downloads": [
+      "ultimate"
+    ],
+    "grants": [
+      "pack:fps",
+      "pack:input",
+      "pack:network",
+      "pack:ultimate",
+      "ps5",
+      "aim",
+      "controller",
+      "macro"
+    ],
+    "previousPaymentLinks": [],
+    "tested": "See each included product."
+  },
+  {
+    "id": "aim",
+    "slug": "lio-aim-optimizer",
+    "name": "Lio Aim Optimizer",
+    "status": "coming-soon",
+    "price": 14.99,
+    "kind": "web-tool",
+    "category": "controller",
+    "art": "aim",
+    "route": "#/aim",
+    "tagline": "Calibrate your sticks and build sensitivity, deadzone and response-curve profiles you can copy into your game.",
+    "description": "A browser tool that reads your controller live. Measure stick drift and range, set deadzones and response curves with a live preview, and save profiles with the matching in-game values. The website can't change settings inside games or consoles - you enter the values in your game's controller settings.",
+    "features": [
+      "Detects your controller and shows what it supports",
+      "Stick calibration: measures resting drift and full range",
+      "Deadzone and response-curve editor with live stick preview",
+      "Custom sensitivity profiles with in-game values to copy",
+      "Save, load, import and export profiles"
+    ],
+    "compat": [
+      "Chrome, Edge or Firefox on a Windows PC, Mac or Chromebook",
+      "Xbox, PlayStation and most USB/Bluetooth controllers",
+      "Not inside PS5 or Xbox (the console browser can't read controllers)"
+    ],
+    "grants": [
+      "aim"
+    ],
+    "tested": "Tested in Chrome with a simulated controller. Not yet tested with real controllers."
+  },
+  {
+    "id": "macro",
+    "slug": "lio-macro-studio",
+    "name": "Lio Macro Studio",
+    "status": "coming-soon",
+    "price": 29.99,
+    "kind": "web-tool",
+    "category": "macros",
+    "art": "macro",
+    "route": "#/macros",
+    "tagline": "Design accessibility and productivity macros, shortcuts and button remaps, then export them for the app that runs them.",
+    "description": "A macro editor for accessibility and productivity: create, edit and test macros and key/button remaps, check what your device and platform allow, and export them. The website itself cannot run macros on your PC or console. No competitive-game automation, no rapid fire, no aim help, nothing 'undetectable'.",
+    "features": [
+      "Create, edit, duplicate and delete macros",
+      "Custom keyboard shortcuts and supported controller button remaps",
+      "Accessibility and productivity templates",
+      "Test macros safely in the browser preview",
+      "Device and platform compatibility check",
+      "Save, import and export profiles"
+    ],
+    "compat": [
+      "Editor: any modern browser",
+      "Running macros: needs a Windows app such as Microsoft PowerToys or the Lio Tweaks Control Center (shortcuts)",
+      "Not supported: PS5/Xbox system-wide macros"
+    ],
+    "grants": [
+      "macro"
+    ],
+    "tested": "Editor tested in Chrome. Running macros is not part of the website."
+  },
+  {
+    "id": "controller",
+    "slug": "lio-controller-optimizer",
+    "name": "Lio Controller Optimizer",
+    "status": "coming-soon",
+    "price": 9.99,
+    "kind": "web-tool",
+    "category": "controller",
+    "art": "controller",
+    "route": "#/controller-optimizer",
+    "tagline": "Health check for your controller: drift, buttons, triggers and vibration, plus recommended game settings.",
+    "description": "Tests your controller in the browser - stick drift, every button, trigger range and vibration - and turns the results into recommended deadzone and controller settings for your game. It reports problems honestly; it can't repair hardware drift.",
+    "features": [
+      "Stick drift test with a clear result",
+      "Button and trigger test",
+      "Vibration test (on browsers that support it)",
+      "Recommended deadzone from your measured drift",
+      "Controller settings checklist for Fortnite and other games"
+    ],
+    "compat": [
+      "Chrome, Edge or Firefox on a computer",
+      "Xbox, PlayStation and most USB/Bluetooth controllers"
+    ],
+    "grants": [
+      "controller"
+    ],
+    "tested": "Tested in Chrome with a simulated controller. Not yet tested with real controllers."
+  },
+  {
+    "id": "fps",
+    "slug": "lio-fps-boost",
+    "name": "Lio FPS Boost",
+    "status": "paused",
+    "price": 17.99,
+    "kind": "windows-app",
+    "category": "pc",
+    "art": "fps",
+    "tagline": "Finds and fixes Windows and Fortnite settings that can hold games back, and shows what limits your FPS. Results vary; no FPS gain is promised.",
+    "description": "The Lio Tweaks Optimizer with the FPS pack. It scans your PC, shows likely bottlenecks, explains every change before it is applied and keeps a backup so each change can be undone.",
     "features": [
       "Monitor set to its highest refresh rate",
-      "USB devices stay awake (no sleep delay)",
-      "Mouse acceleration off, fastest keyboard repeat",
-      "Sticky / Filter / Toggle Keys pop-ups off",
-      "Windowed-game optimizations, Game DVR off, Game Mode on",
-      "Every change verified, backed up, and undoable"
+      "High-performance power mode",
+      "Fortnite: strongest graphics card, V-Sync and motion blur off, frame cap raised to your screen (never lowered)",
+      "Game Mode on, Game DVR off, GPU scheduling, fewer animations",
+      "FPS Boost scan with presets and PC Health Check",
+      "Every change explained, verified and undoable"
     ],
-    "filename": "Lio-Tweaks-Input-Delay-Pack.zip",
-    "paymentLink": "https://buy.stripe.com/dRmcN53y0d2kgJLczz0Jq03",
-    "platform": "PC only · Windows 10/11"
+    "compat": [
+      "Windows 10 and 11 PCs (64-bit)",
+      "Not for consoles, Mac or Chromebook"
+    ],
+    "downloads": [
+      "fps"
+    ],
+    "grants": [
+      "pack:fps"
+    ],
+    "previousPaymentLinks": [
+      "https://buy.stripe.com/3cI9AT8SkbYgctv0QR0Jq02"
+    ],
+    "tested": "Built and tested automatically on Windows Server 2022 and 2025 test machines. Not yet tested on a real gaming PC."
   },
   {
     "id": "network",
-    "name": "Network & Ping Pack",
-    "price": 7.99,
-    "icon": "📶",
-    "tagline": "Stops Windows causing lag spikes in the background, plus a real connection test.",
+    "slug": "lio-ping-reducer",
+    "name": "Lio Ping Reducer",
+    "status": "coming-soon",
+    "price": 19.99,
+    "kind": "windows-app",
+    "category": "pc",
+    "art": "ping",
+    "tagline": "Stops Windows settings that cause background lag spikes and tests your connection. It cannot lower the distance-based ping to a game server.",
+    "description": "The Lio Tweaks Optimizer with the network pack: turns off Windows network power saving, background update uploading and network throttling, and tests ping, jitter and packet loss to the internet and your router to show where lag comes from.",
     "features": [
-      "Network adapter power saving off (prevents adapter sleep lag spikes)",
-      "Windows Update background uploading off",
-      "Multimedia network throttling off, DNS cache flush",
-      "Connection test: ping, jitter and packet loss",
-      "Optional Cloudflare DNS",
-      "Every change verified, backed up, and undoable"
+      "Network adapter power saving off",
+      "Windows Update background uploading off (updates still install)",
+      "Multimedia network throttling off, DNS cache flush, optional Cloudflare DNS",
+      "Network Boost: ping, jitter and packet loss to the internet and your router",
+      "Wi-Fi vs Ethernet check with signal strength",
+      "Every change explained, verified and undoable"
     ],
-    "filename": "Lio-Tweaks-Network-Ping-Pack.zip",
-    "paymentLink": "https://buy.stripe.com/28EeVdc4w1jCfFH7ff0Jq04",
-    "platform": "PC only · Windows 10/11"
+    "compat": [
+      "Windows 10 and 11 PCs (64-bit)",
+      "Not for consoles, Mac or Chromebook"
+    ],
+    "downloads": [
+      "network"
+    ],
+    "grants": [
+      "pack:network"
+    ],
+    "previousPaymentLinks": [
+      "https://buy.stripe.com/28EeVdc4w1jCfFH7ff0Jq04"
+    ],
+    "tested": "Built and tested automatically on Windows Server test machines. Not yet tested on a real gaming PC or Wi-Fi adapter."
+  },
+  {
+    "id": "playstation",
+    "slug": "playstation-optimization",
+    "name": "PlayStation Optimization",
+    "status": "coming-soon",
+    "price": 9.99,
+    "kind": "console",
+    "category": "console",
+    "art": "playstation",
+    "route": "#/ps5",
+    "tagline": "The full Lio PS5 Optimizer: controller drift test, home network lag check, 120Hz/VRR setup and exact PS5 settings steps.",
+    "description": "A companion tool that runs on your phone or computer next to your PS5. It measures controller drift and your home network, then gives exact PS5, TV and Fortnite settings steps. Nothing is installed on the PS5 and no console settings are changed for you.",
+    "features": [
+      "Controller drift and trigger test",
+      "Home network lag test (ping, jitter, lost requests)",
+      "Display: 120Hz, VRR and HDR setup steps",
+      "PS5 storage planner and settings checklist",
+      "Fortnite PS5 settings guide"
+    ],
+    "compat": [
+      "Phone or computer browser on the same network as your PS5",
+      "PS5 and PS5 Pro (steps follow Sony's menus)",
+      "Not a PS5 app; no jailbreaks or modified firmware"
+    ],
+    "grants": [
+      "ps5"
+    ],
+    "tested": "Tested in Chrome with simulated controllers and network. Menu steps not yet checked on a real PS5."
+  },
+  {
+    "id": "xbox",
+    "slug": "xbox-optimization",
+    "name": "Xbox Optimization",
+    "status": "in-development",
+    "price": 9.99,
+    "kind": "console",
+    "category": "console",
+    "art": "xbox",
+    "tagline": "Planned: Xbox Series X|S display, network and controller setup tool.",
+    "description": "In development. Not available to buy and no tool exists yet. Until then, see the free PS5 & Xbox Network Guide.",
+    "features": [
+      "Planned: display, network and controller setup steps for Xbox Series X|S"
+    ],
+    "compat": [
+      "Planned for Xbox Series X|S"
+    ],
+    "grants": [
+      "xbox"
+    ],
+    "tested": "Not built yet."
+  },
+  {
+    "id": "macro-elite",
+    "slug": "controller-macro-elite",
+    "name": "Controller Macro Elite Edition",
+    "status": "in-development",
+    "price": null,
+    "kind": "windows-app",
+    "category": "macros",
+    "art": "elite",
+    "tagline": "Planned: controller remapping and accessibility macros on a Windows PC.",
+    "description": "In development. Not available to buy, price not set. Running controller macros needs a Windows app and supported controller hardware; it will only ship after real hardware testing. Accessibility and productivity only - no competitive-game automation.",
+    "features": [
+      "Planned: controller button remapping and accessibility macros on Windows"
+    ],
+    "compat": [
+      "Planned for Windows 10 and 11 with supported controllers"
+    ],
+    "grants": [
+      "macro-elite"
+    ],
+    "tested": "Not built yet."
   },
   {
     "id": "ultimate",
-    "name": "Ultimate Bundle",
+    "name": "Ultimate Bundle (2025 edition)",
+    "status": "retired",
     "price": 19.99,
-    "icon": "👑",
-    "tagline": "Everything in one app with a single ULTIMATE OPTIMIZATION button.",
+    "kind": "bundle",
+    "art": "crown",
+    "tagline": "Previous bundle: all Windows tweak packs plus the Lio PS5 Optimizer full version.",
     "features": [
-      "FPS Boost Pack",
-      "Input Delay Pack",
-      "Network & Ping Pack",
-      "One-click Ultimate Optimization + Undo All",
-      "PC Check: driver age, RAM, disk, Wi-Fi, battery, heavy apps",
-      "Restore point + restart reminder"
+      "FPS Boost, Input Delay and Network & Ping packs",
+      "Lio PS5 Optimizer full version"
     ],
     "includes": [
       "fps",
       "input",
       "network"
     ],
-    "filename": "Lio-Tweaks-Ultimate-Bundle.zip",
-    "paymentLink": "https://buy.stripe.com/5kQ3cvecE1jCctvbvv0Jq05",
-    "platform": "PC only · Windows 10/11"
+    "downloads": [
+      "ultimate",
+      "fps",
+      "input",
+      "network"
+    ],
+    "grants": [
+      "pack:fps",
+      "pack:input",
+      "pack:network",
+      "pack:ultimate",
+      "ps5"
+    ],
+    "previousPaymentLinks": [
+      "https://buy.stripe.com/5kQ3cvecE1jCctvbvv0Jq05"
+    ]
+  },
+  {
+    "id": "input",
+    "name": "Input Delay Pack",
+    "status": "retired",
+    "price": 7.99,
+    "kind": "windows-app",
+    "art": "input",
+    "tagline": "Previous pack: Windows settings for more consistent mouse, keyboard and controller response.",
+    "features": [
+      "USB devices awake, mouse acceleration off, fast key repeat, Sticky Keys pop-ups off"
+    ],
+    "downloads": [
+      "input"
+    ],
+    "grants": [
+      "pack:input"
+    ],
+    "previousPaymentLinks": [
+      "https://buy.stripe.com/dRmcN53y0d2kgJLczz0Jq03"
+    ]
   }
 ]

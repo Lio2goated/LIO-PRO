@@ -12,36 +12,196 @@ jobs:
       matrix:
         os: [windows-2022, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Build packs and extract Ultimate Bundle (exactly what customers download)
+      - name: Use the committed packs and installers (exactly what customers download)
         shell: powershell
         run: |
-          python tools/build_packs.py
-          Expand-Archive packs-src/dist/Lio-Tweaks-Ultimate-Bundle.zip -DestinationPath C:\LioPack -Force
-          Expand-Archive packs-src/dist/Lio-Tweaks-FPS-Boost-Pack.zip -DestinationPath C:\LioPackFps -Force
+          # Start with an empty results folder: the branch has older results committed, and each job must only upload its own
+          if (Test-Path results) { Remove-Item results -Recurse -Force }
           New-Item -ItemType Directory results -Force | Out-Null
+          # The committed files must be the ones the server sends (netlify/lib/downloads-data.mjs is built from them)
+          $rel = Get-Content public/download/release.json -Raw | ConvertFrom-Json
+          foreach ($k in 'fps', 'input', 'network', 'ultimate') {
+            $f = "packs-src/dist/$($rel.installers.$k.filename)"
+            if ((Get-FileHash $f -Algorithm SHA256).Hash.ToLower() -ne $rel.installers.$k.sha256) { throw "Installer $f does not match release.json" }
+          }
+          Expand-Archive packs-src/dist/Lio-Ultimate-Tweaks.zip -DestinationPath C:\LioPack -Force
+          Expand-Archive packs-src/dist/Lio-FPS-Boost.zip -DestinationPath C:\LioPackFps -Force
+          Expand-Archive packs-src/dist/Lio-Tweaks-Input-Delay-Pack.zip -DestinationPath C:\LioPackInput -Force
+          Expand-Archive packs-src/dist/Lio-Ping-Reducer.zip -DestinationPath C:\LioPackNet -Force
+      - name: Turn on Defender like a home PC (real-time, behavior monitoring, cloud; samples never sent)
+        # Server 2022 test VMs lose contact with GitHub when full Defender scanning is on (runner starved); Defender is checked on 2025
+        if: matrix.os == 'windows-2025'
+        timeout-minutes: 6
+        shell: powershell
+        run: |
+          $pre = Get-MpPreference
+          if ($pre.ExclusionPath) { Remove-MpPreference -ExclusionPath $pre.ExclusionPath }
+          if ($pre.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $pre.ExclusionProcess }
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableScriptScanning $false -DisableArchiveScanning $false -DisableIOAVProtection $false -MAPSReporting Advanced -SubmitSamplesConsent NeverSend
+          try { Update-MpSignature -ErrorAction Stop } catch { }
+          $st = Get-MpComputerStatus
+          "Defender: real-time $($st.RealTimeProtectionEnabled), behavior $($st.BehaviorMonitorEnabled), signatures $($st.AntivirusSignatureVersion)" | Add-Content results/defender-${{ matrix.os }}.txt
+      - name: Start the key-press helper
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory C:\LioTestKeys -Force | Out-Null
+          $acl = Get-Acl C:\LioTestKeys; $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule('Everyone','Modify','ContainerInherit,ObjectInherit','None','Allow'))); Set-Acl C:\LioTestKeys $acl
+          Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$PWD\packs-src\tests\test-keys.ps1" -WindowStyle Minimized
       - name: Engine test on real Windows
+        timeout-minutes: 12
         shell: powershell
         continue-on-error: true
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -AppDir "C:\LioPack\Lio Tweaks - Ultimate Bundle\app" -Out "results/engine-${{ matrix.os }}.txt"
+          powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -AppDir "C:\LioPack\Lio Ultimate Tweaks\app" -Out "results/engine-${{ matrix.os }}.txt"
       - name: App self-test through the real launcher (.bat) - Ultimate, then FPS pack
+        timeout-minutes: 24
         shell: powershell
         continue-on-error: true
         run: |
           $r = "results/app-${{ matrix.os }}.txt"
-          foreach ($dir in "C:\LioPack\Lio Tweaks - Ultimate Bundle", "C:\LioPackFps\Lio Tweaks - FPS Boost Pack") {
+          foreach ($dir in "C:\LioPack\Lio Ultimate Tweaks", "C:\LioPackFps\Lio FPS Boost", "C:\LioPackInput\Lio Tweaks - Input Delay Pack", "C:\LioPackNet\Lio Ping Reducer") {
             Remove-Item "$env:ProgramData\LioTweaks\logs" -Recurse -Force -ErrorAction SilentlyContinue
             "=== $dir" | Add-Content $r -Encoding UTF8
-            $p = Start-Process cmd.exe -ArgumentList "/c `"`"$dir\Lio Tweaks Optimizer.bat`" -SelfTest < NUL`"" -PassThru -NoNewWindow; $null = $p.Handle
-            if (-not $p.WaitForExit(600000)) { "TIMEOUT - app did not finish in 10 minutes" | Add-Content $r; $p.Kill() }
+            Remove-Item C:\LioLaunch.txt -ErrorAction SilentlyContinue
+            $p = Start-Process cmd.exe -ArgumentList "/c `"`"$dir\Lio Tweaks Optimizer.bat`" -SelfTest < NUL > C:\LioLaunch.txt 2>&1`"" -PassThru -NoNewWindow; $null = $p.Handle
+            if (-not $p.WaitForExit(420000)) { "TIMEOUT - app did not finish in 7 minutes" | Add-Content $r; $p.Kill(); Get-Process powershell -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $PID } | ForEach-Object { "still running: powershell $($_.Id) $($_.MainWindowTitle)" } | Add-Content $r }
             "launcher exit code: $($p.ExitCode)" | Add-Content $r -Encoding UTF8
+            if (Test-Path C:\LioLaunch.txt) { @('--- launcher console output') + @(Get-Content C:\LioLaunch.txt | Select-Object -Last 40) | Add-Content $r -Encoding UTF8 }
             $st = Join-Path $env:ProgramData 'LioTweaks\logs\selftest.json'
             if (Test-Path $st) { Get-Content $st -Raw | Add-Content $r } else { "NO selftest.json" | Add-Content $r }
             Get-ChildItem "$env:ProgramData\LioTweaks\logs\lio-*.txt" | ForEach-Object { "--- log $($_.Name)"; Get-Content $_.FullName } | Add-Content $r -Encoding UTF8
           }
+      - name: Tray mode as a standard user (Start with Windows path, no admin)
+        timeout-minutes: 8
+        shell: powershell
+        continue-on-error: true
+        run: |
+          $r = "results/app-${{ matrix.os }}.txt"
+          "=== TRAY MODE, standard user" | Add-Content $r -Encoding UTF8
+          $pw = ConvertTo-SecureString ('Lio!' + [guid]::NewGuid().ToString('N').Substring(0, 12)) -AsPlainText -Force
+          New-LocalUser -Name 'liotray' -Password $pw -AccountNeverExpires | Out-Null
+          $dir = "C:\LioPack\Lio Ultimate Tweaks"
+          $acl = Get-Acl C:\LioPack; $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule('Users','ReadAndExecute','ContainerInherit,ObjectInherit','None','Allow'))); Set-Acl C:\LioPack $acl
+          $cred = New-Object System.Management.Automation.PSCredential('liotray', $pw)
+          try {
+            $p = Start-Process powershell.exe -Credential $cred -LoadUserProfile -WorkingDirectory C:\LioTestKeys -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-STA','-File',"`"$dir\app\LioApp.ps1`"",'-Tray','-SelfTest') -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(240000)) { "TIMEOUT tray mode" | Add-Content $r; $p.Kill() }
+            "tray exit code: $($p.ExitCode)" | Add-Content $r
+          } catch { "could not start as standard user: $($_.Exception.Message)" | Add-Content $r }
+          $st = 'C:\Users\liotray\AppData\Local\LioTweaks\logs\selftest-tray.json'
+          if (Test-Path $st) { Get-Content $st -Raw | Add-Content $r -Encoding UTF8 } else { "NO selftest-tray.json" | Add-Content $r }
+          Get-ChildItem "C:\Users\liotray\AppData\Local\LioTweaks\logs\lio-*.txt" | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { "--- log $($_.Name)"; Get-Content $_.FullName } | Add-Content $r -Encoding UTF8
+          Get-Content C:\LioTestKeys\sender.log -ErrorAction SilentlyContinue | Add-Content $r
+      - name: Windows installer - install, open, uninstall (each product)
+        timeout-minutes: 20
+        shell: powershell
+        continue-on-error: true
+        run: |
+          $r = "results/installer-${{ matrix.os }}.txt"
+          function T($ok, $m) { (($(if ($ok) { 'PASS' } else { 'FAIL' })) + "  $m") | Add-Content $r -Encoding UTF8 }
+          $rel = Get-Content public/download/release.json -Raw | ConvertFrom-Json
+          $uninstKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+          foreach ($k in 'ultimate', 'fps', 'network', 'input') {
+            $name = $rel.names.$k; $exe = (Resolve-Path "packs-src/dist/$($rel.installers.$k.filename)").Path
+            "=== $name ($($rel.installers.$k.filename), $($rel.installers.$k.bytes) bytes)" | Add-Content $r -Encoding UTF8
+            $dir = Join-Path $env:ProgramFiles "Lio Tweaks\$name"
+            $p = Start-Process $exe -ArgumentList '/S' -PassThru -Wait
+            T ($p.ExitCode -eq 0) "silent install exit code $($p.ExitCode)"
+            T (Test-Path "$dir\Lio Tweaks Optimizer.bat") "installed to $dir"
+            $files = @(Get-ChildItem $dir -Recurse -File | ForEach-Object { $_.FullName.Substring($dir.Length + 1) })
+            T ($files -contains 'app\LioApp.ps1' -and $files -contains 'app\LioEngine.ps1' -and $files -contains 'app\pack.json' -and $files -contains 'Uninstall.exe') "files: $($files -join ', ')"
+            $pj = Get-Content "$dir\app\pack.json" -Raw | ConvertFrom-Json
+            T ($pj.title -eq $name -and $pj.version -eq $rel.version) "pack.json: $($pj.title) $($pj.version) ($($pj.pack))"
+            $acl = (Get-Acl "$dir\app\LioEngine.ps1").Access | Where-Object { $_.IdentityReference -match 'Users$|Authenticated Users' -and $_.FileSystemRights -match 'Write|Modify|FullControl' }
+            T (-not $acl) 'normal accounts cannot change the app files (Program Files permissions)'
+            $lnk = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Lio Tweaks\$name.lnk"
+            T (Test-Path $lnk) "Start menu shortcut: $lnk"
+            $u = Get-ItemProperty "$uninstKey\LioTweaks-$k" -ErrorAction SilentlyContinue
+            T ($u -and $u.DisplayName -eq $name -and $u.DisplayVersion -eq $rel.version -and $u.Publisher -eq 'Lio Tweaks') "Apps & features entry: $($u.DisplayName) $($u.DisplayVersion)"
+            $cmd = (Get-ItemProperty 'HKLM:\SOFTWARE\Classes\liotweaks\shell\open\command' -ErrorAction SilentlyContinue).'(default)'
+            T ($cmd -eq "`"$dir\Lio Tweaks Optimizer.bat`"") "liotweaks:// opens this app ($cmd), no address parts passed"
+            if ($k -eq 'ultimate') {
+              Remove-Item "$env:ProgramData\LioTweaks\logs" -Recurse -Force -ErrorAction SilentlyContinue
+              $lp = Start-Process cmd.exe -ArgumentList "/c `"`"$dir\Lio Tweaks Optimizer.bat`" -SelfTest < NUL > C:\LioInstLaunch.txt 2>&1`"" -PassThru -NoNewWindow; $null = $lp.Handle
+              if (-not $lp.WaitForExit(480000)) { $lp.Kill(); T $false 'installed app self-test finished in 8 minutes' }
+              $st = Join-Path $env:ProgramData 'LioTweaks\logs\selftest.json'
+              if (Test-Path $st) { $j = Get-Content $st -Raw | ConvertFrom-Json; T (@($j.Errors).Count -eq 0 -and $j.Admin) "installed app opened from the Start-menu target and ran its self-test (errors: $(@($j.Errors).Count))"; T ($j.Center.updateStatus) "Updates tab: $($j.Center.updateStatus)" }
+              else { T $false 'installed app opened and ran its self-test'; Get-Content C:\LioInstLaunch.txt -ErrorAction SilentlyContinue | Select-Object -Last 30 | Add-Content $r }
+            }
+            $p = Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -PassThru -Wait
+            for ($i = 0; $i -lt 60 -and (Test-Path "$dir\Lio Tweaks Optimizer.bat"); $i++) { Start-Sleep 1 }   # NSIS uninstallers re-launch from TEMP
+            Start-Sleep 2
+            T (-not (Test-Path $dir)) 'uninstall removed the app folder'
+            T (-not (Test-Path $lnk)) 'uninstall removed the Start menu shortcut'
+            T (-not (Test-Path "$uninstKey\LioTweaks-$k")) 'uninstall removed the Apps & features entry'
+            T (-not (Test-Path 'HKLM:\SOFTWARE\Classes\liotweaks')) 'uninstall removed liotweaks:// (it pointed to this app)'
+            T (Test-Path "$env:ProgramData\LioTweaks") 'uninstall keeps C:\ProgramData\LioTweaks (backups for Undo)'
+          }
+      - name: Verify every pack - fingerprints, launchers, Control Center only in Ultimate
+        if: always()
+        shell: powershell
+        run: |
+          $r = "results/packs-${{ matrix.os }}.txt"
+          foreach ($z in Get-ChildItem packs-src/dist/*.zip) {
+            $x = Join-Path C:\LioVerify $z.BaseName; Expand-Archive $z.FullName -DestinationPath $x -Force
+            $root = (Get-ChildItem $x -Directory | Select-Object -First 1).FullName
+            $listed = @{}
+            foreach ($l in Get-Content (Join-Path $root 'SAFETY AND TRANSPARENCY.txt')) { if ($l -match '^\s+([0-9A-F]{64})\s+(.+)$') { $listed[$Matches[2].Trim()] = $Matches[1] } }
+            $bad = @(); $n = 0
+            foreach ($k in $listed.Keys) { $n++; $f = Join-Path $root ($k -replace '/', '\'); if (-not (Test-Path -LiteralPath $f) -or (Get-FileHash -LiteralPath $f).Hash -ne $listed[$k]) { $bad += $k } }
+            $files = @(Get-ChildItem $root -Recurse -File | ForEach-Object { $_.FullName.Substring($root.Length + 1) -replace '\\', '/' })
+            $unlisted = @($files | Where-Object { $_ -ne 'SAFETY AND TRANSPARENCY.txt' -and -not $listed.ContainsKey($_) })
+            $cc = Test-Path (Join-Path $root 'app\LioControlCenter.ps1')
+            $runAnyway = @(Select-String -Path (Join-Path $root '*.txt') -Pattern 'run anyway' -SimpleMatch).Count
+            "{0}: {1} files, {2} fingerprints checked, mismatches: [{3}], unlisted files: [{4}], Control Center: {5}, 'Run anyway' mentions: {6}, engine {7}" -f $z.Name, $files.Count, $n, ($bad -join ', '), ($unlisted -join ', '), $cc, $runAnyway, (Get-FileHash (Join-Path $root 'app\LioEngine.ps1')).Hash | Add-Content $r
+          }
+      - name: Static analysis (PSScriptAnalyzer) and Defender scan of all four zips
+        if: always() && matrix.os == 'windows-2025'
+        shell: powershell
+        timeout-minutes: 10
+        run: |
+          $r = "results/analysis-${{ matrix.os }}.txt"
+          try {
+            [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+            Install-PackageProvider NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null
+            Install-Module PSScriptAnalyzer -Force -Scope CurrentUser -SkipPublisherCheck -ErrorAction Stop
+            "PSScriptAnalyzer $((Get-Module -ListAvailable PSScriptAnalyzer | Select-Object -First 1).Version)" | Add-Content $r
+            $exclude = 'PSAvoidUsingWriteHost', 'PSUseShouldProcessForStateChangingFunctions', 'PSUseSingularNouns', 'PSAvoidGlobalVars', 'PSUseApprovedVerbs', 'PSAvoidUsingPositionalParameters', 'PSReviewUnusedParameter', 'PSUseDeclaredVarsMoreThanAssignments', 'PSAvoidUsingEmptyCatchBlock', 'PSUseBOMForUnicodeEncodedFile', 'PSProvideCommentHelp', 'PSAvoidAssignmentToAutomaticVariable', 'PSUseOutputTypeCorrectly'
+            foreach ($f in 'packs-src/app/LioEngine.ps1', 'packs-src/app/LioApp.ps1', 'packs-src/app/LioControlCenter.ps1', 'packs-src/scripts/LioTweaks-v1.ps1') {
+              $res = @(Invoke-ScriptAnalyzer -Path $f -Severity Error, Warning -ExcludeRule $exclude)
+              "== $f : $($res.Count) finding(s) (errors: $(@($res | Where-Object Severity -eq 'Error').Count))" | Add-Content $r
+              $res | ForEach-Object { "  [$($_.Severity)] $($_.RuleName) line $($_.Line): $($_.Message)" } | Add-Content $r
+            }
+            "== security rules only (all files)" | Add-Content $r
+            $sec = @(foreach ($sf in Get-ChildItem packs-src/app, packs-src/scripts -Filter *.ps1 -File) { Invoke-ScriptAnalyzer -Path $sf.FullName -IncludeRule PSAvoidUsingInvokeExpression, PSAvoidUsingPlainTextForPassword, PSAvoidUsingConvertToSecureStringWithPlainText, PSAvoidUsingUsernameAndPasswordParams, PSUsePSCredentialType, PSAvoidUsingComputerNameHardcoded, PSAvoidUsingAllowUnencryptedAuthentication, PSAvoidUsingBrokenHashAlgorithms })
+            "  security findings: $($sec.Count)" | Add-Content $r
+            $sec | ForEach-Object { "  [$($_.Severity)] $($_.RuleName) $($_.ScriptName) line $($_.Line): $($_.Message)" } | Add-Content $r
+          } catch { "PSScriptAnalyzer could not run: $($_.Exception.Message)" | Add-Content $r }
+          "== Defender scan (home-PC settings) of the four zips and four installers" | Add-Content $r
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          foreach ($z in Get-ChildItem packs-src/dist/* -Include *.zip, *.exe) {
+            $o = & $mp -Scan -ScanType 3 -File $z.FullName -DisableRemediation 2>&1 | ForEach-Object { [string]$_ }
+            "  $($z.Name): $(if ($LASTEXITCODE -eq 2 -or ($o -join ' ') -match 'Threat\s*:') { 'DETECTED ' + (($o | Select-String 'Threat') -join ' ') } elseif ($LASTEXITCODE -eq 0) { 'clean' } else { 'exit ' + $LASTEXITCODE })" | Add-Content $r
+          }
+      - name: Collect window pictures
+        if: always()
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory "results/shots-${{ matrix.os }}" -Force | Out-Null
+          Copy-Item C:\LioTestKeys\shots\*.png "results/shots-${{ matrix.os }}/" -ErrorAction SilentlyContinue
+      - name: Defender detections during all tests
+        if: always()
+        shell: powershell
+        run: |
+          $r = "results/defender-${{ matrix.os }}.txt"
+          "=== Detections during the whole test run:" | Add-Content $r
+          $d = @(Get-MpThreatDetection)
+          if (-not $d.Count) { "none" | Add-Content $r }
+          foreach ($x in $d) { $t = Get-MpThreat -ThreatID $x.ThreatID -ErrorAction SilentlyContinue; "$($t.ThreatName) :: $($x.Resources -join ', ')" | Add-Content $r }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "results-${{ matrix.os }}", path: results }

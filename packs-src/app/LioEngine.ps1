@@ -22,7 +22,7 @@
 #>
 
 $ErrorActionPreference = 'Stop'
-$script:LioVersion = '2.0.0'
+$script:LioVersion = '2.1.0'
 $script:LioRoot = Join-Path $env:ProgramData 'LioTweaks'
 $script:BackupFile = Join-Path $script:LioRoot 'backup.json'
 $script:StateFile = Join-Path $script:LioRoot 'state.json'
@@ -57,7 +57,7 @@ function Get-LioReg($Path, $Name) {
 function Set-LioReg($Path, $Name, $Kind, $Value) {
     if (-not (Test-Path -LiteralPath $Path)) {
         New-Item -Path $Path -Force | Out-Null
-        if ($script:Backup -ne $null) {
+        if ($null -ne $script:Backup) {
             $list = @($script:Backup['_createdKeys']) | Where-Object { $_ }
             if ($list -notcontains $Path) { $script:Backup['_createdKeys'] = @($list) + $Path; Save-LioBackup }
         }
@@ -217,8 +217,29 @@ function Update-LioKeyboardLive {
 # =====================================================================
 #  Which Windows account is the player? (fixes the "wrong account" bug)
 # =====================================================================
+function Protect-LioFolder {
+    # Backups are used by Undo, which runs as administrator, so only administrators (and Windows itself)
+    # may change this folder. Everyone else can read it. SIDs are used so this works in every language.
+    try {
+        if (-not (Test-Path $script:LioRoot)) { New-Item -ItemType Directory -Path $script:LioRoot -Force | Out-Null }
+        [void](Invoke-LioNative 'icacls.exe' @($script:LioRoot, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-32-545:(OI)(CI)RX', '/Q'))
+        [void](Invoke-LioNative 'icacls.exe' @((Join-Path $script:LioRoot '*'), '/reset', '/T', '/C', '/Q'))
+        [void](Invoke-LioNative 'icacls.exe' @($script:LioRoot, '/setowner', '*S-1-5-32-544', '/T', '/C', '/Q'))
+    } catch { }
+}
+function Test-LioFolderProtected {
+    try {
+        $acl = Get-Acl -LiteralPath $script:LioRoot
+        foreach ($r in $acl.Access) {
+            $sid = try { $r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { '' }
+            if ($sid -in @('S-1-5-18', 'S-1-5-32-544')) { continue }
+            if ($r.AccessControlType -eq 'Allow' -and ($r.FileSystemRights -band 0x116)) { return $false }   # write / append / delete
+        }
+        return $true
+    } catch { return $false }
+}
 function Initialize-LioContext {
-    if (-not (Test-Path $script:LioRoot)) { New-Item -ItemType Directory -Path $script:LioRoot -Force | Out-Null }
+    if (Test-LioAdmin) { Protect-LioFolder }
     $me = [Security.Principal.WindowsIdentity]::GetCurrent()
     $sid = $me.User.Value; $name = $me.Name
     try {
@@ -311,6 +332,9 @@ function Invoke-LioRegTweakApply($T) {
 function Invoke-LioRegTweakUndo($T, $Entry) {
     $bad = @()
     foreach ($v in @($Entry.Values)) {
+        # Only values that belong to this tweak, with ordinary value types, are ever written back
+        $known = @($T.Reg | Where-Object { $_[0] -eq $v.Scope -and $_[1] -eq $v.Sub -and $_[2] -eq $v.Name }).Count -gt 0
+        if (-not $known -or ($v.Existed -and $v.Kind -notin @('DWord', 'String', 'ExpandString', 'QWord'))) { $bad += "ignored an unexpected backup entry ($($v.Sub)\$($v.Name))"; continue }
         $path = Resolve-LioRegPath $v.Scope $v.Sub
         try {
             if ($v.Existed) {
@@ -628,7 +652,14 @@ function Get-LioFortniteTargets {
         'bUseVSync'     = 'False'
         'bMotionBlur'   = 'False'
     }
-    if ($hz -ge 60) { $t['FrameRateLimit'] = ('{0}.000000' -f $hz) }
+    # Frame cap: only ever RAISED to the monitor's refresh rate. An unlimited cap (0) or a higher cap is left alone,
+    # so Lio Tweaks can never lower anyone's FPS limit.
+    $cur = $null
+    try {
+        $cfg = Get-LioFortniteConfig
+        if (Test-Path $cfg) { $v = (Read-LioIniValues (Get-Content -Path $cfg) @('FrameRateLimit'))['FrameRateLimit']; if ($v) { $cur = [double]$v } }
+    } catch { }
+    if ($hz -ge 60 -and $null -ne $cur -and $cur -gt 0 -and $cur -lt $hz) { $t['FrameRateLimit'] = ('{0}.000000' -f $hz) }
     $preset = $script:FortnitePresets[$script:Ctx.Options.FortnitePreset]
     if ($preset) { foreach ($k in $preset.Keys) { $t[$k] = $preset[$k] } }
     return $t
@@ -687,7 +718,7 @@ $script:FortniteSettingsTweak = @{
         $bad = @($t.Keys | Where-Object { $check.ContainsKey($_) -and $check[$_] -ne $t[$_] })
         if ($bad.Count) { return @{ Ok = $false; Detail = 'Some Fortnite settings did not save: ' + ($bad -join ', ') } }
         $msg = "Fortnite: V-Sync off, motion blur off"
-        if ($t.Contains('FrameRateLimit')) { $msg += ", frame cap $([int][double]$t['FrameRateLimit']) FPS (matches your monitor)" }
+        if ($t.Contains('FrameRateLimit')) { $msg += ", frame cap raised to $([int][double]$t['FrameRateLimit']) FPS (your monitor's maximum)" } else { $msg += ', frame cap left as it was' }
         switch ($script:Ctx.Options.FortnitePreset) { 'smooth' { $msg += ', heavy effects lowered (Smooth preset)' } 'maxfps' { $msg += ', graphics set for maximum FPS' } }
         $msg += '.'
         if ($r.Missing.Count) { $msg += " ($($r.Missing.Count) setting(s) not in your file were left alone.)" }
@@ -827,25 +858,55 @@ $script:DnsTweak = @{
 # =====================================================================
 #  Cleanup actions (no undo needed - nothing important is removed)
 # =====================================================================
+# Lio Tweaks' own leftovers ONLY. Nothing outside Lio Tweaks' two folders is ever looked at.
+#   C:\ProgramData\LioTweaks\logs      lio-YYYYMMDD-HHMMSS.txt older than 30 days (the newest 10 are always kept),
+#                                      selftest*.json (left by Lio Tweaks' automated tests)
+#   C:\ProgramData\LioTweaks           Fortnite-GameUserSettings-<account>.backup.ini that no backup needs any more
+#   %LOCALAPPDATA%\LioTweaks           old v1 log files log-*-*-*.txt older than 30 days (v1 backups are kept)
+# Only files directly in those folders, whose names match exactly, are deleted. No subfolders, no shortcuts/links.
+function Get-LioCleanupFiles {
+    $out = @()
+    $cut = (Get-Date).AddDays(-30)
+    $plain = { param($f) -not $f.PSIsContainer -and -not ($f.Attributes -band [IO.FileAttributes]::ReparsePoint) }
+    $inDir = { param($f, $dir) [string]::Equals([IO.Path]::GetDirectoryName($f.FullName), $dir, [StringComparison]::OrdinalIgnoreCase) }
+    $logs = Join-Path $script:LioRoot 'logs'
+    if (Test-Path -LiteralPath $logs) {
+        $all = @(Get-ChildItem -LiteralPath $logs -File -Force -ErrorAction SilentlyContinue | Where-Object { (& $plain $_) -and (& $inDir $_ $logs) })
+        $lio = @($all | Where-Object { $_.Name -match '^lio-\d{8}-\d{6}\.txt$' } | Sort-Object LastWriteTime -Descending)
+        $out += @($lio | Select-Object -Skip 10 | Where-Object { $_.LastWriteTime -lt $cut } | ForEach-Object { @{ File = $_; Why = 'log older than 30 days' } })
+        $out += @($all | Where-Object { $_.Name -match '^selftest(-tray)?\.json$' } | ForEach-Object { @{ File = $_; Why = 'test result file' } })
+    }
+    if (Test-Path -LiteralPath $script:LioRoot) {
+        $needed = ''
+        foreach ($bf in @(Get-ChildItem -LiteralPath $script:LioRoot -Filter 'backup-*.json' -File -ErrorAction SilentlyContinue)) { $needed += (Get-Content -LiteralPath $bf.FullName -Raw -ErrorAction SilentlyContinue) }
+        $out += @(Get-ChildItem -LiteralPath $script:LioRoot -File -Force -ErrorAction SilentlyContinue |
+            Where-Object { (& $plain $_) -and (& $inDir $_ $script:LioRoot) -and $_.Name -match '^Fortnite-GameUserSettings-S-[\d-]+\.backup\.ini$' -and $needed -notlike "*$($_.Name)*" } |
+            ForEach-Object { @{ File = $_; Why = 'Fortnite backup copy no longer needed (already undone)' } })
+    }
+    $v1 = Join-Path $script:Ctx.ProfilePath 'AppData\Local\LioTweaks'
+    if (Test-Path -LiteralPath $v1) {
+        $out += @(Get-ChildItem -LiteralPath $v1 -File -Force -ErrorAction SilentlyContinue |
+            Where-Object { (& $plain $_) -and (& $inDir $_ $v1) -and $_.Name -match '^log-(fps|input|network|all)-(apply|undo)-\d{8}-\d{6}\.txt$' -and $_.LastWriteTime -lt $cut } |
+            ForEach-Object { @{ File = $_; Why = 'old v1 log' } })
+    }
+    return $out
+}
 $script:TempTweak = @{
-    Detect = { return @{ State = 'NotApplied'; Detail = 'Clears old temporary files (frees disk space; does not change FPS).' } }
+    Detect = {
+        $f = @(Get-LioCleanupFiles)
+        if (-not $f.Count) { return @{ State = 'Optimal'; Detail = 'Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.' } }
+        return @{ State = 'NotApplied'; Detail = "$($f.Count) old Lio Tweaks file(s): logs older than 30 days, test leftovers or Fortnite backup copies no longer needed. Never touches your other files." }
+    }
     Apply = {
-        $dirs = @((Join-Path $script:Ctx.ProfilePath 'AppData\Local\Temp'), (Join-Path $env:SystemRoot 'Temp')) | Where-Object { Test-Path -LiteralPath $_ }
-        $cutoff = (Get-Date).AddDays(-1)   # only files older than a day, so running installers are never touched
-        $freed = 0; $skipped = 0
-        foreach ($d in $dirs) {
-            foreach ($f in Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue) {
-                if ($f.LastWriteTime -gt $cutoff) { continue }
-                if ($script:EngineDir -and $script:EngineDir.StartsWith($f.FullName, [StringComparison]::OrdinalIgnoreCase)) { continue }   # never delete Lio Tweaks itself
-                $size = 0
-                if ($f.PSIsContainer) { try { $size = [int64](Get-ChildItem -LiteralPath $f.FullName -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum } catch { } }
-                else { $size = $f.Length }
-                try { Remove-Item -LiteralPath $f.FullName -Recurse -Force -ErrorAction Stop; $freed += $size } catch { $skipped++ }
-            }
+        $removed = 0; $kept = 0; $bytes = 0
+        foreach ($x in @(Get-LioCleanupFiles)) {
+            try { $len = $x.File.Length; Remove-Item -LiteralPath $x.File.FullName -Force -ErrorAction Stop; $removed++; $bytes += $len; Write-Verbose "removed $($x.File.FullName) ($($x.Why))" }
+            catch { $kept++ }
         }
-        $msg = ('{0:N1} MB of old temporary files cleaned' -f ($freed / 1MB))
-        if ($skipped) { $msg += " ($skipped in-use item(s) skipped)" }
-        return @{ Ok = $true; NoUndo = $true; Detail = $msg + '.' }
+        $msg = "Removed $removed old Lio Tweaks file(s) ($('{0:N1}' -f ($bytes / 1KB)) KB) - only Lio Tweaks' own logs and backup copies"
+        if ($kept) { $msg += "; $kept in use were left alone" }
+        $msg += '. To clear Windows temporary files, use Settings > System > Storage > Temporary files.'
+        return @{ Ok = $true; NoUndo = $true; Detail = $msg }
     }
 }
 $script:FlushDnsTweak = @{
@@ -898,7 +959,7 @@ $script:AccessTweak = @{
 
 # =====================================================================
 #  THE OPTIMIZATION LIST
-#  Packs: fps, input, network (the Ultimate Bundle includes all of them)
+#  Packs: fps, input, network (Lio Ultimate Tweaks includes all of them)
 # =====================================================================
 function Get-LioCatalog {
     return @(
@@ -929,7 +990,7 @@ function Get-LioCatalog {
                    @('User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SystemPaneSuggestionsEnabled', 'DWord', 0),
                    @('User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SoftLandingEnabled', 'DWord', 0),
                    @('User', 'Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement', 'ScoobeSystemSettingEnabled', 'DWord', 0)) }
-        @{ Id = 'temp-clean'; Name = 'Temporary files cleanup'; Packs = 'fps'; Recommended = $true; Restart = $false; Custom = $script:TempTweak }
+        @{ Id = 'temp-clean'; Name = 'Lio Tweaks cleanup (own old files only)'; Packs = 'fps'; Recommended = $true; Restart = $false; Custom = $script:TempTweak }
         @{ Id = 'usb-suspend'; Name = 'USB devices stay awake'; Packs = 'input'; Recommended = $true; Restart = $false; Custom = $script:UsbTweak }
         @{ Id = 'mouse-accel'; Name = 'Mouse acceleration off (desktop)'; Packs = 'input'; Recommended = $true; Restart = $false
            Why = 'Makes cursor movement consistent. Most shooters already use raw mouse input.'; Done = 'Enhance pointer precision turned off.'
@@ -1015,7 +1076,7 @@ function Invoke-LioApply($Tweaks, [scriptblock]$OnProgress) {
                 $t.State = $s.State; $t.Detail = $s.Detail
             }
             if ($t.State -eq 'Unsupported') { $t.Result = 'Skipped'; $sum.Skipped++ }
-            elseif ($t.State -eq 'Optimal' -and $t.Id -notin @('temp-clean', 'flush-dns')) { $t.Result = 'Optimal'; $sum.Optimal++ }
+            elseif ($t.State -eq 'Optimal' -and $t.Id -notin @('flush-dns')) { $t.Result = 'Optimal'; $sum.Optimal++ }
             else {
                 $r = if ($t.Custom) { & $t.Custom.Apply } else { Invoke-LioRegTweakApply $t }
                 $t.Detail = $r.Detail
@@ -1040,6 +1101,33 @@ function Invoke-LioApply($Tweaks, [scriptblock]$OnProgress) {
     return $sum
 }
 
+$script:GuidOnly = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+# Checks a backup entry before Undo uses it, so a damaged or edited backup can never make
+# Undo (which runs as administrator) change anything outside what the tweak itself changes.
+function Test-LioSafeUndo($T, $E) {
+    $g = { param($x) ([string]::IsNullOrEmpty([string]$x)) -or ([string]$x -match $script:GuidOnly) }
+    switch ($T.Id) {
+        'power-plan' { if (-not ((& $g $E.Previous) -and (& $g $E.Created) -and (& $g $E.PreviousUser))) { return 'power plan IDs are not valid' } }
+        'usb-suspend' { if (-not ((& $g $E.Plan) -and [int]$E.Ac -in 0..3 -and [int]$E.Dc -in 0..3)) { return 'USB setting values are not valid' } }
+        'refresh-rate' { foreach ($d in @($E.Displays)) { if ([string]$d.Device -notmatch '^\\\\\.\\DISPLAY\d+$' -or [int]$d.Hz -lt 23 -or [int]$d.Hz -gt 1000) { return 'display values are not valid' } } }
+        'fortnite-gpu' { if ([string]$E.Exe -notmatch '[\\/]FortniteClient-Win64-Shipping\.exe$') { return 'Fortnite path is not valid' } }
+        'fortnite-settings' {
+            $okFile = ([string]$E.File -match '[\\/]AppData[\\/]Local[\\/]FortniteGame[\\/]Saved[\\/]Config[\\/]WindowsClient[\\/]GameUserSettings\.ini$') -and ([string]$E.File).StartsWith($script:Ctx.ProfilePath + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
+            $okCopy = ([IO.Path]::GetDirectoryName([string]$E.Copy) -eq $script:LioRoot) -and ([IO.Path]::GetFileName([string]$E.Copy) -match '^Fortnite-GameUserSettings-S-[\d-]+\.backup\.ini$')
+            if (-not ($okFile -and $okCopy)) { return 'Fortnite file locations are not valid' }
+        }
+        'accessibility-popups' { foreach ($v in @($E.Saved)) { if ($v.Sub -notin @($script:AccessKeys | ForEach-Object { $_.Sub }) -or ($v.Existed -and [string]$v.Value -notmatch '^\d{1,5}$')) { return 'accessibility values are not valid' } } }
+        'nic-power' { foreach ($a in @($E.Adapters)) { if ([string]$a.Guid -notmatch '^\{[0-9a-fA-F-]{36}\}$' -or ($a.Existed -and [string]$a.Value -notmatch '^\d{1,10}$')) { return 'network adapter values are not valid' } } }
+        'dns-cloudflare' { foreach ($a in @($E.Adapters)) { foreach ($ip in @(([string]$a.Static) -split '[,\s]+' | Where-Object { $_ })) { $x = $null; if (-not [System.Net.IPAddress]::TryParse($ip, [ref]$x)) { return 'DNS values are not valid' } } } }
+    }
+    return $null
+}
+function Test-LioSafeCreatedKey($k) {
+    $subs = @(foreach ($t in Get-LioCatalog) { foreach ($r in @($t.Reg)) { if ($r) { $r[1] } } }) + @($script:DxSub) + @($script:AccessKeys | ForEach-Object { $_.Sub })
+    $roots = @("Registry::HKEY_USERS\$($script:Ctx.Sid)\", 'Registry::HKEY_LOCAL_MACHINE\')
+    foreach ($root in $roots) { foreach ($sub in $subs) { if ([string]$k -ieq ($root + $sub)) { return $true } } }
+    return $false
+}
 function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
     $sum = [ordered]@{ Restored = 0; Failed = 0; Restart = $false }
     foreach ($t in $Tweaks) {
@@ -1047,7 +1135,9 @@ function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
         if (-not $e) { continue }
         if ($OnProgress) { & $OnProgress $t 'working' }
         try {
-            $r = if ($t.Custom) { & $t.Custom.Undo $e } else { Invoke-LioRegTweakUndo $t $e }
+            $why = Test-LioSafeUndo $t $e
+            $r = if ($why) { @{ Ok = $false; Detail = "Backup not used - $why. Nothing was changed for this item." } }
+                 elseif ($t.Custom) { & $t.Custom.Undo $e } else { Invoke-LioRegTweakUndo $t $e }
             if ($r.Ok) {
                 Remove-LioBackupEntry $t.Id
                 if ($t.After) { & $t.After }
@@ -1062,6 +1152,7 @@ function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
     $keys = @($script:Backup['_createdKeys']) | Where-Object { $_ }
     $left = @()
     foreach ($k in ($keys | Sort-Object Length -Descending)) {
+        if (-not (Test-LioSafeCreatedKey $k)) { continue }   # only folders Lio Tweaks itself creates
         try {
             if (Test-Path -LiteralPath $k) {
                 $item = Get-Item -LiteralPath $k
@@ -1140,6 +1231,147 @@ function Get-LioPcCheck {
     return $items
 }
 
+# =====================================================================
+#  FPS limits check - READ ONLY. It only reads settings and counters; it never changes anything.
+#  Each item: Level (warn/ok/info/check), Area, Text = what was found -> what it means -> what to do.
+# =====================================================================
+function New-LioFpsItem($Level, $Area, $Found, $Means, $Fix) {
+    $t = "$($Area): $Found"
+    if ($Means) { $t += " - $Means" }
+    if ($Fix) { $t += " What to do: $Fix" }
+    return @{ Level = $Level; Area = $Area; Text = $t }
+}
+# Live reading while Fortnite runs: graphics card and processor load over a few seconds (read-only counters)
+function Get-LioLiveLoad([int]$Seconds = 6) {
+    if (-not (Test-LioFortniteRunning)) { return $null }
+    $gpu = @(); $cpu = @(); $core = @()
+    for ($i = 0; $i -lt $Seconds; $i++) {
+        try {
+            $e = @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction Stop | Where-Object { $_.Name -like '*engtype_3D' })
+            $by = @{}; foreach ($x in $e) { $l = if ($x.Name -match 'luid_0x[0-9A-Fa-f]+_0x[0-9A-Fa-f]+') { $Matches[0] } else { 'gpu' }; $by[$l] = [int]$by[$l] + [int]$x.UtilizationPercentage }
+            if ($by.Count) { $gpu += [math]::Min(100, ($by.Values | Measure-Object -Maximum).Maximum) }
+        } catch { }
+        try {
+            $p = @(Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -ErrorAction Stop)
+            $cpu += [int]($p | Where-Object Name -eq '_Total').PercentProcessorTime
+            $core += [int](($p | Where-Object Name -ne '_Total' | Measure-Object PercentProcessorTime -Maximum).Maximum)
+        } catch { }
+        Start-Sleep -Milliseconds 700
+    }
+    $avg = { param($a) if ($a.Count) { [int](($a | Measure-Object -Average).Average) } else { -1 } }
+    return @{ Gpu = (& $avg $gpu); Cpu = (& $avg $cpu); Core = (& $avg $core); Samples = [math]::Max($gpu.Count, $cpu.Count) }
+}
+function Get-LioFpsCheck([switch]$NoLive) {
+    $r = New-Object System.Collections.Generic.List[object]
+    $laptop = $false; try { $laptop = @(Get-CimInstance Win32_Battery -ErrorAction Stop).Count -gt 0 } catch { }
+    $onBattery = $false; if ($laptop) { try { $onBattery = Test-LioOnBattery } catch { } }
+    $maxHz = 0; $curHz = 0
+    try { $d = @(Get-LioDisplays); $maxHz = ($d | Measure-Object MaxHz -Maximum).Maximum; $curHz = ($d | Measure-Object CurrentHz -Maximum).Maximum } catch { }
+    $cap = $null; $vsync = $false; $heavy = @(); $onIgpu = $false
+
+    # 1. Fortnite's own settings
+    $cfg = Get-LioFortniteConfig
+    if (Test-Path $cfg) {
+        $keys = 'FrameRateLimit', 'bUseVSync', 'PreferredRHI', 'sg.ResolutionQuality', 'sg.ViewDistanceQuality', 'sg.AntiAliasingQuality', 'sg.ShadowQuality', 'sg.GlobalIlluminationQuality', 'sg.ReflectionQuality', 'sg.PostProcessQuality', 'sg.TextureQuality', 'sg.EffectsQuality', 'sg.FoliageQuality', 'sg.ShadingQuality'
+        $v = Read-LioIniValues (Get-Content -Path $cfg) $keys
+        $cap = 0; if ($v['FrameRateLimit']) { $cap = [int][double]$v['FrameRateLimit'] }
+        if ($cap -gt 0) { $r.Add((New-LioFpsItem 'warn' 'Fortnite frame cap' "$cap FPS." "Fortnite will never go above $cap FPS. If your FPS counter sits at exactly $cap, this cap is the limit - not your PC, and no Windows setting can raise it." "Fortnite > Settings > Video > Frame Rate Limit (set it to your screen's rate or Unlimited). Lio Tweaks never lowers this cap.")) }
+        else { $r.Add((New-LioFpsItem 'ok' 'Fortnite frame cap' 'Unlimited.' 'Fortnite itself is not capping FPS.' $null)) }
+        $vsync = ($v['bUseVSync'] -eq 'True')
+        if ($vsync) { $r.Add((New-LioFpsItem 'warn' 'Fortnite V-Sync' 'On.' "FPS cannot go above your screen's refresh rate ($curHz Hz)." 'Fortnite > Settings > Video > V-Sync Off (Lio Tweaks Optimize also turns it off).')) }
+        else { $r.Add((New-LioFpsItem 'ok' 'Fortnite V-Sync' 'Off.' $null $null)) }
+        $heavy = @($keys | Where-Object { $_ -like 'sg.*' -and $_ -notin 'sg.ResolutionQuality', 'sg.TextureQuality' -and $v[$_] -in '2', '3' } | ForEach-Object { $_ -replace '^sg\.|Quality$', '' })
+        if ($heavy.Count) { $r.Add((New-LioFpsItem 'warn' 'Fortnite graphics' "$($heavy.Count) heavy setting(s) on High or Epic: $($heavy -join ', ')." 'These cost the most FPS when the graphics card is the limit.' "Choose the Smooth or Max FPS preset in Lio Tweaks and click Optimize, or lower them in Fortnite.")) }
+        else { $r.Add((New-LioFpsItem 'ok' 'Fortnite graphics' 'No heavy settings on High or Epic.' 'Lowering graphics further will change little.' $null)) }
+        if ($v['sg.ResolutionQuality'] -and [double]$v['sg.ResolutionQuality'] -lt 100) { $r.Add((New-LioFpsItem 'info' 'Fortnite 3D resolution' "$([int][double]$v['sg.ResolutionQuality'])%." 'The game is already rendered below your screen resolution.' $null)) }
+        $r.Add((New-LioFpsItem 'info' 'Fortnite rendering mode' "$(if ($v['PreferredRHI']) { $v['PreferredRHI'] } else { 'not set' })." "Fortnite's own 'Performance' rendering mode usually changes FPS the most on laptops that struggle, but it lowers visuals." 'Your choice: Fortnite > Settings > Video > Rendering Mode. Lio Tweaks never changes it.'))
+        $r.Add((New-LioFpsItem 'check' 'Ray tracing / Nanite' 'Lio Tweaks cannot read these.' 'Hardware Ray Tracing and Nanite are among the heaviest settings.' 'Check they are Off in Fortnite > Settings > Video.'))
+    } else { $r.Add((New-LioFpsItem 'info' 'Fortnite settings' 'Settings file not found.' 'Fortnite has not been started on this Windows account yet.' 'Launch Fortnite once, then run PC Check again.')) }
+
+    # 2. Which graphics chip Fortnite uses
+    try {
+        $gpus = @(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic Display|Remote|Virtual|Hyper-V' })
+        if ($gpus.Count -ge 2) {
+            $exe = Get-LioFortniteExe
+            $pref = if ($exe) { (ConvertFrom-LioDxString (Get-LioReg (Get-LioUserPath $script:DxSub) $exe).Value)['GpuPreference'] } else { $null }
+            $onIgpu = ($pref -ne '2')
+            if ($onIgpu) { $r.Add((New-LioFpsItem 'warn' 'Graphics chip' "Two chips ($(($gpus | ForEach-Object Name) -join ' + ')); Fortnite is NOT set to the high-performance one." 'Fortnite may run on the much weaker built-in chip.' 'Click Optimize (Lio FPS Boost or Lio Ultimate Tweaks), or Settings > System > Display > Graphics > Fortnite > High performance.')) }
+            else { $r.Add((New-LioFpsItem 'ok' 'Graphics chip' "Two chips ($(($gpus | ForEach-Object Name) -join ' + ')); Windows runs Fortnite on the high-performance one." $null 'Confirm while playing: Task Manager > Performance - the NVIDIA/AMD GPU should be busy.')) }
+        } elseif ($gpus.Count -eq 1) { $r.Add((New-LioFpsItem 'info' 'Graphics chip' "$($gpus[0].Name)." "Only one chip is active, so there's nothing to switch (laptops in 'dGPU only'/MUX mode show just the NVIDIA/AMD card)." $null)) }
+    } catch { }
+
+    # 3. Power
+    if ($laptop) {
+        if ($onBattery) { $r.Add((New-LioFpsItem 'warn' 'Power' 'Running on battery.' 'Windows, the laptop and NVIDIA (Battery Boost, often a 30-60 FPS cap) all hold back performance on battery.' 'Plug in the charger before playing or testing FPS.')) }
+        else { $r.Add((New-LioFpsItem 'ok' 'Power' 'Plugged in.' $null $null)) }
+        $mode = $null; try { $mode = Get-LioUserPowerMode } catch { }; if (-not $mode) { try { $mode = Get-LioPowerOverlay } catch { } }
+        if ($mode) {
+            $name = switch ($mode.ToLower()) { $script:OverlayBest { 'Best performance' } '00000000-0000-0000-0000-000000000000' { 'Balanced' } '961cc777-2547-4f9d-8174-7d86181b8a7a' { 'Best power efficiency' } default { $mode } }
+            $best = ($mode.ToLower() -eq $script:OverlayBest)
+            $r.Add((New-LioFpsItem $(if ($best) { 'ok' } else { 'warn' }) 'Windows power mode' "$name." $(if ($best) { $null } else { 'Windows may slow the processor and graphics to save power.' }) $(if ($best) { $null } else { 'Click Optimize, or Settings > System > Power > Power mode > Best performance.' })))
+        }
+        $maker = try { (Get-CimInstance Win32_ComputerSystem).Manufacturer } catch { '' }
+        $tool = switch -Regex ($maker) { 'ASUS' { 'Armoury Crate (Turbo/Performance, GPU mode Ultimate/Standard)' } 'LENOVO' { 'Legion Space / Lenovo Vantage (Performance, Fn+Q)' } 'HP' { 'OMEN Gaming Hub (Performance)' } 'Micro-Star|MSI' { 'MSI Center (Extreme Performance)' } 'Dell|Alienware' { 'Alienware Command Center (Performance)' } 'Acer' { 'PredatorSense / NitroSense (Turbo)' } 'Razer' { 'Razer Synapse (Performance)' } 'GIGABYTE|AORUS' { 'Gigabyte Control Center (Turbo)' } default { "the laptop maker's control app" } }
+        $r.Add((New-LioFpsItem 'check' 'Laptop performance mode' 'Lio Tweaks cannot read or change this.' "Gaming laptops have their own fan/power mode that Windows can't override - in Silent or Balanced it caps performance." "Set $tool while plugged in."))
+        $r.Add((New-LioFpsItem 'check' 'NVIDIA Battery Boost / Max Frame Rate' 'Lio Tweaks cannot read these.' 'Either one caps FPS at a fixed number.' 'NVIDIA App > Graphics > Max Frame Rate: Off; NVIDIA App > System > Battery Boost: Off (if you test on battery).'))
+    } else {
+        $r.Add((New-LioFpsItem 'check' 'NVIDIA / AMD frame limit' 'Lio Tweaks cannot read these.' 'A Max Frame Rate (NVIDIA) or Frame Rate Target Control (AMD) caps FPS at a fixed number.' 'Check NVIDIA App > Graphics or AMD Software > Gaming > Graphics.'))
+    }
+
+    # 4. Screen
+    if ($maxHz) {
+        if ($curHz -lt $maxHz) { $r.Add((New-LioFpsItem 'warn' 'Screen' "$curHz Hz, but it supports $maxHz Hz." 'With V-Sync or a matching frame cap, FPS is held at this number.' 'Click Optimize, or Settings > System > Display > Advanced display.')) }
+        else { $r.Add((New-LioFpsItem 'ok' 'Screen' "$curHz Hz (its maximum)." "You only SEE up to $curHz frames per second; more FPS mainly lowers input delay." $null)) }
+    }
+
+    # 5. Live reading while Fortnite is running
+    $live = if ($NoLive) { $null } else { Get-LioLiveLoad }
+    if ($live -and $live.Samples) {
+        if ($live.Gpu -ge 90) { $r.Add((New-LioFpsItem 'warn' 'Live load (Fortnite running)' "Graphics card $($live.Gpu)%, processor $($live.Cpu)% (busiest core $($live.Core)%)." 'The graphics card is the limit. Only lower Fortnite graphics, 3D resolution or rendering mode will raise FPS.' 'Smooth / Max FPS preset, then test again.')) }
+        elseif ($live.Gpu -ge 0) { $r.Add((New-LioFpsItem 'warn' 'Live load (Fortnite running)' "Graphics card only $($live.Gpu)%, processor $($live.Cpu)% (busiest core $($live.Core)%)." 'The graphics card is NOT the limit: a frame cap/V-Sync, the processor, or a power/laptop mode is holding FPS back. Lowering graphics will change little.' 'Check the frame cap, V-Sync, power and laptop mode items above.')) }
+    } else { $r.Add((New-LioFpsItem 'info' 'Live load' 'Not measured (Fortnite is not running).' 'With Fortnite open, PC Check also measures whether the graphics card or something else is the limit.' 'Start a match or replay, press Alt+Tab, click PC Check.')) }
+
+    # Most likely limit, first
+    $top = if ($onBattery) { 'Running on battery - plug in.' }
+           elseif ($cap -gt 0 -and $maxHz -and $cap -le $maxHz) { "Fortnite's frame cap ($cap FPS)." }
+           elseif ($vsync) { 'V-Sync in Fortnite.' }
+           elseif ($onIgpu) { 'Fortnite may be running on the built-in graphics chip.' }
+           elseif ($live -and $live.Gpu -ge 90 -and $heavy.Count) { 'Graphics card at full load with heavy Fortnite settings.' }
+           elseif ($live -and $live.Gpu -ge 0 -and $live.Gpu -lt 90) { 'Not the graphics card: processor, a frame limit in NVIDIA/AMD software, or the laptop performance mode.' }
+           elseif ($heavy.Count) { 'Heavy Fortnite graphics settings (if the graphics card is the limit).' }
+           else { 'Nothing obvious found. Run PC Check while Fortnite is open for a live reading.' }
+    $r.Insert(0, (New-LioFpsItem 'info' 'MOST LIKELY LIMIT' $top 'Details below. This check only reads settings - it changes nothing.' $null))
+    return $r.ToArray()
+}
+
+# Support report: one file with PC Check, FPS check and recent logs. Account name, account ID, PC name and
+# profile path are replaced so it is safe to share. This is the only thing here that writes a file.
+function Protect-LioReportText([string]$text) {
+    $meName = try { [Security.Principal.WindowsIdentity]::GetCurrent().Name } catch { '' }
+    $names = @($env:COMPUTERNAME, $env:USERNAME, ($meName -split '\\')[-1], ([string]$script:Ctx.UserName -split '\\')[-1]) | Where-Object { $_ -and $_.Length -ge 2 } | Select-Object -Unique
+    foreach ($p in @($script:Ctx.ProfilePath, $env:USERPROFILE) | Where-Object { $_ } | Select-Object -Unique) { $text = $text -replace [regex]::Escape($p), '<your profile>' }
+    $text = $text -replace 'S-1-5-21-[\d-]+', '<account id>'
+    foreach ($n in $names) { $text = $text -replace ('(?i)\b' + [regex]::Escape($n) + '\b'), '<name>' }
+    return $text
+}
+function New-LioSupportReport($LogDir, $Packs, $Folder) {
+    $l = New-Object System.Collections.Generic.List[string]
+    $l.Add("LIO TWEAKS SUPPORT REPORT - version $script:LioVersion - $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
+    $l.Add('Your Windows account name, account ID, PC name and profile folder were removed from this file.')
+    $l.Add('')
+    $l.Add('=== PC CHECK'); foreach ($i in @(Get-LioPcCheck)) { $l.Add("[$($i.Level)] $($i.Text)") }
+    if (@($Packs) -contains 'fps') { $l.Add(''); $l.Add('=== WHAT LIMITS FORTNITE FPS'); foreach ($i in @(Get-LioFpsCheck)) { $l.Add("[$($i.Level)] $($i.Text)") } }
+    foreach ($f in @(Get-ChildItem -LiteralPath $LogDir -Filter 'lio-*.txt' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 3)) {
+        $l.Add(''); $l.Add("=== LOG $($f.Name)")
+        foreach ($x in @(Get-Content -LiteralPath $f.FullName -Tail 600 -ErrorAction SilentlyContinue)) { $l.Add($x) }
+    }
+    $text = Protect-LioReportText ($l -join "`r`n")
+    if (-not (Test-Path -LiteralPath $Folder)) { $Folder = $LogDir }
+    $file = Join-Path $Folder ("Lio Tweaks report {0}.txt" -f (Get-Date -Format 'yyyy-MM-dd HHmm'))
+    [System.IO.File]::WriteAllText($file, $text, (New-Object System.Text.UTF8Encoding($true)))
+    return $file
+}
+
 # Connection test: average ping, jitter and packet loss
 function Measure-LioConnection($Target = '1.1.1.1', $Count = 20) {
     $times = @()
@@ -1157,4 +1389,264 @@ function Measure-LioConnection($Target = '1.1.1.1', $Count = 20) {
     $loss = [math]::Round(($Count - $times.Count) / $Count * 100)
     $verdict = if ($loss -gt 0) { 'Packet loss detected - use a cable or move closer to your router.' } elseif ($jit -gt 15) { 'High jitter (unstable) - Wi-Fi or busy network likely.' } else { 'Connection looks stable.' }
     return @{ Ok = $true; Avg = $avg; Jitter = $jit; Loss = $loss; Text = "Ping $avg ms, jitter $jit ms, packet loss $loss%. $verdict" }
+}
+
+# =====================================================================
+#  OPTIMIZATION CENTER (FPS Boost, Network Boost, PC Health Check)
+#  Scans here are READ-ONLY. Changes still go through Invoke-LioApply /
+#  Invoke-LioUndo above (backup -> apply -> verify -> undo), one at a time,
+#  only after the app has shown the explanation and the user said Yes.
+# =====================================================================
+
+# Plain-language explanation of every optimization, shown before it is applied
+$script:LioExplain = @{
+    'refresh-rate'          = @{ What = 'Sets each monitor to the highest refresh rate it reports (for example 60Hz -> 144Hz).'; Where = 'Windows display settings.'; Risk = 'Very low. If a cable or adapter cannot carry the higher rate the screen may flicker; Undo puts the old rate back.' }
+    'power-plan'            = @{ What = 'Switches Windows to a high-performance power plan or the Best performance power mode.'; Where = 'Windows power settings.'; Risk = 'Low. Uses more power and on laptops more heat and fan noise. Battery life is shorter while it is on.' }
+    'fortnite-gpu'          = @{ What = 'Tells Windows to run Fortnite on your strongest graphics card (matters on PCs with two graphics chips).'; Where = 'Settings > System > Display > Graphics, for Fortnite only.'; Risk = 'Very low. Uses more power on laptops.' }
+    'fortnite-settings'     = @{ What = "Changes Fortnite's own video settings (V-Sync off, motion blur off, frame cap to your screen's rate, and lower heavy effects depending on the preset). Never lowers your frame cap."; Where = "Fortnite's settings file (the same settings as its menu), only while Fortnite is closed. A copy of the file is kept."; Risk = 'Low. The game may look less detailed with the Smooth or Max FPS presets.' }
+    'windowed-opt'          = @{ What = 'Turns on Windows optimizations for windowed and borderless games.'; Where = 'Windows graphics settings (your account).'; Risk = 'Very low.' }
+    'game-dvr'              = @{ What = 'Stops Xbox Game Bar recording gameplay in the background.'; Where = 'Windows gaming settings (your account).'; Risk = 'Very low. Game Bar clips (Win+Alt+R) stop working until you undo it.' }
+    'game-mode'             = @{ What = 'Turns on Windows Game Mode, which gives your game priority and pauses some background work.'; Where = 'Settings > Gaming > Game Mode.'; Risk = 'Very low.' }
+    'gpu-scheduling'        = @{ What = 'Turns on hardware-accelerated GPU scheduling (supported graphics cards, Windows 10 2004 or newer).'; Where = 'Windows graphics settings. Needs a restart.'; Risk = 'Low. On a few older drivers it can cause stutter; Undo turns it off again.' }
+    'visual-effects'        = @{ What = 'Reduces window animations and transparency so Windows feels snappier.'; Where = 'Windows appearance settings (your account).'; Risk = 'Very low. Windows looks a little plainer.' }
+    'windows-tips'          = @{ What = 'Turns off Windows tips, suggestions and "finish setting up" pop-ups.'; Where = 'Windows notification settings (your account).'; Risk = 'None for performance or security.' }
+    'temp-clean'            = @{ What = "Deletes Lio Tweaks' own old log and backup files. Never touches your files or Windows Temp folders."; Where = 'C:\ProgramData\LioTweaks only.'; Risk = 'None. (Cannot be undone, but only Lio Tweaks files are removed.)' }
+    'usb-suspend'           = @{ What = 'Stops Windows putting USB devices (mouse, keyboard, controller) to sleep to save power.'; Where = 'Power plan setting.'; Risk = 'Very low. Slightly more power use.' }
+    'mouse-accel'           = @{ What = "Turns off 'Enhance pointer precision' so the cursor moves the same distance for the same hand movement."; Where = 'Settings > Bluetooth & devices > Mouse (your account).'; Risk = 'None. The desktop cursor may feel different for a day.' }
+    'keyboard-repeat'       = @{ What = 'Sets the shortest delay and fastest speed for held keys.'; Where = 'Control Panel > Keyboard (your account).'; Risk = 'None. Held keys repeat sooner when typing.' }
+    'accessibility-popups'  = @{ What = 'Stops the Sticky Keys / Filter Keys pop-up when you press Shift five times. If you use Sticky Keys it stays on.'; Where = 'Accessibility settings (your account).'; Risk = 'None.' }
+    'nic-power'             = @{ What = 'Stops Windows turning off your network adapter to save power.'; Where = 'Device Manager > network adapter > Power Management. Needs a restart.'; Risk = 'Very low. Slightly more power use on laptops.' }
+    'delivery-optimization' = @{ What = 'Stops Windows Update uploading updates to other PCs over your connection. Windows still downloads and installs every update.'; Where = 'Windows Update delivery settings.'; Risk = 'None for security. Updates are still installed.' }
+    'network-throttling'    = @{ What = 'Turns off a Windows limit on network traffic while media plays.'; Where = 'Windows multimedia settings. Needs a restart.'; Risk = 'Very low.' }
+    'flush-dns'             = @{ What = "Clears Windows' saved list of website addresses so it looks them up fresh."; Where = 'Windows DNS cache.'; Risk = 'None. Websites may load a fraction slower the first time.' }
+    'dns-cloudflare'        = @{ What = 'Uses Cloudflare DNS (1.1.1.1) to look up website and game server addresses instead of your internet provider.'; Where = 'Network adapter DNS settings.'; Risk = 'Low. Does not change ping to game servers; can help if your provider DNS is slow or failing. Some school or work networks require their own DNS.' }
+}
+function Get-LioExplanation($T) {
+    $e = $script:LioExplain[$T.Id]
+    if (-not $e) { return $null }
+    $l = @("$($T.Name)", '', "What it changes: $($e.What)", "Where: $($e.Where)")
+    if ($T.Why) { $l += "Why: $($T.Why)" }
+    $l += "Risk: $($e.Risk)"
+    $l += $(if ($T.Restart) { 'Restart: needed before it takes full effect.' } else { 'Restart: not needed.' })
+    $l += $(if ($T.Id -eq 'temp-clean') { 'Undo: not needed (only Lio Tweaks files are removed).' } else { 'Undo: Lio Tweaks saves the current value first. Click Undo on this item (or Undo All) to put it back.' })
+    $l += 'Never touched: antivirus, Windows Defender, firewall, Windows Update security, UAC, anti-cheat or game files.'
+    return ($l -join "`r`n")
+}
+
+# Presets: which optimizations each one turns on. Only items in the customer's pack are used.
+function Get-LioPresets {
+    $bal = @('game-mode', 'game-dvr', 'windowed-opt', 'refresh-rate', 'fortnite-gpu', 'fortnite-settings', 'windows-tips', 'temp-clean')
+    $perf = $bal + @('power-plan', 'gpu-scheduling', 'visual-effects', 'usb-suspend')
+    $comp = $perf + @('mouse-accel', 'keyboard-repeat', 'accessibility-popups', 'nic-power', 'delivery-optimization', 'network-throttling', 'flush-dns')
+    return [ordered]@{
+        balanced    = @{ Name = 'Balanced Gaming'; Fortnite = 'keep'; Ids = $bal; Text = 'Safe everyday changes. Keeps your Fortnite graphics; only fixes frame cap, V-Sync and blur. No power plan change.' }
+        performance = @{ Name = 'Performance Mode'; Fortnite = 'smooth'; Ids = $perf; Text = 'Balanced plus high-performance power, GPU scheduling, fewer animations and awake USB devices. Lowers heavy Fortnite effects, keeps textures.' }
+        competitive = @{ Name = 'Competitive Gaming'; Fortnite = 'maxfps'; Ids = $comp; Text = 'Performance plus input and network settings (mouse acceleration off, fast key repeat, network adapter awake). Lowest Fortnite graphics.' }
+    }
+}
+function Select-LioPreset($Tweaks, [string]$PresetId) {
+    $p = (Get-LioPresets)[$PresetId]
+    if (-not $p) { throw "Unknown preset '$PresetId'" }
+    $have = @($Tweaks | ForEach-Object Id)
+    foreach ($t in $Tweaks) { $t.Selected = ($p.Ids -contains $t.Id) -and $t.State -ne 'Unsupported' }
+    return @{
+        Name = $p.Name; Fortnite = $p.Fortnite
+        Selected = @($Tweaks | Where-Object Selected | ForEach-Object Id)
+        NotInPack = @($p.Ids | Where-Object { $have -notcontains $_ })
+    }
+}
+
+# ---- small read wrappers (replaced by fakes in the simulated tests) ----
+function Get-LioCim($Class, $Namespace = 'root/cimv2') { @(Get-CimInstance -ClassName $Class -Namespace $Namespace -ErrorAction Stop) }
+function Get-LioProcessList { @(Get-Process -ErrorAction SilentlyContinue) }
+function Get-LioWifiText { Invoke-LioNative 'netsh.exe' @('wlan', 'show', 'interfaces') }
+function Test-LioPing($Target) {
+    try {
+        $r = Test-Connection -ComputerName $Target -Count 1 -ErrorAction Stop
+        $t = if ($r.PSObject.Properties['ResponseTime']) { $r.ResponseTime } else { $r.Latency }
+        return [int]$t
+    } catch { return $null }
+}
+function Get-LioGateway {
+    try { $g = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object RouteMetric | Select-Object -First 1); if ($g.Count -and $g[0].NextHop -ne '0.0.0.0') { return [string]$g[0].NextHop } } catch { }
+    return $null
+}
+
+function New-LioReading($Key, $Label, $Value, $Status, $Note) { [pscustomobject]@{ Key = $Key; Label = $Label; Value = $Value; Status = $Status; Note = $Note } }
+$script:NotReadable = 'Not available on this PC'
+
+# PC Health Check - READ ONLY
+function Get-LioHealth([int]$Samples = 3) {
+    $r = New-Object System.Collections.Generic.List[object]
+    # Windows version
+    try {
+        $os = (Get-LioCim 'Win32_OperatingSystem')[0]
+        $r.Add((New-LioReading 'windows' 'Windows' "$($os.Caption) (build $($os.BuildNumber))" $(if ($os.Caption -match 'Windows 10') { 'warn' } else { 'ok' }) $(if ($os.Caption -match 'Windows 10') { 'Windows 10 no longer gets free security updates. Upgrade to Windows 11 if your PC supports it.' } else { $null })))
+    } catch { $os = $null; $r.Add((New-LioReading 'windows' 'Windows' $script:NotReadable 'unavailable' $null)) }
+
+    # CPU
+    try {
+        $name = try { ((Get-LioCim 'Win32_Processor')[0].Name -replace '\s+', ' ').Trim() } catch { 'Processor' }
+        $vals = @(); for ($i = 0; $i -lt $Samples; $i++) {
+            $p = @(Get-LioCim 'Win32_PerfFormattedData_PerfOS_Processor' | Where-Object Name -eq '_Total')
+            if ($p.Count) { $vals += [int]$p[0].PercentProcessorTime }
+            if ($i -lt $Samples - 1) { Start-Sleep -Milliseconds 500 }
+        }
+        if (-not $vals.Count) { throw 'no counter' }
+        $cpu = [int](($vals | Measure-Object -Average).Average)
+        $r.Add((New-LioReading 'cpu' 'CPU usage' "$cpu% ($name)" $(if ($cpu -ge 80) { 'warn' } else { 'ok' }) $(if ($cpu -ge 80) { 'Your processor is busy even before a game starts. See Background processes below.' } else { $null })))
+    } catch { $r.Add((New-LioReading 'cpu' 'CPU usage' $script:NotReadable 'unavailable' 'Windows did not return processor counters.')) }
+
+    # GPU (3D engine load per graphics chip, from Windows' own counters)
+    try {
+        $e = @(Get-LioCim 'Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine' | Where-Object { $_.Name -like '*engtype_3D' })
+        if (-not $e.Count) { throw 'no counter' }
+        $by = @{}; foreach ($x in $e) { $l = if ($x.Name -match 'luid_0x[0-9A-Fa-f]+_0x[0-9A-Fa-f]+') { $Matches[0] } else { 'gpu' }; $by[$l] = [int]$by[$l] + [int]$x.UtilizationPercentage }
+        $gpu = [math]::Min(100, [int]($by.Values | Measure-Object -Maximum).Maximum)
+        $names = try { (@(Get-LioCim 'Win32_VideoController' | ForEach-Object Name) -join ' + ') } catch { '' }
+        $r.Add((New-LioReading 'gpu' 'GPU usage' "$gpu%$(if ($names) { " ($names)" })" 'ok' 'Measured while nothing is in the foreground. Open your game and scan again to see its load.'))
+    } catch { $r.Add((New-LioReading 'gpu' 'GPU usage' $script:NotReadable 'unavailable' 'Windows did not return graphics counters (needs Windows 10 1709+ and a WDDM 2.0 graphics driver).')) }
+
+    # RAM
+    try {
+        if (-not $os) { throw 'no os' }
+        $total = [double]$os.TotalVisibleMemorySize; $free = [double]$os.FreePhysicalMemory
+        $pct = [int][math]::Round(100 - ($free / $total * 100)); $gb = [math]::Round($total / 1MB, 1)
+        $st = if ($pct -ge 85 -or $gb -lt 8) { 'warn' } else { 'ok' }
+        $note = if ($pct -ge 85) { 'Memory is nearly full. Close browsers and apps you are not using before playing.' } elseif ($gb -lt 12) { '16 GB is recommended for modern games.' } else { $null }
+        $r.Add((New-LioReading 'ram' 'RAM usage' "$pct% of $gb GB" $st $note))
+    } catch { $r.Add((New-LioReading 'ram' 'RAM usage' $script:NotReadable 'unavailable' $null)) }
+
+    # Storage (every fixed drive)
+    try {
+        $disks = @(Get-LioCim 'Win32_LogicalDisk' | Where-Object { [int]$_.DriveType -eq 3 -and [double]$_.Size -gt 0 })
+        if (-not $disks.Count) { throw 'none' }
+        foreach ($d in $disks) {
+            $freePct = [int][math]::Round([double]$d.FreeSpace / [double]$d.Size * 100)
+            $r.Add((New-LioReading "disk-$($d.DeviceID)" "Storage $($d.DeviceID)" ("{0} GB free of {1} GB ({2}% free)" -f [math]::Round($d.FreeSpace / 1GB), [math]::Round($d.Size / 1GB), $freePct) $(if ($freePct -lt 15) { 'warn' } else { 'ok' }) $(if ($freePct -lt 15) { 'Less than 15% free. Free up space (Settings > System > Storage) so Windows and game updates have room.' } else { $null })))
+        }
+    } catch { $r.Add((New-LioReading 'disk' 'Storage' $script:NotReadable 'unavailable' $null)) }
+
+    # Temperature: only Windows' ACPI thermal zones are readable without vendor tools. Many PCs don't report them.
+    $temps = @()
+    try { foreach ($z in @(Get-LioCim 'Win32_PerfFormattedData_Counters_ThermalZoneInformation')) { $k = [double]$z.HighPrecisionTemperature / 10; if ($k -le 0) { $k = [double]$z.Temperature }; $c = [math]::Round($k - 273.15) ; if ($c -gt 5 -and $c -lt 115) { $temps += $c } } } catch { }
+    if (-not $temps.Count) { try { foreach ($z in @(Get-LioCim 'MSAcpi_ThermalZoneTemperature' 'root/wmi')) { $c = [math]::Round([double]$z.CurrentTemperature / 10 - 273.15); if ($c -gt 5 -and $c -lt 115) { $temps += $c } } } catch { } }
+    if ($temps.Count) {
+        $max = ($temps | Measure-Object -Maximum).Maximum
+        $r.Add((New-LioReading 'temp' 'Temperature' "$max C (hottest of $($temps.Count) Windows thermal zone(s))" $(if ($max -ge 90) { 'warn' } else { 'ok' }) 'This is a motherboard/ACPI sensor, not the exact CPU core or graphics card temperature. For those, use your graphics app (NVIDIA App, AMD Software) or Task Manager > Performance > GPU.'))
+    } else { $r.Add((New-LioReading 'temp' 'Temperature' $script:NotReadable 'unavailable' "This PC doesn't share temperatures with Windows. Task Manager > Performance > GPU shows the graphics card temperature on many PCs.")) }
+
+    # Startup apps (read-only list)
+    try {
+        $s = @(Get-LioCim 'Win32_StartupCommand' | Where-Object { $_.Name } | Sort-Object Name -Unique)
+        $names = @($s | ForEach-Object { [string]$_.Name })
+        $r.Add((New-LioReading 'startup' 'Startup apps' $(if ($names.Count) { "$($names.Count): $(($names | Select-Object -First 12) -join ', ')$(if ($names.Count -gt 12) { ', ...' })" } else { 'None found' }) $(if ($names.Count -gt 10) { 'warn' } else { 'ok' }) 'Apps that start with Windows keep using memory and processor. Turn off the ones you do not need in Task Manager > Startup apps (Lio Tweaks only shows them; it does not turn them off).'))
+    } catch { $r.Add((New-LioReading 'startup' 'Startup apps' $script:NotReadable 'unavailable' $null)) }
+
+    # Background processes (top by memory and by processor time)
+    try {
+        $sys = '^(System|Idle|Memory Compression|Registry|svchost|csrss|wininit|services|lsass|smss|winlogon|fontdrvhost|dwm|MsMpEng|NisSrv|SecurityHealthService)$'
+        $ps = @(Get-LioProcessList | Where-Object { $_.ProcessName -notmatch $sys })
+        $mem = @($ps | Sort-Object WorkingSet64 -Descending | Select-Object -First 6 | ForEach-Object { "$($_.ProcessName) ($([math]::Round($_.WorkingSet64 / 1MB)) MB)" })
+        $r.Add((New-LioReading 'processes' 'Background processes' "$(@(Get-LioProcessList).Count) running. Most memory: $($mem -join ', ')" 'info' 'Close apps you are not using before playing (Task Manager > Processes). Lio Tweaks never closes apps for you.'))
+    } catch { $r.Add((New-LioReading 'processes' 'Background processes' $script:NotReadable 'unavailable' $null)) }
+
+    # Laptop on battery
+    try { if (Test-LioOnBattery) { $r.Add((New-LioReading 'battery' 'Power' 'Running on battery' 'warn' 'Laptops slow down on battery. Plug in the charger before gaming.')) } } catch { }
+    return $r.ToArray()
+}
+
+# FPS scan: hardware + health readings + what limits FPS, turned into a short list of likely bottlenecks
+function Get-LioBottlenecks($Health, $Fps) {
+    $out = @()
+    foreach ($h in @($Health)) { if ($h.Status -eq 'warn') { $out += "$($h.Label): $($h.Value). $($h.Note)" } }
+    foreach ($i in @($Fps)) { if ($i.Level -eq 'warn') { $out += [string]$i.Text } }
+    return $out
+}
+
+# Network: which connection is in use (READ ONLY)
+function Get-LioNetworkInfo {
+    $info = [ordered]@{ Type = 'Unknown'; Adapter = $null; LinkSpeed = $null; Signal = $null; Band = $null; Radio = $null; Gateway = $null; Note = $null }
+    try {
+        $up = @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object { $_.Status -eq 'Up' })
+        $wired = @($up | Where-Object { $_.MediaType -eq '802.3' -and $_.InterfaceDescription -notmatch 'Wi-?Fi|Wireless|802\.11' })
+        $wifi = @($up | Where-Object { $_.MediaType -match '802\.11|Wireless' -or $_.InterfaceDescription -match 'Wi-?Fi|Wireless|802\.11' })
+        if ($wired.Count) { $info.Type = 'Ethernet'; $a = $wired[0] } elseif ($wifi.Count) { $info.Type = 'Wi-Fi'; $a = $wifi[0] } elseif ($up.Count) { $info.Type = 'Other'; $a = $up[0] } else { $info.Type = 'None'; $a = $null }
+        if ($a) { $info.Adapter = [string]$a.InterfaceDescription; $info.LinkSpeed = [string]$a.LinkSpeed }
+    } catch { $info.Note = 'Could not read network adapters.' }
+    if ($info.Type -eq 'Wi-Fi') {
+        try {
+            $txt = @(Get-LioWifiText) -join "`n"
+            if ($txt -match '(?m)^\s*Signal\s*:\s*(\d+)\s*%') { $info.Signal = [int]$Matches[1] }
+            if ($txt -match '(?m)^\s*Radio type\s*:\s*(.+)$') { $info.Radio = $Matches[1].Trim() }
+            if ($txt -match '(?m)^\s*Band\s*:\s*(.+)$') { $info.Band = $Matches[1].Trim() }
+            elseif ($txt -match '(?m)^\s*Channel\s*:\s*(\d+)') { $ch = [int]$Matches[1]; $info.Band = if ($ch -le 14) { '2.4 GHz' } elseif ($ch -le 177) { '5 GHz' } else { $null } }
+        } catch { }
+    }
+    $info.Gateway = Get-LioGateway
+    return [pscustomobject]$info
+}
+
+# Network test: internet (and the router, if known) - ping, jitter, packet loss. READ ONLY.
+function Measure-LioLink($Target, [int]$Count = 20) {
+    $times = @(); for ($i = 0; $i -lt $Count; $i++) { $t = Test-LioPing $Target; if ($null -ne $t) { $times += [int]$t } }
+    if (-not $times.Count) { return [pscustomobject]@{ Target = $Target; Ok = $false; Avg = $null; Jitter = $null; Loss = 100; Sent = $Count } }
+    $jit = 0; for ($i = 1; $i -lt $times.Count; $i++) { $jit += [math]::Abs($times[$i] - $times[$i - 1]) }
+    return [pscustomobject]@{ Target = $Target; Ok = $true; Avg = [int][math]::Round(($times | Measure-Object -Average).Average); Jitter = $(if ($times.Count -gt 1) { [int][math]::Round($jit / ($times.Count - 1)) } else { 0 }); Loss = [int][math]::Round(($Count - $times.Count) / $Count * 100); Sent = $Count }
+}
+function Get-LioNetworkDiagnosis($Info, $Internet, $Router) {
+    $p = @(); $fix = @()
+    if (-not $Internet.Ok) {
+        $p += 'No reply from the internet test server (1.1.1.1). You may be offline, or your network blocks ping.'
+        $fix += 'Check that websites load. If they do, your network blocks ping tests; use the Lio Tweaks website Connection Test instead.'
+    } else {
+        if ($Internet.Avg -ge 80) { $p += "High ping to the internet: $($Internet.Avg) ms."; $fix += 'High ping usually comes from distance to the server or a busy connection: pick the closest game server region, pause downloads and streaming on other devices, and use Ethernet.' }
+        if ($Internet.Jitter -ge 15) { $p += "Unstable ping (jitter $($Internet.Jitter) ms)."; $fix += 'Jitter is usually Wi-Fi interference or other devices using the connection. Use Ethernet, or move closer to the router.' }
+        if ($Internet.Loss -gt 0) { $p += "Packet loss to the internet: $($Internet.Loss)%."; $fix += 'Packet loss causes rubber-banding. Restart the router, use Ethernet, and if it continues contact your internet provider.' }
+    }
+    if ($Router -and $Router.Ok -and ($Router.Loss -gt 0 -or $Router.Jitter -ge 10 -or $Router.Avg -ge 10)) {
+        $p += "Your home network itself is unstable (router: $($Router.Avg) ms, jitter $($Router.Jitter) ms, loss $($Router.Loss)%)."
+        $fix += 'The problem is between this PC and your router, not your internet provider. Ethernet, or a closer/less crowded Wi-Fi band, fixes this.'
+    } elseif ($Router -and $Router.Ok -and $Internet.Ok -and ($Internet.Loss -gt 0 -or $Internet.Jitter -ge 15)) {
+        $p += 'Your home network looks fine, so the problem is past your router (internet provider or the route to the server).'
+    }
+    if ($Info.Type -eq 'Wi-Fi') {
+        $fix += 'Ethernet is the biggest single fix for lag spikes. Powerline or mesh Ethernet ports work if a cable cannot reach.'
+        if ($null -ne $Info.Signal -and $Info.Signal -lt 60) { $p += "Weak Wi-Fi signal ($($Info.Signal)%)."; $fix += 'Move closer to the router, or remove walls and metal objects between them.' }
+        if ($Info.Band -match '2\.4') { $p += 'Connected on the 2.4 GHz Wi-Fi band.'; $fix += 'Connect to the 5 GHz (or 6 GHz) network if your router has one: less interference, lower ping.' }
+    }
+    if ($Info.Type -eq 'Ethernet' -and $Info.LinkSpeed -match '^\s*(10|100)\s*Mbps') { $p += "Ethernet link is only $($Info.LinkSpeed)."; $fix += 'Try another cable (Cat5e or newer) or router port; gigabit links show 1 Gbps.' }
+    if (-not $p.Count) { $p += 'No connection problems found in this test.' }
+    return [pscustomobject]@{ Problems = $p; Fixes = $fix }
+}
+
+# =====================================================================
+#  UPDATES - only when the user clicks "Check for Updates". Reads one small public
+#  file from the Lio Tweaks website. Never downloads or installs anything.
+# =====================================================================
+$script:UpdateUrl = 'https://liostweaks.netlify.app/app-version.json'
+$script:SiteRoot = 'https://liostweaks.netlify.app/'
+function Get-LioWebJson($Url) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    return Invoke-RestMethod -Uri $Url -TimeoutSec 15 -UseBasicParsing -Headers @{ 'Cache-Control' = 'no-cache' }
+}
+function Test-LioVersionText($v) { return ([string]$v -match '^\d{1,3}\.\d{1,3}\.\d{1,4}$') }
+function Get-LioUpdateInfo([string]$Url = $script:UpdateUrl) {
+    $cur = $script:LioVersion
+    $r = [ordered]@{ Ok = $false; Current = $cur; Latest = $null; Newer = $false; WhatsNew = @(); Released = $null; Page = ($script:SiteRoot + '#/download'); Error = $null }
+    try { $j = Get-LioWebJson $Url } catch {
+        $code = 0; try { $code = [int]$_.Exception.Response.StatusCode } catch { }
+        $r.Error = if ($code -ge 400) { "The Lio Tweaks website answered, but the update information isn't available there yet (error $code). Try again later." } else { "Couldn't reach the Lio Tweaks website to check for updates. Check your internet connection and try again." }
+        return [pscustomobject]$r
+    }
+    if (-not $j -or $j.app -ne 'Lio Tweaks Optimizer' -or -not $j.latest -or -not (Test-LioVersionText $j.latest.version)) { $r.Error = 'The update information from the website was not in the expected format.'; return [pscustomobject]$r }
+    if ($j.latest.tested -ne $true) { $r.Error = 'The website has no tested release information yet.'; return [pscustomobject]$r }
+    $r.Ok = $true
+    $r.Latest = [string]$j.latest.version
+    $r.Newer = ([version]$r.Latest -gt [version]$cur)
+    $r.WhatsNew = @(@($j.latest.whatsNew) | Where-Object { $_ } | Select-Object -First 20 | ForEach-Object { $t = [string]$_; if ($t.Length -gt 300) { $t.Substring(0, 300) } else { $t } })
+    if ($j.latest.released -and [string]$j.latest.released -match '^\d{4}-\d{2}-\d{2}$') { $r.Released = [string]$j.latest.released }
+    # Only ever open a page on the Lio Tweaks website
+    if ($j.downloadPage -and ([string]$j.downloadPage).StartsWith($script:SiteRoot)) { $r.Page = [string]$j.downloadPage }
+    return [pscustomobject]$r
 }

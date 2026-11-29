@@ -47,6 +47,8 @@
       }
     } catch (e) { /* not supported */ }
     if (/Windows NT 10/.test(ua)) return { label: "Windows 10 or 11", key: "win11" };
+    if (/iPhone|iPad|iPod/.test(ua)) return { label: "iOS / iPadOS", key: null };   // iPhones also say "like Mac OS X"
+    if (/Android/.test(ua)) return { label: "Android", key: null };
     if (/Mac OS X/.test(ua)) return { label: "macOS", key: "macos" };
     if (/Linux/.test(ua)) return { label: "Linux", key: "linux" };
     return { label: "Unknown", key: null };

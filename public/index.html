@@ -25,7 +25,8 @@
       <a href="#/controller" data-route="controller">Controller Lab</a>
       <a href="#/kbm" data-route="kbm">Keyboard &amp; Mouse</a>
       <a href="#/guides" data-route="guides">Guides</a>
-      <a href="#/store" data-route="store">Downloads</a>
+      <a href="#/store" data-route="store">Store</a>
+      <a href="#/download" data-route="download">Download</a>
       <a href="#/dashboard" data-route="dashboard">Dashboard</a>
       <a href="#/pro" data-route="pro" class="nav-pro">Lio Tweaks Pro</a>
       <a href="#/community" data-route="community">Discord</a>
@@ -64,11 +65,12 @@
         <p>Enter your setup, get clear starting recommendations, and save what works to your account.</p>
       </div>
       <div class="grid">
+        <a class="card" href="#/optimize"><span class="icon">⚡</span><h3>Optimization Center</h3><p>FPS Boost, Network Boost and PC Health Check: scan, read every fix, then decide.</p></a>
         <a class="card" href="#/pc"><span class="icon">🖥️</span><h3>PC Analyzer</h3><p>Enter your specs for a personalized summary, likely limits and recommended settings.</p></a>
         <a class="card" href="#/fortnite"><span class="icon">🎮</span><h3>Fortnite Optimizer</h3><p>Graphics, display, rendering and input settings for PC and console.</p></a>
         <a class="card" href="#/controller"><span class="icon">🕹️</span><h3>Controller Lab</h3><p>Sensitivity, deadzones and layouts tuned to how you play.</p></a>
         <a class="card" href="#/kbm"><span class="icon">⌨️</span><h3>Keyboard &amp; Mouse Lab</h3><p>DPI, sensitivity, polling rate and keybind suggestions.</p></a>
-        <a class="card" href="#/ps5"><span class="icon">🎯</span><h3>PS5 Optimizer</h3><p>Your personalized PS5 settings checklist — display, controller, audio and network.</p></a>
+        <a class="card" href="#/ps5"><span class="icon">🎯</span><h3>Lio PS5 Optimizer</h3><p>Controller drift test, home network lag check, 120Hz/VRR setup and a PS5 settings checklist — free preview.</p></a>
       </div>
       <div class="btn-row" style="justify-content:center"><a class="btn ghost" href="#/tools">View all tools</a></div>
     </div>
@@ -77,12 +79,12 @@
   <section class="block alt">
     <div class="wrap">
       <div class="section-title">
-        <span class="eyebrow">One-time downloads</span>
-        <h2>DOWNLOAD <span class="y">PACKS</span></h2>
-        <p>One-click tweak packs for Windows PCs. Every change is backed up first and can be undone with one click.</p>
+        <span class="eyebrow">Lio Tweaks Store</span>
+        <h2>PREMIUM <span class="y">TOOLS</span></h2>
+        <p>PC optimization, controller tools, macros and console setup. Every product lists its real compatibility and testing status.</p>
       </div>
-      <div class="grid" id="homePacks"></div>
-      <div class="btn-row" style="justify-content:center"><a class="btn" href="#/store">Visit the Download Store</a></div>
+      <div class="store-grid2" id="homePacks"></div>
+      <div class="btn-row" style="justify-content:center"><a class="btn" href="#/store">Visit the Store</a></div>
     </div>
   </section>
 
@@ -150,6 +152,12 @@
     <p>Every Lio Tweaks tool in one place.</p>
   </div>
   <div class="wrap">
+    <div class="card-cat">Optimization Center <span class="badge free">Free</span></div>
+    <div class="oc-cards">
+      <a class="oc-card" href="#/optimize/fps"><span class="oc-ico" aria-hidden="true">⚡</span><h3>FPS Boost</h3><p>Find what limits your FPS and the safe settings that can help.</p><span class="oc-go">Improve My FPS →</span></a>
+      <a class="oc-card" href="#/optimize/network"><span class="oc-ico" aria-hidden="true">📶</span><h3>Network Boost</h3><p>Measure ping, jitter and lost requests, then fix lag step by step.</p><span class="oc-go">Fix My Network →</span></a>
+      <a class="oc-card" href="#/optimize/health"><span class="oc-ico" aria-hidden="true">🩺</span><h3>PC Health Check</h3><p>See which readings are available and how to check the rest.</p><span class="oc-go">Scan My PC →</span></a>
+    </div>
     <div class="card-cat">PC &amp; System</div>
     <div class="grid">
       <a class="card" href="#/pc"><span class="icon">🖥️</span><h3>PC Analyzer</h3><p>Hardware summary, likely bottlenecks, recommended settings and upgrade ideas.</p></a>
@@ -161,8 +169,14 @@
     </div>
     <div class="card-cat">Console</div>
     <div class="grid">
-      <a class="card" href="#/ps5"><span class="icon">🎯</span><h3>PS5 Optimizer</h3><p>A personalized PS5 settings checklist with exact menu paths.</p></a>
-      <a class="card" href="#/guides/console-network-ping"><span class="icon">📶</span><h3>PS5 &amp; Xbox Network Guide</h3><p>Reduce lag on console: cable, NAT type, DNS and tests.</p></a>
+      <a class="card" href="#/ps5"><span class="icon">🎯</span><h3>Lio PS5 Optimizer</h3><p>Measure controller drift and network lag, then follow exact PS5, TV and Fortnite steps.</p></a>
+      <a class="card" href="#/guides/console-network-ping"><span class="icon">📶</span><h3>PS5 &amp; Xbox Network Guide</h3><p>Ways to reduce lag on console: cable, NAT type, DNS and tests.</p></a>
+    </div>
+    <div class="card-cat">Controller &amp; Macros</div>
+    <div class="grid">
+      <a class="card" href="#/aim"><span class="icon">🎯</span><h3>Lio Aim Optimizer</h3><p>Stick calibration, deadzones, response curves and sensitivity profiles. Free preview.</p></a>
+      <a class="card" href="#/controller-optimizer"><span class="icon">🕹️</span><h3>Lio Controller Optimizer</h3><p>Drift, button, trigger and vibration tests with recommended deadzones. Free preview.</p></a>
+      <a class="card" href="#/macros"><span class="icon">⌨️</span><h3>Lio Macro Studio</h3><p>Accessibility and productivity macros, shortcuts and button remaps. Free preview.</p></a>
     </div>
     <div class="card-cat">Input Labs</div>
     <div class="grid">
@@ -178,6 +192,51 @@
       <a class="card pro" href="#/pro"><span class="icon">⭐</span><h3>Premium Tools <span class="badge">Pro</span></h3><p>Advanced playbooks, presets and exclusive tutorials.</p></a>
     </div>
   </div>
+</div>
+
+<!-- =================== OPTIMIZATION CENTER (FPS Boost, Network Boost, PC Health Check) =================== -->
+<div class="view" data-view="optimize">
+  <div class="wrap page-head">
+    <span class="eyebrow" id="ocEyebrow">Gaming Optimization Center</span>
+    <h1 id="ocTitle">GAMING OPTIMIZATION <span class="y">CENTER</span></h1>
+    <p id="ocLead">Scan, understand and fix what holds your games back. Every change is explained first, and nothing changes without your OK.</p>
+  </div>
+  <div class="wrap" id="ocRoot"></div>
+</div>
+
+<!-- =================== LIO AIM OPTIMIZER =================== -->
+<div class="view" data-view="aim">
+  <div class="wrap page-head">
+    <span class="eyebrow">Controller · <a href="#/store/lio-aim-optimizer">Lio Aim Optimizer</a></span>
+    <h1>LIO AIM <span class="y">OPTIMIZER</span></h1>
+    <p>Calibrate your sticks, shape deadzones and response curves with a live preview, and build sensitivity profiles with the exact values to enter in your game.</p>
+  </div>
+  <div class="wrap" id="aimRoot"></div>
+</div>
+
+<!-- =================== LIO CONTROLLER OPTIMIZER =================== -->
+<div class="view" data-view="controller-optimizer">
+  <div class="wrap page-head">
+    <span class="eyebrow">Controller · <a href="#/store/lio-controller-optimizer">Lio Controller Optimizer</a></span>
+    <h1>LIO CONTROLLER <span class="y">OPTIMIZER</span></h1>
+    <p>Check your controller for stick drift, dead buttons, short triggers and vibration, then get the smallest safe deadzone for your game.</p>
+  </div>
+  <div class="wrap" id="coRoot"></div>
+</div>
+
+<!-- =================== LIO MACRO STUDIO =================== -->
+<div class="view" data-view="macros">
+  <div class="wrap page-head">
+    <span class="eyebrow">Macros · <a href="#/store/lio-macro-studio">Lio Macro Studio</a></span>
+    <h1>LIO MACRO <span class="y">STUDIO</span></h1>
+    <p>Design accessibility and productivity macros, keyboard shortcuts and controller remaps. Test them safely here, then set them up where they can run.</p>
+  </div>
+  <div class="wrap" id="mcRoot"></div>
+</div>
+
+<!-- =================== DOWNLOAD LIO TWEAKS =================== -->
+<div class="view" data-view="download">
+  <div class="wrap" id="dlRoot"></div>
 </div>
 
 <!-- =================== PC ANALYZER =================== -->
@@ -275,14 +334,36 @@
   </div>
 </div>
 
-<!-- =================== PS5 OPTIMIZER =================== -->
+<!-- =================== LIO PS5 OPTIMIZER =================== -->
 <div class="view" data-view="ps5">
   <div class="wrap page-head">
-    <span class="eyebrow">Console Tool</span>
-    <h1>PS5 <span class="y">OPTIMIZER</span></h1>
-    <p>Tell us about your setup and get a personalized PS5 settings checklist with the exact menus to open. Nothing is changed automatically — you follow the steps on your PS5 and tick them off.</p>
+    <span class="eyebrow">Console Tool · Works next to your PS5</span>
+    <h1>LIO PS5 <span class="y">OPTIMIZER</span></h1>
+    <p>Check what's holding your PS5 setup back, test your controller and home network, and follow exact steps for 120Hz, VRR and Fortnite. Use it on your phone, tablet or PC while you sit at your PS5.</p>
+    <div class="ps5-honest">
+      <p><b>How it works:</b> Lio Tweaks can't change PS5 settings — no app outside the PlayStation Store can. <b>You</b> change the settings on your PS5 by following the steps here. Nothing is installed on your PS5, and it never needs a jailbreak.</p>
+      <p class="ps5-legend"><span class="ps5-tag measured">Measured</span> a real test this page ran on your device · <span class="ps5-tag reading">Your reading</span> something you read off your PS5 or TV · <span class="ps5-tag guided">Guided</span> a recommended step you do yourself</p>
+    </div>
   </div>
-  <div class="wrap tool-layout">
+
+  <div class="wrap">
+    <nav class="ps5-tabs" id="ps5Tabs" aria-label="PS5 Optimizer sections"></nav>
+    <p class="msg" id="ps5AccessMsg"></p>
+
+    <section class="ps5-panel" data-panel="overview" id="ps5-overview"></section>
+    <section class="ps5-panel" data-panel="performance" id="ps5-performance"></section>
+    <section class="ps5-panel" data-panel="controller" id="ps5-controller"></section>
+    <section class="ps5-panel" data-panel="network" id="ps5-network"></section>
+    <section class="ps5-panel" data-panel="storage" id="ps5-storage"></section>
+    <section class="ps5-panel" data-panel="display" id="ps5-display"></section>
+    <section class="ps5-panel" data-panel="fortnite" id="ps5-fortnite"></section>
+    <section class="ps5-panel" data-panel="maintenance" id="ps5-maintenance"></section>
+    <section class="ps5-panel" data-panel="checklist" id="ps5-checklist">
+      <div class="ps5-panel-head">
+        <h2>Quick PS5 Checklist <span class="ps5-tag guided">Guided</span> <span class="badge free">Free</span></h2>
+        <p class="muted">Tell us about your setup and get a settings checklist with the exact menus to open. Nothing is changed automatically — you follow the steps on your PS5 and tick them off.</p>
+      </div>
+      <div class="tool-layout">
     <form class="card" id="psForm" novalidate>
       <label for="psDisplay">What do you play on?</label>
       <select id="psDisplay">
@@ -318,7 +399,12 @@
       <button class="btn block" type="submit" style="margin-top:20px">Build My PS5 Checklist</button>
       <p class="msg" id="psMsg"></p>
     </form>
-    <div class="results" id="psResults"><div class="empty">Your PS5 checklist will appear here.</div></div>
+    <div class="results" id="psResults"><div class="empty">Your PS5 checklist will appear here.</div>
+      </div>
+    </section>
+    <section class="ps5-panel" data-panel="history" id="ps5-history"></section>
+
+    <p class="disclaimer">Lio Tweaks is not affiliated with Sony Interactive Entertainment or Epic Games. PlayStation, PS5 and DualSense are trademarks of Sony Interactive Entertainment. Fortnite is a trademark of Epic Games. Menu names can change with PS5 and Fortnite updates. No FPS increase is guaranteed — results depend on your TV, cable and setup.</p>
   </div>
 </div>
 
@@ -594,41 +680,52 @@
 
 <!-- =================== DOWNLOAD STORE =================== -->
 <div class="view" data-view="store">
-  <div class="wrap page-head">
-    <span class="eyebrow">Download Store</span>
-    <h1>DOWNLOAD <span class="y">PACKS</span></h1>
-    <p>One-time purchases. Download, extract, double-click Apply — done. Every pack backs up your settings first and includes an Undo file that puts everything back.</p>
-    <div class="notice red"><b>🖥 These packs are for Windows PCs only.</b> They don't work on PS5, Xbox or other consoles. Console players: try the free <a href="#/ps5">PS5 Optimizer</a>, the <a href="#/guides/console-network-ping">PS5 &amp; Xbox Network and Ping Guide</a> and other <a href="#/guides">console guides</a>.</div>
-    <div class="notice" id="storeProNote"></div>
-    <p class="msg" id="storeMsg"></p>
-  </div>
-  <div class="wrap">
-    <div class="grid store-grid" id="storeGrid"></div>
-
-    <div class="grid two" style="margin-top:26px">
-      <div class="card">
-        <h3>How it works</h3>
-        <ol class="muted" style="padding-left:18px;margin:0">
-          <li>Log in, then buy a pack (secure checkout by Stripe).</li>
-          <li>Click <b>Download</b> — it stays in your <a href="#/dashboard">Dashboard</a> to re-download anytime.</li>
-          <li>Right-click the zip › <b>Extract All</b>, then double-click <b>Lio Tweaks Optimizer</b>.</li>
-          <li>Click the big <b>Optimize</b> button — every change shows ✔ Applied, Already optimal, or ✖ Failed with the reason.</li>
-          <li>Restart when the app asks. Changed your mind? Click <b>Undo All</b>.</li>
-        </ol>
+  <div id="storeList">
+    <section class="store-hero">
+      <div class="wrap">
+        <span class="eyebrow">Lio Tweaks Store</span>
+        <h1>LEVEL UP YOUR <span class="glow">SETUP</span></h1>
+        <p>PC optimization, controller tools, macros and console setup — every product explained honestly, with real compatibility and testing status. No product can promise a specific FPS gain or ping.</p>
+        <div class="btn-row"><a class="btn big buy" href="#/store/ultimate-bundle">See the Ultimate Bundle</a><a class="btn big ghost" href="#storeCompareWrap" onclick="document.getElementById('storeCompareWrap').scrollIntoView({behavior:'smooth'});return false;">Compare options</a></div>
       </div>
-      <div class="card">
-        <h3>Safe by design</h3>
-        <ul class="muted" style="padding-left:18px;margin:0">
-          <li>Uses built-in Windows settings only — no drivers or installers.</li>
-          <li>Never edits game program files or touches anti-cheat. Fortnite tweaks use its own settings file (the same options as its menu), with a backup.</li>
-          <li>Never turns off antivirus, Defender, firewall, Windows Update or essential services.</li>
-          <li>Creates a restore point and backs up every setting it changes.</li>
-          <li>Windows 10 &amp; 11 PCs. Console players: see our free <a href="#/guides">PS5 &amp; Xbox guides</a>.</li>
-        </ul>
-        <p class="disclaimer">Results depend on your hardware and games — no tweak can guarantee a specific FPS gain or ping.</p>
+    </section>
+    <div class="wrap">
+      <div class="notice" id="storeNotice"></div>
+      <div class="notice" id="storeProNote"></div>
+      <p class="msg" id="storeMsg"></p>
+      <div class="store-cats" id="storeCats" role="group" aria-label="Product categories"></div>
+      <div class="store-grid2" id="storeGrid"></div>
+
+      <div id="storeCompareWrap">
+        <div class="section-title" style="margin-top:46px"><h2>SINGLE, BUNDLE <span class="y">OR</span> PRO</h2><p>One-time purchases are yours to keep. Pro includes every product while your membership is active.</p></div>
+        <div class="card table-scroll" id="storeCompare"></div>
+      </div>
+
+      <div class="grid two" style="margin-top:26px">
+        <div class="card">
+          <h3>How Windows products work</h3>
+          <ol class="muted" style="padding-left:18px;margin:0">
+            <li>Log in, then buy (secure checkout by Stripe).</li>
+            <li>Click <b>Download</b> — it stays in your <a href="#/dashboard">Dashboard</a> to re-download anytime.</li>
+            <li>Right-click the zip › <b>Extract All</b>, then double-click <b>Lio Tweaks Optimizer</b>.</li>
+            <li>Read each change, choose what to apply, and confirm. Every change shows ✔ Applied, Already optimal, or ✖ Failed with the reason.</li>
+            <li>Changed your mind? Undo one change or click <b>Undo All</b>.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>Safe by design</h3>
+          <ul class="muted" style="padding-left:18px;margin:0">
+            <li>Windows products use built-in Windows settings only — no drivers or installers.</li>
+            <li>Never edits game files or touches anti-cheat. No undetectable macros, aim help or competitive automation.</li>
+            <li>Never turns off antivirus, Defender, firewall, Windows Update or essential services.</li>
+            <li>Browser tools can't change settings inside games or consoles — they measure and tell you what to set.</li>
+          </ul>
+          <p class="disclaimer">Results depend on your hardware and games — nothing here can guarantee a specific FPS gain or ping.</p>
+        </div>
       </div>
     </div>
   </div>
+  <div class="wrap hidden" id="storeDetail"></div>
 </div>
 
 <!-- =================== DASHBOARD =================== -->
@@ -706,7 +803,7 @@
             <tr><td>Controller Studio &amp; System Information</td><td class="yes">✓</td><td class="yes">✓</td></tr>
             <tr><td>Free step-by-step guides</td><td class="yes">✓</td><td class="yes">✓</td></tr>
             <tr><td>Saved profiles</td><td>Up to 10</td><td class="y">Up to 100</td></tr>
-            <tr><td>All download packs (FPS, Input Delay, Network, Ultimate)</td><td>Buy separately</td><td class="yes">✓ Included</td></tr>
+            <tr><td>Every Lio Tweaks product: Windows tweaks, Aim Optimizer, Controller Optimizer, Macro Studio, PlayStation Optimization (and new products as they launch) — <a href="#/store">see the store</a></td><td>Buy separately</td><td class="yes">✓ Included</td></tr>
             <tr><td>Advanced PC performance playbooks</td><td class="no">—</td><td class="yes">✓</td></tr>
             <tr><td>Premium Fortnite optimization guides</td><td class="no">—</td><td class="yes">✓</td></tr>
             <tr><td>Advanced controller presets (one-click apply)</td><td class="no">—</td><td class="yes">✓</td></tr>
@@ -850,12 +947,12 @@
     </div>
     <div>
       <h4>Tools</h4>
-      <a href="#/pc">PC Analyzer</a><a href="#/fortnite">Fortnite Optimizer</a>
-      <a href="#/controller">Controller Lab</a><a href="#/kbm">Keyboard &amp; Mouse</a><a href="#/ps5">PS5 Optimizer</a><a href="#/studio">Controller Studio</a>
+      <a href="#/optimize">Optimization Center</a><a href="#/pc">PC Analyzer</a><a href="#/fortnite">Fortnite Optimizer</a>
+      <a href="#/controller">Controller Lab</a><a href="#/kbm">Keyboard &amp; Mouse</a><a href="#/ps5">PS5 Optimizer</a><a href="#/studio">Controller Studio</a><a href="#/aim">Aim Optimizer</a><a href="#/controller-optimizer">Controller Optimizer</a><a href="#/macros">Macro Studio</a>
     </div>
     <div>
       <h4>Learn</h4>
-      <a href="#/store">Download Store</a><a href="#/guides">All Guides</a><a href="#/system">System Information</a><a href="#/pro">Lio Tweaks Pro</a>
+      <a href="#/download">Download Lio Tweaks</a><a href="#/store">Store</a><a href="#/guides">All Guides</a><a href="#/system">System Information</a><a href="#/pro">Lio Tweaks Pro</a>
     </div>
     <div>
       <h4>Community</h4>
@@ -887,10 +984,19 @@
 <script src="assets/js/tool-kbm.js"></script>
 <script src="assets/js/tool-studio.js"></script>
 <script src="assets/js/tool-ps5.js"></script>
+<script src="assets/js/optimize.js"></script>
+<script src="assets/js/pad.js"></script>
+<script src="assets/js/tool-full.js"></script>
+<script src="assets/js/tool-aim.js"></script>
+<script src="assets/js/tool-ctrlopt.js"></script>
+<script src="assets/js/tool-macros.js"></script>
+<script src="assets/js/ps5-optimizer.js"></script>
+<script src="assets/js/ps5-storage.js"></script>
 <script src="assets/js/guides.js"></script>
 <script src="assets/js/dashboard.js"></script>
 <script src="assets/js/pro.js"></script>
 <script src="assets/js/store.js"></script>
+<script src="assets/js/download.js"></script>
 <script src="assets/js/admin.js"></script>
 <script src="assets/js/app.js"></script>
 </body>

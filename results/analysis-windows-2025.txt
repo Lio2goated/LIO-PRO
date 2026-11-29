@@ -1,0 +1,16 @@
+PSScriptAnalyzer 1.25.0
+== packs-src/app/LioEngine.ps1 : 0 finding(s) (errors: 0)
+== packs-src/app/LioApp.ps1 : 0 finding(s) (errors: 0)
+== packs-src/app/LioControlCenter.ps1 : 0 finding(s) (errors: 0)
+== packs-src/scripts/LioTweaks-v1.ps1 : 0 finding(s) (errors: 0)
+== security rules only (all files)
+  security findings: 0
+== Defender scan (home-PC settings) of the four zips and four installers
+  Lio-FPS-Boost-Setup.exe: clean
+  Lio-FPS-Boost.zip: clean
+  Lio-Ping-Reducer-Setup.exe: clean
+  Lio-Ping-Reducer.zip: clean
+  Lio-Tweaks-Input-Delay-Pack-Setup.exe: clean
+  Lio-Tweaks-Input-Delay-Pack.zip: clean
+  Lio-Ultimate-Tweaks-Setup.exe: clean
+  Lio-Ultimate-Tweaks.zip: clean

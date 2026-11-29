@@ -28,10 +28,10 @@ export function json(status, body) {
   });
 }
 
-// Netlify sets URL to your site's main address automatically.
-export function siteUrl() {
-  return (process.env.URL || "http://localhost:8888").replace(/\/$/, "");
-}
+// Site addresses: siteUrl() = the main (live) address; siteUrlFor(req, context) =
+// the address of the deploy answering this request (see site-url.mjs).
+import { siteUrl, siteUrlFor } from "./site-url.mjs";
+export { siteUrl, siteUrlFor };
 
 // Reads "Authorization: Bearer <token>" and asks Supabase who it belongs to.
 // Never trust a user ID sent from the browser — only a verified token.
@@ -56,12 +56,14 @@ export function missingEnv(names) {
 
 // The product list (names, prices, payment links) lives in public/products.json
 // on the website, so the server always matches what customers see.
-let _products = null, _productsAt = 0;
-export async function loadProducts() {
-  if (_products && Date.now() - _productsAt < 60_000) return _products;
-  const res = await fetch(`${siteUrl()}/products.json`, { headers: { "cache-control": "no-cache" } });
+// `base` = which copy of the site to read it from (default: the main address).
+const _productsCache = new Map();   // base -> { products, at }
+export async function loadProducts(base = siteUrl()) {
+  const hit = _productsCache.get(base);
+  if (hit && Date.now() - hit.at < 60_000) return hit.products;
+  const res = await fetch(`${base}/products.json`, { headers: { "cache-control": "no-cache" } });
   if (!res.ok) throw new Error(`Couldn't load products.json (${res.status})`);
-  _products = await res.json();
-  _productsAt = Date.now();
-  return _products;
+  const products = await res.json();
+  _productsCache.set(base, { products, at: Date.now() });
+  return products;
 }

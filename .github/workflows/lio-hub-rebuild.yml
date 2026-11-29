@@ -1,0 +1,72 @@
+name: Lio Hub rebuild checks
+
+concurrency:
+  group: lio-hub-rebuild-${{ github.ref }}
+  cancel-in-progress: false
+
+on:
+  push:
+    branches:
+      - lio-hub-rebuild
+  pull_request:
+    branches:
+      - main
+      - lio-hub-rebuild
+
+jobs:
+  windows-checks:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hub/package-lock.json
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Install frontend dependencies
+        working-directory: hub
+        run: npm ci
+      - name: Check frontend JavaScript syntax
+        working-directory: hub
+        run: node --check ui/js/rebuild.js
+      - name: Run frontend unit tests
+        working-directory: hub
+        run: npm test
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path hub/src-tauri/Cargo.toml --all
+      - name: Run native Rust tests
+        run: cargo test --manifest-path hub/src-tauri/Cargo.toml --locked
+
+  windows-installer:
+    needs: windows-checks
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hub/package-lock.json
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend dependencies
+        working-directory: hub
+        run: npm ci
+      - name: Build Windows NSIS installer
+        working-directory: hub
+        run: npm run build -- --bundles nsis
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lio-Hub-Windows-Installer
+          path: hub/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14

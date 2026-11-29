@@ -1,8 +1,8 @@
 // POST /api/billing-portal
 // Sends a Pro member to Stripe's page to update their card or cancel.
-import { stripe, supabaseAdmin, json, siteUrl, getUserFromRequest, missingEnv } from "../lib/server.mjs";
+import { stripe, supabaseAdmin, json, siteUrlFor, getUserFromRequest, missingEnv } from "../lib/server.mjs";
 
-export default async (req) => {
+export default async (req, context) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
 
   const missing = missingEnv(["STRIPE_SECRET_KEY", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
@@ -27,7 +27,7 @@ export default async (req) => {
 
     const session = await stripe().billingPortal.sessions.create({
       customer: profile.stripe_customer_id,
-      return_url: `${siteUrl()}/#/dashboard`
+      return_url: `${siteUrlFor(req, context)}/#/dashboard`
     });
     return json(200, { url: session.url });
   } catch (err) {

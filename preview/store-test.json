@@ -1,0 +1,8 @@
+{
+  "supabaseUrl": "https://qpjrlynldtnwbwazbtag.supabase.co",
+  "supabaseKey": "sb_publishable_Km_ymtpBnBEHpnfk7CUpTw_RZUaE7ZG",
+  "stripePaymentLink": "https://buy.stripe.com/test_bJe3cv2tW2nG8dfeHH0Jq01",
+  "paymentLinks": {
+    "controller": "https://buy.stripe.com/test_6oU8wPecEaUc513arr0Jq00"
+  }
+}

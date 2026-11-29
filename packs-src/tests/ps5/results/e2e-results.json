@@ -1,0 +1,1227 @@
+{
+ "when": "2026-11-25 18:17",
+ "passed": 244,
+ "failed": 0,
+ "results": [
+  {
+   "name": "guest: free preview message",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "guest: Performance Checker is locked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "guest: lock card 'Log in' opens the account page",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "guest: no call to the full-version server",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "guest access \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "free: Fortnite Settings locked, offers PlayStation Optimization",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "free: no server call until asked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "free: 'check again' asks the server, which says no (403)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "free: still locked after server check",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "free access \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "fps: Fortnite Settings locked, offers PlayStation Optimization",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fps: no server call until asked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fps: 'check again' asks the server, which says no (403)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fps: still locked after server check",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fps access \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "tamper: faking ownership in the browser doesn't unlock (server refuses)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ult: full version unlocked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ult: no lock icons on tabs",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ult: Performance Checker form shown",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ult access \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "logout: full version is removed again",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pro: full version unlocked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pro: no lock icons on tabs",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pro: Performance Checker form shown",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pro access \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "controller: no controller -> clear message",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller: rumble without controller -> message",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller: connected status shows the controller",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller: live stick dot follows the stick",
+   "ok": true,
+   "detail": "70%"
+  },
+  {
+   "name": "controller: pressed button lights up",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller: trigger meter shows R2 60%",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "drift: centred sticks -> 'No drift detected' on both",
+   "ok": true,
+   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 3% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[\u2714]\nRight stick: No drift detected (moved up to 2% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do:"
+  },
+  {
+   "name": "drift: result is labelled Measured",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "drift: right stick at 15% -> 'Noticeable drift'",
+   "ok": true,
+   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 1% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Noticeable drift (moved up to 15% at rest) MEASURED\nThe stick reports movement when nobody is touching i"
+  },
+  {
+   "name": "drift: deadzone starting point 17-18%",
+   "ok": true,
+   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 1% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Noticeable drift (moved up to 15% at rest) MEASURED\nThe stick reports movement when nobody is touching i"
+  },
+  {
+   "name": "drift: 30%+ -> 'Severe drift' + repair advice",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "drift: stick touched during test -> asks to retry",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "triggers: full press -> L2 and R2 reached 100%",
+   "ok": true,
+   "detail": "STICK DRIFT\n[\u2714]\nLeft stick: No drift detected (moved up to 1% at rest) MEASURED\nThe stick stays centred when you let go.\nWhat to do: No change needed. Keep your current deadzone.\n[!]\nRight stick: Severe drift (moved up to 32% at rest) MEASURED\nThe stick reports movement when nobody is touching it, w"
+  },
+  {
+   "name": "triggers: partial L2 -> 'Check this'",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "rumble: plays on a supported browser",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "rumble: unsupported browser explained (not blamed on controller)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller: Save stores the result",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller: Copy puts the result on the clipboard",
+   "ok": true,
+   "detail": "LIO PS5 OPTIMIZER \u2014 CONTROLLER TEST (measured)\nController: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)\nDate: 11/25/2026, 6:14:59 PM\nLeft stick: No drift detected, up to 1% at rest\nRight stick: Severe drift, up to 32% at rest, try deadzone ~30%\nTriggers: L2 70%, R2 100"
+  },
+  {
+   "name": "controller: leaving the tab stops reading the controller",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "controller \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "network: quick test finishes with a result",
+   "ok": true,
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 28, 'low': 25, 'high': 31, 'p90': 29, 'jitter': 1.3, 'where': 'wifi-near', 'at': 1795630505523, 'stopped': False}"
+  },
+  {
+   "name": "network: median close to the simulated 20 ms",
+   "ok": true,
+   "detail": "{'target': 'Cloudflare (nearby server)', 'sent': 20, 'lost': 0, 'loss': 0, 'median': 28, 'low': 25, 'high': 31, 'p90': 29, 'jitter': 1.3, 'where': 'wifi-near', 'at': 1795630505523, 'stopped': False}"
+  },
+  {
+   "name": "network: says it can't measure the PS5's ping to Fortnite",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network: progress bar reaches 100%",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network: uses Cloudflare first",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network: result saved",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network: extra tests locked for guest",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network: Stop ends the test early",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network: unsteady connection flagged as jitter problem",
+   "ok": true,
+   "detail": "QUICK LAG TEST\n\nMEASURED From this device on Wi-Fi next to the PS5 to Cloudflare (nearby server), Nov 25, 6:15 PM.\n\n[?]\nLag (median): 73 ms MEASURED\nOkay. Fortnite will feel fine on most servers.\nWhat to do: Test again with fewer devices streaming. If it stays high, try a wired connection to the PS5"
+  },
+  {
+   "name": "network: Cloudflare blocked -> falls back to the Lio Tweaks server",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network (free) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "network (ult): extra tests unlocked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "load test: extra lag while downloading is detected",
+   "ok": true,
+   "detail": "Done. Result saved. | LAG UNDER LOAD\n[!]\nExtra lag while downloading: +87 ms (30 \u2192 117 ms) MEASURED\nWhen something else uses the internet, your lag goes up. This is called bufferbloat and causes lag spikes mid-match.\nWhat to do: If your router has QoS, Smart Queue or a gaming mode, turn it on. Pausi"
+  },
+  {
+   "name": "load test: result saved",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "load test: blocked download explained, quick test still offered",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "PS5 reader: asks for NAT type first",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "PS5 reader: NAT 3, low upload and Wi-Fi explained",
+   "ok": true,
+   "detail": "YOUR PS5'S CONNECTION TEST\n[!]\nNAT type: Type 3 YOUR READING\nCan cause matchmaking, party and voice chat problems.\nWhat to do: Turn on UPnP in your router settings, restart the router, then test again.\n[\u2714]\nDownload speed: 50 Mbps YOUR READING\nSpeed decides how fast games download. Above a few Mbps i"
+  },
+  {
+   "name": "PS5 reader: speed doesn't decide in-game lag (honest note)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "compare: Wi-Fi vs wired runs compared",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "network (ult) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 500}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 500, 'free': 167, 'target': 600, 'overBy': 0, 'low': False, 'toLowSafe': 0, 'needToFree': 0, 'pctUsed': 74.96251874062968, 'pctTarget': 89.95502248875562, 'status': 'ok', 'notes': ['Staying at 600 GB leaves only 67 GB free. One large game or update can need more th"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 640}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 640, 'free': 27, 'target': 600, 'overBy': 40, 'low': True, 'toLowSafe': 23, 'needToFree': 40, 'pctUsed': 95.95202398800599, 'pctTarget': 89.95502248875562, 'status': 'low', 'notes': ['Staying at 600 GB leaves only 67 GB free. One large game or update can need more "
+  },
+  {
+   "name": "storage calc: {\"total\": 848, \"used\": 700}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 848, 'used': 700, 'free': 148, 'target': 600, 'overBy': 100, 'low': False, 'toLowSafe': 0, 'needToFree': 100, 'pctUsed': 82.54716981132076, 'pctTarget': 70.75471698113208, 'status': 'over', 'notes': [], 'breakdown': None}"
+  },
+  {
+   "name": "storage calc: {\"total\": 848, \"free\": 148}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 848, 'used': 700, 'free': 148, 'target': 600, 'overBy': 100, 'low': False, 'toLowSafe': 0, 'needToFree': 100, 'pctUsed': 82.54716981132076, 'pctTarget': 70.75471698113208, 'status': 'over', 'notes': [], 'breakdown': None}"
+  },
+  {
+   "name": "storage calc: {\"total\": 1890, \"used\": 600}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 1890, 'used': 600, 'free': 1290, 'target': 600, 'overBy': 0, 'low': False, 'toLowSafe': 0, 'needToFree': 0, 'pctUsed': 31.746031746031743, 'pctTarget': 31.746031746031743, 'status': 'ok', 'notes': [], 'breakdown': None}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 610, \"target\": 650}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 610, 'free': 57, 'target': 650, 'overBy': 0, 'low': False, 'toLowSafe': 0, 'needToFree': 0, 'pctUsed': 91.45427286356822, 'pctTarget': 97.4512743628186, 'status': 'ok', 'notes': ['Staying at 650 GB leaves only 17 GB free. One large game or update can need more than"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 620, \"target\": 650}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 620, 'free': 47, 'target': 650, 'overBy': 0, 'low': True, 'toLowSafe': 3, 'needToFree': 3, 'pctUsed': 92.95352323838081, 'pctTarget': 97.4512743628186, 'status': 'low', 'notes': ['Staying at 650 GB leaves only 17 GB free. One large game or update can need more than"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 0}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 0, 'free': 667, 'target': 600, 'overBy': 0, 'low': False, 'toLowSafe': 0, 'needToFree': 0, 'pctUsed': 0, 'pctTarget': 89.95502248875562, 'status': 'ok', 'notes': ['Staying at 600 GB leaves only 67 GB free. One large game or update can need more than that, so you ma"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 667}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 667, 'free': 0, 'target': 600, 'overBy': 67, 'low': True, 'toLowSafe': 50, 'needToFree': 67, 'pctUsed': 100, 'pctTarget': 89.95502248875562, 'status': 'low', 'notes': ['Staying at 600 GB leaves only 67 GB free. One large game or update can need more than that, so y"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": \"512,5\"}",
+   "ok": true,
+   "detail": "{'ok': True, 'total': 667, 'used': 512.5, 'free': 154.5, 'target': 600, 'overBy': 0, 'low': False, 'toLowSafe': 0, 'needToFree': 0, 'pctUsed': 76.83658170914542, 'pctTarget': 89.95502248875562, 'status': 'ok', 'notes': ['Staying at 600 GB leaves only 67 GB free. One large game or update can need mor"
+  },
+  {
+   "name": "storage calc: {\"total\": \"\", \"used\": 100}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'total', 'error': \"Enter your usable storage in GB (shown on your PS5's Storage screen).\"}"
+  },
+  {
+   "name": "storage calc: {\"total\": 0, \"used\": 0}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'total', 'error': 'Usable storage must be more than 0 and less than 20,000 GB.'}"
+  },
+  {
+   "name": "storage calc: {\"total\": -5, \"used\": 1}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'total', 'error': 'Usable storage must be more than 0 and less than 20,000 GB.'}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'value', 'error': 'Enter how much space is used, or how much is free.'}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 700}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'value', 'error': \"Used space (700 GB) can't be more than your usable storage (667 GB).\"}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"free\": 700}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'value', 'error': \"Free space (700 GB) can't be more than your usable storage (667 GB).\"}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": -1}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'value', 'error': \"Used space can't be negative.\"}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": \"abc\"}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'value', 'error': \"That doesn't look like a number. Use digits only, for example 512.4\"}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 100, \"target\": 700}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'target', 'error': 'Your target (700 GB) is more than your usable storage (667 GB). Pick a lower target.'}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 100, \"target\": 0}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'target', 'error': 'Your target must be a number of GB above 0.'}"
+  },
+  {
+   "name": "storage calc: {\"total\": 667, \"used\": 100, \"breakdown\": {\"games\": -1}}",
+   "ok": true,
+   "detail": "{'ok': False, 'field': 'breakdown', 'error': 'Breakdown numbers must be 0 or more.'}"
+  },
+  {
+   "name": "storage calc: default target is 600 GB",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage calc: small console note about 600 GB leaving ~67 GB",
+   "ok": true,
+   "detail": "['Staying at 600 GB leaves only 67 GB free. One large game or update can need more than that, so you may want a lower target.']"
+  },
+  {
+   "name": "storage calc: breakdown bigger than used space is flagged",
+   "ok": true,
+   "detail": "['Staying at 600 GB leaves only 67 GB free. One large game or update can need more than that, so you may want a lower target.', 'Your breakdown adds up to 510 GB, which is more than your used space (300 GB). Double-check the numbers on your Storage screen.']"
+  },
+  {
+   "name": "storage UI: asks for usable storage first",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: picking a model fills in ~667 GB",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: Slim fills in ~848 GB",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: within target result",
+   "ok": true,
+   "detail": "YOUR STORAGE\nTarget 600 GB\nUsed 520 GB (78%)\nFree 147 GB\nTotal 667 GB\n[\u2714]\nYour target: 520 GB used \u2014 within your 600 GB target YOUR READING\n80 GB left before you reach your target, and 147 GB free in total.\nNOTES\nStaying at 600 GB leaves only 67 GB free. One large game or update can need more than t"
+  },
+  {
+   "name": "storage UI: result labelled Your reading",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: no FPS claim, says it doesn't raise FPS",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: target marker drawn at 600 GB",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: under 50 GB free -> warning",
+   "ok": true,
+   "detail": "YOUR STORAGE\nTarget 600 GB\nUsed 630 GB (94%)\nFree 37 GB\nTotal 667 GB\n[!]\nFree space: 37 GB free \u2014 under 50 GB YOUR READING\nNew downloads and game updates may fail, or ask you to make space first.\nWhat to do: Free up at least 13 GB to get back above 50 GB free, or 30 GB to reach your target.\nNOTES\nSt"
+  },
+  {
+   "name": "storage UI: warning bar styling",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: custom target used (500 GB) and over-by shown",
+   "ok": true,
+   "detail": "YOUR STORAGE\nTarget 500 GB\nUsed 610 GB (91%)\nFree 57 GB\nTotal 667 GB\n[?]\nYour target: 610 GB used \u2014 110 GB over your 500 GB target YOUR READING\nYou still have room, but you're past the amount you wanted to keep under.\nWhat to do: Free up about 110 GB to get back to your target.\nCopy summary\n\nFreeing"
+  },
+  {
+   "name": "storage UI: Reset target button sets 600",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: switching to Free space relabels the field",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: free bigger than total rejected",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: breakdown table + Media Gallery tip",
+   "ok": true,
+   "detail": "YOUR STORAGE\nTarget 600 GB\nUsed 567 GB (85%)\nFree 100 GB\nTotal 667 GB\n[\u2714]\nYour target: 567 GB used \u2014 within your 600 GB target YOUR READING\n33 GB left before you reach your target, and 100 GB free in total.\nNOTES\nStaying at 600 GB leaves only 67 GB free. One large game or update can need more than t"
+  },
+  {
+   "name": "storage UI: Copy summary",
+   "ok": true,
+   "detail": "LIO PS5 OPTIMIZER \u2014 STORAGE CHECK (your reading)\nUsed: 567 GB of 667 GB (85%)\nFree: 100 GB\nTarget: 600 GB \u2014 within target\n\nFreeing storage gives you room for downloads, game updates and captures. It doesn't make games run faster or raise FPS."
+  },
+  {
+   "name": "storage UI (free): no Save button \u2014 saving is Ultimate",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI (free): planner is locked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage tips: 7 safe steps, safest first",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage tips: PS5 games can't be played from USB (Sony)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage tips: saved data only after backup",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage tips: warns against Safe Mode resets",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage tips: link Sony's USB and M.2 pages",
+   "ok": true,
+   "detail": "['https://www.playstation.com/support/hardware/ps5-extended-storage/', 'https://www.playstation.com/support/hardware/ps5-extended-storage/', 'https://www.playstation.com/support/hardware/ps5-install-m2-ssd/']"
+  },
+  {
+   "name": "storage UI: inputs remembered on this device",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage UI: Clear empties the form",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage (free) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "planner: with USB, PS4 game goes to USB first (still playable)",
+   "ok": true,
+   "detail": "[{'name': 'Old PS4 game', 'size': 50, 'type': 'ps4', 'last': 'old', 'source': 'digital', 'keep': False, 'tier': 1, 'action': 'usb-play', 'running': 50}, {'name': 'Plus game', 'size': 70, 'type': 'ps5', 'last': 'never', 'source': 'plus', 'keep': False, 'tier': 2, 'action': 'usb-store', 'running': 120"
+  },
+  {
+   "name": "planner: then old PS5 game archived to USB",
+   "ok": true,
+   "detail": "[{'name': 'Old PS4 game', 'size': 50, 'type': 'ps4', 'last': 'old', 'source': 'digital', 'keep': False, 'tier': 1, 'action': 'usb-play', 'running': 50}, {'name': 'Plus game', 'size': 70, 'type': 'ps5', 'last': 'never', 'source': 'plus', 'keep': False, 'tier': 2, 'action': 'usb-store', 'running': 120"
+  },
+  {
+   "name": "planner: stops once target is reached",
+   "ok": true,
+   "detail": "{'ok': True, 'need': 100, 'freed': 120, 'reached': True, 'shortfall': 0, 'steps': [{'name': 'Old PS4 game', 'size': 50, 'type': 'ps4', 'last': 'old', 'source': 'digital', 'keep': False, 'tier': 1, 'action': 'usb-play', 'running': 50}, {'name': 'Plus game', 'size': 70, 'type': 'ps5', 'last': 'never',"
+  },
+  {
+   "name": "planner: never touches games played this week or marked Keep",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner: without USB, suggests deleting oldest-played first",
+   "ok": true,
+   "detail": "[{'name': 'Plus game', 'size': 70, 'type': 'ps5', 'last': 'never', 'source': 'plus', 'keep': False, 'tier': 3, 'action': 'delete', 'running': 70}, {'name': 'Old PS4 game', 'size': 50, 'type': 'ps4', 'last': 'old', 'source': 'digital', 'keep': False, 'tier': 3, 'action': 'delete', 'running': 120}]"
+  },
+  {
+   "name": "planner: reports a shortfall when the list can't cover it",
+   "ok": true,
+   "detail": "{'ok': True, 'need': 1000, 'freed': 280, 'reached': False, 'shortfall': 720, 'steps': [{'name': 'Plus game', 'size': 70, 'type': 'ps5', 'last': 'never', 'source': 'plus', 'keep': False, 'tier': 3, 'action': 'delete', 'running': 70}, {'name': 'Old PS4 game', 'size': 50, 'type': 'ps4', 'last': 'old', "
+  },
+  {
+   "name": "planner: 'played this month' only as a last resort",
+   "ok": true,
+   "detail": "['Plus game', 'Old PS4 game', 'Finished PS5 game', 'Recent-ish']"
+  },
+  {
+   "name": "planner: nothing needed when already within target",
+   "ok": true,
+   "detail": "{'ok': True, 'need': 0, 'freed': 0, 'reached': True, 'shortfall': 0, 'steps': [], 'kept': [{'name': 'Current game', 'size': 90, 'type': 'ps5', 'last': 'week', 'source': 'digital', 'keep': False, 'why': 'You played it this week.'}, {'name': 'Kept favourite', 'size': 150, 'type': 'ps5', 'last': 'old',"
+  },
+  {
+   "name": "planner: bad rows rejected with clear reasons",
+   "ok": true,
+   "detail": "{'ok': False, 'errors': [\"Row 1: add the game's name.\", 'Row 2: size must be a number of GB between 0 and 1000.', 'Row 3: choose PS5 or PS4.']}"
+  },
+  {
+   "name": "planner UI: asks to run the calculator first",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage (ult): Save this check button present",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage (ult): check saved",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: Add a game adds a row",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: Remove deletes the row",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: plan reaches target (need 40 GB: 600 target / 50 GB free rule)",
+   "ok": true,
+   "detail": "YOUR STORAGE PLAN\n\nTo reach your 600 GB target you need to free about 40 GB. This step frees 60 GB.\n\n<img src=x onerror=\"window.__pwned=1\"> (60 GB, PS4) \u2014 Move to USB extended storage\nPS4 games can still be played from USB. Running total: 60 GB.\nKEEPING\nBig PS5 game (80 GB) \u2014 Not needed to reach you"
+  },
+  {
+   "name": "planner UI: game names shown as text, never run as code",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: plan disclaimer says it doesn't raise FPS",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: Save and Copy plan",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: game list remembered",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "planner UI: Clear list",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "history: storage checks and plans listed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "storage (ult) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "display: 10 setup steps",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: progress counts ticks",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: ticks remembered after reload",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: Clear ticks",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: Copy steps",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: reading check needs an answer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: 60Hz reading -> likely limit, VRR 'doesn't raise FPS'",
+   "ok": true,
+   "detail": "[!]\nRefresh rate: 60Hz YOUR READING\nThe PS5 is only sending 60Hz, so 120 FPS Mode can't show at 120.\nWhat to do: Re-check steps 2, 3, 4, 6, 8 and 9. The most common causes are the wrong HDMI port, the TV's HDMI 2.1 mode being off, or Performance Mode being off.\n[?]\nVRR: Off YOUR READING\nVRR isn't ac"
+  },
+  {
+   "name": "display: 120Hz + VRR on -> fine",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display (guest): I'm stuck -> basic tip + troubleshooter offer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display: steps link to Sony and Epic sources",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display (guest) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "display (ult): I'm stuck opens the matching troubleshooter",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display (ult): troubleshooter answers change with the problem",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "display (ult) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"tv60\"} -> top 'Screen'",
+   "ok": true,
+   "detail": "Screen"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"tv120\", \"pHz\": \"off\", \"pPreset\": \"resolution\"} -> top '120 Hz Output'",
+   "ok": true,
+   "detail": "120 Hz Output"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"tv120\", \"pHz\": \"auto\", \"pVoi\": \"60\", \"pPreset\": \"performance\", \"pFn\": \"on\"} -> top 'Video Output Information'",
+   "ok": true,
+   "detail": "Video Output Information"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"tv120\", \"pHz\": \"auto\", \"pVoi\": \"120\", \"pPreset\": \"resolution\", \"pFn\": \"on\"} -> top 'Game Presets'",
+   "ok": true,
+   "detail": "Game Presets"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"mon120\", \"pHz\": \"auto\", \"pVoi\": \"120\", \"pPreset\": \"performance\", \"pFn\": \"missing\"} -> top 'Fortnite 120 FPS Mode'",
+   "ok": true,
+   "detail": "Fortnite 120 FPS Mode"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"tv120\", \"pHz\": \"auto\", \"pVoi\": \"120\", \"pPreset\": \"performance\", \"pFn\": \"on\", \"pPort\": \"receiver\", \"pCable\": \"included\"} -> top 'HDMI connection'",
+   "ok": true,
+   "detail": "HDMI connection"
+  },
+  {
+   "name": "engine: {\"pScreen\": \"tv120\", \"pHeat\": \"warning\", \"pHz\": \"off\"} -> top 'Heat'",
+   "ok": true,
+   "detail": "Heat"
+  },
+  {
+   "name": "engine: everything fine -> no 'most likely limit'",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "engine: only a bad measured network -> Home network",
+   "ok": true,
+   "detail": "Home network"
+  },
+  {
+   "name": "engine: no FPS promise in any wording",
+   "ok": true,
+   "detail": "{\"items\":[{\"pri\":20,\"level\":\"bad\",\"area\":\"120 Hz Output\",\"found\":\"Off\",\"means\":\"The PS5 won't send 120Hz, so Fortnite stays at 60.\",\"fix\":\"Settings \u203a Screen and Video \u203a Video Output \u203a 120 Hz Output: A"
+  },
+  {
+   "name": "performance: needs the screen answer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance: shows MOST LIKELY LIMIT first",
+   "ok": true,
+   "detail": "RESULT\n[!]\nMOST LIKELY LIMIT \u2014 Video Output Information: 60Hz during a Fortnite match YOUR READING\nYour PS5 is only sending 60Hz to a 120Hz screen, so 120 FPS Mode can't show at 120.\nWhat to do: The usual causes, in order: wrong HDMI port, the TV's HDMI 2.1 mode off, Performance Mode off, 120 FPS Mo"
+  },
+  {
+   "name": "performance: 'can't see your PS5 or measure FPS' disclaimer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance: untested controller/network flagged as Measured checks",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance: Copy report",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance: second check compares with the saved one",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance: answers remembered",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance: Clear answers",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "performance \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "fortnite: needs screen",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fortnite: 60Hz screen -> 120 FPS Mode Off",
+   "ok": true,
+   "detail": "FORTNITE VIDEO\n120 FPS Mode\nSettings \u203a Video\n\tOff GUIDED\nYour screen is 60Hz, so 120 FPS Mode can't show at 120.\n\nMotion Blur\nSettings \u203a Video\n\tOff GUIDED\nKeeps fast movement sharper. A matter of taste.\n\nShow FPS\nSettings \u203a Video\n\tOn, if your version has it GUIDED\nLets you see the frame rate yoursel"
+  },
+  {
+   "name": "fortnite: no drift test -> deadzones marked as starting points",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fortnite: measured left drift -> 15% deadzone, labelled Measured",
+   "ok": true,
+   "detail": "PS5\nGame Presets\nSettings \u203a Saved Data and Game/App Settings \u203a Game Presets\n\tPerformance Mode GUIDED\nEpic says this must be on before Fortnite's 120 FPS Mode works. (Save the World isn't available in Performance Mode.)\nFORTNITE VIDEO\n120 FPS Mode\nSettings \u203a Video\n\tOn GUIDED\nLets Fortnite run in its "
+  },
+  {
+   "name": "fortnite: 120Hz -> Performance Mode + 120 FPS Mode On (Epic steps)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fortnite: Zero Build -> Combat Pro, no Turbo Building",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fortnite: Copy settings card",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fortnite: Save",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "maintenance: 7 care jobs",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "maintenance: data-erasing resets clearly warned",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "maintenance: Mark done today",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "maintenance: Undo",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "overview (ult): shows maintenance jobs due",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "history: lists saved results",
+   "ok": true,
+   "detail": "2"
+  },
+  {
+   "name": "history: no account table -> says results stay on this device",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "history: Delete one",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "history: Copy all",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "history: Delete all (after confirm)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "fortnite/maintenance/history \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "history: with ps5_results table, saved results go to the account",
+   "ok": true,
+   "detail": "Video output reading\nVideo Output Information: 120Hz, VRR not checked \u00b7 Nov 25, 6:16 PM\nDelete"
+  },
+  {
+   "name": "history: delete from account",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "account sync \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "overview: a card for each of the 9 sections",
+   "ok": true,
+   "detail": "9"
+  },
+  {
+   "name": "overview: card opens its section",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "tabs: all 10 tabs open their panel",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "tabs: browser Back returns to the previous tab",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quick checklist (existing): builds",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quick checklist: progress updates",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quick checklist: Copy",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quick checklist: Clear ticks",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quick checklist: 'fully optimized' claim removed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "overview/tabs/checklist \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "button sweep (guest): clicked 26 buttons with no errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "no duplicate element IDs on the site after opening every PS5 tab (guest)",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "existing Fortnite Optimizer still works after the PS5 Fortnite tab (guest)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "button sweep (ult): clicked 41 buttons with no errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "no duplicate element IDs on the site after opening every PS5 tab (ult)",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "existing Fortnite Optimizer still works after the PS5 Fortnite tab (ult)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "security: hostile saved data is shown as text, never run as code",
+   "ok": true,
+   "detail": "(0, False)"
+  },
+  {
+   "name": "site: all 13 menu pages open",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "store: 10 products listed (retired packs hidden)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "store: nothing buyable until Stripe checkout is set up",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "store: Ultimate Bundle page shows $59.99 and paused checkout",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "login: wrong password -> error message",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "login: correct password -> dashboard, signed in",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "login: full PS5 version unlocks after logging in (no reload)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "dashboard: previous-Ultimate owner keeps all 4 downloads",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "store: previous-Ultimate owner sees Download on Ultimate Tweaks, FPS Boost and Ping Reducer",
+   "ok": true,
+   "detail": "['ultimate-tweaks', 'fps', 'network']"
+  },
+  {
+   "name": "store: and PlayStation Optimization shows Open",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "logout works",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "site regression (store/login) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "store: logged-in Buy opens the Stripe payment link with the user id",
+   "ok": true,
+   "detail": "https://buy.stripe.com/test_aim?client_reference_id=u-free&prefilled_email=free%40test.local"
+  },
+  {
+   "name": "pro: subscribe button opens the Stripe subscription link",
+   "ok": true,
+   "detail": "['https://buy.stripe.com/test_aim?client_reference_id=u-free&prefilled_email=free%40test.local', 'https://buy.stripe.com/bJe3cv2tW2nG8dfeHH0Jq01?client_reference_id=u-free&prefilled_email=free%40test.local']"
+  },
+  {
+   "name": "site regression (stripe links) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "signup: short password rejected",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "signup: success asks to confirm email",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Controller Lab (existing) still works",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Fortnite Optimizer (existing) still works",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "site regression (signup/tools) \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "mobile 390px: no sideways scrolling on any tab",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "mobile 390px: tabs are finger-sized (>=44px)",
+   "ok": true,
+   "detail": "44"
+  },
+  {
+   "name": "mobile 390px: PS5 form fields are 16px (no iPhone zoom-on-tap)",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "mobile 390px: tab bar swipes sideways",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 390px: Performance result scrolls into view",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 390px: storage bar and target label stay on screen",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 390px: site menu still opens",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 390 \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "mobile 360px: no sideways scrolling on any tab",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "mobile 360px: tabs are finger-sized (>=44px)",
+   "ok": true,
+   "detail": "44"
+  },
+  {
+   "name": "mobile 360px: PS5 form fields are 16px (no iPhone zoom-on-tap)",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "mobile 360px: tab bar swipes sideways",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 360px: Performance result scrolls into view",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 360px: storage bar and target label stay on screen",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 360px: site menu still opens",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile 360 \u2014 no JavaScript errors",
+   "ok": true,
+   "detail": "[]"
+  }
+ ]
+}

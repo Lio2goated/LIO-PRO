@@ -1,13 +1,13 @@
 // POST /api/stripe-webhook
 // Stripe calls this after payments and subscription changes.
 // This is the ONLY place membership and pack purchases are ever recorded.
-import { stripe, supabaseAdmin, missingEnv, loadProducts } from "../lib/server.mjs";
+import { stripe, supabaseAdmin, missingEnv, loadProducts, siteUrlFor } from "../lib/server.mjs";
 
 // past_due = card failed but Stripe is still retrying, so keep access for now.
 // Remove "past_due" if you want access cut off on the first failed payment.
 const PRO_STATUSES = new Set(["active", "trialing", "past_due"]);
 
-export default async (req) => {
+export default async (req, context) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
   const missing = missingEnv(["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
@@ -27,13 +27,17 @@ export default async (req) => {
     return new Response("Invalid signature", { status: 400 });
   }
 
+  // Which copy of the site this is (live, or a test branch deploy): purchases are
+  // matched against THAT copy's products.json.
+  const base = siteUrlFor(req, context);
+
   // 2. Update membership
   try {
     switch (event.type) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded": {
         const session = event.data.object;
-        if (session.mode === "payment") { await recordPurchase(session); break; }   // one-time pack purchase
+        if (session.mode === "payment") { await recordPurchase(session, base); break; }   // one-time pack purchase
         if (session.mode !== "subscription" || !session.subscription) break;
         const userId = session.client_reference_id || session.metadata?.supabase_user_id;
         if (!userId) break;
@@ -105,25 +109,27 @@ async function userIdForCustomer(customerId) {
 /* ---------- One-time pack purchases ---------- */
 const normalizeLink = (u) => String(u || "").split("?")[0].replace(/\/+$/, "").toLowerCase();
 
-async function productForSession(session) {
-  const PRODUCTS = await loadProducts();
+async function productForSession(session, base) {
+  const PRODUCTS = await loadProducts(base);
   const byId = (id) => PRODUCTS.find((p) => p.id === id);
   if (session.metadata?.product_id && byId(session.metadata.product_id)) return byId(session.metadata.product_id);
   if (session.payment_link) {
     const linkId = typeof session.payment_link === "string" ? session.payment_link : session.payment_link.id;
     const link = await stripe().paymentLinks.retrieve(linkId);
     if (link.metadata?.product_id && byId(link.metadata.product_id)) return byId(link.metadata.product_id);
-    const match = PRODUCTS.find((p) => p.paymentLink && normalizeLink(p.paymentLink) === normalizeLink(link.url));
+    const match = PRODUCTS.find((p) => p.paymentLink && normalizeLink(p.paymentLink) === normalizeLink(link.url))
+      // links that used to sell a product (price changed or listing retired) still record that product
+      || PRODUCTS.find((p) => (p.previousPaymentLinks || []).some((l) => normalizeLink(l) === normalizeLink(link.url)));
     if (match) return match;
   }
   return null;
 }
 
-async function recordPurchase(session) {
+async function recordPurchase(session, base) {
   if (session.payment_status !== "paid") return;          // e.g. bank payments still pending
   const userId = session.client_reference_id || session.metadata?.supabase_user_id;
   if (!userId) { console.warn("Purchase without a Lio Tweaks user id:", session.id); return; }
-  const product = await productForSession(session);
+  const product = await productForSession(session, base);
   if (!product) { console.warn("Purchase for an unknown product (check paymentLink in public/products.json):", session.id); return; }
   const { error } = await supabaseAdmin().from("purchases").upsert({
     user_id: userId,

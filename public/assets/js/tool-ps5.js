@@ -1,5 +1,5 @@
 /* =========================================================
-   LIO TWEAKS — PS5 Optimizer
+   LIO TWEAKS — Lio PS5 Optimizer: Quick PS5 Checklist tab
    Builds a personalized PS5 settings checklist with exact menu paths.
    Nothing is changed automatically — players follow the steps on their PS5.
    ========================================================= */
@@ -80,7 +80,7 @@
       display.push(["Your display is 60Hz", "120 FPS modes won't help on a 60Hz screen — choose each game's most stable mode instead. A 120Hz TV or monitor is the biggest upgrade for smoothness."]);
     }
     if (s.hdr === "yes") display.push(["Adjust HDR", "Settings › Screen and Video › Video Output › Adjust HDR — follow the 3 screens so bright and dark areas look right."]);
-    display.push(["TV Game Mode", "On your TV, turn on Game Mode (or 'Auto Low Latency Mode') to cut input delay."]);
+    display.push(["TV Game Mode", "On your TV, turn on Game Mode (or 'Auto Low Latency Mode') — it usually reduces the TV's own input delay."]);
     sections.push(["📺 Display & video", display]);
 
     // Game presets
@@ -91,7 +91,7 @@
 
     // Controller
     const pad = [
-      ["Trigger Effect Intensity", `Settings › Accessories › Controllers › Trigger Effect Intensity: ${s.goal === "competitive" ? "Off — faster trigger pulls" : "Weak or Medium"}.`],
+      ["Trigger Effect Intensity", `Settings › Accessories › Controllers › Trigger Effect Intensity: ${s.goal === "competitive" ? "Off — no extra trigger resistance" : "Weak or Medium"}.`],
       ["Vibration Intensity", `Settings › Accessories › Controllers › Vibration Intensity: ${s.goal === "competitive" ? "Weak or Off" : "Medium"}.`]
     ];
     if (s.goal === "competitive") pad.push(["Wired controller (optional)", "Settings › Accessories › Controllers › Communication Method: Use USB Cable — connect with a USB-C cable for a direct connection."]);
@@ -116,7 +116,7 @@
     // Network
     const net = s.net === "wired"
       ? [["Test your connection", "Settings › Network › Connection Status › Test Internet Connection — check speed and NAT type (Type 2 is ideal)."]]
-      : [["Switch to a cable if you can", "Ethernet is the biggest fix for lag spikes. If you must use Wi-Fi, keep the PS5 close to the router."],
+      : [["Switch to a cable if you can", "Ethernet is often the biggest fix for lag spikes. If you must use Wi-Fi, keep the PS5 close to the router."],
          ["Test your connection", "Settings › Network › Connection Status › Test Internet Connection — check speed and NAT type (Type 2 is ideal)."]];
     net.push(["Fix NAT Type 3", "If it shows NAT Type 3, turn on UPnP in your router settings."]);
     net.push(["Pause other downloads", "Stop big downloads and 4K streaming on other devices while playing."]);
@@ -161,7 +161,7 @@
       const checked = $$("#psResults input[type=checkbox]:checked").map(c => c.dataset.id);
       saveChecks(lastKey, checked);
       $("#psBar").style.width = Math.round(checked.length / total * 100) + "%";
-      $("#psCount").textContent = `${checked.length} of ${total} done${checked.length === total ? " — your PS5 is fully optimized! 🎉" : ""}`;
+      $("#psCount").textContent = `${checked.length} of ${total} done${checked.length === total ? " — checklist complete." : ""}`;
     };
     $$("#psResults input[type=checkbox]").forEach(c => c.addEventListener("change", update));
     $("#psReset").onclick = () => { $$("#psResults input[type=checkbox]").forEach(c => c.checked = false); update(); };
@@ -182,6 +182,6 @@
     });
   });
 
-  LT.routes.ps5 = { onEnter() { LT.markRecent("#/ps5", "PS5 Optimizer"); } };
+  // The #/ps5 page itself is run by ps5-optimizer.js (this checklist is its "Quick Checklist" tab).
   LT.ps5Plan = plan;   // exposed for testing
 })(window.LT);
