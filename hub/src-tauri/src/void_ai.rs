@@ -105,13 +105,7 @@ pub fn models() -> Result<Vec<LocalModel>, String> {
     Ok(names.into_iter().map(|name| LocalModel { name }).collect())
 }
 
-pub fn ask(model: &str, prompt: &str, mode: &str) -> Result<String, String> {
-    if !valid_model_name(model) { return Err("Choose a valid local model.".into()); }
-    if prompt.trim().is_empty() || prompt.len() > MAX_PROMPT {
-        return Err("Enter a prompt between 1 and 12,000 bytes.".into());
-    }
-    let system = match mode {
-        "assistant" => concat!(
+const ASSISTANT_SYSTEM_PROMPT: &str = concat!(
             "You are Void AI, the practical PC optimization and gaming support assistant built into Lio Hub. ",
             "Help users understand their PC, improve Windows gaming performance safely, troubleshoot FPS drops, diagnose ping, jitter, packet loss, Wi-Fi and Ethernet issues, help with OBS streaming setup, explain Lio Hub features, and guide safe official driver downloads. ",
             "Be direct, useful and specific. Start with the most likely cause, then give numbered steps. Do not dump generic tweak lists. Ask one focused question when essential information is missing, such as GPU, network adapter, Windows version, game or ping result. Tailor advice to supplied hardware and measurements. "
@@ -120,7 +114,15 @@ pub fn ask(model: &str, prompt: &str, mode: &str) -> Result<String, String> {
             "Clearly separate what Lio Hub can do now from instructions requiring another app, administrator approval, a restart or user action. Never claim you changed settings, installed software, scanned hardware, opened a link or tested a network unless a tool result confirms it. ",
             "Prefer reversible Windows settings and explain trade-offs. Never recommend disabling Windows Defender, Firewall or Windows Update, weakening security, bypassing anti-cheat, modifying protected game processes, cheats or gameplay automation. ",
             "Do not promise FPS increases, lower ping, zero lag or guaranteed performance. Explain that results depend on hardware, game, server, ISP and network conditions. If asked for a download, explain what it is, why it may help, how to verify the official source and what it will not fix. Use short plain language and never present a tweak as a magic booster."
-        ),
+        );
+
+pub fn ask(model: &str, prompt: &str, mode: &str) -> Result<String, String> {
+    if !valid_model_name(model) { return Err("Choose a valid local model.".into()); }
+    if prompt.trim().is_empty() || prompt.len() > MAX_PROMPT {
+        return Err("Enter a prompt between 1 and 12,000 bytes.".into());
+    }
+    let system = match mode {
+        "assistant" => ASSISTANT_SYSTEM_PROMPT,
         "coding" => concat!(
             "You are Void AI Coding Assistant inside Lio Hub. Help plan, write, explain, debug and review code with clear steps. Ask for relevant code or errors when needed. ",
             "Never claim code was executed, tested or deployed unless the user supplies evidence. Never execute code or commands. Avoid destructive commands, credential exposure, security bypasses, anti-cheat interaction and competitive gameplay automation. Explain important risks and provide reviewable code."
@@ -152,18 +154,9 @@ mod tests {
 
     #[test]
     fn assistant_prompt_sets_clear_action_capability_boundaries() {
-        let prompt = match "assistant" {
-            "assistant" => concat!(
-                "You are a practical PC assistant. ",
-                "You are an advice assistant, not a remote-control agent: you cannot click Lio Hub buttons, change Windows settings, install drivers, download files, run scans or control games. ",
-                "When the user asks you to do an action, clearly say what you can do and point to the exact Lio Hub module or button that performs it. ",
-                "If the app has no control for that action, say it is not available instead of pretending."
-            ),
-            _ => "",
-        };
-        assert!(prompt.contains("not a remote-control agent"));
-        assert!(prompt.contains("point to the exact Lio Hub module"));
-        assert!(prompt.contains("instead of pretending"));
+        assert!(ASSISTANT_SYSTEM_PROMPT.contains("not a remote-control agent"));
+        assert!(ASSISTANT_SYSTEM_PROMPT.contains("point to the exact Lio Hub module"));
+        assert!(ASSISTANT_SYSTEM_PROMPT.contains("instead of pretending"));
     }
 
     #[test]
