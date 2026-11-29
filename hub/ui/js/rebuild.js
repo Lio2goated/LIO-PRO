@@ -110,6 +110,29 @@ const descriptions = {
  settings:["Settings","Control local data, permissions, backups and restore points.","Manage saved macros, reports and change history. Windows restore backups are preserved separately."]
 };
 
+const inputMapDefaults = {
+ controller:[["Move","Left stick"],["Look","Right stick"],["Jump","A / Cross"],["Build","B / Circle"],["Edit","X / Square"],["Confirm","R2 / RT"],["Switch mode","Y / Triangle"],["Interact","X / Square"]],
+ keyboard:[["Move forward","W"],["Move left","A"],["Move backward","S"],["Move right","D"],["Jump","Space"],["Build wall","Q"],["Build floor","C"],["Build ramp","Mouse 4"],["Build roof","Mouse 5"],["Edit","F"],["Confirm","Left mouse"]],
+};
+function loadInputMap(kind){
+ try{const saved=JSON.parse(localStorage.getItem("lio-hub-input-map-v1")||"{}");return Array.isArray(saved[kind])?saved[kind]:inputMapDefaults[kind];}
+ catch{return inputMapDefaults[kind];}
+}
+function inputMapEditor(kind,title,description){
+ const rows=loadInputMap(kind);
+ return '<div class="panel"><div class="section-head"><div><h2>'+title+'</h2><p>'+description+'</p></div></div><div class="input-map-list">'+rows.map((r,i)=>'<label class="input-map-row"><span>'+esc(r[0])+'</span><input type="text" maxlength="40" data-map-kind="'+kind+'" data-map-index="'+i+'" value="'+esc(r[1])+'" aria-label="'+esc(r[0])+' binding"></label>').join('')+'</div><div class="action-row"><button class="btn primary" data-save-input-map="'+kind+'">Save layout notes</button><button class="btn secondary" data-reset-input-map="'+kind+'">Reset defaults</button></div><p class="footnote">Saved locally as a reference only. These notes do not change device inputs or Fortnite settings.</p></div>';
+}
+function saveInputMap(kind,reset=false){
+ let data;
+ try{data=JSON.parse(localStorage.getItem("lio-hub-input-map-v1")||"{}");}catch{data={};}
+ if(reset)data[kind]=inputMapDefaults[kind];
+ else{
+  const rows=[...document.querySelectorAll('[data-map-kind="'+kind+'"]')];
+  data[kind]=inputMapDefaults[kind].map((r,i)=>[r[0],String(rows.find(x=>Number(x.dataset.mapIndex)===i)?.value||"").slice(0,40)]);
+ }
+ try{localStorage.setItem("lio-hub-input-map-v1",JSON.stringify(data));renderPage();}
+ catch{showError("Could not save the layout notes in this browser storage.");}
+}
 function inputSetupPage(){
  const pads = typeof navigator.getGamepads === "function" ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
  const padMarkup = pads.length ? pads.map((pad,i)=>`<div class="device-row"><div><b>${esc(pad.id||"Controller")}</b><small>Controller ${i+1} · ${pad.mapping==="standard"?"Standard mapping":"Custom or browser mapping"} · ${pad.buttons.length} buttons · ${pad.axes.length} axes</small></div><span class="pill ready">CONNECTED</span></div>`).join("") : '<div class="notice">No controller detected by the app right now. Connect your controller, then scan again. Some wireless controllers may appear only after pairing.</div>';
@@ -118,7 +141,7 @@ function inputSetupPage(){
  '<div class="panel"><h2>Keyboard and mouse check</h2><p>Click the test area, then press a key or move/click your mouse. Lio Hub only displays the latest input type and does not record typed text.</p><div class="input-test-grid"><div class="input-test" id="keyboard-test" tabindex="0" role="group" aria-label="Keyboard test area"><b>Keyboard test</b><span id="keyboard-test-status">Click here and press any key</span></div><div class="input-test" id="mouse-test" tabindex="0" role="group" aria-label="Mouse test area"><b>Mouse test</b><span id="mouse-test-status">Move or click inside this area</span></div></div><p class="footnote">This is a basic device interaction check, not a latency benchmark. It does not measure polling rate, click latency or Fortnite input delay.</p></div>'+
  '<div class="panel"><h2>Fortnite controller setup</h2><ul><li><b>PlayStation:</b> connect by USB or pair Bluetooth in Windows. Confirm the controller appears in Windows game controller settings before launching Fortnite.</li><li><b>Xbox:</b> connect by USB or pair Bluetooth. Check Xbox Accessories for supported controller firmware and configuration options.</li><li><b>Button layout:</b> choose your preferred in-game layout in Fortnite. Keep build, edit, jump and confirm actions comfortable and consistent.</li><li><b>Stick settings:</b> adjust dead zones and input curve in Fortnite gradually. Test one change at a time and keep a note of the previous values.</li></ul><p class="footnote">Lio Hub provides setup guidance. It does not remap or synthesize competitive gameplay inputs, chain build/edit actions, or interact with Fortnite or anti-cheat processes.</p></div>'+
  '<div class="panel"><h2>Keyboard and mouse setup</h2><ul><li><b>Windows pointer:</b> review Enhance pointer precision in Additional mouse settings and choose the setting that feels consistent for you.</li><li><b>Polling rate:</b> use the mouse maker’s official software if your device supports adjustable polling. Higher settings are not guaranteed to improve performance and can increase system load.</li><li><b>Fortnite keybinds:</b> configure movement, build, edit, confirm and weapon slots in Fortnite Settings. Avoid duplicate or conflicting binds.</li><li><b>Display:</b> verify the monitor is using its supported refresh rate in Windows Advanced display.</li></ul><p class="footnote">No mouse macro chains, rapid-fire, aim scripts or automated building/editing. Standard keybinds and accessibility features remain under your control.</p></div>'+
- '<div class="panel"><h2>Input responsiveness diagnostics</h2><p>Use Live Monitor to check whether CPU or memory load is unusually high, Network & Ping to measure connection quality, and Fortnite Tweaks to review supported Windows settings.</p><div class="action-row"><button class="btn secondary" data-page="fortnite">Open Fortnite Tweaks</button><button class="btn secondary" data-page="monitor">Open Live Monitor</button><button class="btn secondary" data-page="network">Open Network & Ping</button></div><p class="footnote">Lio Hub does not claim to measure end-to-end controller, mouse, keyboard or display latency without dedicated measurement hardware.</p></div>';
+ inputMapEditor('controller','Controller layout planner','Write down your preferred in-game controller bindings for PlayStation or Xbox.')+inputMapEditor('keyboard','Keyboard & mouse layout planner','Record your own Fortnite keyboard and mouse binds.')+\n '<div class="panel"><h2>Input responsiveness diagnostics</h2><p>Use Live Monitor to check whether CPU or memory load is unusually high, Network & Ping to measure connection quality, and Fortnite Tweaks to review supported Windows settings.</p><div class="action-row"><button class="btn secondary" data-page="fortnite">Open Fortnite Tweaks</button><button class="btn secondary" data-page="monitor">Open Live Monitor</button><button class="btn secondary" data-page="network">Open Network & Ping</button></div><p class="footnote">Lio Hub does not claim to measure end-to-end controller, mouse, keyboard or display latency without dedicated measurement hardware.</p></div>';
 }
 function scanInputControllers(){
  const area=document.getElementById("controller-results"); if(!area)return;
@@ -737,6 +760,9 @@ function renderPage(){
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-input-controllers")?.addEventListener("click",scanInputControllers);
+ page.querySelectorAll("[data-save-input-map]").forEach(b=>b.addEventListener("click",()=>saveInputMap(b.dataset.saveInputMap)));
+ page.querySelectorAll("[data-reset-input-map]").forEach(b=>b.addEventListener("click",()=>saveInputMap(b.dataset.resetInputMap,true)));
+
  const keyboardTest=page.querySelector("#keyboard-test");
  keyboardTest?.addEventListener("keydown",e=>{const out=page.querySelector("#keyboard-test-status");if(out)out.textContent="Key detected: "+(e.key===" "?"Space":e.key.length===1?"A key was pressed":e.key);});
  const mouseTest=page.querySelector("#mouse-test");
