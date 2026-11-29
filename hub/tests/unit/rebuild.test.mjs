@@ -37,11 +37,11 @@ test("saved input layout notes reject malformed local storage and keep bounded v
     };
     return runInNewContext(ui.slice(start, end) + String.fromCharCode(10) + "loadInputMap", sandbox);
   };
-  assert.deepEqual(run('{"controller":[["Injected label","X"]]}')("controller"), defaults.controller);
-  assert.deepEqual(run('{"controller":[["Move",42],["Jump","Z"]]}')("controller"), [["Move","Left stick"],["Jump","Z"]]);
-  assert.deepEqual(run('{"controller":[["Move","X".repeat(80)],["Jump","Z"]]}')("controller"), [["Move","X".repeat(40)],["Jump","Z"]]);
-  assert.deepEqual(run("null")("controller"), defaults.controller);
-  assert.deepEqual(run("{broken")("controller"), defaults.controller);
+  assert.deepEqual(JSON.parse(JSON.stringify(run('{"controller":[["Injected label","X"]]}')("controller"))), defaults.controller);
+  assert.deepEqual(JSON.parse(JSON.stringify(run('{"controller":[["Move",42],["Jump","Z"]]}')("controller"))), [["Move","Left stick"],["Jump","Z"]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(run('{"controller":[["Move","X".repeat(80)],["Jump","Z"]]}')("controller"))), [["Move","X".repeat(40)],["Jump","Z"]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(run("null")("controller"))), defaults.controller);
+  assert.deepEqual(JSON.parse(JSON.stringify(run("{broken")("controller"))), defaults.controller);
 });
 
 test("Fortnite Tweaks page exposes reversible Windows controls and honest in-game guidance", async () => {
