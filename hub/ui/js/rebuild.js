@@ -790,10 +790,23 @@ function renderPage(){
  page.querySelectorAll("[data-reset-input-map]").forEach(b=>b.addEventListener("click",()=>saveInputMap(b.dataset.resetInputMap,true)));
 
  const keyboardTest=page.querySelector("#keyboard-test");
- keyboardTest?.addEventListener("keydown",e=>{const out=page.querySelector("#keyboard-test-status");if(out)out.textContent="Key detected: "+(e.key===" "?"Space":e.key.length===1?"A key was pressed":e.key);});
+ keyboardTest?.addEventListener("keydown",e=>{
+  const out=page.querySelector("#keyboard-test-status");if(!out)return;
+  const key=e.key===" "?"Space":e.key.length===1?"Printable key":e.key;
+  out.textContent="Key detected: "+key+(e.repeat?" (held)":"");
+ });
  const mouseTest=page.querySelector("#mouse-test");
- mouseTest?.addEventListener("pointermove",()=>{const out=page.querySelector("#mouse-test-status");if(out)out.textContent="Mouse movement detected";});
- mouseTest?.addEventListener("pointerdown",()=>{const out=page.querySelector("#mouse-test-status");if(out)out.textContent="Mouse button detected";});
+ mouseTest?.addEventListener("pointermove",e=>{
+  const out=page.querySelector("#mouse-test-status");if(!out)return;
+  const device=e.pointerType==="mouse"?"Mouse":e.pointerType==="pen"?"Pen":"Touch";
+  out.textContent=device+" movement detected";
+ });
+ mouseTest?.addEventListener("pointerdown",e=>{
+  const out=page.querySelector("#mouse-test-status");if(!out)return;
+  const device=e.pointerType==="mouse"?"Mouse":e.pointerType==="pen"?"Pen":"Touch";
+  const button=["primary","middle","secondary"][e.button]||"other";
+  out.textContent=device+" "+button+" input detected";
+ });
 
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
  page.querySelectorAll(".choose-game-exe").forEach(b=>b.addEventListener("click",()=>chooseGameExecutable(b.dataset.install,b.dataset.game)));
