@@ -20,6 +20,16 @@ test("dashboard links to every shipped module", async () => {
   }
 });
 
+test("controller diagnostics read button and stick state without injecting game inputs", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /id="test-controller-inputs"/);
+  assert.match(ui, /function testControllerInputs\(\)/);
+  assert.match(ui, /pad\.buttons\.map\(\(button,i\)=>button\.pressed\?i:null\)/);
+  assert.match(ui, /Math\.abs\(x\.value\)>0\.08/);
+  assert.match(ui, /area\.textContent=lines\.join/);
+  assert.doesNotMatch(ui.slice(ui.indexOf("function testControllerInputs"), ui.indexOf("function fortniteTweaksPage")), /dispatchEvent|\.click\(\)|sendInput|keybd_event|SendInput/);
+});
+
 test("saved input layout notes reject malformed local storage and keep bounded values", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   const start = ui.indexOf("function loadInputMap(kind){");
