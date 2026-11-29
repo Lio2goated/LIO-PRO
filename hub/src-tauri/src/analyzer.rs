@@ -113,6 +113,10 @@ fn parse_audio_devices(output: &str) -> Vec<String> {
 }
 
 /// Reads OBS process presence and available Windows audio endpoints. This does not inspect stream keys, scenes, recordings, microphone content or other private OBS data.
+fn task_manager_executable_path(windows_dir: &std::path::Path) -> std::path::PathBuf {
+    windows_dir.join("System32").join("Taskmgr.exe")
+}
+
 /// Opens the built-in Windows Task Manager from the fixed System32 location.
 pub fn launch_task_manager() -> Result<(), String> {
     if !cfg!(windows) {
@@ -122,12 +126,11 @@ pub fn launch_task_manager() -> Result<(), String> {
         .or_else(|| std::env::var_os("SystemRoot"))
         .map(std::path::PathBuf::from)
         .ok_or_else(|| "Windows system directory was not found.".to_string())?;
-    let executable = windows_dir.join("System32").join("Taskmgr.exe")
-        .canonicalize()
-        .map_err(|_| "Windows Task Manager could not be located.".to_string())?;
-    let expected_root = windows_dir.join("System32").canonicalize()
+    let system_dir = windows_dir.join("System32").canonicalize()
         .map_err(|_| "Windows system directory could not be verified.".to_string())?;
-    if executable.parent() != Some(expected_root.as_path()) {
+    let executable = task_manager_executable_path(&windows_dir).canonicalize()
+        .map_err(|_| "Windows Task Manager could not be located.".to_string())?;
+    if executable.parent() != Some(system_dir.as_path()) {
         return Err("Task Manager path did not match the verified Windows system folder.".into());
     }
     std::process::Command::new(&executable)
@@ -257,7 +260,7 @@ mod tests {
     fn task_manager_uses_fixed_system32_executable_path() {
         let root = std::path::Path::new(r"C:\Windows");
         assert_eq!(
-            root.join("System32").join("Taskmgr.exe"),
+            super::task_manager_executable_path(root),
             root.join("System32").join("Taskmgr.exe")
         );
     }
