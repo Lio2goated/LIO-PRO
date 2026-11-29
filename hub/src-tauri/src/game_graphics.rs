@@ -96,11 +96,22 @@ fn parse_registry_value(output: &str, executable: &str) -> Result<Option<(String
     Ok(None)
 }
 
+fn system_registry_executable() -> Result<PathBuf, String> {
+    let root = std::env::var_os("WINDIR")
+        .or_else(|| std::env::var_os("SystemRoot"))
+        .ok_or("Windows system directory could not be located.")?;
+    let executable = PathBuf::from(root).join("System32").join("reg.exe");
+    if !executable.is_file() {
+        return Err("Windows Registry helper was not found in System32.".into());
+    }
+    Ok(executable)
+}
+
 fn registry_read(executable: &str) -> Result<Option<(String, String)>, String> {
     if !cfg!(windows) {
         return Err("Per-game graphics preferences are available on Windows only.".into());
     }
-    let output = Command::new("reg.exe")
+    let output = Command::new(system_registry_executable()?)
         .args(["query", REGISTRY_KEY, "/v", executable])
         .output()
         .map_err(|e| format!("Couldn't read the Windows graphics preference: {e}"))?;
@@ -115,7 +126,7 @@ fn registry_read(executable: &str) -> Result<Option<(String, String)>, String> {
 }
 
 fn registry_write(executable: &str, data: &str) -> Result<(), String> {
-    let output = Command::new("reg.exe")
+    let output = Command::new(system_registry_executable()?)
         .args(["add", REGISTRY_KEY, "/v", executable, "/t", "REG_SZ", "/d", data, "/f"])
         .output()
         .map_err(|e| format!("Couldn't update the Windows graphics preference: {e}"))?;
@@ -126,7 +137,7 @@ fn registry_write(executable: &str, data: &str) -> Result<(), String> {
 }
 
 fn registry_delete(executable: &str) -> Result<(), String> {
-    let output = Command::new("reg.exe")
+    let output = Command::new(system_registry_executable()?)
         .args(["delete", REGISTRY_KEY, "/v", executable, "/f"])
         .output()
         .map_err(|e| format!("Couldn't restore the Windows graphics preference: {e}"))?;
