@@ -34,6 +34,7 @@ let macroProfiles = loadMacroProfiles();
 let macroDraft = [];
 let monitorTimer = null;
 let monitorBusy = false;
+let lastAutoScanPage = "";
 let streamStatus = null;
 let voidModels = null;
 let selectedVoidModel = "";
@@ -70,12 +71,12 @@ function dashboard(){
  const a=analysis;
  const cards = [
   ["games","Game Library","Find supported games installed on this PC.","READY"],
-  ["optimizer","Game Optimizer","Apply real Windows gaming optimizations.","PARTIAL"],
-  ["fps","FPS Optimizer","Review Windows power settings that can affect performance.","PARTIAL"],
+  ["optimizer","Game Optimizer","Apply reversible Windows gaming settings.","READY"],
+  ["fps","FPS Optimizer","Compare and switch Windows power plans safely.","READY"],
   ["network","Network & Ping","Measure latency, jitter and packet loss.","READY"],
   ["macros","Macro Studio","Build desktop productivity workflows.","READY"],
-  ["streaming","Streaming Center","Check OBS and Windows audio endpoints.","PARTIAL"],
-  ["monitor","Live Monitor","Track CPU, memory, storage and processes.","PARTIAL"],
+  ["streaming","Streaming Center","Check OBS and your Windows audio devices.","READY"],
+  ["monitor","Live Monitor","Monitor CPU, RAM, drives and busy processes live.","READY"],
   ["reports","Reports","Save and review local diagnostic snapshots.","READY"],
   ["void","Void AI","Optional local assistant and coding workspace.","LOCAL"],
   ["settings","Settings","Manage local data and restore information.","READY"]
@@ -161,7 +162,7 @@ async function restoreGameMode(){
 
 function powerPage(){
  const list=powerPlans===null?'<div class="notice">Power plans have not been scanned yet.</div>':powerPlans.length===0?'<div class="notice">Windows did not return any power plans.</div>':`<div class="plan-list">${powerPlans.map(p=>`<article class="plan-row"><div><b>${esc(p.name)}</b><small>${esc(p.guid)}</small></div><div class="plan-actions">${p.active?'<span class="pill ready">ACTIVE</span>':`<button class="btn secondary use-plan" data-guid="${esc(p.guid)}">Use this plan</button>`}</div></article>`).join("")}</div>`;
- return `<div class="page-heading"><div class="eyebrow">REVERSIBLE WINDOWS SETTINGS</div><h1>FPS Optimizer</h1><p>Start with a real Windows power setting. Lio Hub saves your original plan before switching so you can restore it.</p></div><div class="notice">Power plans affect power use, heat and battery life. A high-performance plan does not guarantee higher FPS and may increase power consumption.</div><div class="section-head"><div><h2>Windows power plans</h2><p>Detected directly from Windows</p></div><button class="btn secondary" id="scan-power">↻ Scan plans</button></div>${list}<div class="section-head"><div><h2>Restore</h2><p>Return to the plan that was active before your first Lio Hub change</p></div><button class="btn secondary" id="restore-power">Restore original plan</button></div>`;
+ return `<div class="page-heading"><div class="eyebrow">REVERSIBLE WINDOWS SETTINGS</div><h1>FPS Optimizer</h1><p>Compare the power plans Windows actually provides, switch plans and restore the plan you started with.</p></div><div class="notice">Start with Balanced for everyday use. A High performance plan may help some plugged-in PCs stay more responsive, but can use more power and create more heat. It does not guarantee higher FPS. Keep temperatures and stability in mind.</div><div class="section-head"><div><h2>Windows power plans</h2><p>Detected directly from Windows</p></div><button class="btn secondary" id="scan-power">↻ Scan plans</button></div>${list}<div class="section-head"><div><h2>Restore</h2><p>Return to the plan that was active before your first Lio Hub change</p></div><button class="btn secondary" id="restore-power">Restore original plan</button></div>`;
 }
 async function scanPowerPlans(){
  const b=document.getElementById("scan-power");if(b){b.disabled=true;b.textContent="Scanning…";}
@@ -490,7 +491,7 @@ function clearReports(){
 function streamingPage(){
  const status=streamStatus===null?'<div class="notice">Scan running applications to check whether OBS Studio is open and list available audio endpoints.</div>':streamStatus.obs_running?'<div class="stats">'+stat("OBS STUDIO","RUNNING","Detected locally")+'</div><div class="notice">OBS is open. Lio Hub does not read stream keys, scenes or recordings.</div>':'<div class="stats">'+stat("OBS STUDIO","NOT DETECTED","OBS may not be installed or open")+'</div>';
  const devices=streamStatus===null?'<div class="notice">Audio endpoint scan has not run yet.</div>':(streamStatus.audio_devices||[]).length?'<ul class="device-list">'+streamStatus.audio_devices.map(name=>'<li>'+esc(name)+'</li>').join("")+'</ul>':'<div class="notice">No available Windows audio endpoints were returned. Check Windows sound settings if you expected to see a device.</div>';
- return `<div class="page-heading"><div class="eyebrow">STREAMING CENTER</div><h1>Streaming Center</h1><p>Check OBS Studio and list available Windows audio endpoints on this PC.</p></div><div class="section-head"><div><h2>OBS Studio detection</h2><p>Read-only local process check</p></div><button class="btn secondary" id="scan-obs">Scan devices</button></div>${status}<div class="section-head"><div><h2>Available audio endpoints</h2><p>Windows playback and recording endpoint names</p></div></div>${devices}<div class="notice">This scan only lists endpoint names. It does not test microphone audio, change sound settings or inspect OBS credentials.</div>`;
+ return `<div class="page-heading"><div class="eyebrow">STREAMING CENTER</div><h1>Streaming Center</h1><p>Check OBS Studio and review Windows playback and recording devices before a stream.</p></div><div class="panel"><h2>Quick stream checklist</h2><ul><li>Confirm OBS is running before starting your stream</li><li>Confirm the correct microphone and desktop audio sources in OBS</li><li>Make a short local test recording before going live</li></ul><p class="footnote">Lio Hub lists Windows device names only. It does not capture microphone audio or test stream output.</p></div><div class="section-head"><div><h2>OBS Studio detection</h2><p>Read-only local process check</p></div><button class="btn secondary" id="scan-obs">Scan devices</button></div>${status}<div class="section-head"><div><h2>Available audio endpoints</h2><p>Windows playback and recording endpoint names</p></div></div>${devices}<div class="notice">This scan only lists endpoint names. It does not test microphone audio, change sound settings or inspect OBS credentials.</div>`;
 }
 async function scanObs(){
  const btn=document.getElementById("scan-obs");if(btn){btn.disabled=true;btn.textContent="Scanning…";}
@@ -502,12 +503,13 @@ function monitorContent(){
  const a=analysis;
  if(!a)return '<div class="notice">Start monitoring to collect hardware readings from this PC.</div>';
  const memoryPercent=a.memory_total_gb>0?Math.min(100,Math.max(0,a.memory_used_gb/a.memory_total_gb*100)):0;
+ const cpuPercent=Math.min(100,Math.max(0,a.cpu_usage));
  const disks=(a.disks||[]).map(d=>{const used=Math.max(0,d.total_gb-d.free_gb);const usedPercent=d.total_gb>0?Math.min(100,used/d.total_gb*100):0;return `<article class="stat"><span>DISK · ${esc(d.mount)}</span><strong>${d.free_gb.toFixed(1)} GB free</strong><small>${usedPercent.toFixed(1)}% used · ${d.total_gb.toFixed(1)} GB total</small></article>`;}).join("");
  const processes=(a.top_processes||[]).map(p=>`<tr><td>${esc(p.name)}</td><td>${p.cpu.toFixed(1)}%</td><td>${p.memory_mb} MB</td></tr>`).join("");
- return `<div class="stats">${stat("CPU LOAD",a.cpu_usage.toFixed(1)+"%","Current system reading")}${stat("MEMORY",a.memory_used_gb.toFixed(1)+" / "+a.memory_total_gb.toFixed(1)+" GB",memoryPercent.toFixed(1)+"% of detected RAM in use")}${stat("PROCESSOR",esc(a.cpu_brand),a.cores_logical+" logical cores")}${stat("GRAPHICS",esc((a.gpu_names||[]).join(", ")||"Not detected"),"Adapter name only")}</div><div class="section-head"><div><h2>Storage</h2><p>Free space and used percentage on detected drives</p></div></div><div class="stats">${disks||'<div class="notice">No supported local drives detected.</div>'}</div><div class="section-head"><div><h2>Top processes</h2><p>Sorted by CPU use during the latest sample</p></div></div><div class="table-wrap"><table><thead><tr><th>Process</th><th>CPU</th><th>Memory</th></tr></thead><tbody>${processes||'<tr><td colspan="3">No process data</td></tr>'}</tbody></table></div><p class="footnote">Readings refresh every two seconds while monitoring is active. GPU utilization, frame rate and temperatures are not yet available from this monitor.</p>`;
+ return `<div class="stats">${stat("CPU LOAD",a.cpu_usage.toFixed(1)+"%","Current system reading")}${stat("MEMORY",a.memory_used_gb.toFixed(1)+" / "+a.memory_total_gb.toFixed(1)+" GB",memoryPercent.toFixed(1)+"% of detected RAM in use")}${stat("PROCESSOR",esc(a.cpu_brand),a.cores_logical+" logical cores")}${stat("GRAPHICS",esc((a.gpu_names||[]).join(", ")||"Not detected"),"Adapter name only")}</div><div class="panel"><h2>Live utilization</h2><label>CPU · ${a.cpu_usage.toFixed(1)}%</label><progress max="100" value="${cpuPercent}"></progress><label>RAM · ${memoryPercent.toFixed(1)}%</label><progress max="100" value="${memoryPercent}"></progress></div><div class="section-head"><div><h2>Storage</h2><p>Free space and used percentage on detected drives</p></div></div><div class="stats">${disks||'<div class="notice">No supported local drives detected.</div>'}</div><div class="section-head"><div><h2>Top processes</h2><p>Sorted by CPU use during the latest sample</p></div></div><div class="table-wrap"><table><thead><tr><th>Process</th><th>CPU</th><th>Memory</th></tr></thead><tbody>${processes||'<tr><td colspan="3">No process data</td></tr>'}</tbody></table></div><p class="footnote">Readings refresh every two seconds while monitoring is active. GPU utilization, frame rate and temperatures are not yet available from this monitor.</p>`;
 }
 function monitorPage(){
- return `<div class="page-heading"><div class="eyebrow">HARDWARE TELEMETRY</div><h1>Live Monitor</h1><p>Watch CPU, memory, storage and top process readings from your PC.</p></div><div class="action-row"><button class="btn" id="start-monitor" ${monitorTimer?"disabled":""}>Start monitoring</button><button class="btn secondary" id="stop-monitor" ${monitorTimer?"":"disabled"}>Stop monitoring</button></div><div id="monitor-content">${monitorContent()}</div>`;
+ return `<div class="page-heading"><div class="eyebrow">HARDWARE TELEMETRY</div><h1>Live Monitor</h1><p>Live CPU and RAM utilization, drive capacity and the busiest processes on this PC.</p></div><div class="action-row"><button class="btn" id="start-monitor" ${monitorTimer?"disabled":""}>Start monitoring</button><button class="btn secondary" id="stop-monitor" ${monitorTimer?"":"disabled"}>Stop monitoring</button></div><div id="monitor-content">${monitorContent()}</div>`;
 }
 async function refreshMonitor(){
  if(monitorBusy||current!=="monitor")return;
@@ -607,6 +609,13 @@ function renderPage(){
  page.querySelector("#start-monitor")?.addEventListener("click",startLiveMonitor);
  page.querySelector("#stop-monitor")?.addEventListener("click",()=>{stopLiveMonitor();renderPage();});
  page.querySelector("#back")?.addEventListener("click",()=>{current="dashboard";layout();renderPage();});
+ if(lastAutoScanPage!==current){
+  lastAutoScanPage=current;
+  if(current==="optimizer"){scanGameMode();scanCapture();}
+  else if(current==="fps"&&powerPlans===null)scanPowerPlans();
+  else if(current==="streaming"&&streamStatus===null)scanObs();
+  else if(current==="monitor"&&!monitorTimer)startLiveMonitor();
+ }
 }
 layout();renderPage();
 invoke("app_info").then(v=>{appInfo=v;}).catch(()=>{});
