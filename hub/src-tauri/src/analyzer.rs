@@ -220,6 +220,13 @@ pub fn analyze() -> Result<Analysis, String> {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn obs_candidates_use_only_standard_install_folders() {
+        let roots = vec![std::path::PathBuf::from(r"C:\Program Files")];
+        let paths = super::obs_executable_candidates(&roots);
+        assert_eq!(paths, vec![std::path::PathBuf::from(r"C:\Program Files\obs-studio\bin\64bit\obs64.exe")]);
+    }
+
+    #[test]
     fn parses_pc_manufacturer_and_model_metadata() {
         let value: super::SystemIdentity = serde_json::from_str(r#"{"Manufacturer":"HP","Model":"EliteDesk 800 G2"}"#).unwrap();
         assert_eq!(value.manufacturer, "HP");
