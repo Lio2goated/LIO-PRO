@@ -256,7 +256,7 @@ function utf8ByteLength(value){return new TextEncoder().encode(value).length;}
 function isValidMacroStepShape(step){
  if(!step||typeof step!=="object")return false;
  if(step.type==="copy_text")return typeof step.text==="string"&&utf8ByteLength(step.text)<=10000;
- if(step.type==="launch_app")return ["notepad","calculator","file_explorer"].includes(step.app);
+ if(step.type==="launch_app")return ["notepad","calculator","file_explorer","task_manager","paint","snipping_tool"].includes(step.app);
  if(step.type==="open_url")return isValidMacroHttpsUrl(step.url);
  if(step.type==="wait")return Number.isSafeInteger(step.milliseconds)&&step.milliseconds>=0&&step.milliseconds<=10000;
  return false;
@@ -273,7 +273,7 @@ function loadMacroProfiles(){
 function saveMacroProfiles(){localStorage.setItem("lio-hub-macros-v1",JSON.stringify(macroProfiles));}
 function stepLabel(step){
  if(step.type==="copy_text")return "Copy text snippet";
- if(step.type==="launch_app")return "Launch "+({notepad:"Notepad",calculator:"Calculator",file_explorer:"File Explorer"}[step.app]||step.app);
+ if(step.type==="launch_app")return "Launch "+({notepad:"Notepad",calculator:"Calculator",file_explorer:"File Explorer",task_manager:"Task Manager",paint:"Paint",snipping_tool:"Snipping Tool"}[step.app]||step.app);
  if(step.type==="open_url")return "Open "+step.url;
  if(step.type==="wait")return "Wait "+step.milliseconds+" ms";
  return "Unknown step";
