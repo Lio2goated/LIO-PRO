@@ -32,7 +32,7 @@ fn validate_executable_path(input: &str) -> Result<String, String> {
         return Err("Choose a valid Windows game executable path.".into());
     }
     let path = Path::new(input);
-    if !path.is_absolute() || !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("exe")) {
+    if !path.is_absolute() || !path.extension().is_some_and(|ext| ext.to_string_lossy().eq_ignore_ascii_case("exe")) {
         return Err("Choose an existing .exe file using its full path.".into());
     }
     if !path.is_file() {
