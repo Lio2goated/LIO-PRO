@@ -22,6 +22,7 @@ let analysis = null;
 let appInfo = null;
 let installedGames = null;
 let gameGpuStatuses = {};
+let gameExecutableOverrides = loadGameExecutableOverrides();
 let pingResult = null;
 let dnsResult = null;
 let traceResult = null;
@@ -322,16 +323,39 @@ function gamesPage(){
  const games=installedGames;
  const content=games===null?'<div class="notice">Game scan has not run yet.</div>':games.length===0?'<div class="notice">No supported game installations were found in the scanned launcher locations.</div>':`<div class="game-list">${games.map(g=>{
   const status=g.executable?gameGpuStatuses[g.executable]:null;
-  const controls=g.executable?`<div class="game-gpu-controls"><small>Windows GPU preference: <b>${esc(gameGpuPreferenceLabel(status))}</b></small><div class="action-row"><button class="btn secondary check-game-gpu" data-exe="${esc(g.executable)}">Check setting</button><button class="btn set-game-gpu" data-exe="${esc(g.executable)}" data-game="${esc(g.name)}">Use high-performance GPU</button>${status?.backed_up?`<button class="btn secondary restore-game-gpu" data-exe="${esc(g.executable)}" data-game="${esc(g.name)}">Restore original</button>`:""}</div></div>`:'<small>Install folder found · executable not verified, so per-game GPU controls are unavailable</small>';
+  const controls=g.executable?`<div class="game-gpu-controls"><small>Windows GPU preference: <b>${esc(gameGpuPreferenceLabel(status))}</b></small><div class="action-row"><button class="btn secondary check-game-gpu" data-exe="${esc(g.executable)}">Check setting</button><button class="btn set-game-gpu" data-exe="${esc(g.executable)}" data-game="${esc(g.name)}" ${status?.high_performance?"disabled":""}>${status?.high_performance?"High-performance enabled":"Use high-performance GPU"}</button>${status?.backed_up?`<button class="btn secondary restore-game-gpu" data-exe="${esc(g.executable)}" data-game="${esc(g.name)}">Restore original</button>`:""}<button class="btn secondary choose-game-exe" data-install="${esc(g.install_path)}" data-game="${esc(g.name)}">Change executable</button></div></div>`:`<div class="game-gpu-controls"><small>Choose the game's .exe to enable its Windows GPU preference control.</small><div class="action-row"><button class="btn secondary choose-game-exe" data-install="${esc(g.install_path)}" data-game="${esc(g.name)}">Choose game executable</button></div></div>`;
   return `<article class="game-row"><div class="game-badge">${icon("games")}</div><div class="game-details"><b>${esc(g.name)}</b><span>${esc(g.launcher)} · ${esc(g.install_path)}</span>${g.executable?'<small>Executable verified</small>':""}${controls}</div><span class="pill ready">DETECTED</span></article>`;
  }).join("")}</div>`;
  return `<div class="page-heading"><div class="eyebrow">LOCAL GAME DISCOVERY</div><h1>Game Library</h1><p>Scan supported game installs and set a reversible Windows GPU preference for games with a verified executable.</p></div><div class="notice">High-performance preference is a Windows per-app graphics setting. It does not guarantee higher FPS, and Windows or your GPU driver may require restarting the game before the preference takes effect.</div><div class="section-head"><div><h2>Installed games</h2><p>Detected from local launcher manifests</p></div><button class="btn secondary" id="scan-games">↻ Scan games</button></div>${content}<p class="footnote">Detection checks Epic and Steam manifests plus common EA, Ubisoft, Xbox and Riot install folders. Custom locations and protected WindowsApps installs may not appear yet. Only verified executable paths show GPU preference controls.</p>`;
 }
 async function scanGames(){
  const btn=document.getElementById("scan-games");if(btn){btn.disabled=true;btn.textContent="Scanning…";}
- try{installedGames=await invoke("game_scan");gameGpuStatuses={};}
+ try{const detected=await invoke("game_scan");installedGames=detected.map(g=>({...g,executable:gameExecutableOverrides[g.install_path]||g.executable||null}));gameGpuStatuses={};}
  catch(e){showError(e.message||String(e));}
  finally{if(current==="games"){renderPage();}}
+}
+function loadGameExecutableOverrides(){
+ try{
+  const value=JSON.parse(localStorage.getItem("lio-hub-game-executables-v1")||"{}");
+  if(!value||typeof value!=="object"||Array.isArray(value))return {};
+  return Object.fromEntries(Object.entries(value).filter(([folder,exe])=>typeof folder==="string"&&folder.length<=4096&&typeof exe==="string"&&exe.length<=4096&&exe===exe.trim()&&!/[\\u0000-\\u001f]/.test(folder+exe)).slice(0,200));
+ }catch{return {};}
+}
+function saveGameExecutableOverrides(){localStorage.setItem("lio-hub-game-executables-v1",JSON.stringify(gameExecutableOverrides));}
+async function chooseGameExecutable(installDirectory,game){
+ try{
+  const executable=await invoke("game_gpu_pick_executable",{installDirectory});
+  if(!executable)return;
+  const previous=gameExecutableOverrides;
+  gameExecutableOverrides={...previous,[installDirectory]:executable};
+  try{saveGameExecutableOverrides();}catch{gameExecutableOverrides=previous;throw new Error("Couldn't save the selected executable in local app storage.");}
+  const entry=installedGames?.find(item=>item.install_path===installDirectory);
+  if(entry)entry.executable=executable;
+  try{gameGpuStatuses[executable]=await invoke("game_gpu_status",{executable});}
+  catch(e){showError(e.message||String(e));}
+  renderPage();
+  showSuccess("Selected executable for "+game+".");
+ }catch(e){showError(e.message||String(e));}
 }
 async function checkGameGpu(executable){
  try{gameGpuStatuses[executable]=await invoke("game_gpu_status",{executable});renderPage();}
@@ -500,6 +524,7 @@ function renderPage(){
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
+ page.querySelectorAll(".choose-game-exe").forEach(b=>b.addEventListener("click",()=>chooseGameExecutable(b.dataset.install,b.dataset.game)));
  page.querySelectorAll(".check-game-gpu").forEach(b=>b.addEventListener("click",()=>checkGameGpu(b.dataset.exe)));
  page.querySelectorAll(".set-game-gpu").forEach(b=>b.addEventListener("click",()=>setGameGpu(b.dataset.exe,b.dataset.game)));
  page.querySelectorAll(".restore-game-gpu").forEach(b=>b.addEventListener("click",()=>restoreGameGpu(b.dataset.exe,b.dataset.game)));
