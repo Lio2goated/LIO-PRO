@@ -20,6 +20,17 @@ test("dashboard links to every shipped module", async () => {
   }
 });
 
+test("keyboard and pointer diagnostics identify device activity without capturing typed text", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /Printable key/);
+  assert.match(ui, /e\.repeat\?" \(held\)"/);
+  assert.match(ui, /e\.pointerType==="mouse"\?"Mouse"/);
+  assert.match(ui, /e\.pointerType==="pen"\?"Pen":"Touch"/);
+  assert.match(ui, /\["primary","middle","secondary"\]/);
+  const handlers = ui.slice(ui.indexOf('const keyboardTest=page.querySelector'), ui.indexOf('page.querySelector("#scan-games")'));
+  assert.doesNotMatch(handlers, /clipboard|localStorage|sessionStorage|value\s*=|innerHTML/);
+});
+
 test("controller diagnostics read button and stick state without injecting game inputs", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /id="test-controller-inputs"/);
