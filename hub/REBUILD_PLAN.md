@@ -22,15 +22,17 @@
 
 1. Dashboard
 2. Game Library
-3. Game Optimizer
-4. FPS Optimizer
-5. Network & Ping
-6. Macro Studio
-7. Streaming Center
-8. Live Monitor
-9. Reports
-10. Void AI
-11. Settings
+3. Fortnite Tweaks
+4. Game Optimizer
+5. Downloads Center
+6. FPS Optimizer
+7. Network & Ping
+8. Macro Studio
+9. Streaming Center
+10. Live Monitor
+11. Reports
+12. Void AI
+13. Settings
 
 ## Core capabilities
 
