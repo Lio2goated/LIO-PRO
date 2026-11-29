@@ -313,3 +313,18 @@ test("dashboard shows detected Windows version and physical CPU core count", asy
   assert.match(ui, /PHYSICAL CORES/);
   assert.match(ui, /a\.cores_physical\?\?"Unknown"/);
 });
+
+
+test("Live Monitor calculates RAM and disk utilization from detected capacity", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const start = ui.indexOf("function monitorContent(){");
+  const end = ui.indexOf("function monitorPage(){", start);
+  assert.ok(start >= 0 && end > start, "monitor renderer is present");
+  const source = ui.slice(start, end);
+  assert.match(source, /a\.memory_used_gb\/a\.memory_total_gb\*100/);
+  assert.match(source, /memoryPercent\.toFixed\(1\)/);
+  assert.match(source, /d\.total_gb-d\.free_gb/);
+  assert.match(source, /usedPercent\.toFixed\(1\)/);
+  assert.match(source, /Math\.min\(100,Math\.max\(0,/);
+  assert.match(source, /GPU utilization, frame rate and temperatures are not yet available/);
+});
