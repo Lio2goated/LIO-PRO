@@ -483,3 +483,16 @@ test("Downloads Center recommends the detected PC maker without guessing a drive
   assert.match(ui, /Choose the PC manufacturer below and confirm the exact model/);
   assert.match(ui, /PC MODEL/);
 });
+
+test("Streaming Center can explicitly launch OBS from a verified standard install path", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const native = await read("../../src-tauri/src/analyzer.rs");
+  const lib = await read("../../src-tauri/src/lib.rs");
+  assert.match(ui, /id="launch-obs"/);
+  assert.match(ui, /addEventListener\("click",launchObs\)/);
+  assert.match(native, /fn obs_executable_candidates/);
+  assert.match(native, /canonicalize\(\)/);
+  assert.match(native, /Command::new\(&executable\)/);
+  assert.match(lib, /async fn launch_obs\(\)/);
+  assert.match(lib, /launch_obs, streaming_status/);
+});
