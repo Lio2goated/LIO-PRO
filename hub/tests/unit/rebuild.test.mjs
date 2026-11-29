@@ -45,6 +45,16 @@ test("one-click gaming setup applies only reversible Windows settings", async ()
   assert.match(ui, /No FPS increase is guaranteed/);
 });
 
+test("network ping results include cautious troubleshooting guidance", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /function pingGuidance\(result\)/);
+  assert.match(ui, /result\.packet_loss_percent>0/);
+  assert.match(ui, /result\.jitter_ms>15/);
+  assert.match(ui, /result\.average_ms>80/);
+  assert.match(ui, /A short test cannot guarantee stable in-game ping/);
+  assert.match(ui, /These are troubleshooting clues, not automatic fixes/);
+});
+
 test("network diagnostics expose both ping and DNS lookup", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   const native = await read("../../src-tauri/src/network.rs");
