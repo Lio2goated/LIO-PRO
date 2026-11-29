@@ -178,6 +178,16 @@ pub fn trace_route(host: &str) -> Result<TraceResult, String> {
 mod tests {
     use super::*;
     #[test]
+    fn network_adapter_inventory_deserializes_bounded_driver_metadata() {
+        let json = r#"[{"name":"Intel Wi-Fi","manufacturer":"Intel","enabled":"True","speed":"866 Mbps","driver_version":"23.4.0","driver_date":"2026-01-01"}]"#;
+        let adapters: Vec<NetworkAdapterInfo> = serde_json::from_str(json).unwrap();
+        assert_eq!(adapters.len(), 1);
+        assert_eq!(adapters[0].name, "Intel Wi-Fi");
+        assert_eq!(adapters[0].driver_version, "23.4.0");
+        assert_eq!(adapters[0].speed, "866 Mbps");
+    }
+
+    #[test]
     fn rejects_shell_metacharacters_and_bad_hosts() {
         for host in ["", "bad host", "example.com; whoami", "$(cmd)", "a..b", ".hidden", "-t"] {
             assert!(validate_host(host).is_err(), "accepted {host}");
