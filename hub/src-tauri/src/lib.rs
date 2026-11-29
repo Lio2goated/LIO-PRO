@@ -103,21 +103,21 @@ async fn game_gpu_pick_executable(app: tauri::AppHandle, install_directory: Stri
 }
 
 #[tauri::command]
-async fn game_gpu_status(app: tauri::AppHandle, executable: String) -> Result<game_graphics::GameGpuStatus, String> {
+async fn game_gpu_status(app: tauri::AppHandle, executable: String, install_directory: String) -> Result<game_graphics::GameGpuStatus, String> {
     let directory = game_gpu_backup_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || game_graphics::status(&executable, &directory)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || game_graphics::status(&executable, &install_directory, &directory)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn game_gpu_high_performance(app: tauri::AppHandle, executable: String) -> Result<game_graphics::GameGpuStatus, String> {
+async fn game_gpu_high_performance(app: tauri::AppHandle, executable: String, install_directory: String) -> Result<game_graphics::GameGpuStatus, String> {
     let directory = game_gpu_backup_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || game_graphics::set_high_performance(&executable, &directory)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || game_graphics::set_high_performance(&executable, &install_directory, &directory)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn game_gpu_restore(app: tauri::AppHandle, executable: String) -> Result<game_graphics::GameGpuStatus, String> {
+async fn game_gpu_restore(app: tauri::AppHandle, executable: String, install_directory: String) -> Result<game_graphics::GameGpuStatus, String> {
     let directory = game_gpu_backup_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || game_graphics::restore(&executable, &directory)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || game_graphics::restore(&executable, &install_directory, &directory)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
