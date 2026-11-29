@@ -354,3 +354,19 @@ test("saved reports expose storage and top-process details without injecting raw
   assert.match(source, /esc\(p\.name\)/);
   assert.match(source, /<details class="report-details">/);
 });
+
+test("optimizer modules expose working controls and automatically scan on entry", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /\["optimizer","Game Optimizer".*"READY"\]/);
+  assert.match(ui, /\["fps","FPS Optimizer".*"READY"\]/);
+  assert.match(ui, /\["streaming","Streaming Center".*"READY"\]/);
+  assert.match(ui, /\["monitor","Live Monitor".*"READY"\]/);
+  assert.match(ui, /if\(current==="optimizer"\)\{scanGameMode\(\);scanCapture\(\);\}/);
+  assert.match(ui, /current==="fps"&&powerPlans===null\)scanPowerPlans\(\)/);
+  assert.match(ui, /current==="streaming"&&streamStatus===null\)scanObs\(\)/);
+  assert.match(ui, /current==="monitor"&&!monitorTimer\)startLiveMonitor\(\)/);
+  assert.match(ui, /<progress max="100" value="\$\{cpuPercent\}"><\/progress>/);
+  assert.match(ui, /<progress max="100" value="\$\{memoryPercent\}"><\/progress>/);
+  assert.match(ui, /short local test recording before going live/);
+  assert.match(ui, /Balanced for everyday use/);
+});
