@@ -39,21 +39,35 @@ fn validate_executable_path(input: &str) -> Result<String, String> {
         return Err("That executable could not be found. Scan the game library again and choose an installed game.".into());
     }
     let canonical = path.canonicalize().map_err(|e| format!("Couldn't verify the game executable: {e}"))?;
-    let value = canonical.to_string_lossy().into_owned();
-    #[cfg(windows)]
-    let value = {
-        if let Some(rest) = value.strip_prefix(r"\\?\UNC\") {
-            format!(r"\\{rest}")
-        } else if let Some(rest) = value.strip_prefix(r"\\?\") {
-            rest.to_string()
-        } else {
-            value
-        }
-    };
+    let value = normalized_path(&canonical);
     if value.len() > MAX_PATH_BYTES || !value.to_ascii_lowercase().ends_with(".exe") {
         return Err("The selected executable path is not supported.".into());
     }
     Ok(value)
+}
+
+fn normalized_path(path: &Path) -> String {
+    let value = path.to_string_lossy().into_owned();
+    #[cfg(windows)]
+    {
+        if let Some(rest) = value.strip_prefix(r"\\?\UNC\") {
+            return format!(r"\\{rest}");
+        }
+        if let Some(rest) = value.strip_prefix(r"\\?\") {
+            return rest.to_string();
+        }
+    }
+    value
+}
+
+pub fn validate_game_executable(input: &str, install_directory: &str) -> Result<String, String> {
+    let executable = validate_executable_path(input)?;
+    let root = Path::new(install_directory).canonicalize()
+        .map_err(|e| format!("Couldn't verify the game's install folder: {e}"))?;
+    if !root.is_dir() || !Path::new(&executable).starts_with(Path::new(&normalized_path(&root))) {
+        return Err("Choose an .exe located inside this game's install folder.".into());
+    }
+    Ok(executable)
 }
 
 fn backup_path(directory: &Path, executable: &str) -> PathBuf {
