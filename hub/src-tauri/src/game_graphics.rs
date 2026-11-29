@@ -228,7 +228,7 @@ pub fn set_high_performance(input: &str, install_directory: &str, directory: &Pa
     registry_write(&executable, HIGH_PERFORMANCE)?;
     let verified = registry_read(&executable);
     if verified.as_ref().is_ok_and(|value| value.as_ref().is_some_and(|(_, value)| value == HIGH_PERFORMANCE)) {
-        return status(&executable, directory);
+        return status(&executable, install_directory, directory);
     }
     let verification_error = verified.err().unwrap_or_else(|| "Windows returned a different graphics preference.".into());
     let rollback = if path.exists() {
@@ -264,7 +264,7 @@ pub fn restore(input: &str, install_directory: &str, directory: &Path) -> Result
         return Err("Windows did not confirm the original graphics preference. The restore point was kept.".into());
     }
     fs::remove_file(&path).map_err(|e| format!("Restored the original preference, but couldn't remove its restore point: {e}"))?;
-    status(&executable, directory)
+    status(&executable, install_directory, directory)
 }
 
 #[cfg(test)]
