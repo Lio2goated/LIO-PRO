@@ -1,5 +1,5 @@
 const nav = [
-  ["dashboard","Dashboard","layout"],["games","Game Library","games"],["optimizer","Game Optimizer","zap"],
+  ["dashboard","Dashboard","layout"],["games","Game Library","games"],["fortnite","Fortnite Tweaks","zap"],["optimizer","Game Optimizer","zap"],
   ["fps","FPS Optimizer","gauge"],["downloads","Downloads Center","file"],["network","Network & Ping","wifi"],["macros","Macro Studio","keyboard"],
   ["streaming","Streaming Center","video"],["monitor","Live Monitor","activity"],["reports","Reports","file"],
   ["void","Void AI","brain"],["settings","Settings","settings"]
@@ -108,6 +108,22 @@ const descriptions = {
  settings:["Settings","Control local data, permissions, backups and restore points.","Manage saved macros, reports and change history. Windows restore backups are preserved separately."]
 };
 
+function fortniteTweaksPage(){
+ const gameModeState=gameMode===null?"Not scanned":gameMode.enabled?"Enabled":"Disabled";
+ const captureState=captureStatus===null?"Not scanned":captureStatus.background_capture_enabled?"Enabled":"Disabled";
+ return '<div class="page-heading"><div class="eyebrow">GAME-SPECIFIC CONTROLS</div><h1>Fortnite Tweaks</h1><p>Manage supported Windows settings and find the in-game options that matter. Every Windows change must be backed up and verified.</p></div>'+
+ '<div class="notice">No tweak guarantees higher FPS, lower input delay or lower ping. Results depend on your PC, drivers, game build, network and server.</div>'+
+ '<div class="panel"><div class="section-head"><div><h2>Windows gaming switches</h2><p>Current status is shown after scanning. Changes are reversible where noted.</p></div><button class="btn secondary" id="fortnite-scan-windows">Scan settings</button></div>'+
+ '<div class="stats">'+stat("WINDOWS GAME MODE",gameModeState,gameMode?.backed_up?"Original values backed up": "Scan to check backup")+
+ stat("GAME DVR CAPTURE",captureState,captureStatus?.backed_up?"Original values backed up":"Scan to check backup")+'</div>'+
+ '<div class="action-row"><button class="btn" id="fortnite-enable-game-mode">Enable Game Mode</button><button class="btn secondary" id="fortnite-restore-game-mode">Restore Game Mode</button></div>'+
+ '<div class="action-row"><button class="btn" id="fortnite-disable-capture">Disable background capture</button><button class="btn secondary" id="fortnite-restore-capture">Restore background capture</button></div>'+
+ '<p class="footnote">Disabling Game DVR background capture can stop Xbox Game Bar background clips. It does not disable OBS. Original values are saved before changes.</p>'+
+ '<button class="btn" id="fortnite-apply-recommended">Apply both recommended Windows switches</button></div>'+
+ '<div class="panel"><h2>Per-game GPU preference</h2><p>Set Fortnite to Windows High performance graphics preference for its verified game executable. This is a Windows preference, not an overclock and not a guaranteed FPS boost.</p><button class="btn secondary" data-page="games">Open Game Library</button><p class="footnote">Choose Fortnite in Game Library, select its executable from inside the install folder, then use the High performance GPU control. Restore is available there too.</p></div>'+
+ '<div class="panel"><h2>FPS and latency settings to review</h2><ul><li><b>Fortnite graphics:</b> use Performance Mode if supported by your setup, lower demanding effects and shadows, and compare settings in the same game mode.</li><li><b>Replays:</b> turn off replay recording if you do not use it.</li><li><b>NVIDIA Reflex:</b> enable Low Latency or On + Boost only if the option is available and your GPU supports it.</li><li><b>Controller:</b> adjust Look Input Curve, dead zones, and any available Tweak Zone / Tweak Offset settings inside Fortnite. Change one value at a time and keep notes.</li><li><b>Windows power:</b> review available power plans in FPS Optimizer. Higher-performance plans can use more power and create more heat.</li></ul><p class="footnote">These in-game options are guidance only. Lio Hub does not overwrite Fortnite aim settings or promise a better aim response.</p><button class="btn secondary" data-page="fps">Open FPS Optimizer</button></div>'+
+ '<div class="panel"><h2>HAGS and network settings</h2><p>Hardware-accelerated GPU scheduling is controlled in Windows Graphics settings and may help, do nothing, or hurt depending on the GPU and driver. Check compatibility and compare before keeping it enabled.</p><button class="btn secondary" data-page="downloads">Open official driver downloads</button><p class="footnote">Lio Hub does not apply generic registry network-throttling, QoS, TCP, or DNS tweak packs. These can make connectivity worse or break networking. Use Network & Ping to measure first, then troubleshoot the actual issue.</p><button class="btn secondary" data-page="network">Open Network & Ping</button></div>';
+}
 function gameOptimizerPage(){
  const status=gameMode===null?'<div class="notice">Scan Windows Game Mode to read the current settings.</div>':'<div class="stats">'+stat("WINDOWS GAME MODE",gameMode.enabled?"ENABLED":"NOT ENABLED","Both registry values verified")+stat("LOCAL BACKUP",gameMode.backed_up?"SAVED":"NOT SAVED","Original registry values")+'</div>';
  const capture=captureStatus===null?'<div class="notice">Background capture has not been scanned yet.</div>':'<div class="stats">'+stat("BACKGROUND CAPTURE",captureStatus.background_capture_enabled?"ENABLED":"DISABLED","Windows Game DVR capture")+stat("LOCAL BACKUP",captureStatus.backed_up?"SAVED":"NOT SAVED","Original capture values")+'</div>';
@@ -138,7 +154,7 @@ async function applyRecommendedGameSettings(){
 async function scanCapture(){
  try{captureStatus=await invoke("capture_status");}
  catch(e){showError(e.message||String(e));}
- finally{if(current==="optimizer")renderPage();}
+ finally{if(current==="optimizer"||current==="fortnite")renderPage();}
 }
 async function disableCapture(){
  if(!window.confirm("Disable Windows Game DVR background capture? Xbox Game Bar background clips may stop working. Lio Hub will back up the exact original registry values first."))return;
@@ -695,7 +711,7 @@ function showError(message){
 }
 function renderPage(){
  const page=document.getElementById("page"); if(!page)return;
- page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="downloads"?downloadsPage():current==="macros"?macroPage():current==="monitor"?monitorPage():current==="streaming"?streamingPage():current==="reports"?reportsPage():current==="settings"?settingsPage():current==="void"?voidAiPage():modulePage();
+ page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="fortnite"?fortniteTweaksPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="downloads"?downloadsPage():current==="macros"?macroPage():current==="monitor"?monitorPage():current==="streaming"?streamingPage():current==="reports"?reportsPage():current==="settings"?settingsPage():current==="void"?voidAiPage():modulePage();
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
@@ -708,7 +724,7 @@ function renderPage(){
  page.querySelector("#run-dns")?.addEventListener("click",runDns);
  page.querySelector("#run-trace")?.addEventListener("click",runTrace);
  page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
- page.querySelector("#scan-game-mode")?.addEventListener("click",scanGameMode);
+ page.querySelector("#scan-game-mode")?.addEventListener("click",scanGameMode);\n page.querySelector("#fortnite-scan-windows")?.addEventListener("click",async()=>{await Promise.allSettled([scanGameMode(),scanCapture()]);});\n page.querySelector("#fortnite-enable-game-mode")?.addEventListener("click",enableGameMode);\n page.querySelector("#fortnite-restore-game-mode")?.addEventListener("click",restoreGameMode);\n page.querySelector("#fortnite-disable-capture")?.addEventListener("click",disableCapture);\n page.querySelector("#fortnite-restore-capture")?.addEventListener("click",restoreCapture);\n page.querySelector("#fortnite-apply-recommended")?.addEventListener("click",applyRecommendedGameSettings);
  page.querySelector("#apply-recommended-game-settings")?.addEventListener("click",applyRecommendedGameSettings);
  page.querySelector("#scan-capture")?.addEventListener("click",scanCapture);
  page.querySelector("#disable-capture")?.addEventListener("click",disableCapture);
