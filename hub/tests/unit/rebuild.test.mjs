@@ -7,7 +7,7 @@ const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
 test("rebuilt app exposes the requested core modules", async () => {
   const ui = await read("../../ui/js/rebuild.js");
-  for (const name of ["Dashboard", "Game Library", "Game Optimizer", "FPS Optimizer", "Network & Ping", "Macro Studio", "Streaming Center", "Live Monitor", "Reports", "Void AI", "Settings"]) {
+  for (const name of ["Dashboard", "Game Library", "Fortnite Tweaks", "Game Optimizer", "FPS Optimizer", "Network & Ping", "Macro Studio", "Streaming Center", "Live Monitor", "Reports", "Void AI", "Settings"]) {
     assert.ok(ui.includes(name), `missing module: ${name}`);
   }
 });
@@ -18,6 +18,20 @@ test("dashboard links to every shipped module", async () => {
   for (const id of ["games", "optimizer", "fps", "network", "macros", "streaming", "monitor", "reports", "void", "settings"]) {
     assert.match(dashboard, new RegExp('\\["' + id + '",'));
   }
+});
+
+test("Fortnite Tweaks page exposes reversible Windows controls and honest in-game guidance", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /function fortniteTweaksPage\(\)/);
+  assert.match(ui, /id="fortnite-scan-windows"/);
+  assert.match(ui, /id="fortnite-enable-game-mode"/);
+  assert.match(ui, /id="fortnite-restore-game-mode"/);
+  assert.match(ui, /id="fortnite-disable-capture"/);
+  assert.match(ui, /id="fortnite-restore-capture"/);
+  assert.match(ui, /data-page="games"/);
+  assert.match(ui, /Tweak Zone \/ Tweak Offset/);
+  assert.match(ui, /No tweak guarantees higher FPS/);
+  assert.match(ui, /does not apply generic registry network-throttling/);
 });
 
 test("gaming optimizations use direct reversible settings, not preset profiles", async () => {
