@@ -582,7 +582,7 @@ const downloadCatalog = [
  ["intel-downloads","Intel drivers and software","Intel graphics, wireless, Ethernet and chipset downloads","GPU / NETWORK","Use the product name to find the correct package."],
  ["intel-dsa","Intel Driver & Support Assistant","Intel's official detection tool for supported Intel hardware","AUTO DETECTION","Checks supported Intel components and lists matching updates."],
  ["obs-download","OBS Studio","Official OBS Studio installer for Windows","STREAMING","For recording and livestreaming. Check system requirements first."],
- ["windows-drivers","Windows driver update help","Microsoft instructions for updating drivers safely through Windows","WINDOWS","Check Windows Update and your PC maker's support page first."]
+ ["windows-drivers","Windows driver update help","Microsoft instructions for updating drivers safely through Windows","WINDOWS","Check Windows Update and your PC maker's support page first."],
  ["hp-drivers","HP support drivers","Official HP drivers, software and firmware for supported devices","PC MANUFACTURER","Choose your exact HP product model."],
  ["dell-drivers","Dell support drivers","Official Dell driver and support downloads","PC MANUFACTURER","Choose the exact Dell model or product family."],
  ["lenovo-drivers","Lenovo PC support","Official Lenovo PC drivers and support","PC MANUFACTURER","Select your exact PC model before installing."],
