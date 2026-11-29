@@ -12,7 +12,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | Game Library | Detection from Epic and Steam manifests plus common EA app, Ubisoft Connect, Xbox and Riot install folders; reversible per-game Windows high-performance GPU preference for verified or manually selected executables within detected game folders |
 | Game Optimizer | Reversible Windows Game Mode and Game DVR background-capture settings, with local backups and verification |
 | FPS Optimizer | Scans CPU/RAM/drive usage and top processes for cautious recommendations; lists Windows power plans and switches/restores the active plan with a local backup |
-| Downloads Center | Opens allowlisted official NVIDIA, AMD, Intel, Microsoft and OBS download/support pages; never silently installs software |
+| Downloads Center | Opens allowlisted official NVIDIA, AMD, Intel, Microsoft, HP, Dell, Lenovo, ASUS, Acer, MSI and OBS download/support pages; never silently installs software |
 | Network & Ping | Five ICMP requests plus Windows DNS resolution timing, returned addresses, bounded route trace (up to 12 hops), and physical adapter inventory with installed driver version/date and link speed |
 | Macro Studio | Local workflows for copying text, launching approved Windows apps, opening user-supplied HTTPS links and waiting |
 | Streaming Center | Local OBS Studio process detection and read-only listing of available Windows audio endpoints |
