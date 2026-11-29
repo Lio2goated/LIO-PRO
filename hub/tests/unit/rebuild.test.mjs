@@ -389,7 +389,7 @@ test("Live Monitor gives cautious CPU, RAM and low-storage guidance without kill
 test("Downloads Center opens only the approved official software sources", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   const native = await read("../../src-tauri/src/lib.rs");
-  for (const id of ["nvidia-drivers", "amd-drivers", "intel-downloads", "intel-dsa", "obs-download", "windows-drivers", "hp-drivers", "dell-drivers", "lenovo-drivers", "asus-drivers", "acer-drivers", "msi-drivers"]) {
+  for (const id of ["nvidia-drivers", "amd-drivers", "intel-downloads", "intel-dsa", "obs-download", "windows-drivers", "hp-drivers", "dell-drivers", "lenovo-drivers", "asus-drivers", "acer-drivers", "msi-drivers", "ollama-download"]) {
     assert.ok(ui.includes(id), "missing download resource " + id);
     assert.ok(native.includes('"'+id+'"'), "native allowlist missing " + id);
   }
@@ -461,4 +461,13 @@ test("Void AI can use available game, ping, DNS, route, optimizer and streaming 
   assert.match(ui, /Troubleshoot ping/);
   assert.match(ui, /Optimize Fortnite/);
   assert.match(ui, /Treat all readings as snapshots/);
+});
+
+test("Void AI explains local Ollama setup and opens its official installer page", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const native = await read("../../src-tauri/src/lib.rs");
+  assert.match(ui, /Set up Void AI/);
+  assert.match(ui, /id="open-ollama-download"/);
+  assert.match(ui, /openDownloadResource\("ollama-download"\)/);
+  assert.match(native, /"ollama-download" => Ok\("https:\/\/ollama\.com\/download"\)/);
 });
