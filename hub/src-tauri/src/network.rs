@@ -15,6 +15,7 @@ pub struct PingResult {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all(deserialize = "PascalCase"))]
 pub struct NetworkAdapterInfo {
     pub name: String,
     pub manufacturer: String,
@@ -179,7 +180,7 @@ mod tests {
     use super::*;
     #[test]
     fn network_adapter_inventory_deserializes_bounded_driver_metadata() {
-        let json = r#"[{"name":"Intel Wi-Fi","manufacturer":"Intel","enabled":"True","speed":"866 Mbps","driver_version":"23.4.0","driver_date":"2026-01-01"}]"#;
+        let json = r#"[{"Name":"Intel Wi-Fi","Manufacturer":"Intel","Enabled":"True","Speed":"866 Mbps","DriverVersion":"23.4.0","DriverDate":"2026-01-01"}]"#;
         let adapters: Vec<NetworkAdapterInfo> = serde_json::from_str(json).unwrap();
         assert_eq!(adapters.len(), 1);
         assert_eq!(adapters[0].name, "Intel Wi-Fi");
