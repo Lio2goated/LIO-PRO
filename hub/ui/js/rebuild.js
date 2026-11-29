@@ -561,12 +561,29 @@ async function scanVoidModels(){
  catch(e){voidModels=[];errorMessage=e.message||String(e);}
  finally{if(current==="void"){renderPage();if(errorMessage)showError(errorMessage);}}
 }
+function voidAiPcContext(){
+ if(!analysis)return "";
+ const disks=(analysis.disks||[]).map(d=>d.mount+": "+(d.total_gb-d.free_gb).toFixed(1)+" GB used of "+d.total_gb.toFixed(1)+" GB").join("; ");
+ return [
+  "LOCAL PC SNAPSHOT (read-only data from Lio Hub)",
+  "Operating system: "+[analysis.os_name,analysis.os_version].filter(Boolean).join(" "),
+  "CPU: "+analysis.cpu_brand+"; physical cores: "+(analysis.cores_physical??"unknown")+"; logical cores: "+analysis.cores_logical,
+  "GPU adapters: "+((analysis.gpu_names||[]).join(", ")||"not detected"),
+  "RAM: "+analysis.memory_used_gb.toFixed(1)+" GB used of "+analysis.memory_total_gb.toFixed(1)+" GB",
+  "Current CPU load at last scan: "+analysis.cpu_usage.toFixed(1)+"%",
+  "Drives: "+(disks||"not detected"),
+  "Use these readings as a snapshot, not live measurements. Do not assume missing hardware details."
+ ].join("\n");
+}
 async function askVoid(){
  const model=document.getElementById("void-model")?.value||selectedVoidModel;
- const prompt=document.getElementById("void-prompt")?.value||"";
+ const userPrompt=document.getElementById("void-prompt")?.value||"";
+ const pcContext=voidAiPcContext();
+ const prompt=pcContext?userPrompt+"\\n\\n"+pcContext:userPrompt;
  const mode=document.getElementById("void-mode")?.value||"assistant";
  if(!model){showError("Scan for an installed local model first.");return;}
- if(!prompt.trim()){showError("Enter a question or coding task first.");return;}
+ if(!userPrompt.trim()){showError("Enter a question or coding task first.");return;}
+ if(utf8ByteLength(prompt)>12000){showError("Your prompt plus the PC snapshot is over the 12,000-byte limit. Shorten your question or refresh the PC scan.");return;}
  selectedVoidModel=model;voidPrompt=prompt;voidMode=mode;voidBusy=true;voidResponse="";renderPage();
  let errorMessage="";
  try{voidResponse=await invoke("void_ai_ask",{model,prompt,mode});}
