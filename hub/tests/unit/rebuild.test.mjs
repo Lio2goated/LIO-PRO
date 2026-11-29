@@ -257,6 +257,9 @@ test("Game Library exposes reversible per-game Windows GPU preferences", async (
   const ui = await read("../../ui/js/rebuild.js");
   const native = await read("../../src-tauri/src/game_graphics.rs");
   const commands = await read("../../src-tauri/src/lib.rs");
+  assert.match(ui, /invoke\("game_gpu_pick_executable"/);
+  assert.match(ui, /Choose game executable/);
+  assert.match(ui, /lio-hub-game-executables-v1/);
   assert.match(ui, /invoke\("game_gpu_status"/);
   assert.match(ui, /invoke\("game_gpu_high_performance"/);
   assert.match(ui, /invoke\("game_gpu_restore"/);
@@ -266,8 +269,10 @@ test("Game Library exposes reversible per-game Windows GPU preferences", async (
   assert.match(native, /UserGpuPreferences/);
   assert.match(native, /GpuPreference=2;/);
   assert.match(native, /fn validate_executable_path/);
+  assert.match(native, /pub fn validate_game_executable/);
   assert.match(native, /fn validate_backup/);
   assert.match(native, /The previous setting was restored/);
+  assert.match(commands, /game_gpu_pick_executable/);
   assert.match(commands, /game_gpu_high_performance/);
   assert.match(commands, /game_gpu_restore/);
 });
