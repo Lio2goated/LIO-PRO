@@ -252,3 +252,22 @@ test("offline app security policy has no remote connection origins", async () =>
   const native = await read("../../src-tauri/src/lib.rs");
   assert.doesNotMatch(native, /open_lio_link|pub mod links/);
 });
+
+test("Game Library exposes reversible per-game Windows GPU preferences", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const native = await read("../../src-tauri/src/game_graphics.rs");
+  const commands = await read("../../src-tauri/src/lib.rs");
+  assert.match(ui, /invoke\("game_gpu_status"/);
+  assert.match(ui, /invoke\("game_gpu_high_performance"/);
+  assert.match(ui, /invoke\("game_gpu_restore"/);
+  assert.match(ui, /Use high-performance GPU/);
+  assert.match(ui, /Restore original/);
+  assert.match(ui, /window\.confirm\(.*high-performance GPU/s);
+  assert.match(native, /UserGpuPreferences/);
+  assert.match(native, /GpuPreference=2;/);
+  assert.match(native, /fn validate_executable_path/);
+  assert.match(native, /fn validate_backup/);
+  assert.match(native, /The previous setting was restored/);
+  assert.match(commands, /game_gpu_high_performance/);
+  assert.match(commands, /game_gpu_restore/);
+});
