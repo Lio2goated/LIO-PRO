@@ -286,7 +286,7 @@ function macroPage(){
 function updateMacroInput(){
  const action=document.getElementById("macro-action");const value=document.getElementById("macro-value");const label=document.getElementById("macro-value-label");if(!action||!value||!label)return;
  const type=action.value;
- if(type==="launch_app"){label.textContent="Choose app";value.outerHTML='<select id="macro-value"><option value="notepad">Notepad</option><option value="calculator">Calculator</option><option value="file_explorer">File Explorer</option></select>';}
+ if(type==="launch_app"){label.textContent="Choose app";value.outerHTML='<select id="macro-value"><option value="notepad">Notepad</option><option value="calculator">Calculator</option><option value="file_explorer">File Explorer</option><option value="task_manager">Task Manager</option><option value="paint">Paint</option><option value="snipping_tool">Snipping Tool</option></select>';}
  else if(type==="wait"){label.textContent="Wait duration in milliseconds";value.outerHTML='<input id="macro-value" type="number" min="0" max="10000" value="500">';}
  else {label.textContent=type==="open_url"?"HTTPS website address":"Text to copy";value.outerHTML=type==="open_url"?'<input id="macro-value" maxlength="2048" placeholder="https://example.com">':'<textarea id="macro-value" rows="3" maxlength="10000" placeholder="Paste your text snippet here"></textarea>';}
 }
