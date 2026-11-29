@@ -38,6 +38,10 @@ let monitorTimer = null;
 let monitorBusy = false;
 let lastAutoScanPage = "";
 let streamStatus = null;
+let streamAnalysis = null;
+let streamScanBusy = false;
+let fpsAnalysis = null;
+let fpsScanBusy = false;
 let voidModels = null;
 let selectedVoidModel = "";
 let voidPrompt = "";
@@ -163,9 +167,31 @@ async function restoreGameMode(){
  catch(e){showError(e.message||String(e));}
 }
 
+function fpsRecommendations(){
+ const a=fpsAnalysis;
+ if(!a)return '<div class="notice">Scan this PC to get recommendations based on its actual CPU, RAM and drive readings.</div>';
+ const memoryPercent=a.memory_total_gb>0?Math.min(100,Math.max(0,a.memory_used_gb/a.memory_total_gb*100)):0;
+ const highCpu=a.cpu_usage>=85;
+ const highRam=memoryPercent>=85;
+ const lowSpace=(a.disks||[]).filter(d=>d.free_gb<15);
+ const rows=[];
+ if(highCpu)rows.push("CPU usage was "+a.cpu_usage.toFixed(1)+"% during the scan. Check the top processes below and close only apps you recognize and do not need. This short system sample does not prove the game is CPU-limited.");
+ else rows.push("CPU usage was "+a.cpu_usage.toFixed(1)+"% during the scan. Compare again while the game is actually running to see whether load changes.");
+ if(highRam)rows.push("RAM use was "+memoryPercent.toFixed(1)+"%. Close unused browser tabs and apps after saving your work. Do not end Windows system processes.");
+ else rows.push("RAM use was "+memoryPercent.toFixed(1)+"%. No high-memory warning from this sample.");
+ if(lowSpace.length)rows.push("Low free space: "+lowSpace.map(d=>d.mount+" has "+d.free_gb.toFixed(1)+" GB free").join(", ")+". Review Windows Storage settings; Lio Hub will not delete files.");
+ else rows.push("No detected drive is below 15 GB free.");
+ const procs=(a.top_processes||[]).slice(0,5).map(p=>"<tr><td>"+esc(p.name)+"</td><td>"+p.cpu.toFixed(1)+"%</td><td>"+p.memory_mb+" MB</td></tr>").join("");
+ return '<div class="notice"><b>PC scan recommendations</b><ul>'+rows.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul><small>These are general system readings, not a game benchmark. GPU load, temperature and in-game FPS are not measured here.</small></div><div class="stats">'+stat("CPU",a.cpu_usage.toFixed(1)+"%","At scan time")+stat("RAM",memoryPercent.toFixed(1)+"%","In use")+stat("GPU",esc((a.gpu_names||[]).join(", ")||"Not detected"),"Model name only")+'</div><div class="section-head"><div><h2>Top background processes</h2><p>Processes ranked by CPU in the scan</p></div></div><div class="table-wrap"><table><thead><tr><th>Process</th><th>CPU</th><th>Memory</th></tr></thead><tbody>'+(procs||'<tr><td colspan="3">No process data</td></tr>')+'</tbody></table></div>';
+}
 function powerPage(){
  const list=powerPlans===null?'<div class="notice">Power plans have not been scanned yet.</div>':powerPlans.length===0?'<div class="notice">Windows did not return any power plans.</div>':`<div class="plan-list">${powerPlans.map(p=>`<article class="plan-row"><div><b>${esc(p.name)}</b><small>${esc(p.guid)}</small></div><div class="plan-actions">${p.active?'<span class="pill ready">ACTIVE</span>':`<button class="btn secondary use-plan" data-guid="${esc(p.guid)}">Use this plan</button>`}</div></article>`).join("")}</div>`;
- return `<div class="page-heading"><div class="eyebrow">REVERSIBLE WINDOWS SETTINGS</div><h1>FPS Optimizer</h1><p>Compare the power plans Windows actually provides, switch plans and restore the plan you started with.</p></div><div class="notice">Start with Balanced for everyday use. A High performance plan may help some plugged-in PCs stay more responsive, but can use more power and create more heat. It does not guarantee higher FPS. Keep temperatures and stability in mind.</div><div class="section-head"><div><h2>Windows power plans</h2><p>Detected directly from Windows</p></div><button class="btn secondary" id="scan-power">↻ Scan plans</button></div>${list}<div class="section-head"><div><h2>Restore</h2><p>Return to the plan that was active before your first Lio Hub change</p></div><button class="btn secondary" id="restore-power">Restore original plan</button></div>`;
+ return `<div class="page-heading"><div class="eyebrow">REVERSIBLE WINDOWS SETTINGS</div><h1>FPS Optimizer</h1><p>Scan the PC for practical bottleneck clues, then manage Windows power plans with a local backup and restore option.</p></div><div class="panel"><div class="section-head"><div><h2>PC performance scan</h2><p>CPU, RAM, drives and top processes</p></div><button class="btn" id="scan-fps-pc" ${fpsScanBusy?"disabled":""}>${fpsScanBusy?"Scanning…":"Scan this PC"}</button></div>${fpsRecommendations()}</div><div class="notice">Start with Balanced for everyday use. A High performance plan may help some plugged-in PCs stay more responsive, but can use more power and create more heat. It does not guarantee higher FPS. Keep temperatures and stability in mind.</div><div class="section-head"><div><h2>Windows power plans</h2><p>Detected directly from Windows</p></div><button class="btn secondary" id="scan-power">↻ Scan plans</button></div>${list}<div class="section-head"><div><h2>Restore</h2><p>Return to the plan that was active before your first Lio Hub change</p></div><button class="btn secondary" id="restore-power">Restore original plan</button></div>`;
+}
+async function scanFpsPc(){
+ fpsScanBusy=true;if(current==="fps")renderPage();
+ let errorMessage="";try{fpsAnalysis=await invoke("pc_analysis");}catch(e){errorMessage=e.message||String(e);}
+ fpsScanBusy=false;if(current==="fps")renderPage();if(errorMessage)showError(errorMessage);
 }
 async function scanPowerPlans(){
  const b=document.getElementById("scan-power");if(b){b.disabled=true;b.textContent="Scanning…";}
@@ -503,13 +529,19 @@ function clearReports(){
 function streamingPage(){
  const status=streamStatus===null?'<div class="notice">Scan running applications to check whether OBS Studio is open and list available audio endpoints.</div>':streamStatus.obs_running?'<div class="stats">'+stat("OBS STUDIO","RUNNING","Detected locally")+'</div><div class="notice">OBS is open. Lio Hub does not read stream keys, scenes or recordings.</div>':'<div class="stats">'+stat("OBS STUDIO","NOT DETECTED","OBS may not be installed or open")+'</div>';
  const devices=streamStatus===null?'<div class="notice">Audio endpoint scan has not run yet.</div>':(streamStatus.audio_devices||[]).length?'<ul class="device-list">'+streamStatus.audio_devices.map(name=>'<li>'+esc(name)+'</li>').join("")+'</ul>':'<div class="notice">No available Windows audio endpoints were returned. Check Windows sound settings if you expected to see a device.</div>';
- return `<div class="page-heading"><div class="eyebrow">STREAMING CENTER</div><h1>Streaming Center</h1><p>Check OBS Studio and review Windows playback and recording devices before a stream.</p></div><div class="panel"><h2>Quick stream checklist</h2><ul><li>Confirm OBS is running before starting your stream</li><li>Confirm the correct microphone and desktop audio sources in OBS</li><li>Make a short local test recording before going live</li></ul><p class="footnote">Lio Hub lists Windows device names only. It does not capture microphone audio or test stream output.</p></div><div class="section-head"><div><h2>OBS Studio detection</h2><p>Read-only local process check</p></div><button class="btn secondary" id="scan-obs">Scan devices</button></div>${status}<div class="section-head"><div><h2>Available audio endpoints</h2><p>Windows playback and recording endpoint names</p></div></div>${devices}<div class="notice">This scan only lists endpoint names. It does not test microphone audio, change sound settings or inspect OBS credentials.</div>`;
+ const storage=streamAnalysis===null?'<div class="notice">Scan to check free space on detected drives before choosing an OBS recording location.</div>':(streamAnalysis.disks||[]).length?'<div class="stats">'+streamAnalysis.disks.map(d=>stat("DRIVE "+esc(d.mount),d.free_gb.toFixed(1)+" GB FREE",d.total_gb.toFixed(1)+" GB total")).join("")+'</div>':'<div class="notice">No supported drives were detected. Check Windows Storage settings before recording.</div>';
+ return `<div class="page-heading"><div class="eyebrow">STREAMING CENTER</div><h1>Streaming Center</h1><p>Check OBS, audio devices and available storage before a stream or recording.</p></div><div class="panel"><h2>Quick stream checklist</h2><ul><li>Confirm OBS is running before starting your stream</li><li>Confirm the correct microphone and desktop audio sources in OBS</li><li>Choose a recording drive with enough free space</li><li>Make a short local test recording before going live</li></ul><p class="footnote">Lio Hub lists Windows device names and free space only. It does not capture microphone audio or test stream output.</p></div><div class="section-head"><div><h2>OBS Studio</h2><p>Read-only local process check</p></div><div class="action-row"><button class="btn secondary" id="scan-obs">${streamScanBusy?"Scanning…":"Scan devices"}</button><button class="btn" id="open-obs-download">Get OBS</button></div></div>${status}<div class="section-head"><div><h2>Available audio endpoints</h2><p>Windows playback and recording endpoint names</p></div></div>${devices}<div class="section-head"><div><h2>Recording storage</h2><p>Free space on detected drives. Select the recording location inside OBS.</p></div></div>${storage}<div class="notice">This scan does not test microphone audio, change sound settings or inspect OBS credentials. A free-space reading is not a guarantee that a recording will fit.</div>`;
 }
 async function scanObs(){
+ streamScanBusy=true;
  const btn=document.getElementById("scan-obs");if(btn){btn.disabled=true;btn.textContent="Scanning…";}
- try{streamStatus=await invoke("streaming_status");}
- catch(e){showError(e.message||String(e));}
- finally{if(current==="streaming")renderPage();}
+ const results=await Promise.allSettled([invoke("streaming_status"),invoke("pc_analysis")]);
+ if(results[0].status==="fulfilled")streamStatus=results[0].value;
+ if(results[1].status==="fulfilled")streamAnalysis=results[1].value;
+ const errors=results.filter(x=>x.status==="rejected").map(x=>x.reason?.message||String(x.reason));
+ streamScanBusy=false;
+ if(current==="streaming")renderPage();
+ if(errors.length)showError(errors.join("; "));
 }
 function monitorContent(){
  const a=analysis;
@@ -656,6 +688,8 @@ function renderPage(){
  page.querySelector("#clear-change-history-settings")?.addEventListener("click",clearChangeHistory);
  page.querySelectorAll(".delete-report").forEach(b=>b.addEventListener("click",()=>deleteReport(b.dataset.id)));
  page.querySelector("#scan-obs")?.addEventListener("click",scanObs);
+ page.querySelector("#open-obs-download")?.addEventListener("click",()=>openDownloadResource("obs-download"));
+ page.querySelector("#scan-fps-pc")?.addEventListener("click",scanFpsPc);
  page.querySelectorAll(".open-download").forEach(b=>b.addEventListener("click",()=>openDownloadResource(b.dataset.resource)));
  page.querySelector("#scan-void-models")?.addEventListener("click",scanVoidModels);
  page.querySelector("#ask-void")?.addEventListener("click",askVoid);
@@ -665,7 +699,7 @@ function renderPage(){
  if(lastAutoScanPage!==current){
   lastAutoScanPage=current;
   if(current==="optimizer"){scanGameMode();scanCapture();}
-  else if(current==="fps"&&powerPlans===null)scanPowerPlans();
+  else if(current==="fps"){if(powerPlans===null)scanPowerPlans();if(fpsAnalysis===null)scanFpsPc();}
   else if(current==="network"&&networkAdapters===null)scanNetworkAdapters();
   else if(current==="streaming"&&streamStatus===null)scanObs();
   else if(current==="monitor"&&!monitorTimer)startLiveMonitor();
