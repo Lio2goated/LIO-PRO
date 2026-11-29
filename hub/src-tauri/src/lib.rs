@@ -216,6 +216,7 @@ fn official_download_url(resource_id: &str) -> Result<&'static str, String> {
         "intel-downloads" => Ok("https://www.intel.com/content/www/us/en/download-center/home.html"),
         "intel-dsa" => Ok("https://www.intel.com/content/www/us/en/support/detect.html"),
         "obs-download" => Ok("https://obsproject.com/download"),
+        "ollama-download" => Ok("https://ollama.com/download"),
         "windows-drivers" => Ok("https://support.microsoft.com/en-us/windows"),
         "hp-drivers" => Ok("https://support.hp.com/us-en/drivers"),
         "dell-drivers" => Ok("https://www.dell.com/support/home/en-us?app=drivers"),
