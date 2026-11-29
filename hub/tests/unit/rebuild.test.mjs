@@ -502,16 +502,18 @@ test("Network & Ping detects physical adapters and displays driver details", asy
   assert.match(commands, /network_adapters/);
 });
 
-test("FPS Optimizer offers a one-click reversible Windows gaming setup", async () => {
+test("FPS Optimizer changes one reversible setting at a time", async () => {
   const ui = await read("../../ui/js/rebuild.js");
+  const start = ui.indexOf("async function applyFpsBoost(){");
+  const end = ui.indexOf("\\nasync function scanFpsPc(){", start);
+  const handler = ui.slice(start, end);
   assert.match(ui, /id="apply-fps-boost"/);
-  assert.match(ui, /async function applyFpsBoost\(\)/);
-  assert.match(ui, /invoke\("power_plans"\)/);
-  assert.match(ui, /invoke\("game_mode_enable"\)/);
-  assert.match(ui, /invoke\("capture_disable"\)/);
-  assert.match(ui, /invoke\("power_plan_apply"/);
-  assert.match(ui, /Original settings will be backed up/);
-  assert.match(ui, /This cannot guarantee an FPS increase/);
+  assert.match(ui, /async function applyFpsBoost\\(\\)/);
+  assert.match(ui, /Enable Game Mode/);
+  assert.match(handler, /invoke\\("game_mode_enable"\\)/);
+  assert.doesNotMatch(handler, /capture_disable|power_plan_apply|power_plans/);
+  assert.match(handler, /recordChange\\("Enabled Windows Game Mode"\\)/);
+  assert.match(ui, /Those remain separate controls so you can test each change individually/);
 });
 
 test("FPS Optimizer includes a hardware scan and cautious actionable recommendations", async () => {
