@@ -140,7 +140,7 @@ fn read_backup(path: &Path) -> Result<Backup, String> {
 }
 
 fn validate_backup(backup: &Backup, executable: &str) -> Result<(), String> {
-    if backup.executable != executable {
+    if !backup.executable.eq_ignore_ascii_case(executable) {
         return Err("The saved graphics restore point belongs to a different executable. No changes were made.".into());
     }
     match (&backup.reg_type, &backup.data) {
@@ -212,10 +212,11 @@ pub fn set_high_performance(input: &str, directory: &Path) -> Result<GameGpuStat
         return status(&executable, directory);
     }
     registry_write(&executable, HIGH_PERFORMANCE)?;
-    let verified = registry_read(&executable)?;
-    if verified.as_ref().is_some_and(|(_, value)| value == HIGH_PERFORMANCE) {
+    let verified = registry_read(&executable);
+    if verified.as_ref().is_ok_and(|value| value.as_ref().is_some_and(|(_, value)| value == HIGH_PERFORMANCE)) {
         return status(&executable, directory);
     }
+    let verification_error = verified.err().unwrap_or_else(|| "Windows returned a different graphics preference.".into());
     let rollback = if path.exists() {
         read_backup(&path).and_then(|backup| {
             validate_backup(&backup, &executable)?;
@@ -225,8 +226,8 @@ pub fn set_high_performance(input: &str, directory: &Path) -> Result<GameGpuStat
         Ok(())
     };
     match rollback {
-        Ok(()) => Err("Windows did not confirm the high-performance GPU preference. The previous setting was restored.".into()),
-        Err(error) => Err(format!("Windows did not confirm the high-performance GPU preference and automatic restore failed: {error}. Use Restore original preference.")),
+        Ok(()) => Err(format!("Windows did not confirm the high-performance GPU preference ({verification_error}). The previous setting was restored.")),
+        Err(error) => Err(format!("Windows did not confirm the high-performance GPU preference ({verification_error}) and automatic restore failed: {error}. Use Restore original preference.")),
     }
 }
 
