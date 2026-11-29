@@ -32,6 +32,19 @@ test("gaming optimizations use direct reversible settings, not preset profiles",
   assert.doesNotMatch(native, /engine_(?:status|install|remove|run)/);
 });
 
+test("one-click gaming setup applies only reversible Windows settings", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const native = await read("../../src-tauri/src/lib.rs");
+  assert.match(ui, /id="apply-recommended-game-settings"/);
+  assert.match(ui, /async function applyRecommendedGameSettings\(\)/);
+  assert.match(ui, /invoke\("game_mode_enable"\)/);
+  assert.match(ui, /invoke\("capture_disable"\)/);
+  assert.match(ui, /window\.confirm\("Apply the recommended Windows gaming settings/);
+  assert.match(native, /game_mode_enable/);
+  assert.match(native, /capture_disable/);
+  assert.match(ui, /No FPS increase is guaranteed/);
+});
+
 test("network diagnostics expose both ping and DNS lookup", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   const native = await read("../../src-tauri/src/network.rs");
