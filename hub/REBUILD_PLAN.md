@@ -48,6 +48,7 @@
 - Current: for games with a verified executable path, set the Windows per-app high-performance GPU preference with an exact local backup, verification and restore. Users can select an executable from inside a detected game's install folder; selections are stored locally. Broader per-game setting detection remains deferred. Do not build preset optimization profiles or bundles. No game memory editing, anti-cheat interaction, aim automation, or unfair gameplay macros.
 
 ### Controller and keyboard/mouse setup
+- Current: editable controller and keyboard/mouse layout planners with local-only saved notes, reset-to-default controls and bounded field lengths. These are reference layouts, not OS-level remapping or injected game inputs.
 - Current: a dedicated setup screen for PlayStation and Xbox controllers plus keyboard and mouse.
 - Current: read-only controller discovery through the browser Gamepad API when exposed by the Windows desktop runtime; reports controller name, mapping type, button count and axis count.
 - Current: interactive keyboard and mouse presence checks that display only the last input category/key name and do not store typed text.
