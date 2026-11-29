@@ -389,7 +389,7 @@ test("Live Monitor gives cautious CPU, RAM and low-storage guidance without kill
 test("Downloads Center opens only the approved official software sources", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   const native = await read("../../src-tauri/src/lib.rs");
-  for (const id of ["nvidia-drivers", "amd-drivers", "intel-downloads", "intel-dsa", "obs-download", "windows-drivers"]) {
+  for (const id of ["nvidia-drivers", "amd-drivers", "intel-downloads", "intel-dsa", "obs-download", "windows-drivers", "hp-drivers", "dell-drivers", "lenovo-drivers", "asus-drivers", "acer-drivers", "msi-drivers"]) {
     assert.ok(ui.includes(id), "missing download resource " + id);
     assert.ok(native.includes('"'+id+'"'), "native allowlist missing " + id);
   }
