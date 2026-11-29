@@ -1,5 +1,5 @@
 //! Safe, read-only network latency diagnostics.
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::process::Command;
 
 #[derive(Debug, Clone, Serialize)]
@@ -14,7 +14,7 @@ pub struct PingResult {
     pub jitter_ms: Option<f64>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NetworkAdapterInfo {
     pub name: String,
     pub manufacturer: String,
@@ -29,7 +29,7 @@ pub fn adapters() -> Result<Vec<NetworkAdapterInfo>, String> {
     if !cfg!(windows) {
         return Err("Network adapter inventory is currently supported on Windows only.".into());
     }
-    let script = "$items = Get-CimInstance -ClassName Win32_NetworkAdapter -Filter \"PhysicalAdapter=True\" | Where-Object { $_.Name } | Select-Object -First 16; @($items | ForEach-Object { [pscustomobject]@{ Name=[string]$_.Name; Manufacturer=[string]$_.Manufacturer; Enabled=[string]$_.NetEnabled; Speed=[string]$_.Speed; DriverVersion=[string]$_.DriverVersion; DriverDate=[string]$_.DriverDate } }) | ConvertTo-Json -Compress";
+    let script = "$items = Get-CimInstance -ClassName Win32_NetworkAdapter -Filter \"PhysicalAdapter=True\" | Where-Object { $_.Name } | Select-Object -First 16; @($items | ForEach-Object { [pscustomobject]@{ Name=[string]$_.Name; Manufacturer=[string]$_.Manufacturer; Enabled=[string]$_.NetEnabled; Speed=[string]$_.Speed; DriverVersion=[string]$_.DriverVersion; DriverDate=[string]$_.DriverDate } }) -Compress";
     let output = Command::new("powershell.exe")
         .args(["-NoProfile", "-NonInteractive", "-Command", script])
         .stdout(std::process::Stdio::piped())
