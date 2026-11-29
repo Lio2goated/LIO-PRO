@@ -273,38 +273,26 @@ function fpsRecommendations(){
 }
 function powerPage(){
  const list=powerPlans===null?'<div class="notice">Power plans have not been scanned yet.</div>':powerPlans.length===0?'<div class="notice">Windows did not return any power plans.</div>':`<div class="plan-list">${powerPlans.map(p=>`<article class="plan-row"><div><b>${esc(p.name)}</b><small>${esc(p.guid)}</small></div><div class="plan-actions">${p.active?'<span class="pill ready">ACTIVE</span>':`<button class="btn secondary use-plan" data-guid="${esc(p.guid)}">Use this plan</button>`}</div></article>`).join("")}</div>`;
- return `<div class="page-heading"><div class="eyebrow">REVERSIBLE WINDOWS SETTINGS</div><h1>FPS Optimizer</h1><p>Apply a safe gaming setup, then scan real PC bottlenecks. Changes are backed up and verified.</p></div><div class="panel"><div class="section-head"><div><h2>One-click gaming boost</h2><p>Prepare Windows for gaming with supported settings</p></div><button class="btn primary" id="apply-fps-boost" ${fpsBoostBusy?"disabled":""}>${fpsBoostBusy?"Applying boost…":"Apply FPS Boost"}</button></div><p>Enables Windows Game Mode, disables Windows Game DVR background capture, and selects an existing High performance power plan when Windows provides one. Original settings are saved first.</p><p class="footnote">Background Xbox Game Bar clips may stop. A power plan can use more energy and create more heat. This cannot upgrade your GPU or guarantee higher FPS. Restart Fortnite before comparing.</p></div><div class="panel"><div class="section-head"><div><h2>PC performance scan</h2><p>CPU, RAM, drives and top processes</p></div><button class="btn" id="scan-fps-pc" ${fpsScanBusy?"disabled":""}>${fpsScanBusy?"Scanning…":"Scan this PC"}</button></div>${fpsRecommendations()}</div><div class="notice">Balanced for everyday use is a good default. A High performance plan may help some plugged-in PCs stay more responsive, but can use more power and create more heat. Keep temperatures and stability in mind.</div><div class="section-head"><div><h2>Windows power plans</h2><p>Detected directly from Windows</p></div><button class="btn secondary" id="scan-power">↻ Scan plans</button></div>${list}<div class="section-head"><div><h2>Restore</h2><p>Return to the plan that was active before your first Lio Hub change</p></div><button class="btn secondary" id="restore-power">Restore original plan</button></div>`;
+ return `<div class="page-heading"><div class="eyebrow">REVERSIBLE WINDOWS SETTINGS</div><h1>FPS Optimizer</h1><p>Apply a safe gaming setup, then scan real PC bottlenecks. Changes are backed up and verified.</p></div><div class="panel"><div class="section-head"><div><h2>Windows Game Mode</h2><p>Apply one reversible setting at a time</p></div><button class="btn primary" id="apply-fps-boost" ${fpsBoostBusy?"disabled":""}>${fpsBoostBusy?"Applying…":"Enable Game Mode"}</button></div><p>Enables Windows Game Mode only. Lio Hub will not silently change your power plan or background capture settings. Those remain separate controls so you can test each change individually.</p><p class="footnote">Game Mode can help some PCs and make little or no difference on others. Restart Fortnite and compare the same scene before making another change. Restore it if performance gets worse.</p></div><div class="panel"><div class="section-head"><div><h2>PC performance scan</h2><p>CPU, RAM, drives and top processes</p></div><button class="btn" id="scan-fps-pc" ${fpsScanBusy?"disabled":""}>${fpsScanBusy?"Scanning…":"Scan this PC"}</button></div>${fpsRecommendations()}</div><div class="notice">Balanced for everyday use is a good default. A High performance plan may help some plugged-in PCs stay more responsive, but can use more power and create more heat. Keep temperatures and stability in mind.</div><div class="section-head"><div><h2>Windows power plans</h2><p>Detected directly from Windows</p></div><button class="btn secondary" id="scan-power">↻ Scan plans</button></div>${list}<div class="section-head"><div><h2>Restore</h2><p>Return to the plan that was active before your first Lio Hub change</p></div><button class="btn secondary" id="restore-power">Restore original plan</button></div>`;
 }
 async function applyFpsBoost(){
  if(fpsBoostBusy)return;
  fpsBoostBusy=true;
  if(current==="fps")renderPage();
- let completed=[];
+ let completed=false;
  let errorMessage="";
  try{
-  const plans=await invoke("power_plans");
-  const preferred=plans.find(p=>/^(ultimate performance|high performance)$/i.test(String(p.name||"").trim()));
-  const planNote=preferred?(preferred.active?"The High performance power plan is already active.":`Lio Hub will switch to ${preferred.name}.`):"No built-in High performance plan was found, so the current plan will be kept.";
-  if(!window.confirm("Apply Lio Hub's safe FPS Boost?\n\n• Enable Windows Game Mode\n• Disable Game DVR background capture (Xbox Game Bar background clips may stop)\n• "+planNote+"\n\nOriginal settings will be backed up. This cannot guarantee an FPS increase."))return;
+  if(!window.confirm("Enable Windows Game Mode?\n\nThis changes only Game Mode. Lio Hub will save the original setting and verify the result. Power plan and background capture settings will not be changed."))return;
   gameMode=await invoke("game_mode_enable");
-  completed.push("Windows Game Mode enabled and verified");
+  completed=true;
   recordChange("Enabled Windows Game Mode");
-  captureStatus=await invoke("capture_disable");
-  completed.push("Windows background capture disabled and verified");
-  recordChange("Disabled Windows background capture");
-  if(preferred&&!preferred.active){
-   powerPlans=await invoke("power_plan_apply",{guid:preferred.guid});
-   completed.push(preferred.name+" power plan selected and verified");
-   recordChange("Changed Windows power plan to "+preferred.name);
-  }else if(preferred){powerPlans=plans;}
-  else{powerPlans=plans;}
  }catch(e){
-  errorMessage=(completed.length?completed.join("; ")+". ":"No changes were confirmed. ")+(e.message||String(e));
+  errorMessage=e.message||String(e);
  }finally{
   fpsBoostBusy=false;
   if(current==="fps")renderPage();
   if(errorMessage)showError(errorMessage);
-  else if(completed.length)showSuccess(completed.join(". ")+". Restart Fortnite and compare using the same in-game scene.");
+  else if(completed)showSuccess("Windows Game Mode enabled and verified. Restart Fortnite and compare the same scene. Restore Game Mode if performance gets worse.");
  }
 }
 async function scanFpsPc(){
