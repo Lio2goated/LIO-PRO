@@ -287,6 +287,21 @@ mod tests {
     }
 
     #[test]
+    fn executable_paths_must_be_existing_absolute_exe_files() {
+        let path = std::env::temp_dir().join(format!("lio-hub-gpu-test-{}.exe", std::process::id()));
+        fs::write(&path, b"test executable placeholder").unwrap();
+        let selected = validate_executable_path(&path.to_string_lossy()).unwrap();
+        assert!(selected.to_ascii_lowercase().ends_with(".exe"));
+        assert!(validate_executable_path("relative\\Game.exe").is_err());
+        assert!(validate_executable_path("C:\\missing\\Game.exe").is_err());
+        let wrong_extension = std::env::temp_dir().join(format!("lio-hub-gpu-test-{}.txt", std::process::id()));
+        fs::write(&wrong_extension, b"not an exe").unwrap();
+        assert!(validate_executable_path(&wrong_extension.to_string_lossy()).is_err());
+        let _ = fs::remove_file(path);
+        let _ = fs::remove_file(wrong_extension);
+    }
+
+    #[test]
     fn registry_backup_path_is_stable_and_does_not_expose_game_name() {
         let a = backup_path(Path::new("restore"), r"C:\Games\Game.exe");
         let b = backup_path(Path::new("restore"), r"c:\games\game.EXE");
