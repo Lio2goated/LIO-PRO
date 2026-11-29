@@ -14,6 +14,49 @@ pub struct PingResult {
     pub jitter_ms: Option<f64>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct NetworkAdapterInfo {
+    pub name: String,
+    pub manufacturer: String,
+    pub enabled: String,
+    pub speed: String,
+    pub driver_version: String,
+    pub driver_date: String,
+}
+
+/// Reads a bounded list of physical network adapters and their installed driver metadata.
+pub fn adapters() -> Result<Vec<NetworkAdapterInfo>, String> {
+    if !cfg!(windows) {
+        return Err("Network adapter inventory is currently supported on Windows only.".into());
+    }
+    let script = "$items = Get-CimInstance -ClassName Win32_NetworkAdapter -Filter \"PhysicalAdapter=True\" | Where-Object { $_.Name } | Select-Object -First 16; @($items | ForEach-Object { [pscustomobject]@{ Name=[string]$_.Name; Manufacturer=[string]$_.Manufacturer; Enabled=[string]$_.NetEnabled; Speed=[string]$_.Speed; DriverVersion=[string]$_.DriverVersion; DriverDate=[string]$_.DriverDate } }) | ConvertTo-Json -Compress";
+    let output = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .map_err(|e| format!("Couldn't inspect Windows network adapters: {e}"))?;
+    if !output.status.success() {
+        return Err("Windows could not read network adapter information.".into());
+    }
+    if output.stdout.len() > 64 * 1024 {
+        return Err("Windows returned an unexpectedly large network adapter list.".into());
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let parsed: Vec<NetworkAdapterInfo> = serde_json::from_str(text.trim())
+        .map_err(|_| "Windows returned unreadable network adapter information.".to_string())?;
+    Ok(parsed.into_iter().filter(|a| !a.name.trim().is_empty())
+        .map(|mut a| {
+            a.name.truncate(200);
+            a.manufacturer.truncate(200);
+            a.enabled.truncate(20);
+            a.speed.truncate(40);
+            a.driver_version.truncate(80);
+            a.driver_date.truncate(80);
+            a
+        }).take(16).collect())
+}
+
 pub fn validate_host(host: &str) -> Result<(), String> {
     if host.is_empty() || host.len() > 253 || !host.is_ascii()
         || !host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':'))
