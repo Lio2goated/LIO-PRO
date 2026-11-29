@@ -29,6 +29,8 @@ test("keyboard and pointer diagnostics identify device activity without capturin
   assert.match(ui, /e\.pointerType==="pen"\?"Pen":"Touch"/);
   assert.match(ui, /\["primary","middle","secondary"\]/);
   assert.match(ui, /aria-live="polite"/);
+  assert.match(ui, /id="keyboard-test" tabindex="0" role="group" aria-label="Keyboard test area"/);
+  assert.match(ui, /id="mouse-test" tabindex="0" role="group" aria-label="Mouse test area"/);
   assert.match(ui, /e\.pointerType==="touch"\?"Touch":"Unknown pointer"/);
   const handlers = ui.slice(ui.indexOf('const keyboardTest=page.querySelector'), ui.indexOf('page.querySelector("#scan-games")'));
   assert.doesNotMatch(handlers, /clipboard|localStorage|sessionStorage|value\s*=|innerHTML/);
