@@ -338,7 +338,7 @@ function loadGameExecutableOverrides(){
  try{
   const value=JSON.parse(localStorage.getItem("lio-hub-game-executables-v1")||"{}");
   if(!value||typeof value!=="object"||Array.isArray(value))return {};
-  return Object.fromEntries(Object.entries(value).filter(([folder,exe])=>typeof folder==="string"&&folder.length<=4096&&typeof exe==="string"&&exe.length<=4096&&exe===exe.trim()&&!/[\\u0000-\\u001f]/.test(folder+exe)).slice(0,200));
+  return Object.fromEntries(Object.entries(value).filter(([folder,exe])=>typeof folder==="string"&&folder.length<=4096&&typeof exe==="string"&&exe.length<=4096&&exe===exe.trim()&&!/[\u0000-\u001f]/.test(folder+exe)).slice(0,200));
  }catch{return {};}
 }
 function saveGameExecutableOverrides(){localStorage.setItem("lio-hub-game-executables-v1",JSON.stringify(gameExecutableOverrides));}
