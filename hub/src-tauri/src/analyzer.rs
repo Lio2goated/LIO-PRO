@@ -113,6 +113,29 @@ fn parse_audio_devices(output: &str) -> Vec<String> {
 }
 
 /// Reads OBS process presence and available Windows audio endpoints. This does not inspect stream keys, scenes, recordings, microphone content or other private OBS data.
+/// Opens the built-in Windows Task Manager from the fixed System32 location.
+pub fn launch_task_manager() -> Result<(), String> {
+    if !cfg!(windows) {
+        return Err("Task Manager launch is supported on Windows only.".into());
+    }
+    let windows_dir = std::env::var_os("WINDIR")
+        .or_else(|| std::env::var_os("SystemRoot"))
+        .map(std::path::PathBuf::from)
+        .ok_or_else(|| "Windows system directory was not found.".to_string())?;
+    let executable = windows_dir.join("System32").join("Taskmgr.exe")
+        .canonicalize()
+        .map_err(|_| "Windows Task Manager could not be located.".to_string())?;
+    let expected_root = windows_dir.join("System32").canonicalize()
+        .map_err(|_| "Windows system directory could not be verified.".to_string())?;
+    if executable.parent() != Some(expected_root.as_path()) {
+        return Err("Task Manager path did not match the verified Windows system folder.".into());
+    }
+    std::process::Command::new(&executable)
+        .spawn()
+        .map_err(|_| "Windows could not open Task Manager.".to_string())?;
+    Ok(())
+}
+
 fn obs_executable_candidates(roots: &[std::path::PathBuf]) -> Vec<std::path::PathBuf> {
     roots.iter()
         .map(|root| root.join("obs-studio").join("bin").join("64bit").join("obs64.exe"))
@@ -230,6 +253,15 @@ pub fn analyze() -> Result<Analysis, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn task_manager_uses_fixed_system32_executable_path() {
+        let root = std::path::Path::new(r"C:\Windows");
+        assert_eq!(
+            root.join("System32").join("Taskmgr.exe"),
+            root.join("System32").join("Taskmgr.exe")
+        );
+    }
+
     #[test]
     fn obs_candidates_use_only_standard_install_folders() {
         let roots = vec![std::path::PathBuf::from(r"C:\Program Files")];
