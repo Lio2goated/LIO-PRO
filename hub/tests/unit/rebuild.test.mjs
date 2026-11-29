@@ -370,3 +370,17 @@ test("optimizer modules expose working controls and automatically scan on entry"
   assert.match(ui, /short local test recording before going live/);
   assert.match(ui, /Balanced for everyday use/);
 });
+
+
+test("Live Monitor gives cautious CPU, RAM and low-storage guidance without killing processes or deleting files", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const start = ui.indexOf("function monitorContent(){");
+  const end = ui.indexOf("function monitorPage(){", start);
+  const source = ui.slice(start, end);
+  assert.match(source, /cpuPercent>=85/);
+  assert.match(source, /memoryPercent>=85/);
+  assert.match(source, /d\.free_gb<10/);
+  assert.match(source, /close apps you recognize/);
+  assert.match(source, /will not delete your files automatically/);
+  assert.match(source, /These are simple thresholds, not a diagnosis/);
+});
