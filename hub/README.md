@@ -15,7 +15,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | Network & Ping | Five ICMP requests plus Windows DNS resolution timing, returned addresses and bounded route trace (up to 12 hops) |
 | Macro Studio | Local workflows for copying text, launching approved Windows apps, opening user-supplied HTTPS links and waiting |
 | Streaming Center | Local OBS Studio process detection and read-only listing of available Windows audio endpoints |
-| Live Monitor | Two-second refresh for CPU, memory, storage, adapter names and top processes |
+| Live Monitor | Two-second refresh for CPU, RAM usage percentage, storage free/used percentages, adapter names and top processes |
 | Reports | Saves up to 30 local diagnostic snapshots and records up to 100 successful Windows setting changes |
 | Void AI | Optional local Ollama integration for assistant and coding modes; connects only to 127.0.0.1 and uses models already installed locally |
 | Settings | Local macro and report data management; Windows restore backups are preserved |
