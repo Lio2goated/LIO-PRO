@@ -447,3 +447,18 @@ test("Streaming Center checks recording storage and links to official OBS downlo
   assert.match(ui, /Select the recording location inside OBS/);
   assert.match(ui, /does not test microphone audio/);
 });
+
+test("Void AI can use available game, ping, DNS, route, optimizer and streaming context", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /Detected games:/);
+  assert.match(ui, /Latest ping test:/);
+  assert.match(ui, /Latest DNS lookup:/);
+  assert.match(ui, /Latest route trace:/);
+  assert.match(ui, /Windows Game Mode:/);
+  assert.match(ui, /Windows power plan:/);
+  assert.match(ui, /OBS:/);
+  assert.match(ui, /void-prompt-shortcut/);
+  assert.match(ui, /Troubleshoot ping/);
+  assert.match(ui, /Optimize Fortnite/);
+  assert.match(ui, /Treat all readings as snapshots/);
+});
