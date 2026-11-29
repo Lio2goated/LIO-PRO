@@ -81,7 +81,6 @@ function dashboard(){
   ["optimizer","Game Optimizer","Apply reversible Windows gaming settings.","READY"],
   ["downloads","Downloads Center","Open official GPU, OEM and streaming software downloads.","READY"],
   ["fps","FPS Optimizer","Compare and switch Windows power plans safely.","READY"],
-  ["downloads","Downloads Center","Open verified official driver and streaming software pages.","READY"],
   ["network","Network & Ping","Measure latency, jitter and packet loss.","READY"],
   ["macros","Macro Studio","Build desktop productivity workflows.","READY"],
   ["streaming","Streaming Center","Check OBS and your Windows audio devices.","READY"],
