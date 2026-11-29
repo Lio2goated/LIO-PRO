@@ -1,0 +1,296 @@
+//! Reversible per-game Windows graphics preference.
+//!
+//! Uses the documented per-application UserGpuPreferences registry location. The original
+//! REG_SZ value (or absence of a value) is backed up locally before changing anything.
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{fs, path::{Path, PathBuf}, process::Command};
+
+const REGISTRY_KEY: &str = r"HKCU\Software\Microsoft\DirectX\UserGpuPreferences";
+const HIGH_PERFORMANCE: &str = "GpuPreference=2;";
+const MAX_PATH_BYTES: usize = 4096;
+const MAX_BACKUP_BYTES: usize = 64 * 1024;
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct GameGpuStatus {
+    pub executable: String,
+    pub preference: Option<String>,
+    pub high_performance: bool,
+    pub backed_up: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Backup {
+    executable: String,
+    reg_type: Option<String>,
+    data: Option<String>,
+}
+
+fn validate_executable_path(input: &str) -> Result<String, String> {
+    if input.is_empty() || input.len() > MAX_PATH_BYTES || input.trim() != input
+        || input.chars().any(char::is_control) {
+        return Err("Choose a valid Windows game executable path.".into());
+    }
+    let path = Path::new(input);
+    if !path.is_absolute() || !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("exe")) {
+        return Err("Choose an existing .exe file using its full path.".into());
+    }
+    if !path.is_file() {
+        return Err("That executable could not be found. Scan the game library again and choose an installed game.".into());
+    }
+    let canonical = path.canonicalize().map_err(|e| format!("Couldn't verify the game executable: {e}"))?;
+    let value = canonical.to_string_lossy().into_owned();
+    #[cfg(windows)]
+    let value = {
+        if let Some(rest) = value.strip_prefix(r"\\?\UNC\") {
+            format!(r"\\{rest}")
+        } else if let Some(rest) = value.strip_prefix(r"\\?\") {
+            rest.to_string()
+        } else {
+            value
+        }
+    };
+    if value.len() > MAX_PATH_BYTES || !value.to_ascii_lowercase().ends_with(".exe") {
+        return Err("The selected executable path is not supported.".into());
+    }
+    Ok(value)
+}
+
+fn backup_path(directory: &Path, executable: &str) -> PathBuf {
+    let digest = Sha256::digest(executable.to_lowercase().as_bytes());
+    let name = digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+    directory.join(format!("{name}.json"))
+}
+
+fn parse_registry_value(output: &str, executable: &str) -> Result<Option<(String, String)>, String> {
+    for line in output.lines() {
+        let line = line.trim_start();
+        let Some(rest) = line.strip_prefix(executable) else { continue };
+        let rest = rest.trim_start();
+        let Some((kind, data)) = rest.split_once("REG_SZ") else {
+            return Err("Windows returned an unsupported graphics preference value type.".into());
+        };
+        if !kind.trim().is_empty() {
+            return Err("Windows returned an unreadable graphics preference value.".into());
+        }
+        let data = data.trim_start().trim_end_matches('\r').trim_end().to_string();
+        if data.len() > 4096 || data.chars().any(char::is_control) {
+            return Err("The existing graphics preference value is too large or invalid.".into());
+        }
+        return Ok(Some(("REG_SZ".into(), data)));
+    }
+    Ok(None)
+}
+
+fn registry_read(executable: &str) -> Result<Option<(String, String)>, String> {
+    if !cfg!(windows) {
+        return Err("Per-game graphics preferences are available on Windows only.".into());
+    }
+    let output = Command::new("reg.exe")
+        .args(["query", REGISTRY_KEY, "/v", executable])
+        .output()
+        .map_err(|e| format!("Couldn't read the Windows graphics preference: {e}"))?;
+    if !output.status.success() {
+        let message = format!("{} {}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr)).to_lowercase();
+        if message.contains("unable to find") || message.contains("cannot find") {
+            return Ok(None);
+        }
+        return Err("Couldn't safely read the current Windows graphics preference. No changes were made.".into());
+    }
+    parse_registry_value(&String::from_utf8_lossy(&output.stdout), executable)
+}
+
+fn registry_write(executable: &str, data: &str) -> Result<(), String> {
+    let output = Command::new("reg.exe")
+        .args(["add", REGISTRY_KEY, "/v", executable, "/t", "REG_SZ", "/d", data, "/f"])
+        .output()
+        .map_err(|e| format!("Couldn't update the Windows graphics preference: {e}"))?;
+    if !output.status.success() {
+        return Err("Windows rejected the per-game graphics preference change.".into());
+    }
+    Ok(())
+}
+
+fn registry_delete(executable: &str) -> Result<(), String> {
+    let output = Command::new("reg.exe")
+        .args(["delete", REGISTRY_KEY, "/v", executable, "/f"])
+        .output()
+        .map_err(|e| format!("Couldn't restore the Windows graphics preference: {e}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let message = format!("{} {}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr)).to_lowercase();
+    if message.contains("unable to find") || message.contains("cannot find") {
+        Ok(())
+    } else {
+        Err("Windows couldn't restore the original graphics preference.".into())
+    }
+}
+
+fn read_backup(path: &Path) -> Result<Backup, String> {
+    use std::io::Read;
+    let file = fs::File::open(path).map_err(|_| "No saved per-game graphics restore point was found.".to_string())?;
+    let mut bytes = Vec::with_capacity(1024);
+    file.take((MAX_BACKUP_BYTES + 1) as u64).read_to_end(&mut bytes)
+        .map_err(|_| "Couldn't read the saved graphics restore point.".to_string())?;
+    if bytes.len() > MAX_BACKUP_BYTES {
+        return Err("The saved graphics restore point is too large and was not used.".into());
+    }
+    serde_json::from_slice(&bytes).map_err(|_| "The saved graphics restore point is damaged.".into())
+}
+
+fn validate_backup(backup: &Backup, executable: &str) -> Result<(), String> {
+    if backup.executable != executable {
+        return Err("The saved graphics restore point belongs to a different executable. No changes were made.".into());
+    }
+    match (&backup.reg_type, &backup.data) {
+        (Some(kind), Some(data)) if kind == "REG_SZ" && data.len() <= 4096 && !data.chars().any(char::is_control) => Ok(()),
+        (None, None) => Ok(()),
+        _ => Err("The saved graphics restore point contains an invalid registry value.".into()),
+    }
+}
+
+fn save_backup(path: &Path, executable: &str, current: Option<(String, String)>) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Couldn't create the local restore folder: {e}"))?;
+    }
+    let (reg_type, data) = current.map(|(kind, value)| (Some(kind), Some(value))).unwrap_or((None, None));
+    let backup = Backup { executable: executable.into(), reg_type, data };
+    let bytes = serde_json::to_vec(&backup).map_err(|e| e.to_string())?;
+    if bytes.len() > MAX_BACKUP_BYTES {
+        return Err("The graphics restore point is too large to save.".into());
+    }
+    let temporary = path.with_extension("tmp");
+    fs::write(&temporary, bytes).map_err(|e| format!("Couldn't save the graphics restore point: {e}"))?;
+    fs::rename(&temporary, path).map_err(|e| format!("Couldn't finalize the graphics restore point: {e}"))
+}
+
+fn restore_value(executable: &str, backup: &Backup) -> Result<(), String> {
+    match (&backup.reg_type, &backup.data) {
+        (Some(_), Some(data)) => registry_write(executable, data),
+        (None, None) => registry_delete(executable),
+        _ => Err("The saved graphics restore point is invalid.".into()),
+    }
+}
+
+pub fn status(input: &str, directory: &Path) -> Result<GameGpuStatus, String> {
+    if !cfg!(windows) {
+        return Err("Per-game graphics preferences are available on Windows only.".into());
+    }
+    let executable = validate_executable_path(input)?;
+    let current = registry_read(&executable)?;
+    let path = backup_path(directory, &executable);
+    let backed_up = if path.exists() {
+        let backup = read_backup(&path)?;
+        validate_backup(&backup, &executable)?;
+        true
+    } else {
+        false
+    };
+    Ok(GameGpuStatus {
+        executable,
+        high_performance: current.as_ref().is_some_and(|(_, value)| value == HIGH_PERFORMANCE),
+        preference: current.map(|(_, value)| value),
+        backed_up,
+    })
+}
+
+pub fn set_high_performance(input: &str, directory: &Path) -> Result<GameGpuStatus, String> {
+    if !cfg!(windows) {
+        return Err("Per-game graphics preferences are available on Windows only.".into());
+    }
+    let executable = validate_executable_path(input)?;
+    let path = backup_path(directory, &executable);
+    let current = registry_read(&executable)?;
+    if path.exists() {
+        let backup = read_backup(&path)?;
+        validate_backup(&backup, &executable)?;
+    } else if current.as_ref().is_none_or(|(_, value)| value != HIGH_PERFORMANCE) {
+        save_backup(&path, &executable, current.clone())?;
+    }
+    if current.as_ref().is_some_and(|(_, value)| value == HIGH_PERFORMANCE) {
+        return status(&executable, directory);
+    }
+    registry_write(&executable, HIGH_PERFORMANCE)?;
+    let verified = registry_read(&executable)?;
+    if verified.as_ref().is_some_and(|(_, value)| value == HIGH_PERFORMANCE) {
+        return status(&executable, directory);
+    }
+    let rollback = if path.exists() {
+        read_backup(&path).and_then(|backup| {
+            validate_backup(&backup, &executable)?;
+            restore_value(&executable, &backup)
+        })
+    } else {
+        Ok(())
+    };
+    match rollback {
+        Ok(()) => Err("Windows did not confirm the high-performance GPU preference. The previous setting was restored.".into()),
+        Err(error) => Err(format!("Windows did not confirm the high-performance GPU preference and automatic restore failed: {error}. Use Restore original preference.")),
+    }
+}
+
+pub fn restore(input: &str, directory: &Path) -> Result<GameGpuStatus, String> {
+    if !cfg!(windows) {
+        return Err("Per-game graphics preferences are available on Windows only.".into());
+    }
+    let executable = validate_executable_path(input)?;
+    let path = backup_path(directory, &executable);
+    let backup = read_backup(&path)?;
+    validate_backup(&backup, &executable)?;
+    restore_value(&executable, &backup)?;
+    let verified = registry_read(&executable)?;
+    let matches = match (&backup.reg_type, &backup.data, verified) {
+        (Some("REG_SZ"), Some(original), Some((kind, actual))) => kind == "REG_SZ" && actual == *original,
+        (None, None, None) => true,
+        _ => false,
+    };
+    if !matches {
+        return Err("Windows did not confirm the original graphics preference. The restore point was kept.".into());
+    }
+    fs::remove_file(&path).map_err(|e| format!("Restored the original preference, but couldn't remove its restore point: {e}"))?;
+    status(&executable, directory)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_registry_values_with_paths_containing_spaces() {
+        let exe = r"C:\Program Files\Epic Games\Fortnite\FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe";
+        let output = format!("{exe}    REG_SZ    GpuPreference=2;\r\n");
+        assert_eq!(parse_registry_value(&output, exe).unwrap(), Some(("REG_SZ".into(), HIGH_PERFORMANCE.into())));
+    }
+
+    #[test]
+    fn missing_registry_value_is_reported_as_none() {
+        assert_eq!(parse_registry_value("HKEY_CURRENT_USER\\Software\\Example\r\n", r"C:\Game.exe").unwrap(), None);
+    }
+
+    #[test]
+    fn rejects_unsupported_registry_types() {
+        let exe = r"C:\Game.exe";
+        assert!(parse_registry_value(&format!("{exe}    REG_DWORD    0x2"), exe).is_err());
+    }
+
+    #[test]
+    fn backup_validation_requires_exact_executable_and_valid_value_pair() {
+        let valid = Backup { executable: r"C:\Game.exe".into(), reg_type: Some("REG_SZ".into()), data: Some("GpuPreference=1;".into()) };
+        assert!(validate_backup(&valid, r"C:\Game.exe").is_ok());
+        assert!(validate_backup(&valid, r"C:\Other.exe").is_err());
+        let malformed = Backup { executable: r"C:\Game.exe".into(), reg_type: Some("REG_DWORD".into()), data: Some("2".into()) };
+        assert!(validate_backup(&malformed, r"C:\Game.exe").is_err());
+        let incomplete = Backup { executable: r"C:\Game.exe".into(), reg_type: None, data: Some("x".into()) };
+        assert!(validate_backup(&incomplete, r"C:\Game.exe").is_err());
+    }
+
+    #[test]
+    fn registry_backup_path_is_stable_and_does_not_expose_game_name() {
+        let a = backup_path(Path::new("restore"), r"C:\Games\Game.exe");
+        let b = backup_path(Path::new("restore"), r"c:\games\game.EXE");
+        assert_eq!(a, b);
+        assert!(a.file_name().unwrap().to_string_lossy().ends_with(".json"));
+        assert!(!a.to_string_lossy().contains("Game.exe"));
+    }
+}
