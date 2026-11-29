@@ -26,7 +26,8 @@ test("keyboard and pointer diagnostics identify device activity without capturin
   assert.match(ui, /if\(e\.key===" "\)e\.preventDefault\(\)/);
   assert.match(ui, /e\.repeat\?" \(held\)"/);
   assert.match(ui, /e\.pointerType==="mouse"\?"Mouse"/);
-  assert.match(ui, /e\.pointerType==="pen"\?"Pen":"Touch"/);
+  assert.match(ui, /e\.pointerType==="pen"\?"Pen"/);
+  assert.match(ui, /e\.pointerType==="touch"\?"Touch":"Unknown pointer"/);
   assert.match(ui, /\["primary","middle","secondary"\]/);
   assert.match(ui, /aria-live="polite"/);
   assert.match(ui, /id="keyboard-test" tabindex="0" role="group" aria-label="Keyboard test area"/);
