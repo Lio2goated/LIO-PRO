@@ -206,7 +206,7 @@ fn power_plan_restore(app: tauri::AppHandle) -> Result<Vec<optimization::PowerPl
 }
 
 fn windows_system_executable_path(windows_dir: &std::path::Path, name: &str) -> Result<std::path::PathBuf, String> {
-    if !["clip.exe", "notepad.exe", "calc.exe", "explorer.exe"].contains(&name) {
+    if !["clip.exe", "notepad.exe", "calc.exe", "explorer.exe", "taskmgr.exe", "mspaint.exe", "SnippingTool.exe"].contains(&name) {
         return Err("That Windows helper is not in the safe launch list.".into());
     }
     Ok(windows_dir.join("System32").join(name))
@@ -274,6 +274,9 @@ async fn macro_run(app: tauri::AppHandle, steps: Vec<macros::MacroStep>) -> Resu
                         "notepad" => "notepad.exe",
                         "calculator" => "calc.exe",
                         "file_explorer" => "explorer.exe",
+                        "task_manager" => "taskmgr.exe",
+                        "paint" => "mspaint.exe",
+                        "snipping_tool" => "SnippingTool.exe",
                         _ => return Err("That app is not in the safe launch list.".into()),
                     };
                     let system_executable = windows_system_executable_path(&windows_directory()?, executable)?;
@@ -348,6 +351,9 @@ mod tests {
             windows_system_executable_path(root, "clip.exe").unwrap(),
             root.join("System32").join("clip.exe")
         );
+        assert!(windows_system_executable_path(root, "taskmgr.exe").is_ok());
+        assert!(windows_system_executable_path(root, "mspaint.exe").is_ok());
+        assert!(windows_system_executable_path(root, "SnippingTool.exe").is_ok());
         assert!(windows_system_executable_path(root, "evil.exe").is_err());
         assert!(windows_system_executable_path(root, "..\\evil.exe").is_err());
     }
