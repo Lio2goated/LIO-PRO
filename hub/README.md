@@ -15,7 +15,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | Downloads Center | Opens allowlisted official NVIDIA, AMD, Intel, Microsoft, HP, Dell, Lenovo, ASUS, Acer, MSI, OBS and Ollama download/support pages; detects the PC manufacturer/model and links to a matching OEM support page when recognized; never silently installs software |
 | Network & Ping | Five ICMP requests plus Windows DNS resolution timing, returned addresses, bounded route trace (up to 12 hops), and physical adapter inventory with installed driver version/date and link speed |
 | Macro Studio | Local workflows for copying text, launching approved Windows apps, opening user-supplied HTTPS links and waiting |
-| Streaming Center | Local OBS Studio process detection and read-only listing of available Windows audio endpoints |
+| Streaming Center | OBS process detection, explicit launch from standard install locations, read-only Windows audio endpoint listing and available recording storage |
 | Live Monitor | Two-second refresh for CPU, RAM usage percentage, storage free/used percentages, adapter names and top processes |
 | Reports | Saves up to 30 local diagnostic snapshots with OS, CPU core, storage and top-process details, plus up to 100 successful Windows setting changes |
 | Void AI | Optional local Ollama integration for PC/network/streaming guidance and coding mode; includes available read-only PC, game library, ping, DNS, route, optimization and OBS snapshots plus quick PC/ping/Fortnite prompts and an official Ollama setup link; connects only to 127.0.0.1 and uses models already installed locally |
@@ -29,7 +29,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 - Downloads Center opens official vendor pages only. It does not promise that installing a driver will improve performance; the correct package depends on the exact device and Windows version. Never use a third-party driver pack.
 - Network tests measure the selected host, DNS resolution, latency, jitter and packet loss. Route tracing uses Windows tracert with a 12-hop and per-hop timeout limit. They do not change ISP routing or guarantee lower game ping.
 - Live Monitor does not yet report in-game FPS, GPU utilization or temperatures.
-- OBS detection only checks whether the OBS process is running. It does not read stream keys, scenes or recordings.
+- OBS detection checks whether the OBS process is running. The user can explicitly launch OBS from a standard install location. Lio Hub does not read stream keys, scenes or recordings.
 - Macro Studio is for desktop productivity. It does not automate competitive gameplay, interact with anti-cheat software or bypass protections.
 - No FPS multipliers, ping reductions or other performance gains are guaranteed.
 
