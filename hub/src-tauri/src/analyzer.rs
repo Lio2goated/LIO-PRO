@@ -113,6 +113,35 @@ fn parse_audio_devices(output: &str) -> Vec<String> {
 }
 
 /// Reads OBS process presence and available Windows audio endpoints. This does not inspect stream keys, scenes, recordings, microphone content or other private OBS data.
+fn obs_executable_candidates(roots: &[std::path::PathBuf]) -> Vec<std::path::PathBuf> {
+    roots.iter()
+        .map(|root| root.join("obs-studio").join("bin").join("64bit").join("obs64.exe"))
+        .collect()
+}
+
+/// Launches OBS only from its standard Windows installation locations. No shell or user-supplied path is used.
+pub fn launch_obs() -> Result<(), String> {
+    if !cfg!(windows) {
+        return Err("Launching OBS from Lio Hub is supported on Windows only.".into());
+    }
+    let roots: Vec<std::path::PathBuf> = ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "LOCALAPPDATA"]
+        .iter()
+        .filter_map(|key| std::env::var_os(key).map(std::path::PathBuf::from))
+        .collect();
+    let executable = obs_executable_candidates(&roots).into_iter()
+        .find(|path| path.is_file())
+        .ok_or_else(|| "OBS was not found in its standard install locations. Use Get OBS to install it from the official site.".to_string())?;
+    let executable = executable.canonicalize()
+        .map_err(|_| "Couldn't verify the OBS installation path.".to_string())?;
+    let working_dir = executable.parent()
+        .ok_or_else(|| "Couldn't determine the OBS installation folder.".to_string())?;
+    std::process::Command::new(&executable)
+        .current_dir(working_dir)
+        .spawn()
+        .map_err(|_| "Windows couldn't start OBS. Check the installation and try again.".to_string())?;
+    Ok(())
+}
+
 pub fn streaming_status() -> Result<StreamingStatus, String> {
     let mut sys = System::new().map_err(|e| format!("Couldn't inspect running applications: {e}"))?;
     sys.refresh_processes(ProcessesToUpdate::All, true);
