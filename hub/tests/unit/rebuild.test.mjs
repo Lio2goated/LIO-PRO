@@ -267,6 +267,8 @@ test("Game Library exposes reversible per-game Windows GPU preferences", async (
   assert.match(ui, /invoke\("game_gpu_high_performance"/);
   assert.match(ui, /invoke\("game_gpu_restore"/);
   assert.match(ui, /Use high-performance GPU/);
+  assert.match(ui, /Restore the original GPU preference before changing this game/);
+  assert.match(ui, /status\?\.backed_up\?"disabled"/);
   assert.match(ui, /Restore original/);
   assert.match(ui, /window\.confirm\(.*high-performance GPU/s);
   assert.match(native, /UserGpuPreferences/);
