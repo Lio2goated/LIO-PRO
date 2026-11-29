@@ -110,20 +110,23 @@ async function applyRecommendedGameSettings(){
  const button=document.getElementById("apply-recommended-game-settings");
  if(button){button.disabled=true;button.textContent="Applying…";}
  let completed=[];
+ let errorMessage="";
  try{
   gameMode=await invoke("game_mode_enable");
   completed.push("Windows Game Mode enabled");
   captureStatus=await invoke("capture_disable");
   completed.push("Windows background capture disabled");
   completed.forEach(recordChange);
-  showSuccess("Recommended settings applied and verified. Restart your game before comparing performance.");
  }catch(e){
   if(completed.length)completed.forEach(recordChange);
-  showError((completed.length?completed.join("; ")+". One remaining change failed: ":"No settings were confirmed changed: ")+(e.message||String(e)));
+  errorMessage=(completed.length?completed.join("; ")+". One remaining change failed: ":"No settings were confirmed changed: ")+(e.message||String(e));
  }finally{
   if(current==="optimizer")renderPage();
+  if(errorMessage)showError(errorMessage);
+  else showSuccess("Recommended settings applied and verified. Restart your game before comparing performance.");
  }
 }
+
 async function scanCapture(){
  try{captureStatus=await invoke("capture_status");}
  catch(e){showError(e.message||String(e));}
