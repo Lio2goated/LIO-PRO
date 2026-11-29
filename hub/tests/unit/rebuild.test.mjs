@@ -328,3 +328,15 @@ test("Live Monitor calculates RAM and disk utilization from detected capacity", 
   assert.match(source, /Math\.min\(100,Math\.max\(0,/);
   assert.match(source, /GPU utilization, frame rate and temperatures are not yet available/);
 });
+
+
+test("local reports preserve operating system and CPU core details while accepting older snapshots", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /os_name:analysis\.os_name/);
+  assert.match(ui, /os_version:analysis\.os_version/);
+  assert.match(ui, /cores_physical:analysis\.cores_physical/);
+  assert.match(ui, /cores_logical:analysis\.cores_logical/);
+  assert.match(ui, /x\.cores_logical!==undefined/);
+  assert.match(ui, /x\.os_version!==undefined/);
+  assert.match(ui, /physical \/ \$\{r\.cores_logical\} logical cores/);
+});
