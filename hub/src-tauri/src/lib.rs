@@ -204,6 +204,26 @@ fn windows_directory() -> Result<std::path::PathBuf, String> {
     Ok(std::path::PathBuf::from(root))
 }
 
+fn official_download_url(resource_id: &str) -> Result<&'static str, String> {
+    match resource_id {
+        "nvidia-drivers" => Ok("https://www.nvidia.com/en-us/drivers/"),
+        "amd-drivers" => Ok("https://www.amd.com/en/support.html"),
+        "intel-downloads" => Ok("https://www.intel.com/content/www/us/en/download-center/home.html"),
+        "intel-dsa" => Ok("https://www.intel.com/content/www/us/en/support/detect.html"),
+        "obs-download" => Ok("https://obsproject.com/download"),
+        "windows-drivers" => Ok("https://support.microsoft.com/en-us/windows"),
+        _ => Err("That download resource is not in Lio Hub's official-source list.".into()),
+    }
+}
+
+#[tauri::command]
+async fn open_download_resource(app: tauri::AppHandle, resource_id: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let url = official_download_url(&resource_id)?;
+    app.opener().open_url(url, None::<&str>)
+        .map_err(|e| format!("Couldn't open the official download page: {e}"))
+}
+
 #[tauri::command]
 async fn macro_run(app: tauri::AppHandle, steps: Vec<macros::MacroStep>) -> Result<(), String> {
     macros::validate_steps(&steps)?;
@@ -287,7 +307,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![app_info, pc_analysis, streaming_status, game_scan, game_gpu_pick_executable, game_gpu_status, game_gpu_high_performance, game_gpu_restore, network_ping, network_dns, network_trace, void_ai_models, void_ai_ask, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, capture_status, capture_disable, capture_restore, macro_run, macro_save_file, macro_open_file])
+        .invoke_handler(tauri::generate_handler![app_info, pc_analysis, streaming_status, game_scan, game_gpu_pick_executable, game_gpu_status, game_gpu_high_performance, game_gpu_restore, network_ping, network_dns, network_trace, void_ai_models, void_ai_ask, power_plans, power_plan_apply, power_plan_restore, game_mode_status, game_mode_enable, game_mode_restore, capture_status, capture_disable, capture_restore, macro_run, macro_save_file, macro_open_file, open_download_resource])
         .run(tauri::generate_context!())
         .expect("error while running Lio Hub");
 }
@@ -308,6 +328,15 @@ mod tests {
         );
         assert!(windows_system_executable_path(root, "evil.exe").is_err());
         assert!(windows_system_executable_path(root, "..\\evil.exe").is_err());
+    }
+
+    #[test]
+    fn download_resource_allowlist_contains_only_known_ids() {
+        assert!(official_download_url("nvidia-drivers").unwrap().starts_with("https://www.nvidia.com/"));
+        assert!(official_download_url("intel-dsa").unwrap().starts_with("https://www.intel.com/"));
+        assert!(official_download_url("obs-download").unwrap().starts_with("https://obsproject.com/"));
+        assert!(official_download_url("https://evil.example").is_err());
+        assert!(official_download_url("unknown").is_err());
     }
 
     #[test]
