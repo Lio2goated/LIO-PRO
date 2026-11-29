@@ -187,11 +187,11 @@ fn restore_value(executable: &str, backup: &Backup) -> Result<(), String> {
     }
 }
 
-pub fn status(input: &str, directory: &Path) -> Result<GameGpuStatus, String> {
+pub fn status(input: &str, install_directory: &str, directory: &Path) -> Result<GameGpuStatus, String> {
     if !cfg!(windows) {
         return Err("Per-game graphics preferences are available on Windows only.".into());
     }
-    let executable = validate_executable_path(input)?;
+    let executable = validate_game_executable(input, install_directory)?;
     let current = registry_read(&executable)?;
     let path = backup_path(directory, &executable);
     let backed_up = if path.exists() {
@@ -209,11 +209,11 @@ pub fn status(input: &str, directory: &Path) -> Result<GameGpuStatus, String> {
     })
 }
 
-pub fn set_high_performance(input: &str, directory: &Path) -> Result<GameGpuStatus, String> {
+pub fn set_high_performance(input: &str, install_directory: &str, directory: &Path) -> Result<GameGpuStatus, String> {
     if !cfg!(windows) {
         return Err("Per-game graphics preferences are available on Windows only.".into());
     }
-    let executable = validate_executable_path(input)?;
+    let executable = validate_game_executable(input, install_directory)?;
     let path = backup_path(directory, &executable);
     let current = registry_read(&executable)?;
     if path.exists() {
@@ -223,7 +223,7 @@ pub fn set_high_performance(input: &str, directory: &Path) -> Result<GameGpuStat
         save_backup(&path, &executable, current.clone())?;
     }
     if current.as_ref().is_some_and(|(_, value)| value == HIGH_PERFORMANCE) {
-        return status(&executable, directory);
+        return status(&executable, install_directory, directory);
     }
     registry_write(&executable, HIGH_PERFORMANCE)?;
     let verified = registry_read(&executable);
@@ -245,11 +245,11 @@ pub fn set_high_performance(input: &str, directory: &Path) -> Result<GameGpuStat
     }
 }
 
-pub fn restore(input: &str, directory: &Path) -> Result<GameGpuStatus, String> {
+pub fn restore(input: &str, install_directory: &str, directory: &Path) -> Result<GameGpuStatus, String> {
     if !cfg!(windows) {
         return Err("Per-game graphics preferences are available on Windows only.".into());
     }
-    let executable = validate_executable_path(input)?;
+    let executable = validate_game_executable(input, install_directory)?;
     let path = backup_path(directory, &executable);
     let backup = read_backup(&path)?;
     validate_backup(&backup, &executable)?;
