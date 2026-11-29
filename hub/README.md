@@ -13,12 +13,12 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | Game Optimizer | Reversible Windows Game Mode and Game DVR background-capture settings, with local backups and verification |
 | FPS Optimizer | Lists Windows power plans and switches/restores the active plan with a local backup |
 | Downloads Center | Opens allowlisted official NVIDIA, AMD, Intel, Microsoft and OBS download/support pages; never silently installs software |
-| Network & Ping | Five ICMP requests plus Windows DNS resolution timing, returned addresses and bounded route trace (up to 12 hops) |
+| Network & Ping | Five ICMP requests plus Windows DNS resolution timing, returned addresses, bounded route trace (up to 12 hops), and physical adapter inventory with installed driver version/date and link speed |
 | Macro Studio | Local workflows for copying text, launching approved Windows apps, opening user-supplied HTTPS links and waiting |
 | Streaming Center | Local OBS Studio process detection and read-only listing of available Windows audio endpoints |
 | Live Monitor | Two-second refresh for CPU, RAM usage percentage, storage free/used percentages, adapter names and top processes |
 | Reports | Saves up to 30 local diagnostic snapshots with OS, CPU core, storage and top-process details, plus up to 100 successful Windows setting changes |
-| Void AI | Optional local Ollama integration for assistant and coding modes; connects only to 127.0.0.1 and uses models already installed locally |
+| Void AI | Optional local Ollama integration for PC/network/streaming guidance and coding mode; includes the latest read-only local PC snapshot when available; connects only to 127.0.0.1 and uses models already installed locally |
 | Settings | Local macro and report data management; Windows restore backups are preserved |
 
 ## Important limitations
