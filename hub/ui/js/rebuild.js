@@ -26,6 +26,8 @@ let gameExecutableOverrides = loadGameExecutableOverrides();
 let pingResult = null;
 let dnsResult = null;
 let traceResult = null;
+let networkAdapters = null;
+let networkAdaptersBusy = false;
 let pingHost = "1.1.1.1";
 let powerPlans = null;
 let gameMode = null;
@@ -319,7 +321,16 @@ function networkPage(){
  const result=r?`<div class="stats network-stats">${metric("AVERAGE",r.average_ms===null?"No replies":r.average_ms.toFixed(1)," ms")}${metric("JITTER",r.jitter_ms===null?"—":r.jitter_ms.toFixed(1)," ms")}${metric("PACKET LOSS",r.packet_loss_percent.toFixed(0),"%")}${metric("REPLIES",r.received+" / "+r.sent)}</div><p class="footnote">Tested ${esc(r.host)}. Results reflect this connection and route at the time of testing.</p>`:'<div class="notice">Run a five-packet ping test to measure latency and packet loss.</div>';
  const dns=dnsResult?`<div class="stats">${metric(dnsResult.is_ip_literal?"DNS LOOKUP":"DNS LOOKUP",dnsResult.is_ip_literal?"NOT NEEDED":dnsResult.lookup_ms.toFixed(1),dnsResult.is_ip_literal?"":" ms")}</div><p class="footnote">${dnsResult.is_ip_literal?"The entered value is already an IP address. No DNS request was needed.":"Resolved "+esc(dnsResult.host)+" to: "+dnsResult.addresses.map(esc).join(", ")}</p>`:'<div class="notice">Run a DNS lookup to measure how quickly Windows resolves a hostname.</div>';
  const trace=traceResult?`<div class="notice"><b>Route trace to ${esc(traceResult.host)}</b><ol class="trace-list">${traceResult.hops.map(h=>`<li>${esc(h)}</li>`).join("")}</ol></div>`:"<div class=\"notice\">Route trace has not run yet. It checks up to 12 network hops and does not change your connection.</div>";
- return `<div class="page-heading"><div class="eyebrow">CONNECTION DIAGNOSTICS</div><h1>Network & Ping</h1><p>Measure real network latency, jitter, packet loss, DNS lookup time and the route Windows sees. These tools do not change your ISP route or guarantee lower game ping.</p></div><div class="panel network-panel"><label for="ping-host">Test hostname or IP address</label><div class="ping-form"><input id="ping-host" value="${esc(pingHost)}" maxlength="253" spellcheck="false" placeholder="1.1.1.1"><button class="btn" id="run-ping">Run ping test</button><button class="btn secondary" id="run-dns">DNS lookup</button><button class="btn secondary" id="run-trace">Trace route</button></div><p class="muted">Default target is Cloudflare DNS. You can also test your router or a game server address if you know it. Route trace can take several seconds.</p></div><div class="section-head"><div><h2>Ping measurement</h2><p>Five ICMP echo requests</p></div></div>${result}${pingGuidance(r)}<div class="section-head"><div><h2>DNS resolution</h2><p>Uses the Windows DNS resolver</p></div></div>${dns}<div class="section-head"><div><h2>Route trace</h2><p>Windows route diagnostic, maximum 12 hops</p></div></div>${trace}`;
+ const adapterView=networkAdapters===null?"<div class='notice'>Scan to identify your physical Wi-Fi and Ethernet adapters and their installed driver details.</div>":networkAdapters.length?"<div class='game-list'>"+networkAdapters.map(a=>"<article class='game-row'><div class='game-badge'>"+icon("wifi")+"</div><div class='game-details'><b>"+esc(a.name)+"</b><span>"+esc(a.manufacturer||"Manufacturer not reported")+"</span><small>Status: "+esc(a.enabled==="True"?"Enabled":a.enabled==="False"?"Disabled":"Unknown")+" · Link speed: "+esc(a.speed||"Not reported")+"</small><small>Driver: "+esc(a.driver_version||"Version not reported")+" · "+esc(a.driver_date||"Date not reported")+"</small></div></article>").join("")+"</div>":"<div class='notice'>Windows did not report any physical network adapters.</div>";
+ return `<div class="page-heading"><div class="eyebrow">CONNECTION DIAGNOSTICS</div><h1>Network & Ping</h1><p>Measure real network latency, jitter, packet loss, DNS lookup time and the route Windows sees. These tools do not change your ISP route or guarantee lower game ping.</p></div><div class="panel network-panel"><label for="ping-host">Test hostname or IP address</label><div class="ping-form"><input id="ping-host" value="${esc(pingHost)}" maxlength="253" spellcheck="false" placeholder="1.1.1.1"><button class="btn" id="run-ping">Run ping test</button><button class="btn secondary" id="run-dns">DNS lookup</button><button class="btn secondary" id="run-trace">Trace route</button></div><p class="muted">Default target is Cloudflare DNS. You can also test your router or a game server address if you know it. Route trace can take several seconds.</p></div><div class="section-head"><div><h2>Network adapters</h2><p>Physical Wi-Fi and Ethernet hardware plus installed driver details</p></div><button class="btn secondary" id="scan-adapters" ${networkAdaptersBusy?"disabled":""}>${networkAdaptersBusy?"Scanning…":"Scan adapters"}</button></div>${adapterView}<div class="notice">A driver update may fix compatibility or stability problems, but it cannot guarantee lower ping. Use the Downloads Center and confirm the exact adapter and PC model before installing.</div><div class="section-head"><div><h2>Ping measurement</h2><p>Five ICMP echo requests</p></div></div>${result}${pingGuidance(r)}<div class="section-head"><div><h2>DNS resolution</h2><p>Uses the Windows DNS resolver</p></div></div>${dns}<div class="section-head"><div><h2>Route trace</h2><p>Windows route diagnostic, maximum 12 hops</p></div></div>${trace}`;
+}
+async function scanNetworkAdapters(){
+ networkAdaptersBusy=true;
+ if(current==="network")renderPage();
+ let errorMessage="";
+ try{networkAdapters=await invoke("network_adapters");}
+ catch(e){errorMessage=e.message||String(e);}
+ finally{networkAdaptersBusy=false;if(current==="network"){renderPage();if(errorMessage)showError(errorMessage);}}
 }
 async function runDns(){
  const input=document.getElementById("ping-host");if(!input)return;
@@ -572,6 +583,7 @@ function voidAiPcContext(){
   "RAM: "+analysis.memory_used_gb.toFixed(1)+" GB used of "+analysis.memory_total_gb.toFixed(1)+" GB",
   "Current CPU load at last scan: "+analysis.cpu_usage.toFixed(1)+"%",
   "Drives: "+(disks||"not detected"),
+  "Network adapters: "+((networkAdapters||[]).map(a=>a.name+"; "+a.manufacturer+"; driver "+a.driver_version+"; "+a.speed).join(" | ")||"not scanned"),
   "Use these readings as a snapshot, not live measurements. Do not assume missing hardware details."
  ].join("\n");
 }
@@ -615,6 +627,7 @@ function renderPage(){
  page.querySelectorAll(".set-game-gpu").forEach(b=>b.addEventListener("click",()=>setGameGpu(b.dataset.exe,b.dataset.game,b.dataset.install)));
  page.querySelectorAll(".restore-game-gpu").forEach(b=>b.addEventListener("click",()=>restoreGameGpu(b.dataset.exe,b.dataset.game,b.dataset.install)));
  page.querySelector("#run-ping")?.addEventListener("click",runPing);
+ page.querySelector("#scan-adapters")?.addEventListener("click",scanNetworkAdapters);
  page.querySelector("#run-dns")?.addEventListener("click",runDns);
  page.querySelector("#run-trace")?.addEventListener("click",runTrace);
  page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
@@ -653,6 +666,7 @@ function renderPage(){
   lastAutoScanPage=current;
   if(current==="optimizer"){scanGameMode();scanCapture();}
   else if(current==="fps"&&powerPlans===null)scanPowerPlans();
+  else if(current==="network"&&networkAdapters===null)scanNetworkAdapters();
   else if(current==="streaming"&&streamStatus===null)scanObs();
   else if(current==="monitor"&&!monitorTimer)startLiveMonitor();
  }
