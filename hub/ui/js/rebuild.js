@@ -1,6 +1,6 @@
 const nav = [
   ["dashboard","Dashboard","layout"],["games","Game Library","games"],["optimizer","Game Optimizer","zap"],
-  ["fps","FPS Optimizer","gauge"],["network","Network & Ping","wifi"],["macros","Macro Studio","keyboard"],
+  ["fps","FPS Optimizer","gauge"],["downloads","Downloads Center","download"],["network","Network & Ping","wifi"],["macros","Macro Studio","keyboard"],
   ["streaming","Streaming Center","video"],["monitor","Live Monitor","activity"],["reports","Reports","file"],
   ["void","Void AI","brain"],["settings","Settings","settings"]
 ];
@@ -532,6 +532,22 @@ function startLiveMonitor(){
 function stopLiveMonitor(){
  if(monitorTimer){clearInterval(monitorTimer);monitorTimer=null;}
 }
+const downloadCatalog = [
+ ["nvidia-drivers","NVIDIA graphics drivers","GPU drivers for supported GeForce and NVIDIA graphics cards","GPU / FPS","Choose the exact GPU and Windows version before downloading."],
+ ["amd-drivers","AMD drivers and support","Radeon graphics, Ryzen chipset and supported AMD device drivers","GPU / CHIPSET","Select the exact product family and model."],
+ ["intel-downloads","Intel drivers and software","Intel graphics, wireless, Ethernet and chipset downloads","GPU / NETWORK","Use the product name to find the correct package."],
+ ["intel-dsa","Intel Driver & Support Assistant","Intel's official detection tool for supported Intel hardware","AUTO DETECTION","Checks supported Intel components and lists matching updates."],
+ ["obs-download","OBS Studio","Official OBS Studio installer for Windows","STREAMING","For recording and livestreaming. Check system requirements first."],
+ ["windows-drivers","Windows driver update help","Microsoft instructions for updating drivers safely through Windows","WINDOWS","Check Windows Update and your PC maker's support page first."]
+];
+function downloadsPage(){
+ const cards=downloadCatalog.map(([id,name,desc,tag,note])=>`<article class="panel download-card"><div class="module-top"><span class="pill ready">${esc(tag)}</span></div><h2>${esc(name)}</h2><p>${esc(desc)}</p><p class="footnote">${esc(note)}</p><button class="btn open-download" data-resource="${esc(id)}">Open official page</button></article>`).join("");
+ return `<div class="page-heading"><div class="eyebrow">OFFICIAL SOFTWARE SOURCES</div><h1>Downloads Center</h1><p>Find trusted graphics, chipset, network and streaming downloads from their original publishers.</p></div><div class="notice"><b>Important</b> There is no safe universal ping booster or FPS download. A driver only helps when it matches your exact hardware and Windows version. Laptops and prebuilt PCs may need drivers from their manufacturer first. Lio Hub opens official pages and never silently installs software.</div><div class="module-grid">${cards}</div><div class="notice">Before installing a driver: confirm the exact device model, read the release notes, save your work, and create a Windows restore point when available. Restart only if the installer asks.</div>`;
+}
+async function openDownloadResource(id){
+ try{await invoke("open_download_resource",{resourceId:id});}
+ catch(e){showError(e.message||String(e));}
+}
 function voidAiPage(){
  const models=voidModels===null?'<div class="notice">Check for Ollama and locally installed models. Lio Hub does not download models.</div>':voidModels.length?'<label for="void-model">Local model</label><select id="void-model">'+voidModels.map(m=>'<option value="'+esc(m.name)+'" '+(m.name===selectedVoidModel?'selected':'')+'>'+esc(m.name)+'</option>').join("")+'</select>':'<div class="notice">No local models were found. Install Ollama and download a model first, then scan again.</div>';
  const answer=voidResponse?'<section class="panel void-answer"><h2>Void AI response</h2><pre>'+esc(voidResponse)+'</pre></section>':'';
@@ -572,7 +588,7 @@ function showError(message){
 }
 function renderPage(){
  const page=document.getElementById("page"); if(!page)return;
- page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="macros"?macroPage():current==="monitor"?monitorPage():current==="streaming"?streamingPage():current==="reports"?reportsPage():current==="settings"?settingsPage():current==="void"?voidAiPage():modulePage();
+ page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="downloads"?downloadsPage():current==="macros"?macroPage():current==="monitor"?monitorPage():current==="streaming"?streamingPage():current==="reports"?reportsPage():current==="settings"?settingsPage():current==="void"?voidAiPage():modulePage();
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
@@ -609,6 +625,7 @@ function renderPage(){
  page.querySelector("#clear-change-history-settings")?.addEventListener("click",clearChangeHistory);
  page.querySelectorAll(".delete-report").forEach(b=>b.addEventListener("click",()=>deleteReport(b.dataset.id)));
  page.querySelector("#scan-obs")?.addEventListener("click",scanObs);
+ page.querySelectorAll(".open-download").forEach(b=>b.addEventListener("click",()=>openDownloadResource(b.dataset.resource)));
  page.querySelector("#scan-void-models")?.addEventListener("click",scanVoidModels);
  page.querySelector("#ask-void")?.addEventListener("click",askVoid);
  page.querySelector("#start-monitor")?.addEventListener("click",startLiveMonitor);
