@@ -21,3 +21,5 @@
 .device-list{display:grid;gap:8px;list-style:none;margin:0;padding:0}.device-list li{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow-wrap:anywhere;color:var(--text)}
 
 .void-answer pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:65vh;overflow:auto;margin:0;color:var(--text);font:13px/1.65 ui-monospace,Consolas,monospace}
+
+.game-gpu-controls{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.game-gpu-controls>small{display:block;color:var(--muted);font-size:11px;margin-bottom:9px}.game-gpu-controls>small b{display:inline;color:#d9c5ff;font:600 11px Inter,Segoe UI,sans-serif}.game-gpu-controls .action-row{display:flex;flex-wrap:wrap;gap:7px}.game-gpu-controls .btn{font-size:11px;padding:8px 10px}
