@@ -261,6 +261,9 @@ test("Game Library exposes reversible per-game Windows GPU preferences", async (
   assert.match(ui, /Choose game executable/);
   assert.match(ui, /lio-hub-game-executables-v1/);
   assert.match(ui, /invoke\("game_gpu_status"/);
+  assert.match(ui, /invoke\("game_gpu_status",\{executable,installDirectory\}\)/);
+  assert.match(ui, /invoke\("game_gpu_high_performance",\{executable,installDirectory\}\)/);
+  assert.match(ui, /invoke\("game_gpu_restore",\{executable,installDirectory\}\)/);
   assert.match(ui, /invoke\("game_gpu_high_performance"/);
   assert.match(ui, /invoke\("game_gpu_restore"/);
   assert.match(ui, /Use high-performance GPU/);
