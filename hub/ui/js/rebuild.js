@@ -583,6 +583,12 @@ const downloadCatalog = [
  ["intel-dsa","Intel Driver & Support Assistant","Intel's official detection tool for supported Intel hardware","AUTO DETECTION","Checks supported Intel components and lists matching updates."],
  ["obs-download","OBS Studio","Official OBS Studio installer for Windows","STREAMING","For recording and livestreaming. Check system requirements first."],
  ["windows-drivers","Windows driver update help","Microsoft instructions for updating drivers safely through Windows","WINDOWS","Check Windows Update and your PC maker's support page first."]
+ ["hp-drivers","HP support drivers","Official HP drivers, software and firmware for supported devices","PC MANUFACTURER","Choose your exact HP product model."],
+ ["dell-drivers","Dell support drivers","Official Dell driver and support downloads","PC MANUFACTURER","Choose the exact Dell model or product family."],
+ ["lenovo-drivers","Lenovo PC support","Official Lenovo PC drivers and support","PC MANUFACTURER","Select your exact PC model before installing."],
+ ["asus-drivers","ASUS support downloads","Official ASUS drivers and support packages","PC MANUFACTURER","Choose the exact motherboard or PC model."],
+ ["acer-drivers","Acer drivers and manuals","Official Acer driver and support downloads","PC MANUFACTURER","Confirm the exact Acer model."],
+ ["msi-drivers","MSI support downloads","Official MSI drivers and support downloads","PC MANUFACTURER","Choose the exact motherboard or system model."]
 ];
 function downloadsPage(){
  const cards=downloadCatalog.map(([id,name,desc,tag,note])=>`<article class="panel download-card"><div class="module-top"><span class="pill ready">${esc(tag)}</span></div><h2>${esc(name)}</h2><p>${esc(desc)}</p><p class="footnote">${esc(note)}</p><button class="btn open-download" data-resource="${esc(id)}">Open official page</button></article>`).join("");
