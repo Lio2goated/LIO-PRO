@@ -414,7 +414,11 @@ function loadReports(){
   if(!Array.isArray(value))return [];
   return value.filter(x=>{
    if(!x||typeof x!=="object"||typeof x.id!=="string"||x.id.length>100||!Number.isFinite(x.created_at)||typeof x.cpu_brand!=="string"||x.cpu_brand.length>300||!Number.isFinite(x.cpu_usage)||x.cpu_usage<0||x.cpu_usage>100||!Number.isFinite(x.memory_total_gb)||x.memory_total_gb<=0||!Number.isFinite(x.memory_used_gb)||x.memory_used_gb<0||x.memory_used_gb>x.memory_total_gb+0.2)return false;
-   if(x.os_name!==undefined&&(typeof x.os_name!=="string"||x.os_name.length>100))return false;\n   if(x.os_version!==undefined&&(typeof x.os_version!=="string"||x.os_version.length>200))return false;\n   if(x.cores_physical!==undefined&&x.cores_physical!==null&&(!Number.isSafeInteger(x.cores_physical)||x.cores_physical<1||x.cores_physical>1024))return false;\n   if(!Number.isSafeInteger(x.cores_logical)||x.cores_logical<1||x.cores_logical>2048))return false;\n   if(!Array.isArray(x.gpu_names)||x.gpu_names.length>8||!x.gpu_names.every(name=>typeof name==="string"&&name.length<=300))return false;
+   if(x.os_name!==undefined&&(typeof x.os_name!=="string"||x.os_name.length>100))return false;
+   if(x.os_version!==undefined&&(typeof x.os_version!=="string"||x.os_version.length>200))return false;
+   if(x.cores_physical!==undefined&&x.cores_physical!==null&&(!Number.isSafeInteger(x.cores_physical)||x.cores_physical<1||x.cores_physical>1024))return false;
+   if(x.cores_logical!==undefined&&(!Number.isSafeInteger(x.cores_logical)||x.cores_logical<1||x.cores_logical>2048))return false;
+   if(!Array.isArray(x.gpu_names)||x.gpu_names.length>8||!x.gpu_names.every(name=>typeof name==="string"&&name.length<=300))return false;
    if(!Array.isArray(x.disks)||x.disks.length>64||!x.disks.every(d=>d&&typeof d.mount==="string"&&d.mount.length<=300&&Number.isFinite(d.total_gb)&&d.total_gb>0&&Number.isFinite(d.free_gb)&&d.free_gb>=0&&d.free_gb<=d.total_gb+0.2))return false;
    if(!Array.isArray(x.top_processes)||x.top_processes.length>5||!x.top_processes.every(p=>p&&typeof p.name==="string"&&p.name.length<=300&&Number.isFinite(p.cpu)&&p.cpu>=0&&p.cpu<=100&&Number.isSafeInteger(p.memory_mb)&&p.memory_mb>=0))return false;
    if(x.ping!==null&&x.ping!==undefined&&(!x.ping||typeof x.ping.host!=="string"||x.ping.host.length>253||(x.ping.average_ms!==null&&(!Number.isFinite(x.ping.average_ms)||x.ping.average_ms<0))||!Number.isFinite(x.ping.packet_loss_percent)||x.ping.packet_loss_percent<0||x.ping.packet_loss_percent>100))return false;
