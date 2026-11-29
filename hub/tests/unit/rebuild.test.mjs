@@ -15,7 +15,7 @@ test("rebuilt app exposes the requested core modules", async () => {
 test("dashboard links to every shipped module", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   const dashboard = ui.slice(ui.indexOf("function dashboard(){"), ui.indexOf("const descriptions ="));
-  for (const id of ["games", "fortnite", "optimizer", "fps", "network", "macros", "streaming", "monitor", "reports", "void", "settings"]) {
+  for (const id of ["games", "fortnite", "optimizer", "downloads", "fps", "network", "macros", "streaming", "monitor", "reports", "void", "settings"]) {
     assert.match(dashboard, new RegExp('\\["' + id + '",'));
   }
 });
