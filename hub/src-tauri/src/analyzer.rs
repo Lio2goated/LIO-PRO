@@ -1,6 +1,7 @@
 //! Read-only local PC analysis for the Windows desktop utility.
 
 use serde::Serialize;
+use std::sync::OnceLock;
 use sysinfo::{Disks, ProcessesToUpdate, System};
 
 #[derive(Serialize, Debug, Clone)]
@@ -92,6 +93,16 @@ fn detect_system_identity() -> (String, String) {
 
 #[cfg(not(windows))]
 fn detect_system_identity() -> (String, String) { ("Unknown".into(), "Unknown".into()) }
+
+fn cached_gpu_names() -> Vec<String> {
+    static GPU_NAMES: OnceLock<Vec<String>> = OnceLock::new();
+    GPU_NAMES.get_or_init(detect_gpu_names).clone()
+}
+
+fn cached_system_identity() -> (String, String) {
+    static SYSTEM_IDENTITY: OnceLock<(String, String)> = OnceLock::new();
+    SYSTEM_IDENTITY.get_or_init(detect_system_identity).clone()
+}
 
 
 #[derive(Serialize, Debug, Clone)]
@@ -235,13 +246,13 @@ pub fn analyze() -> Result<Analysis, String> {
         })
         .collect();
 
-    let (system_manufacturer, system_model) = detect_system_identity();
+    let (system_manufacturer, system_model) = cached_system_identity();
     Ok(Analysis {
         system_manufacturer,
         system_model,
         os_name: System::name().unwrap_or_else(|_| "Unknown".into()),
         os_version: System::long_os_version().or_else(|_| System::os_version()).unwrap_or_default(),
-        gpu_names: detect_gpu_names(),
+        gpu_names: cached_gpu_names(),
         cpu_brand: cpus.first().map(|c| c.brand().trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| "Unknown processor".into()),
         cores_physical: System::physical_core_count().ok(),
         cores_logical: logical,
@@ -256,6 +267,12 @@ pub fn analyze() -> Result<Analysis, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cached_hardware_metadata_matches_detection_helpers() {
+        assert_eq!(super::cached_gpu_names(), super::detect_gpu_names());
+        assert_eq!(super::cached_system_identity(), super::detect_system_identity());
+    }
+
     #[test]
     fn task_manager_uses_fixed_system32_executable_path() {
         let root = std::path::Path::new(r"C:\Windows");
