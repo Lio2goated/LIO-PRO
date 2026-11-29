@@ -554,6 +554,10 @@ async function scanObs(){
  if(current==="streaming")renderPage();
  if(errors.length)showError(errors.join("; "));
 }
+async function launchTaskManager(){
+ try{await invoke("launch_task_manager");}
+ catch(e){showError(e.message||String(e));}
+}
 function monitorContent(){
  const a=analysis;
  if(!a)return '<div class="notice">Start monitoring to collect hardware readings from this PC.</div>';
@@ -566,7 +570,7 @@ function monitorContent(){
  if(memoryPercent>=85)guidance.push("RAM use is high. Save your work, then close unused browser tabs and apps you recognize.");
  if((a.disks||[]).some(d=>d.total_gb-d.free_gb>=0&&d.free_gb<10))guidance.push("A detected drive has less than 10 GB free. Use Windows Storage settings to review cleanup options; Lio Hub will not delete your files automatically.");
  const advice=guidance.length?`<div class="notice"><b>PC health suggestions</b><ul>${guidance.map(item=>`<li>${esc(item)}</li>`).join("")}</ul><small>These are simple thresholds, not a diagnosis. Recheck after closing apps or freeing space.</small></div>`:`<div class="notice">No high CPU/RAM or low-drive-space warning was detected in this sample.</div>`;
- return `<div class="stats">${stat("CPU LOAD",a.cpu_usage.toFixed(1)+"%","Current system reading")}${stat("MEMORY",a.memory_used_gb.toFixed(1)+" / "+a.memory_total_gb.toFixed(1)+" GB",memoryPercent.toFixed(1)+"% of detected RAM in use")}${stat("PROCESSOR",esc(a.cpu_brand),a.cores_logical+" logical cores")}${stat("GRAPHICS",esc((a.gpu_names||[]).join(", ")||"Not detected"),"Adapter name only")}</div><div class="panel"><h2>Live utilization</h2><label>CPU · ${a.cpu_usage.toFixed(1)}%</label><progress max="100" value="${cpuPercent}"></progress><label>RAM · ${memoryPercent.toFixed(1)}%</label><progress max="100" value="${memoryPercent}"></progress></div><div class="section-head"><div><h2>Storage</h2><p>Free space and used percentage on detected drives</p></div></div><div class="stats">${disks||'<div class="notice">No supported local drives detected.</div>'}</div><div class="section-head"><div><h2>Top processes</h2><p>Sorted by CPU use during the latest sample</p></div></div><div class="table-wrap"><table><thead><tr><th>Process</th><th>CPU</th><th>Memory</th></tr></thead><tbody>${processes||'<tr><td colspan="3">No process data</td></tr>'}</tbody></table></div>${advice}<p class="footnote">Readings refresh every two seconds while monitoring is active. GPU utilization, frame rate and temperatures are not yet available from this monitor.</p>`;
+ return `<div class="stats">${stat("CPU LOAD",a.cpu_usage.toFixed(1)+"%","Current system reading")}${stat("MEMORY",a.memory_used_gb.toFixed(1)+" / "+a.memory_total_gb.toFixed(1)+" GB",memoryPercent.toFixed(1)+"% of detected RAM in use")}${stat("PROCESSOR",esc(a.cpu_brand),a.cores_logical+" logical cores")}${stat("GRAPHICS",esc((a.gpu_names||[]).join(", ")||"Not detected"),"Adapter name only")}</div><div class="panel"><div class="section-head"><div><h2>Live utilization</h2><p>Open Windows Task Manager for more process details</p></div><button class="btn secondary" id="open-task-manager">Open Task Manager</button></div><label>CPU · ${a.cpu_usage.toFixed(1)}%</label><progress max="100" value="${cpuPercent}"></progress><label>RAM · ${memoryPercent.toFixed(1)}%</label><progress max="100" value="${memoryPercent}"></progress></div><div class="section-head"><div><h2>Storage</h2><p>Free space and used percentage on detected drives</p></div></div><div class="stats">${disks||'<div class="notice">No supported local drives detected.</div>'}</div><div class="section-head"><div><h2>Top processes</h2><p>Sorted by CPU use during the latest sample</p></div></div><div class="table-wrap"><table><thead><tr><th>Process</th><th>CPU</th><th>Memory</th></tr></thead><tbody>${processes||'<tr><td colspan="3">No process data</td></tr>'}</tbody></table></div>${advice}<p class="footnote">Readings refresh every two seconds while monitoring is active. GPU utilization, frame rate and temperatures are not yet available from this monitor.</p>`;
 }
 function monitorPage(){
  return `<div class="page-heading"><div class="eyebrow">HARDWARE TELEMETRY</div><h1>Live Monitor</h1><p>Live CPU and RAM utilization, drive capacity and the busiest processes on this PC.</p></div><div class="action-row"><button class="btn" id="start-monitor" ${monitorTimer?"disabled":""}>Start monitoring</button><button class="btn secondary" id="stop-monitor" ${monitorTimer?"":"disabled"}>Stop monitoring</button></div><div id="monitor-content">${monitorContent()}</div>`;
@@ -739,6 +743,7 @@ function renderPage(){
  page.querySelector("#scan-void-models")?.addEventListener("click",scanVoidModels);
  page.querySelector("#ask-void")?.addEventListener("click",askVoid);
  page.querySelector("#start-monitor")?.addEventListener("click",startLiveMonitor);
+ page.querySelector("#open-task-manager")?.addEventListener("click",launchTaskManager);
  page.querySelector("#stop-monitor")?.addEventListener("click",()=>{stopLiveMonitor();renderPage();});
  page.querySelector("#back")?.addEventListener("click",()=>{current="dashboard";layout();renderPage();});
  if(lastAutoScanPage!==current){
