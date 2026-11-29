@@ -471,3 +471,15 @@ test("Void AI explains local Ollama setup and opens its official installer page"
   assert.match(ui, /openDownloadResource\("ollama-download"\)/);
   assert.match(native, /"ollama-download" => Ok\("https:\/\/ollama\.com\/download"\)/);
 });
+
+test("Downloads Center recommends the detected PC maker without guessing a driver", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const analyzer = await read("../../src-tauri/src/analyzer.rs");
+  assert.match(analyzer, /system_manufacturer/);
+  assert.match(analyzer, /system_model/);
+  assert.match(analyzer, /Win32_ComputerSystem/);
+  assert.match(ui, /function detectedOemDownloadId\(\)/);
+  assert.match(ui, /Open matching manufacturer support/);
+  assert.match(ui, /Choose the PC manufacturer below and confirm the exact model/);
+  assert.match(ui, /PC MODEL/);
+});
