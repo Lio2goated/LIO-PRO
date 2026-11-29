@@ -124,16 +124,27 @@ pub fn launch_obs() -> Result<(), String> {
     if !cfg!(windows) {
         return Err("Launching OBS from Lio Hub is supported on Windows only.".into());
     }
-    let roots: Vec<std::path::PathBuf> = ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "LOCALAPPDATA"]
-        .iter()
-        .filter_map(|key| std::env::var_os(key).map(std::path::PathBuf::from))
-        .collect();
-    let executable = obs_executable_candidates(&roots).into_iter()
+    let roots: Vec<std::path::PathBuf> = [
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "ProgramW6432",
+        "LOCALAPPDATA",
+    ]
+    .iter()
+    .filter_map(|key| std::env::var_os(key).map(std::path::PathBuf::from))
+    .collect();
+    let executable = obs_executable_candidates(&roots)
+        .into_iter()
         .find(|path| path.is_file())
-        .ok_or_else(|| "OBS was not found in its standard install locations. Use Get OBS to install it from the official site.".to_string())?;
-    let executable = executable.canonicalize()
+        .ok_or_else(|| {
+            "OBS was not found in its standard install locations. Use Get OBS to install it from the official site."
+                .to_string()
+        })?;
+    let executable = executable
+        .canonicalize()
         .map_err(|_| "Couldn't verify the OBS installation path.".to_string())?;
-    let working_dir = executable.parent()
+    let working_dir = executable
+        .parent()
         .ok_or_else(|| "Couldn't determine the OBS installation folder.".to_string())?;
     std::process::Command::new(&executable)
         .current_dir(working_dir)
@@ -223,7 +234,12 @@ mod tests {
     fn obs_candidates_use_only_standard_install_folders() {
         let roots = vec![std::path::PathBuf::from(r"C:\Program Files")];
         let paths = super::obs_executable_candidates(&roots);
-        assert_eq!(paths, vec![std::path::PathBuf::from(r"C:\Program Files\obs-studio\bin\64bit\obs64.exe")]);
+        assert_eq!(
+            paths,
+            vec![std::path::PathBuf::from(
+                r"C:\Program Files\obs-studio\bin\64bit\obs64.exe"
+            )]
+        );
     }
 
     #[test]
