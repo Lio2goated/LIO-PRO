@@ -316,6 +316,21 @@ mod tests {
     }
 
     #[test]
+    fn manually_selected_executable_must_be_inside_the_game_folder() {
+        let root = std::env::temp_dir().join(format!("lio-hub-game-root-{}", std::process::id()));
+        let outside = std::env::temp_dir().join(format!("lio-hub-game-outside-{}.exe", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let inside = root.join("Game.exe");
+        fs::write(&inside, b"game executable placeholder").unwrap();
+        fs::write(&outside, b"outside executable placeholder").unwrap();
+        assert!(validate_game_executable(&inside.to_string_lossy(), &root.to_string_lossy()).is_ok());
+        assert!(validate_game_executable(&outside.to_string_lossy(), &root.to_string_lossy()).is_err());
+        let _ = fs::remove_file(inside);
+        let _ = fs::remove_file(outside);
+        let _ = fs::remove_dir(root);
+    }
+
+    #[test]
     fn registry_backup_path_is_stable_and_does_not_expose_game_name() {
         let a = backup_path(Path::new("restore"), r"C:\Games\Game.exe");
         let b = backup_path(Path::new("restore"), r"c:\games\game.EXE");
