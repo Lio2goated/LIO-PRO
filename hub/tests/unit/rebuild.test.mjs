@@ -20,6 +20,30 @@ test("dashboard links to every shipped module", async () => {
   }
 });
 
+test("saved input layout notes reject malformed local storage and keep bounded values", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const start = ui.indexOf("function loadInputMap(kind){");
+  const end = ui.indexOf("function inputMapEditor(", start);
+  assert.ok(start >= 0 && end > start, "input layout loader is present");
+  const defaults = {
+    controller: [["Move", "Left stick"], ["Jump", "A / Cross"]],
+    keyboard: [["Forward", "W"], ["Jump", "Space"]]
+  };
+  const run = stored => {
+    const sandbox = {
+      inputMapDefaults: defaults,
+      localStorage: { getItem: () => stored },
+      JSON, Array, Object, String
+    };
+    return runInNewContext(ui.slice(start, end) + "\\nloadInputMap", sandbox);
+  };
+  assert.deepEqual(run('{"controller":[["Injected label","X"]]}')("controller"), defaults.controller);
+  assert.deepEqual(run('{"controller":[["Move",42],["Jump","Z"]]}')("controller"), [["Move","Left stick"],["Jump","Z"]]);
+  assert.deepEqual(run('{"controller":[["Move","X".repeat(80)],["Jump","Z"]]}')("controller"), [["Move","X".repeat(40)],["Jump","Z"]]);
+  assert.deepEqual(run("null")("controller"), defaults.controller);
+  assert.deepEqual(run("{broken")("controller"), defaults.controller);
+});
+
 test("Fortnite Tweaks page exposes reversible Windows controls and honest in-game guidance", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /function fortniteTweaksPage\(\)/);
