@@ -537,9 +537,9 @@ async function launchObs(){
  if(button){button.disabled=true;button.textContent="Launching…";}
  try{
   await invoke("launch_obs");
-  const page=document.getElementById("page");
-  if(page)page.insertAdjacentHTML("afterbegin",'<div class="notice">OBS launch requested. Scan again in a moment to confirm it is running.</div>');
   await scanObs();
+  const page=document.getElementById("page");
+  if(page)page.insertAdjacentHTML("afterbegin",'<div class="notice">OBS launch requested. Check the status above to confirm it is running.</div>');
  }catch(e){showError(e.message||String(e));}
  finally{const currentButton=document.getElementById("launch-obs");if(currentButton&&!streamStatus?.obs_running){currentButton.disabled=false;currentButton.textContent="Launch OBS";}}
 }
