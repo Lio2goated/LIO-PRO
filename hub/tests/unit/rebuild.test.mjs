@@ -496,3 +496,17 @@ test("Streaming Center can explicitly launch OBS from a verified standard instal
   assert.match(lib, /async fn launch_obs\(\)/);
   assert.match(lib, /launch_obs, streaming_status/);
 });
+
+test("Live Monitor opens Windows Task Manager through a fixed System32 path", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const native = await read("../../src-tauri/src/analyzer.rs");
+  const lib = await read("../../src-tauri/src/lib.rs");
+  assert.match(ui, /id="open-task-manager"/);
+  assert.match(ui, /addEventListener\("click",launchTaskManager\)/);
+  assert.match(ui, /invoke\("launch_task_manager"\)/);
+  assert.match(native, /fn task_manager_executable_path/);
+  assert.match(native, /System32.*Taskmgr\.exe/);
+  assert.match(native, /canonicalize\(\)/);
+  assert.match(lib, /async fn launch_task_manager\(\)/);
+  assert.match(lib, /launch_task_manager, launch_obs/);
+});
