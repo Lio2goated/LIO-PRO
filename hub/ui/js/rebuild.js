@@ -724,7 +724,13 @@ function renderPage(){
  page.querySelector("#run-dns")?.addEventListener("click",runDns);
  page.querySelector("#run-trace")?.addEventListener("click",runTrace);
  page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
- page.querySelector("#scan-game-mode")?.addEventListener("click",scanGameMode);\n page.querySelector("#fortnite-scan-windows")?.addEventListener("click",async()=>{await Promise.allSettled([scanGameMode(),scanCapture()]);});\n page.querySelector("#fortnite-enable-game-mode")?.addEventListener("click",enableGameMode);\n page.querySelector("#fortnite-restore-game-mode")?.addEventListener("click",restoreGameMode);\n page.querySelector("#fortnite-disable-capture")?.addEventListener("click",disableCapture);\n page.querySelector("#fortnite-restore-capture")?.addEventListener("click",restoreCapture);\n page.querySelector("#fortnite-apply-recommended")?.addEventListener("click",applyRecommendedGameSettings);
+ page.querySelector("#scan-game-mode")?.addEventListener("click",scanGameMode);
+ page.querySelector("#fortnite-scan-windows")?.addEventListener("click",async()=>{await Promise.allSettled([scanGameMode(),scanCapture()]);});
+ page.querySelector("#fortnite-enable-game-mode")?.addEventListener("click",enableGameMode);
+ page.querySelector("#fortnite-restore-game-mode")?.addEventListener("click",restoreGameMode);
+ page.querySelector("#fortnite-disable-capture")?.addEventListener("click",disableCapture);
+ page.querySelector("#fortnite-restore-capture")?.addEventListener("click",restoreCapture);
+ page.querySelector("#fortnite-apply-recommended")?.addEventListener("click",applyRecommendedGameSettings);
  page.querySelector("#apply-recommended-game-settings")?.addEventListener("click",applyRecommendedGameSettings);
  page.querySelector("#scan-capture")?.addEventListener("click",scanCapture);
  page.querySelector("#disable-capture")?.addEventListener("click",disableCapture);
