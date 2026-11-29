@@ -1,5 +1,5 @@
 const nav = [
-  ["dashboard","Dashboard","layout"],["games","Game Library","games"],["fortnite","Fortnite Tweaks","zap"],["optimizer","Game Optimizer","zap"],
+  ["dashboard","Dashboard","layout"],["games","Game Library","games"],["inputs","Controller & KBM","keyboard"],["fortnite","Fortnite Tweaks","zap"],["optimizer","Game Optimizer","zap"],
   ["fps","FPS Optimizer","gauge"],["downloads","Downloads Center","file"],["network","Network & Ping","wifi"],["macros","Macro Studio","keyboard"],
   ["streaming","Streaming Center","video"],["monitor","Live Monitor","activity"],["reports","Reports","file"],
   ["void","Void AI","brain"],["settings","Settings","settings"]
@@ -109,6 +109,22 @@ const descriptions = {
  settings:["Settings","Control local data, permissions, backups and restore points.","Manage saved macros, reports and change history. Windows restore backups are preserved separately."]
 };
 
+function inputSetupPage(){
+ const pads = typeof navigator.getGamepads === "function" ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+ const padMarkup = pads.length ? pads.map((pad,i)=>`<div class="device-row"><div><b>${esc(pad.id||"Controller")}</b><small>Controller ${i+1} · ${pad.mapping==="standard"?"Standard mapping":"Custom or browser mapping"} · ${pad.buttons.length} buttons · ${pad.axes.length} axes</small></div><span class="pill ready">CONNECTED</span></div>`).join("") : '<div class="notice">No controller detected by the app right now. Connect your controller, then scan again. Some wireless controllers may appear only after pairing.</div>';
+ return '<div class="page-heading"><div class="eyebrow">INPUT DEVICE SETUP</div><h1>Controller & Keyboard / Mouse</h1><p>One place to check your connected input devices and review Fortnite setup. Detection is read-only and does not inject inputs into games.</p></div>'+
+ '<div class="panel"><div class="section-head"><div><h2>Connected controllers</h2><p>Windows and the app browser expose supported gamepads through a read-only device API.</p></div><button class="btn secondary" id="scan-input-controllers">Scan controllers</button></div><div id="controller-results">${padMarkup}</div><p class="footnote">Xbox and PlayStation controllers are supported when Windows exposes them as gamepads. Exact features vary by connection method and driver.</p></div>'+
+ '<div class="panel"><h2>Keyboard and mouse check</h2><p>Click the test area, then press a key or move/click your mouse. Lio Hub only displays the latest input type and does not record typed text.</p><div class="input-test-grid"><div class="input-test" id="keyboard-test" tabindex="0" role="group" aria-label="Keyboard test area"><b>Keyboard test</b><span id="keyboard-test-status">Click here and press any key</span></div><div class="input-test" id="mouse-test" tabindex="0" role="group" aria-label="Mouse test area"><b>Mouse test</b><span id="mouse-test-status">Move or click inside this area</span></div></div><p class="footnote">This is a basic device interaction check, not a latency benchmark. It does not measure polling rate, click latency or Fortnite input delay.</p></div>'+
+ '<div class="panel"><h2>Fortnite controller setup</h2><ul><li><b>PlayStation:</b> connect by USB or pair Bluetooth in Windows. Confirm the controller appears in Windows game controller settings before launching Fortnite.</li><li><b>Xbox:</b> connect by USB or pair Bluetooth. Check Xbox Accessories for supported controller firmware and configuration options.</li><li><b>Button layout:</b> choose your preferred in-game layout in Fortnite. Keep build, edit, jump and confirm actions comfortable and consistent.</li><li><b>Stick settings:</b> adjust dead zones and input curve in Fortnite gradually. Test one change at a time and keep a note of the previous values.</li></ul><p class="footnote">Lio Hub provides setup guidance. It does not remap or synthesize competitive gameplay inputs, chain build/edit actions, or interact with Fortnite or anti-cheat processes.</p></div>'+
+ '<div class="panel"><h2>Keyboard and mouse setup</h2><ul><li><b>Windows pointer:</b> review Enhance pointer precision in Additional mouse settings and choose the setting that feels consistent for you.</li><li><b>Polling rate:</b> use the mouse maker’s official software if your device supports adjustable polling. Higher settings are not guaranteed to improve performance and can increase system load.</li><li><b>Fortnite keybinds:</b> configure movement, build, edit, confirm and weapon slots in Fortnite Settings. Avoid duplicate or conflicting binds.</li><li><b>Display:</b> verify the monitor is using its supported refresh rate in Windows Advanced display.</li></ul><p class="footnote">No mouse macro chains, rapid-fire, aim scripts or automated building/editing. Standard keybinds and accessibility features remain under your control.</p></div>'+
+ '<div class="panel"><h2>Input responsiveness diagnostics</h2><p>Use Live Monitor to check whether CPU or memory load is unusually high, Network & Ping to measure connection quality, and Fortnite Tweaks to review supported Windows settings.</p><div class="action-row"><button class="btn secondary" data-page="fortnite">Open Fortnite Tweaks</button><button class="btn secondary" data-page="monitor">Open Live Monitor</button><button class="btn secondary" data-page="network">Open Network & Ping</button></div><p class="footnote">Lio Hub does not claim to measure end-to-end controller, mouse, keyboard or display latency without dedicated measurement hardware.</p></div>';
+}
+function scanInputControllers(){
+ const area=document.getElementById("controller-results"); if(!area)return;
+ if(typeof navigator.getGamepads!=="function"){area.innerHTML='<div class="notice">Controller detection is not available in this app environment. Use Windows game controller settings to confirm the device.</div>';return;}
+ const pads=Array.from(navigator.getGamepads()).filter(Boolean);
+ area.innerHTML=pads.length?pads.map((pad,i)=>`<div class="device-row"><div><b>${esc(pad.id||"Controller")}</b><small>Controller ${i+1} · ${pad.mapping==="standard"?"Standard mapping":"Custom or browser mapping"} · ${pad.buttons.length} buttons · ${pad.axes.length} axes</small></div><span class="pill ready">CONNECTED</span></div>`).join(""):'<div class="notice">No controller detected. Connect or pair it, then scan again.</div>';
+}
 function fortniteTweaksPage(){
  const gameModeState=gameMode===null?"Not scanned":gameMode.enabled?"Enabled":"Disabled";
  const captureState=captureStatus===null?"Not scanned":captureStatus.background_capture_enabled?"Enabled":"Disabled";
@@ -716,9 +732,16 @@ function showError(message){
 }
 function renderPage(){
  const page=document.getElementById("page"); if(!page)return;
- page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="fortnite"?fortniteTweaksPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="downloads"?downloadsPage():current==="macros"?macroPage():current==="monitor"?monitorPage():current==="streaming"?streamingPage():current==="reports"?reportsPage():current==="settings"?settingsPage():current==="void"?voidAiPage():modulePage();
+ page.innerHTML=current==="dashboard"?dashboard():current==="games"?gamesPage():current==="inputs"?inputSetupPage():current==="fortnite"?fortniteTweaksPage():current==="optimizer"?gameOptimizerPage():current==="network"?networkPage():current==="fps"?powerPage():current==="downloads"?downloadsPage():current==="macros"?macroPage():current==="monitor"?monitorPage():current==="streaming"?streamingPage():current==="reports"?reportsPage():current==="settings"?settingsPage():current==="void"?voidAiPage():modulePage();
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
+ page.querySelector("#scan-input-controllers")?.addEventListener("click",scanInputControllers);
+ const keyboardTest=page.querySelector("#keyboard-test");
+ keyboardTest?.addEventListener("keydown",e=>{const out=page.querySelector("#keyboard-test-status");if(out)out.textContent="Key detected: "+(e.key===" "?"Space":e.key.length===1?"A key was pressed":e.key);});
+ const mouseTest=page.querySelector("#mouse-test");
+ mouseTest?.addEventListener("pointermove",()=>{const out=page.querySelector("#mouse-test-status");if(out)out.textContent="Mouse movement detected";});
+ mouseTest?.addEventListener("pointerdown",()=>{const out=page.querySelector("#mouse-test-status");if(out)out.textContent="Mouse button detected";});
+
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
  page.querySelectorAll(".choose-game-exe").forEach(b=>b.addEventListener("click",()=>chooseGameExecutable(b.dataset.install,b.dataset.game)));
  page.querySelectorAll(".check-game-gpu").forEach(b=>b.addEventListener("click",()=>checkGameGpu(b.dataset.exe,b.dataset.install)));
