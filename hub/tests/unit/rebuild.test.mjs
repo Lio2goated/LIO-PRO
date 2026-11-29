@@ -427,3 +427,23 @@ test("Network & Ping detects physical adapters and displays driver details", asy
   assert.match(native, /DriverDate/);
   assert.match(commands, /network_adapters/);
 });
+
+test("FPS Optimizer includes a hardware scan and cautious actionable recommendations", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /function fpsRecommendations\(\)/);
+  assert.match(ui, /id="scan-fps-pc"/);
+  assert.match(ui, /invoke\("pc_analysis"\)/);
+  assert.match(ui, /This short system sample does not prove the game is CPU-limited/);
+  assert.match(ui, /GPU load, temperature and in-game FPS are not measured here/);
+  assert.match(ui, /Top background processes/);
+});
+
+test("Streaming Center checks recording storage and links to official OBS download", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /Recording storage/);
+  assert.match(ui, /streamAnalysis\.disks/);
+  assert.match(ui, /id="open-obs-download"/);
+  assert.match(ui, /openDownloadResource\("obs-download"\)/);
+  assert.match(ui, /Select the recording location inside OBS/);
+  assert.match(ui, /does not test microphone audio/);
+});
