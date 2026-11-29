@@ -505,14 +505,14 @@ test("Network & Ping detects physical adapters and displays driver details", asy
 test("FPS Optimizer changes one reversible setting at a time", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   const start = ui.indexOf("async function applyFpsBoost(){");
-  const end = ui.indexOf("\\nasync function scanFpsPc(){", start);
+  const end = ui.indexOf("\nasync function scanFpsPc(){", start);
   const handler = ui.slice(start, end);
   assert.match(ui, /id="apply-fps-boost"/);
-  assert.match(ui, /async function applyFpsBoost\\(\\)/);
+  assert.match(ui, /async function applyFpsBoost\(\)/);
   assert.match(ui, /Enable Game Mode/);
-  assert.match(handler, /invoke\\("game_mode_enable"\\)/);
+  assert.match(handler, /invoke\("game_mode_enable"\)/);
   assert.doesNotMatch(handler, /capture_disable|power_plan_apply|power_plans/);
-  assert.match(handler, /recordChange\\("Enabled Windows Game Mode"\\)/);
+  assert.match(handler, /recordChange\("Enabled Windows Game Mode"\)/);
   assert.match(ui, /Those remain separate controls so you can test each change individually/);
 });
 
