@@ -35,7 +35,7 @@
 ## Core capabilities
 
 ### Dashboard and hardware detection
-- Current: read-only CPU, GPU adapter names, memory, storage and uptime summary.
+- Current: read-only operating system/version, CPU model and physical/logical core counts, GPU adapter names, memory, storage and uptime summary.
 - Deferred: display refresh rate, live GPU utilization/temperature and in-game FPS sources.
 - Show only readings actually available from Windows; explain when hardware or a driver may be the limiting factor instead of promising impossible gains.
 
