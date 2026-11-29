@@ -42,7 +42,7 @@
 ### Game Library and game-specific optimization
 - Current: detect games from Epic and Steam manifests plus common EA, Ubisoft, Xbox and Riot install locations.
 - Custom libraries and protected WindowsApps installs may not appear.
-- Current Game Optimizer controls Windows Game Mode and Game DVR capture settings with backup, verification and restore.
+- Current Game Optimizer controls Windows Game Mode and Game DVR capture settings with backup, verification and restore. A one-click recommended setup applies both settings sequentially and reports partial failure honestly.
 - Current: for games with a verified executable path, set the Windows per-app high-performance GPU preference with an exact local backup, verification and restore. Users can select an executable from inside a detected game's install folder; selections are stored locally. Broader per-game setting detection remains deferred. Do not build preset optimization profiles or bundles. No game memory editing, anti-cheat interaction, aim automation, or unfair gameplay macros.
 
 ### FPS Optimizer
@@ -51,7 +51,7 @@
 - Explain power, heat and battery tradeoffs. Never advertise a guaranteed FPS multiplier.
 
 ### Network & Ping
-- Current: five ICMP requests, average latency, jitter, packet loss, Windows DNS lookup timing/address results, and bounded Windows route trace.
+- Current: five ICMP requests, average latency, jitter, packet loss, Windows DNS lookup timing/address results, and bounded Windows route trace. Ping results include cautious troubleshooting suggestions based on measured loss, jitter and response time.
 - DNS changes and other network configuration controls remain deferred; current diagnostics do not change network settings.
 - Explain that internet routing, Wi-Fi, ISP congestion and game servers limit ping; the app cannot guarantee a ping reduction.
 
