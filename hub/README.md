@@ -12,6 +12,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | Game Library | Detection from Epic and Steam manifests plus common EA app, Ubisoft Connect, Xbox and Riot install folders; reversible per-game Windows high-performance GPU preference for verified or manually selected executables within detected game folders |
 | Game Optimizer | Reversible Windows Game Mode and Game DVR background-capture settings, with local backups and verification |
 | FPS Optimizer | Lists Windows power plans and switches/restores the active plan with a local backup |
+| Downloads Center | Opens allowlisted official NVIDIA, AMD, Intel, Microsoft and OBS download/support pages; never silently installs software |
 | Network & Ping | Five ICMP requests plus Windows DNS resolution timing, returned addresses and bounded route trace (up to 12 hops) |
 | Macro Studio | Local workflows for copying text, launching approved Windows apps, opening user-supplied HTTPS links and waiting |
 | Streaming Center | Local OBS Studio process detection and read-only listing of available Windows audio endpoints |
@@ -25,6 +26,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 - Game detection covers common launcher locations. Custom libraries and protected WindowsApps installs may not appear. Per-game GPU preference controls appear after an executable is verified or selected from inside the detected game folder. Selected paths are stored locally. The setting is backed up and can be restored; Windows or the GPU driver may require restarting the game, and performance gains are not guaranteed.
 - Game Mode and background capture changes affect Windows user settings. Each change requires confirmation, backs up the original values, verifies the result and provides a restore action.
 - Power plans can affect power use, heat and battery life. Switching plans does not guarantee higher FPS.
+- Downloads Center opens official vendor pages only. It does not promise that installing a driver will improve performance; the correct package depends on the exact device and Windows version. Never use a third-party driver pack.
 - Network tests measure the selected host, DNS resolution, latency, jitter and packet loss. Route tracing uses Windows tracert with a 12-hop and per-hop timeout limit. They do not change ISP routing or guarantee lower game ping.
 - Live Monitor does not yet report in-game FPS, GPU utilization or temperatures.
 - OBS detection only checks whether the OBS process is running. It does not read stream keys, scenes or recordings.
