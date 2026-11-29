@@ -21,6 +21,7 @@ let current = "dashboard";
 let analysis = null;
 let appInfo = null;
 let installedGames = null;
+let gameGpuStatuses = {};
 let pingResult = null;
 let dnsResult = null;
 let traceResult = null;
@@ -310,16 +311,41 @@ async function runPing(){
  catch(e){showError(e.message||String(e));}
  finally{if(current==="network"){renderPage();}}
 }
+function gameGpuPreferenceLabel(status){
+ if(!status)return "Not checked";
+ if(status.high_performance)return "High performance";
+ if(status.preference===null)return "Windows default";
+ if(status.preference==="GpuPreference=1;")return "Power saving";
+ return "Custom Windows preference";
+}
 function gamesPage(){
  const games=installedGames;
- const content=games===null?'<div class="notice">Game scan has not run yet.</div>':games.length===0?'<div class="notice">No supported game installations were found in the scanned launcher locations.</div>':`<div class="game-list">${games.map(g=>`<article class="game-row"><div class="game-badge">${icon("games")}</div><div class="game-details"><b>${esc(g.name)}</b><span>${esc(g.launcher)} · ${esc(g.install_path)}</span>${g.executable?`<small>Executable verified</small>`:'<small>Install folder found · executable not verified</small>'}</div><span class="pill ready">DETECTED</span></article>`).join("")}</div>`;
- return `<div class="page-heading"><div class="eyebrow">LOCAL GAME DISCOVERY</div><h1>Game Library</h1><p>Read-only scan of Epic, Steam, EA app, Ubisoft Connect, Xbox and common Riot install locations. Nothing is modified.</p></div><div class="section-head"><div><h2>Installed games</h2><p>Detected from local launcher manifests</p></div><button class="btn secondary" id="scan-games">↻ Scan games</button></div>${content}<p class="footnote">Detection checks Epic and Steam manifests plus common EA, Ubisoft, Xbox and Riot install folders. Custom locations and protected WindowsApps installs may not appear yet.</p>`;
+ const content=games===null?'<div class="notice">Game scan has not run yet.</div>':games.length===0?'<div class="notice">No supported game installations were found in the scanned launcher locations.</div>':`<div class="game-list">${games.map(g=>{
+  const status=g.executable?gameGpuStatuses[g.executable]:null;
+  const controls=g.executable?`<div class="game-gpu-controls"><small>Windows GPU preference: <b>${esc(gameGpuPreferenceLabel(status))}</b></small><div class="action-row"><button class="btn secondary check-game-gpu" data-exe="${esc(g.executable)}">Check setting</button><button class="btn set-game-gpu" data-exe="${esc(g.executable)}" data-game="${esc(g.name)}">Use high-performance GPU</button>${status?.backed_up?`<button class="btn secondary restore-game-gpu" data-exe="${esc(g.executable)}" data-game="${esc(g.name)}">Restore original</button>`:""}</div></div>`:'<small>Install folder found · executable not verified, so per-game GPU controls are unavailable</small>';
+  return `<article class="game-row"><div class="game-badge">${icon("games")}</div><div class="game-details"><b>${esc(g.name)}</b><span>${esc(g.launcher)} · ${esc(g.install_path)}</span>${g.executable?'<small>Executable verified</small>':""}${controls}</div><span class="pill ready">DETECTED</span></article>`;
+ }).join("")}</div>`;
+ return `<div class="page-heading"><div class="eyebrow">LOCAL GAME DISCOVERY</div><h1>Game Library</h1><p>Scan supported game installs and set a reversible Windows GPU preference for games with a verified executable.</p></div><div class="notice">High-performance preference is a Windows per-app graphics setting. It does not guarantee higher FPS, and Windows or your GPU driver may require restarting the game before the preference takes effect.</div><div class="section-head"><div><h2>Installed games</h2><p>Detected from local launcher manifests</p></div><button class="btn secondary" id="scan-games">↻ Scan games</button></div>${content}<p class="footnote">Detection checks Epic and Steam manifests plus common EA, Ubisoft, Xbox and Riot install folders. Custom locations and protected WindowsApps installs may not appear yet. Only verified executable paths show GPU preference controls.</p>`;
 }
 async function scanGames(){
  const btn=document.getElementById("scan-games");if(btn){btn.disabled=true;btn.textContent="Scanning…";}
- try{installedGames=await invoke("game_scan");}
+ try{installedGames=await invoke("game_scan");gameGpuStatuses={};}
  catch(e){showError(e.message||String(e));}
  finally{if(current==="games"){renderPage();}}
+}
+async function checkGameGpu(executable){
+ try{gameGpuStatuses[executable]=await invoke("game_gpu_status",{executable});renderPage();}
+ catch(e){showError(e.message||String(e));}
+}
+async function setGameGpu(executable,game){
+ if(!window.confirm(`Set Windows to prefer the high-performance GPU for "${game}"? Lio Hub will save the exact previous setting first. This does not guarantee higher FPS.`))return;
+ try{gameGpuStatuses[executable]=await invoke("game_gpu_high_performance",{executable});recordChange("Set high-performance GPU preference for "+game);renderPage();}
+ catch(e){showError(e.message||String(e));}
+}
+async function restoreGameGpu(executable,game){
+ if(!window.confirm(`Restore the exact Windows GPU preference that was saved for "${game}"?`))return;
+ try{gameGpuStatuses[executable]=await invoke("game_gpu_restore",{executable});recordChange("Restored GPU preference for "+game);renderPage();}
+ catch(e){showError(e.message||String(e));}
 }
 function loadReports(){
  try{
@@ -474,6 +500,9 @@ function renderPage(){
  page.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{current=b.dataset.page;layout();renderPage();}));
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
+ page.querySelectorAll(".check-game-gpu").forEach(b=>b.addEventListener("click",()=>checkGameGpu(b.dataset.exe)));
+ page.querySelectorAll(".set-game-gpu").forEach(b=>b.addEventListener("click",()=>setGameGpu(b.dataset.exe,b.dataset.game)));
+ page.querySelectorAll(".restore-game-gpu").forEach(b=>b.addEventListener("click",()=>restoreGameGpu(b.dataset.exe,b.dataset.game)));
  page.querySelector("#run-ping")?.addEventListener("click",runPing);
  page.querySelector("#run-dns")?.addEventListener("click",runDns);
  page.querySelector("#run-trace")?.addEventListener("click",runTrace);
