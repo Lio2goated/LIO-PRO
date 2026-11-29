@@ -16,7 +16,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | Network & Ping | Five ICMP requests plus Windows DNS resolution timing, returned addresses, bounded route trace (up to 12 hops), and physical adapter inventory with installed driver version/date and link speed |
 | Macro Studio | Local workflows for copying text, launching approved Windows apps, opening user-supplied HTTPS links and waiting |
 | Streaming Center | OBS process detection, explicit launch from standard install locations, read-only Windows audio endpoint listing and available recording storage |
-| Live Monitor | Two-second refresh for CPU, RAM usage percentage, storage free/used percentages, adapter names and top processes |
+| Live Monitor | Two-second refresh for CPU, RAM usage percentage, storage free/used percentages, adapter names and top processes, with a safe Task Manager shortcut |
 | Reports | Saves up to 30 local diagnostic snapshots with OS, CPU core, storage and top-process details, plus up to 100 successful Windows setting changes |
 | Void AI | Optional local Ollama integration for PC/network/streaming guidance and coding mode; includes available read-only PC, game library, ping, DNS, route, optimization and OBS snapshots plus quick PC/ping/Fortnite prompts and an official Ollama setup link; connects only to 127.0.0.1 and uses models already installed locally |
 | Settings | Local macro and report data management; Windows restore backups are preserved |
