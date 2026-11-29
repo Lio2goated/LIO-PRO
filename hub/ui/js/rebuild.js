@@ -77,6 +77,7 @@ function dashboard(){
  const a=analysis;
  const cards = [
   ["games","Game Library","Find supported games installed on this PC.","READY"],
+  ["fortnite","Fortnite Tweaks","Manage supported Fortnite and Windows gaming settings.","READY"],
   ["optimizer","Game Optimizer","Apply reversible Windows gaming settings.","READY"],
   ["fps","FPS Optimizer","Compare and switch Windows power plans safely.","READY"],
   ["downloads","Downloads Center","Open verified official driver and streaming software pages.","READY"],
