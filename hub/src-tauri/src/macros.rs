@@ -65,7 +65,7 @@ pub fn validate_steps(steps: &[MacroStep]) -> Result<(), String> {
         match step {
             MacroStep::CopyText { text } if text.len() <= 10_000 => {},
             MacroStep::CopyText { .. } => return Err("A text snippet can contain up to 10,000 bytes.".into()),
-            MacroStep::LaunchApp { app } if ["notepad", "calculator", "file_explorer"].contains(&app.as_str()) => {},
+            MacroStep::LaunchApp { app } if ["notepad", "calculator", "file_explorer", "task_manager", "paint", "snipping_tool"].contains(&app.as_str()) => {},
             MacroStep::LaunchApp { .. } => return Err("That app is not in the safe launch list.".into()),
             MacroStep::OpenUrl { url } => {
                 if url.len() > 2_048 || url.trim() != url || !url.is_ascii()
