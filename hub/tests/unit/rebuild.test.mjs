@@ -412,3 +412,18 @@ test("Void AI receives a bounded local PC snapshot without replacing the user's 
   assert.match(ui, /voidPrompt=userPrompt/);
   assert.match(ui, /optional read-only PC snapshot/);
 });
+
+
+test("Network & Ping detects physical adapters and displays driver details", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const native = await read("../../src-tauri/src/network.rs");
+  const commands = await read("../../src-tauri/src/lib.rs");
+  assert.match(ui, /invoke\("network_adapters"\)/);
+  assert.match(ui, /id="scan-adapters"/);
+  assert.match(ui, /Driver:/);
+  assert.match(ui, /Link speed:/);
+  assert.match(native, /Get-CimInstance -ClassName Win32_NetworkAdapter/);
+  assert.match(native, /DriverVersion/);
+  assert.match(native, /DriverDate/);
+  assert.match(commands, /network_adapters/);
+});
