@@ -241,7 +241,7 @@ pub fn restore(input: &str, directory: &Path) -> Result<GameGpuStatus, String> {
     restore_value(&executable, &backup)?;
     let verified = registry_read(&executable)?;
     let matches = match (&backup.reg_type, &backup.data, verified) {
-        (Some("REG_SZ"), Some(original), Some((kind, actual))) => kind == "REG_SZ" && actual == *original,
+        (Some(expected_kind), Some(original), Some((kind, actual))) => expected_kind == "REG_SZ" && kind == "REG_SZ" && actual == *original,
         (None, None, None) => true,
         _ => false,
     };
