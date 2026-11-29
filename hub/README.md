@@ -9,7 +9,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | Module | Current implementation |
 |---|---|
 | Dashboard | Read-only CPU, GPU adapter, memory, storage and uptime summary |
-| Game Library | Read-only detection from Epic and Steam manifests plus common EA app, Ubisoft Connect, Xbox and Riot install folders |
+| Game Library | Detection from Epic and Steam manifests plus common EA app, Ubisoft Connect, Xbox and Riot install folders; reversible per-game Windows high-performance GPU preference for verified executable paths |
 | Game Optimizer | Reversible Windows Game Mode and Game DVR background-capture settings, with local backups and verification |
 | FPS Optimizer | Lists Windows power plans and switches/restores the active plan with a local backup |
 | Network & Ping | Five ICMP requests plus Windows DNS resolution timing, returned addresses and bounded route trace (up to 12 hops) |
@@ -22,7 +22,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 
 ## Important limitations
 
-- Game detection covers common launcher locations. Custom libraries and protected WindowsApps installs may not appear.
+- Game detection covers common launcher locations. Custom libraries and protected WindowsApps installs may not appear. Per-game GPU preference controls appear only when a game executable is verified. The setting is backed up and can be restored; Windows or the GPU driver may require restarting the game, and performance gains are not guaranteed.
 - Game Mode and background capture changes affect Windows user settings. Each change requires confirmation, backs up the original values, verifies the result and provides a restore action.
 - Power plans can affect power use, heat and battery life. Switching plans does not guarantee higher FPS.
 - Network tests measure the selected host, DNS resolution, latency, jitter and packet loss. Route tracing uses Windows tracert with a 12-hop and per-hop timeout limit. They do not change ISP routing or guarantee lower game ping.
