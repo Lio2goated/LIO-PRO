@@ -23,6 +23,7 @@ test("dashboard links to every shipped module", async () => {
 test("keyboard and pointer diagnostics identify device activity without capturing typed text", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /Printable key/);
+  assert.match(ui, /if\(e\.key===" "\)e\.preventDefault\(\)/);
   assert.match(ui, /e\.repeat\?" \(held\)"/);
   assert.match(ui, /e\.pointerType==="mouse"\?"Mouse"/);
   assert.match(ui, /e\.pointerType==="pen"\?"Pen":"Touch"/);
