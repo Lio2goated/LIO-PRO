@@ -304,3 +304,12 @@ test("Game Library exposes reversible per-game Windows GPU preferences", async (
   assert.match(commands, /game_gpu_high_performance/);
   assert.match(commands, /game_gpu_restore/);
 });
+
+
+test("dashboard shows detected Windows version and physical CPU core count", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /OPERATING SYSTEM/);
+  assert.match(ui, /a\.os_name,a\.os_version/);
+  assert.match(ui, /PHYSICAL CORES/);
+  assert.match(ui, /a\.cores_physical\?\?"Unknown"/);
+});
