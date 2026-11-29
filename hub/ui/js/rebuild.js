@@ -103,7 +103,26 @@ const descriptions = {
 function gameOptimizerPage(){
  const status=gameMode===null?'<div class="notice">Scan Windows Game Mode to read the current settings.</div>':'<div class="stats">'+stat("WINDOWS GAME MODE",gameMode.enabled?"ENABLED":"NOT ENABLED","Both registry values verified")+stat("LOCAL BACKUP",gameMode.backed_up?"SAVED":"NOT SAVED","Original registry values")+'</div>';
  const capture=captureStatus===null?'<div class="notice">Background capture has not been scanned yet.</div>':'<div class="stats">'+stat("BACKGROUND CAPTURE",captureStatus.background_capture_enabled?"ENABLED":"DISABLED","Windows Game DVR capture")+stat("LOCAL BACKUP",captureStatus.backed_up?"SAVED":"NOT SAVED","Original capture values")+'</div>';
- return '<div class="page-heading"><div class="eyebrow">REAL WINDOWS SETTINGS</div><h1>Game Optimizer</h1><p>Change Windows gaming settings directly. No preset profiles and no fake performance claims.</p></div><div class="notice">Game Mode is backed up before it is enabled. Changes are verified and can be restored. No guaranteed FPS gains.</div><div class="section-head"><div><h2>Windows Game Mode</h2><p>Helps Windows prioritize gaming activity on supported systems</p></div><button class="btn secondary" id="scan-game-mode">Scan settings</button></div>'+status+'<div class="action-row"><button class="btn" id="enable-game-mode">Enable Game Mode</button><button class="btn secondary" id="restore-game-mode">Restore original settings</button></div><p class="footnote">Changes are limited to your Windows user account. No administrator permission is requested.</p><div class="section-head"><div><h2>Windows background capture</h2><p>Disable Game DVR background recording to reduce capture activity</p></div><button class="btn secondary" id="scan-capture">Scan settings</button></div><div class="notice">This disables Windows Game DVR background capture only. Xbox Game Bar background clips may stop working. OBS recording and streaming are not changed. Performance gains are not guaranteed.</div>'+capture+'<div class="action-row"><button class="btn" id="disable-capture">Disable background capture</button><button class="btn secondary" id="restore-capture">Restore original capture settings</button></div>';
+ return '<div class="page-heading"><div class="eyebrow">REAL WINDOWS SETTINGS</div><h1>Game Optimizer</h1><p>Change Windows gaming settings directly. No preset profiles and no fake performance claims.</p></div><div class="notice">Game Mode is backed up before it is enabled. Changes are verified and can be restored. No guaranteed FPS gains.</div><div class="panel"><h2>One-click recommended setup</h2><p>Enable Windows Game Mode and turn off Windows Game DVR background capture. Both original settings are backed up first and can be restored below.</p><button class="btn" id="apply-recommended-game-settings">Apply recommended settings</button><p class="footnote">This does not change game files, disable security features, or promise an FPS increase. Xbox Game Bar background clips may stop working.</p></div><div class="section-head"><div><h2>Windows Game Mode</h2><p>Helps Windows prioritize gaming activity on supported systems</p></div><button class="btn secondary" id="scan-game-mode">Scan settings</button></div>'+status+'<div class="action-row"><button class="btn" id="enable-game-mode">Enable Game Mode</button><button class="btn secondary" id="restore-game-mode">Restore original settings</button></div><p class="footnote">Changes are limited to your Windows user account. No administrator permission is requested.</p><div class="section-head"><div><h2>Windows background capture</h2><p>Disable Game DVR background recording to reduce capture activity</p></div><button class="btn secondary" id="scan-capture">Scan settings</button></div><div class="notice">This disables Windows Game DVR background capture only. Xbox Game Bar background clips may stop working. OBS recording and streaming are not changed. Performance gains are not guaranteed.</div>'+capture+'<div class="action-row"><button class="btn" id="disable-capture">Disable background capture</button><button class="btn secondary" id="restore-capture">Restore original capture settings</button></div>';
+}
+async function applyRecommendedGameSettings(){
+ if(!window.confirm("Apply the recommended Windows gaming settings? Lio Hub will enable Game Mode and disable Game DVR background capture, saving each original setting before changing it. Xbox Game Bar background clips may stop working. No FPS increase is guaranteed."))return;
+ const button=document.getElementById("apply-recommended-game-settings");
+ if(button){button.disabled=true;button.textContent="Applying…";}
+ let completed=[];
+ try{
+  gameMode=await invoke("game_mode_enable");
+  completed.push("Windows Game Mode enabled");
+  captureStatus=await invoke("capture_disable");
+  completed.push("Windows background capture disabled");
+  completed.forEach(recordChange);
+  showSuccess("Recommended settings applied and verified. Restart your game before comparing performance.");
+ }catch(e){
+  if(completed.length)completed.forEach(recordChange);
+  showError((completed.length?completed.join("; ")+". One remaining change failed: ":"No settings were confirmed changed: ")+(e.message||String(e)));
+ }finally{
+  if(current==="optimizer")renderPage();
+ }
 }
 async function scanCapture(){
  try{captureStatus=await invoke("capture_status");}
@@ -539,6 +558,7 @@ function renderPage(){
  page.querySelector("#run-trace")?.addEventListener("click",runTrace);
  page.querySelector("#scan-power")?.addEventListener("click",scanPowerPlans);
  page.querySelector("#scan-game-mode")?.addEventListener("click",scanGameMode);
+ page.querySelector("#apply-recommended-game-settings")?.addEventListener("click",applyRecommendedGameSettings);
  page.querySelector("#scan-capture")?.addEventListener("click",scanCapture);
  page.querySelector("#disable-capture")?.addEventListener("click",disableCapture);
  page.querySelector("#restore-capture")?.addEventListener("click",restoreCapture);
