@@ -18,7 +18,7 @@ It is being rebuilt as a standalone PC and gaming tool. The rebuilt app does not
 | Streaming Center | Local OBS Studio process detection and read-only listing of available Windows audio endpoints |
 | Live Monitor | Two-second refresh for CPU, RAM usage percentage, storage free/used percentages, adapter names and top processes |
 | Reports | Saves up to 30 local diagnostic snapshots with OS, CPU core, storage and top-process details, plus up to 100 successful Windows setting changes |
-| Void AI | Optional local Ollama integration for PC/network/streaming guidance and coding mode; includes the latest read-only local PC snapshot when available; connects only to 127.0.0.1 and uses models already installed locally |
+| Void AI | Optional local Ollama integration for PC/network/streaming guidance and coding mode; includes available read-only PC, game library, ping, DNS, route, optimization and OBS snapshots plus quick PC/ping/Fortnite prompts; connects only to 127.0.0.1 and uses models already installed locally |
 | Settings | Local macro and report data management; Windows restore backups are preserved |
 
 ## Important limitations
