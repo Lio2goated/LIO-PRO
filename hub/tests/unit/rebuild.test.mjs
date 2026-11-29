@@ -32,6 +32,13 @@ test("Fortnite Tweaks page exposes reversible Windows controls and honest in-gam
   assert.match(ui, /Tweak Zone \/ Tweak Offset/);
   assert.match(ui, /No tweak guarantees higher FPS/);
   assert.match(ui, /does not apply generic registry network-throttling/);
+  assert.match(ui, /GPU driver profile guidance/);
+  assert.match(ui, /Enhance pointer precision/);
+  assert.match(ui, /XMP \/ EXPO/);
+  assert.match(ui, /Resizable BAR/);
+  assert.match(ui, /Startup apps/);
+  assert.match(ui, /Lio Hub will not change BIOS settings/);
+  assert.match(ui, /does not change vendor control-panel profiles automatically/);
 });
 
 test("gaming optimizations use direct reversible settings, not preset profiles", async () => {
