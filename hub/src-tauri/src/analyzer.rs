@@ -20,6 +20,8 @@ pub struct ProcInfo {
 
 #[derive(Serialize, Debug, Clone)]
 pub struct Analysis {
+    pub system_manufacturer: String,
+    pub system_model: String,
     pub os_name: String,
     pub os_version: String,
     pub cpu_brand: String,
@@ -62,6 +64,34 @@ fn detect_gpu_names() -> Vec<String> {
 
 #[cfg(not(windows))]
 fn detect_gpu_names() -> Vec<String> { Vec::new() }
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct SystemIdentity {
+    manufacturer: String,
+    model: String,
+}
+
+#[cfg(windows)]
+fn detect_system_identity() -> (String, String) {
+    let output = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance -ClassName Win32_ComputerSystem | Select-Object Manufacturer,Model | ConvertTo-Json -Compress"])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .output();
+    let Ok(output) = output else { return ("Unknown".into(), "Unknown".into()) };
+    if !output.status.success() || output.stdout.len() > 4096 {
+        return ("Unknown".into(), "Unknown".into());
+    }
+    let Ok(identity) = serde_json::from_slice::<SystemIdentity>(&output.stdout) else {
+        return ("Unknown".into(), "Unknown".into());
+    };
+    let clean = |value: String| value.chars().filter(|c| !c.is_control()).take(120).collect::<String>();
+    (clean(identity.manufacturer), clean(identity.model))
+}
+
+#[cfg(not(windows))]
+fn detect_system_identity() -> (String, String) { ("Unknown".into(), "Unknown".into()) }
 
 
 #[derive(Serialize, Debug, Clone)]
@@ -139,7 +169,10 @@ pub fn analyze() -> Result<Analysis, String> {
         })
         .collect();
 
+    let (system_manufacturer, system_model) = detect_system_identity();
     Ok(Analysis {
+        system_manufacturer,
+        system_model,
         os_name: System::name().unwrap_or_else(|_| "Unknown".into()),
         os_version: System::long_os_version().or_else(|_| System::os_version()).unwrap_or_default(),
         gpu_names: detect_gpu_names(),
@@ -157,6 +190,13 @@ pub fn analyze() -> Result<Analysis, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn parses_pc_manufacturer_and_model_metadata() {
+        let value: super::SystemIdentity = serde_json::from_str(r#"{"Manufacturer":"HP","Model":"EliteDesk 800 G2"}"#).unwrap();
+        assert_eq!(value.manufacturer, "HP");
+        assert_eq!(value.model, "EliteDesk 800 G2");
+    }
+
     #[test]
     fn reads_this_computer() {
         let a = super::analyze().expect("readable");
