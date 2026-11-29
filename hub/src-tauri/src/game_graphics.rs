@@ -190,6 +190,29 @@ fn save_backup(path: &Path, executable: &str, current: Option<(String, String)>)
     fs::rename(&temporary, path).map_err(|e| format!("Couldn't finalize the graphics restore point: {e}"))
 }
 
+fn verify_backup_value(executable: &str, backup: &Backup) -> Result<(), String> {
+    let current = registry_read(executable)?;
+    let matches = match (&backup.reg_type, &backup.data, current) {
+        (Some(expected_kind), Some(expected), Some((kind, actual))) => {
+            expected_kind == "REG_SZ" && kind == "REG_SZ" && actual == expected.as_str()
+        }
+        (None, None, None) => true,
+        _ => false,
+    };
+    if matches {
+        Ok(())
+    } else {
+        Err("Windows did not confirm the original graphics preference.".into())
+    }
+}
+
+fn restore_from_backup(executable: &str, path: &Path) -> Result<(), String> {
+    let backup = read_backup(path)?;
+    validate_backup(&backup, executable)?;
+    restore_value(executable, &backup)?;
+    verify_backup_value(executable, &backup)
+}
+
 fn restore_value(executable: &str, backup: &Backup) -> Result<(), String> {
     match (&backup.reg_type, &backup.data) {
         (Some(_), Some(data)) => registry_write(executable, data),
@@ -236,17 +259,20 @@ pub fn set_high_performance(input: &str, install_directory: &str, directory: &Pa
     if current.as_ref().is_some_and(|(_, value)| value == HIGH_PERFORMANCE) {
         return status(&executable, install_directory, directory);
     }
-    registry_write(&executable, HIGH_PERFORMANCE)?;
+    if let Err(write_error) = registry_write(&executable, HIGH_PERFORMANCE) {
+        let rollback = if path.exists() { restore_from_backup(&executable, &path) } else { Ok(()) };
+        return match rollback {
+            Ok(()) => Err(format!("Windows rejected the high-performance GPU preference ({write_error}). The previous setting was restored and verified.")),
+            Err(restore_error) => Err(format!("Windows rejected the high-performance GPU preference ({write_error}) and automatic restore failed: {restore_error}. Use Restore original preference.")),
+        };
+    }
     let verified = registry_read(&executable);
     if verified.as_ref().is_ok_and(|value| value.as_ref().is_some_and(|(_, value)| value == HIGH_PERFORMANCE)) {
         return status(&executable, install_directory, directory);
     }
     let verification_error = verified.err().unwrap_or_else(|| "Windows returned a different graphics preference.".into());
     let rollback = if path.exists() {
-        read_backup(&path).and_then(|backup| {
-            validate_backup(&backup, &executable)?;
-            restore_value(&executable, &backup)
-        })
+        restore_from_backup(&executable, &path)
     } else {
         Ok(())
     };
@@ -262,18 +288,8 @@ pub fn restore(input: &str, install_directory: &str, directory: &Path) -> Result
     }
     let executable = validate_game_executable(input, install_directory)?;
     let path = backup_path(directory, &executable);
-    let backup = read_backup(&path)?;
-    validate_backup(&backup, &executable)?;
-    restore_value(&executable, &backup)?;
-    let verified = registry_read(&executable)?;
-    let matches = match (&backup.reg_type, &backup.data, verified) {
-        (Some(expected_kind), Some(original), Some((kind, actual))) => expected_kind == "REG_SZ" && kind == "REG_SZ" && actual == *original,
-        (None, None, None) => true,
-        _ => false,
-    };
-    if !matches {
-        return Err("Windows did not confirm the original graphics preference. The restore point was kept.".into());
-    }
+    restore_from_backup(&executable, &path)
+        .map_err(|error| format!("{error} The restore point was kept."))?;
     fs::remove_file(&path).map_err(|e| format!("Restored the original preference, but couldn't remove its restore point: {e}"))?;
     status(&executable, install_directory, directory)
 }
