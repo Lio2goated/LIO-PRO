@@ -400,3 +400,15 @@ test("Downloads Center opens only the approved official software sources", async
   assert.match(native, /open_download_resource/);
   assert.match(native, /official_download_url\("https:\/\/evil\.example"\)\.is_err\(\)/);
 });
+
+
+test("Void AI receives a bounded local PC snapshot without replacing the user's prompt", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  assert.match(ui, /function voidAiPcContext\(\)/);
+  assert.match(ui, /LOCAL PC SNAPSHOT \(read-only data from Lio Hub\)/);
+  assert.match(ui, /GPU adapters:/);
+  assert.match(ui, /Current CPU load at last scan/);
+  assert.match(ui, /utf8ByteLength\(prompt\)>12000/);
+  assert.match(ui, /voidPrompt=userPrompt/);
+  assert.match(ui, /optional read-only PC snapshot/);
+});
