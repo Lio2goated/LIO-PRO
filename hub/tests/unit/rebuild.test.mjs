@@ -384,3 +384,19 @@ test("Live Monitor gives cautious CPU, RAM and low-storage guidance without kill
   assert.match(source, /will not delete your files automatically/);
   assert.match(source, /These are simple thresholds, not a diagnosis/);
 });
+
+
+test("Downloads Center opens only the approved official software sources", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const native = await read("../../src-tauri/src/lib.rs");
+  for (const id of ["nvidia-drivers", "amd-drivers", "intel-downloads", "intel-dsa", "obs-download", "windows-drivers"]) {
+    assert.ok(ui.includes(id), "missing download resource " + id);
+    assert.ok(native.includes('"'+id+'"'), "native allowlist missing " + id);
+  }
+  assert.match(ui, /function downloadsPage\(\)/);
+  assert.match(ui, /open_download_resource/);
+  assert.match(native, /fn official_download_url/);
+  assert.match(native, /official-source list/);
+  assert.match(native, /open_download_resource/);
+  assert.match(native, /official_download_url\("https:\/\/evil\.example"\)\.is_err\(\)/);
+});
