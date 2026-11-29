@@ -90,7 +90,7 @@ function dashboard(){
  ];
  return `<div class="welcome"><div><div class="eyebrow">YOUR PC. YOUR SETTINGS. YOUR CONTROL.</div><h1>Welcome to <span>Lio Hub</span></h1><p>Transparent PC optimization with local diagnostics, reversible changes and no account.</p></div><div class="welcome-orb">LIO<span>+</span></div></div>
  <div class="section-head"><div><h2>System overview</h2><p>Read-only information from this PC</p></div><button class="btn secondary" id="refresh">↻ Refresh scan</button></div>
- ${a?`<div class="stats">${stat("PROCESSOR",esc(a.cpu_brand),a.cores_logical+" logical cores")}${stat("GRAPHICS",esc((a.gpu_names||[]).join(", ")||"Not detected"),"Installed adapter(s)")}${stat("MEMORY",a.memory_used_gb.toFixed(1)+" / "+a.memory_total_gb.toFixed(1)+" GB","Currently in use")}${stat("CPU LOAD",a.cpu_usage.toFixed(1)+"%","Current reading")}${stat("UPTIME",a.uptime_hours+" hrs","Since last boot")}${stat("OPERATING SYSTEM",esc([a.os_name,a.os_version].filter(Boolean).join(" ")||"Unknown"),"Windows version detected")}${stat("PHYSICAL CORES",a.cores_physical??"Unknown",a.cores_logical+" logical cores detected")}</div>`:'<div class="notice">System scan has not run yet. Select Refresh scan to read your PC information.</div>'}
+ ${a?`<div class="stats">${stat("PROCESSOR",esc(a.cpu_brand),a.cores_logical+" logical cores")}${stat("GRAPHICS",esc((a.gpu_names||[]).join(", ")||"Not detected"),"Installed adapter(s)")}${stat("MEMORY",a.memory_used_gb.toFixed(1)+" / "+a.memory_total_gb.toFixed(1)+" GB","Currently in use")}${stat("CPU LOAD",a.cpu_usage.toFixed(1)+"%","Current reading")}${stat("UPTIME",a.uptime_hours+" hrs","Since last boot")}${stat("OPERATING SYSTEM",esc([a.os_name,a.os_version].filter(Boolean).join(" ")||"Unknown"),"Windows version detected")}${stat("PHYSICAL CORES",a.cores_physical??"Unknown",a.cores_logical+" logical cores detected")}${stat("PC MODEL",esc([a.system_manufacturer,a.system_model].filter(Boolean).join(" ")||"Unknown"),"Detected from Windows") }</div>`:'<div class="notice">System scan has not run yet. Select Refresh scan to read your PC information.</div>'}
  <div class="section-head"><div><h2>Hub modules</h2><p>Core tools and development status</p></div></div>
  <div class="module-grid">${cards.map(([id,title,desc,status])=>`<button class="module" data-page="${id}"><div class="module-top"><span class="module-icon">${icon(nav.find(x=>x[0]===id)[2])}</span><span class="pill ${status==='READY'?'ready':''}">${status}</span></div><h3>${title}</h3><p>${desc}</p><span class="module-open">Open module →</span></button>`).join("")}</div>
  <p class="footnote">Lio Hub will only report performance changes that are measured. No guaranteed FPS multipliers or ping reductions.</p>`;
@@ -591,9 +591,21 @@ const downloadCatalog = [
  ["acer-drivers","Acer drivers and manuals","Official Acer driver and support downloads","PC MANUFACTURER","Confirm the exact Acer model."],
  ["msi-drivers","MSI support downloads","Official MSI drivers and support downloads","PC MANUFACTURER","Choose the exact motherboard or system model."]
 ];
+function detectedOemDownloadId(){
+ const manufacturer=(analysis?.system_manufacturer||"").toLowerCase();
+ if(manufacturer.includes("hewlett")||manufacturer==="hp"||manufacturer.startsWith("hp "))return "hp-drivers";
+ if(manufacturer.includes("dell"))return "dell-drivers";
+ if(manufacturer.includes("lenovo"))return "lenovo-drivers";
+ if(manufacturer.includes("asus"))return "asus-drivers";
+ if(manufacturer.includes("acer"))return "acer-drivers";
+ if(manufacturer.includes("micro-star")||manufacturer.includes("msi"))return "msi-drivers";
+ return null;
+}
 function downloadsPage(){
+ const oemId=detectedOemDownloadId();
+ const pcCard=analysis?'<div class="panel"><h2>Detected PC</h2><p>'+esc([analysis.system_manufacturer,analysis.system_model].filter(Boolean).join(" ")||"Model not reported")+'</p>'+(oemId?'<button class="btn" id="open-detected-oem">Open matching manufacturer support</button>':'<p class="footnote">Choose the PC manufacturer below and confirm the exact model on its official support site.</p>')+'</div>':'<div class="notice">Run a system scan first to identify your PC manufacturer and model. Lio Hub can then point you to the matching manufacturer support page when supported.</div>';
  const cards=downloadCatalog.map(([id,name,desc,tag,note])=>`<article class="panel download-card"><div class="module-top"><span class="pill ready">${esc(tag)}</span></div><h2>${esc(name)}</h2><p>${esc(desc)}</p><p class="footnote">${esc(note)}</p><button class="btn open-download" data-resource="${esc(id)}">Open official page</button></article>`).join("");
- return `<div class="page-heading"><div class="eyebrow">OFFICIAL SOFTWARE SOURCES</div><h1>Downloads Center</h1><p>Find trusted graphics, chipset, network and streaming downloads from their original publishers.</p></div><div class="notice"><b>Important</b> There is no safe universal ping booster or FPS download. A driver only helps when it matches your exact hardware and Windows version. Laptops and prebuilt PCs may need drivers from their manufacturer first. Lio Hub opens official pages and never silently installs software.</div><div class="module-grid">${cards}</div><div class="notice">Before installing a driver: confirm the exact device model, read the release notes, save your work, and create a Windows restore point when available. Restart only if the installer asks.</div>`;
+ return `<div class="page-heading"><div class="eyebrow">OFFICIAL SOFTWARE SOURCES</div><h1>Downloads Center</h1><p>Find trusted graphics, chipset, network and streaming downloads from their original publishers.</p></div><div class="notice"><b>Important</b> There is no safe universal ping booster or FPS download. A driver only helps when it matches your exact hardware and Windows version. Laptops and prebuilt PCs may need drivers from their manufacturer first. Lio Hub opens official pages and never silently installs software.</div>${pcCard}<div class="module-grid">${cards}</div><div class="notice">Before installing a driver: confirm the exact device model, read the release notes, save your work, and create a Windows restore point when available. Restart only if the installer asks.</div>`;
 }
 async function openDownloadResource(id){
  try{await invoke("open_download_resource",{resourceId:id});}
@@ -615,6 +627,7 @@ function voidAiPcContext(){
  const lines=["LOCAL LIO HUB CONTEXT (read-only snapshots; may be incomplete)"];
  if(analysis){
   const disks=(analysis.disks||[]).map(d=>d.mount+": "+(d.total_gb-d.free_gb).toFixed(1)+" GB used of "+d.total_gb.toFixed(1)+" GB").join("; ");
+  lines.push("PC manufacturer/model: "+[analysis.system_manufacturer,analysis.system_model].filter(Boolean).join(" "));
   lines.push("Operating system: "+[analysis.os_name,analysis.os_version].filter(Boolean).join(" "));
   lines.push("CPU: "+analysis.cpu_brand+"; physical cores: "+(analysis.cores_physical??"unknown")+"; logical cores: "+analysis.cores_logical);
   lines.push("GPU adapters: "+((analysis.gpu_names||[]).join(", ")||"not detected"));
@@ -708,6 +721,7 @@ function renderPage(){
  page.querySelector("#open-obs-download")?.addEventListener("click",()=>openDownloadResource("obs-download"));
  page.querySelector("#scan-fps-pc")?.addEventListener("click",scanFpsPc);
  page.querySelectorAll(".open-download").forEach(b=>b.addEventListener("click",()=>openDownloadResource(b.dataset.resource)));
+ page.querySelector("#open-detected-oem")?.addEventListener("click",()=>{const id=detectedOemDownloadId();if(id)openDownloadResource(id);});
  page.querySelectorAll(".void-prompt-shortcut").forEach(b=>b.addEventListener("click",()=>{voidPrompt=b.dataset.prompt||"";renderPage();}));
  page.querySelector("#open-ollama-download")?.addEventListener("click",()=>openDownloadResource("ollama-download"));
  page.querySelector("#scan-void-models")?.addEventListener("click",scanVoidModels);
