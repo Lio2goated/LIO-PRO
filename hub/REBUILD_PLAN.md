@@ -51,6 +51,7 @@
 - Current: editable controller and keyboard/mouse layout planners with local-only saved notes, reset-to-default controls and bounded field lengths. These are reference layouts, not OS-level remapping or injected game inputs.
 - Current: a dedicated setup screen for PlayStation and Xbox controllers plus keyboard and mouse.
 - Current: read-only controller discovery through the browser Gamepad API when exposed by the Windows desktop runtime; reports controller name, mapping type, button count and axis count.
+- Current: on-demand controller button and stick diagnostics; reports pressed button indices and non-centered axes without sending or recording game inputs.
 - Current: interactive keyboard and mouse presence checks that display only the last input category/key name and do not store typed text.
 - Current: Fortnite setup guidance for controller layouts, dead zones, keyboard binds, Windows pointer acceleration, supported polling-rate configuration and monitor refresh rate.
 - Deferred: native HID/GameInput enumeration, editable OS-wide remapping, per-device configuration persistence and hardware-backed latency measurement. Do not synthesize competitive game inputs, automate building/editing, or interact with game/anti-cheat processes.
