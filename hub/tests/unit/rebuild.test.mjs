@@ -362,7 +362,7 @@ test("optimizer modules expose working controls and automatically scan on entry"
   assert.match(ui, /\["streaming","Streaming Center".*"READY"\]/);
   assert.match(ui, /\["monitor","Live Monitor".*"READY"\]/);
   assert.match(ui, /if\(current==="optimizer"\)\{scanGameMode\(\);scanCapture\(\);\}/);
-  assert.match(ui, /current==="fps"&&powerPlans===null\)scanPowerPlans\(\)/);
+  assert.match(ui, /current==="fps"\)\{if\(powerPlans===null\)scanPowerPlans\(\);if\(fpsAnalysis===null\)scanFpsPc\(\);\}/);
   assert.match(ui, /current==="streaming"&&streamStatus===null\)scanObs\(\)/);
   assert.match(ui, /current==="monitor"&&!monitorTimer\)startLiveMonitor\(\)/);
   assert.match(ui, /<progress max="100" value="\$\{cpuPercent\}"><\/progress>/);
@@ -405,9 +405,9 @@ test("Downloads Center opens only the approved official software sources", async
 test("Void AI receives a bounded local PC snapshot without replacing the user's prompt", async () => {
   const ui = await read("../../ui/js/rebuild.js");
   assert.match(ui, /function voidAiPcContext\(\)/);
-  assert.match(ui, /LOCAL PC SNAPSHOT \(read-only data from Lio Hub\)/);
+  assert.match(ui, /LOCAL LIO HUB CONTEXT \(read-only snapshots; may be incomplete\)/);
   assert.match(ui, /GPU adapters:/);
-  assert.match(ui, /Current CPU load at last scan/);
+  assert.match(ui, /CPU load at last scan/);
   assert.match(ui, /utf8ByteLength\(prompt\)>12000/);
   assert.match(ui, /voidPrompt=userPrompt/);
   assert.match(ui, /optional read-only PC snapshot/);
