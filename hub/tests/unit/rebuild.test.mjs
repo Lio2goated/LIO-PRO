@@ -35,7 +35,7 @@ test("saved input layout notes reject malformed local storage and keep bounded v
       localStorage: { getItem: () => stored },
       JSON, Array, Object, String
     };
-    return runInNewContext(ui.slice(start, end) + "\\nloadInputMap", sandbox);
+    return runInNewContext(ui.slice(start, end) + String.fromCharCode(10) + "loadInputMap", sandbox);
   };
   assert.deepEqual(run('{"controller":[["Injected label","X"]]}')("controller"), defaults.controller);
   assert.deepEqual(run('{"controller":[["Move",42],["Jump","Z"]]}')("controller"), [["Move","Left stick"],["Jump","Z"]]);
