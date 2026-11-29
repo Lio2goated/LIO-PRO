@@ -43,7 +43,7 @@
 - Current: detect games from Epic and Steam manifests plus common EA, Ubisoft, Xbox and Riot install locations.
 - Custom libraries and protected WindowsApps installs may not appear.
 - Current Game Optimizer controls Windows Game Mode and Game DVR capture settings with backup, verification and restore.
-- Per-game setting detection and per-game optimization actions remain deferred. Do not build preset optimization profiles or bundles. No game memory editing, anti-cheat interaction, aim automation, or unfair gameplay macros.
+- Current: for games with a verified executable path, set the Windows per-app high-performance GPU preference with an exact local backup, verification and restore. The control is available only for discovered executable paths; custom executable picking and broader per-game setting detection remain deferred. Do not build preset optimization profiles or bundles. No game memory editing, anti-cheat interaction, aim automation, or unfair gameplay macros.
 
 ### FPS Optimizer
 - Current: list available Windows power plans and switch/restore the active plan with a local backup and verification.
