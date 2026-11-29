@@ -340,3 +340,17 @@ test("local reports preserve operating system and CPU core details while accepti
   assert.match(ui, /x\.os_version!==undefined/);
   assert.match(ui, /physical \/ \$\{r\.cores_logical\?\?"\?"\} logical cores/);
 });
+
+test("saved reports expose storage and top-process details without injecting raw names", async () => {
+  const ui = await read("../../ui/js/rebuild.js");
+  const start = ui.indexOf("function reportsPage(){");
+  const end = ui.indexOf("function saveCurrentReport(){", start);
+  assert.ok(start >= 0 && end > start);
+  const source = ui.slice(start, end);
+  assert.match(source, /d\.total_gb-d\.free_gb/);
+  assert.match(source, /p\.cpu\.toFixed\(1\)/);
+  assert.match(source, /p\.memory_mb/);
+  assert.match(source, /esc\(d\.mount\)/);
+  assert.match(source, /esc\(p\.name\)/);
+  assert.match(source, /<details class="report-details">/);
+});
