@@ -115,16 +115,28 @@ const inputMapDefaults = {
  keyboard:[["Move forward","W"],["Move left","A"],["Move backward","S"],["Move right","D"],["Jump","Space"],["Build wall","Q"],["Build floor","C"],["Build ramp","Mouse 4"],["Build roof","Mouse 5"],["Edit","F"],["Confirm","Left mouse"]],
 };
 function loadInputMap(kind){
- try{const saved=JSON.parse(localStorage.getItem("lio-hub-input-map-v1")||"{}");return Array.isArray(saved[kind])?saved[kind]:inputMapDefaults[kind];}
- catch{return inputMapDefaults[kind];}
+ const defaults=inputMapDefaults[kind];
+ if(!Array.isArray(defaults))return [];
+ try{
+  const saved=JSON.parse(localStorage.getItem("lio-hub-input-map-v1")||"{}");
+  const rows=saved&&typeof saved==="object"&&!Array.isArray(saved)?saved[kind]:null;
+  if(!Array.isArray(rows)||rows.length!==defaults.length)return defaults.map(row=>[...row]);
+  return defaults.map((fallback,index)=>{
+   const row=rows[index];
+   const value=Array.isArray(row)&&typeof row[1]==="string"?row[1].slice(0,40):fallback[1];
+   return [fallback[0],value];
+  });
+ }catch{return defaults.map(row=>[...row]);}
 }
 function inputMapEditor(kind,title,description){
  const rows=loadInputMap(kind);
  return '<div class="panel"><div class="section-head"><div><h2>'+title+'</h2><p>'+description+'</p></div></div><div class="input-map-list">'+rows.map((r,i)=>'<label class="input-map-row"><span>'+esc(r[0])+'</span><input type="text" maxlength="40" data-map-kind="'+kind+'" data-map-index="'+i+'" value="'+esc(r[1])+'" aria-label="'+esc(r[0])+' binding"></label>').join('')+'</div><div class="action-row"><button class="btn primary" data-save-input-map="'+kind+'">Save layout notes</button><button class="btn secondary" data-reset-input-map="'+kind+'">Reset defaults</button></div><p class="footnote">Saved locally as a reference only. These notes do not change device inputs or Fortnite settings.</p></div>';
 }
 function saveInputMap(kind,reset=false){
+ if(!Object.prototype.hasOwnProperty.call(inputMapDefaults,kind))return;
  let data;
  try{data=JSON.parse(localStorage.getItem("lio-hub-input-map-v1")||"{}");}catch{data={};}
+ if(!data||typeof data!=="object"||Array.isArray(data))data={};
  if(reset)data[kind]=inputMapDefaults[kind];
  else{
   const rows=[...document.querySelectorAll('[data-map-kind="'+kind+'"]')];
