@@ -323,7 +323,7 @@ function gamesPage(){
  const games=installedGames;
  const content=games===null?'<div class="notice">Game scan has not run yet.</div>':games.length===0?'<div class="notice">No supported game installations were found in the scanned launcher locations.</div>':`<div class="game-list">${games.map(g=>{
   const status=g.executable?gameGpuStatuses[g.executable]:null;
-  const controls=g.executable?`<div class="game-gpu-controls"><small>Windows GPU preference: <b>${esc(gameGpuPreferenceLabel(status))}</b></small><div class="action-row"><button class="btn secondary check-game-gpu" data-exe="${esc(g.executable)}">Check setting</button><button class="btn set-game-gpu" data-exe="${esc(g.executable)}" data-game="${esc(g.name)}" ${status?.high_performance?"disabled":""}>${status?.high_performance?"High-performance enabled":"Use high-performance GPU"}</button>${status?.backed_up?`<button class="btn secondary restore-game-gpu" data-exe="${esc(g.executable)}" data-game="${esc(g.name)}">Restore original</button>`:""}<button class="btn secondary choose-game-exe" data-install="${esc(g.install_path)}" data-game="${esc(g.name)}">Change executable</button></div></div>`:`<div class="game-gpu-controls"><small>Choose the game's .exe to enable its Windows GPU preference control.</small><div class="action-row"><button class="btn secondary choose-game-exe" data-install="${esc(g.install_path)}" data-game="${esc(g.name)}">Choose game executable</button></div></div>`;
+  const controls=g.executable?`<div class="game-gpu-controls"><small>Windows GPU preference: <b>${esc(gameGpuPreferenceLabel(status))}</b></small><div class="action-row"><button class="btn secondary check-game-gpu" data-exe="${esc(g.executable)}" data-install="${esc(g.install_path)}">Check setting</button><button class="btn set-game-gpu" data-exe="${esc(g.executable)}" data-install="${esc(g.install_path)}" data-game="${esc(g.name)}" ${status?.high_performance?"disabled":""}>${status?.high_performance?"High-performance enabled":"Use high-performance GPU"}</button>${status?.backed_up?`<button class="btn secondary restore-game-gpu" data-exe="${esc(g.executable)}" data-install="${esc(g.install_path)}" data-game="${esc(g.name)}">Restore original</button>`:""}<button class="btn secondary choose-game-exe" data-install="${esc(g.install_path)}" data-game="${esc(g.name)}">Change executable</button></div></div>`:`<div class="game-gpu-controls"><small>Choose the game's .exe to enable its Windows GPU preference control.</small><div class="action-row"><button class="btn secondary choose-game-exe" data-install="${esc(g.install_path)}" data-game="${esc(g.name)}">Choose game executable</button></div></div>`;
   return `<article class="game-row"><div class="game-badge">${icon("games")}</div><div class="game-details"><b>${esc(g.name)}</b><span>${esc(g.launcher)} · ${esc(g.install_path)}</span>${g.executable?'<small>Executable verified</small>':""}${controls}</div><span class="pill ready">DETECTED</span></article>`;
  }).join("")}</div>`;
  return `<div class="page-heading"><div class="eyebrow">LOCAL GAME DISCOVERY</div><h1>Game Library</h1><p>Scan supported game installs and set a reversible Windows GPU preference for games with a verified executable.</p></div><div class="notice">High-performance preference is a Windows per-app graphics setting. It does not guarantee higher FPS, and Windows or your GPU driver may require restarting the game before the preference takes effect.</div><div class="section-head"><div><h2>Installed games</h2><p>Detected from local launcher manifests</p></div><button class="btn secondary" id="scan-games">↻ Scan games</button></div>${content}<p class="footnote">Detection checks Epic and Steam manifests plus common EA, Ubisoft, Xbox and Riot install folders. Custom locations and protected WindowsApps installs may not appear yet. Only verified executable paths show GPU preference controls.</p>`;
@@ -351,24 +351,24 @@ async function chooseGameExecutable(installDirectory,game){
   try{saveGameExecutableOverrides();}catch{gameExecutableOverrides=previous;throw new Error("Couldn't save the selected executable in local app storage.");}
   const entry=installedGames?.find(item=>item.install_path===installDirectory);
   if(entry)entry.executable=executable;
-  try{gameGpuStatuses[executable]=await invoke("game_gpu_status",{executable});}
+  try{gameGpuStatuses[executable]=await invoke("game_gpu_status",{executable,installDirectory});}
   catch(e){showError(e.message||String(e));}
   renderPage();
   showSuccess("Selected executable for "+game+".");
  }catch(e){showError(e.message||String(e));}
 }
-async function checkGameGpu(executable){
- try{gameGpuStatuses[executable]=await invoke("game_gpu_status",{executable});renderPage();}
+async function checkGameGpu(executable,installDirectory){
+ try{gameGpuStatuses[executable]=await invoke("game_gpu_status",{executable,installDirectory});renderPage();}
  catch(e){showError(e.message||String(e));}
 }
-async function setGameGpu(executable,game){
+async function setGameGpu(executable,game,installDirectory){
  if(!window.confirm(`Set Windows to prefer the high-performance GPU for "${game}"? Lio Hub will save the exact previous setting first. This does not guarantee higher FPS.`))return;
- try{gameGpuStatuses[executable]=await invoke("game_gpu_high_performance",{executable});recordChange("Set high-performance GPU preference for "+game);renderPage();}
+ try{gameGpuStatuses[executable]=await invoke("game_gpu_high_performance",{executable,installDirectory});recordChange("Set high-performance GPU preference for "+game);renderPage();}
  catch(e){showError(e.message||String(e));}
 }
-async function restoreGameGpu(executable,game){
+async function restoreGameGpu(executable,game,installDirectory){
  if(!window.confirm(`Restore the exact Windows GPU preference that was saved for "${game}"?`))return;
- try{gameGpuStatuses[executable]=await invoke("game_gpu_restore",{executable});recordChange("Restored GPU preference for "+game);renderPage();}
+ try{gameGpuStatuses[executable]=await invoke("game_gpu_restore",{executable,installDirectory});recordChange("Restored GPU preference for "+game);renderPage();}
  catch(e){showError(e.message||String(e));}
 }
 function loadReports(){
@@ -525,9 +525,9 @@ function renderPage(){
  page.querySelector("#refresh")?.addEventListener("click",refreshScan);
  page.querySelector("#scan-games")?.addEventListener("click",scanGames);
  page.querySelectorAll(".choose-game-exe").forEach(b=>b.addEventListener("click",()=>chooseGameExecutable(b.dataset.install,b.dataset.game)));
- page.querySelectorAll(".check-game-gpu").forEach(b=>b.addEventListener("click",()=>checkGameGpu(b.dataset.exe)));
- page.querySelectorAll(".set-game-gpu").forEach(b=>b.addEventListener("click",()=>setGameGpu(b.dataset.exe,b.dataset.game)));
- page.querySelectorAll(".restore-game-gpu").forEach(b=>b.addEventListener("click",()=>restoreGameGpu(b.dataset.exe,b.dataset.game)));
+ page.querySelectorAll(".check-game-gpu").forEach(b=>b.addEventListener("click",()=>checkGameGpu(b.dataset.exe,b.dataset.install)));
+ page.querySelectorAll(".set-game-gpu").forEach(b=>b.addEventListener("click",()=>setGameGpu(b.dataset.exe,b.dataset.game,b.dataset.install)));
+ page.querySelectorAll(".restore-game-gpu").forEach(b=>b.addEventListener("click",()=>restoreGameGpu(b.dataset.exe,b.dataset.game,b.dataset.install)));
  page.querySelector("#run-ping")?.addEventListener("click",runPing);
  page.querySelector("#run-dns")?.addEventListener("click",runDns);
  page.querySelector("#run-trace")?.addEventListener("click",runTrace);
