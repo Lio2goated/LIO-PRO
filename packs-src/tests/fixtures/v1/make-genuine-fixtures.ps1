@@ -4,10 +4,16 @@
   The JSON is written by v1's own Read-Backup / Set-Reg / Save-Backup functions, so it has exactly the structure
   real customer backups have. PowerShell 7 writes UTF-8 without a BOM; a BOM copy is also made because
   Windows PowerShell 5.1 (what customers ran) writes one.
-    pwsh -NoProfile -File make-genuine-fixtures.ps1 [-Original <path to the original LioTweaks-v1.ps1>]
+    pwsh -NoProfile -File make-genuine-fixtures.ps1 [-Original <path to the original LioTweaks-v1.ps1>]   (Linux/macOS only)
   Real-Windows fixtures are captured separately with capture-on-windows.ps1 (Windows Sandbox).
 #>
-param([string]$Original)
+param([string]$Original, [switch]$AssumeWindows)
+# Linux/macOS only, refused before anything else: it runs the original v1 apply code with only some Windows commands
+# replaced, so on Windows anything not replaced would reach the real PC. (-AssumeWindows only lets the refusal be tested.)
+if ($AssumeWindows -or [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+    [Console]::Error.WriteLine('REFUSED: make-genuine-fixtures.ps1 must not run on Windows - it runs original v1 apply code. Use capture-on-windows.ps1 in Windows Sandbox for real-Windows fixtures. Nothing was read or changed.')
+    exit 3
+}
 $ErrorActionPreference = 'Stop'
 $out = Join-Path $PSScriptRoot 'genuine'
 if (-not $Original) {

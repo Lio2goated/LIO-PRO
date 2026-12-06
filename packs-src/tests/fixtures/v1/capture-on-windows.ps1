@@ -1,10 +1,11 @@
 <#
   Captures GENUINE version 1 backups on real Windows, for test-v1-restore.ps1.
-  Run ONLY inside Windows Sandbox (or a throwaway virtual machine): it runs the original version 1 Apply, which really
-  changes Windows settings. Windows Sandbox discards everything when it is closed.
+  Run ONLY inside Windows Sandbox (or a throwaway virtual machine with -ThrowawayMachine): it runs the original version 1
+  Apply, which really changes Windows settings. Windows Sandbox discards everything when it is closed. It refuses to
+  start anywhere else, and needs the whole repository copy (it loads packs-src\tests\lib\IsolationGuard.ps1).
 
   Steps (inside Windows Sandbox, PowerShell as administrator):
-    1. Copy this file and the ORIGINAL apply-capable script into the sandbox. The original is in git:
+    1. Copy the repository and the ORIGINAL apply-capable script into the sandbox. The original is in git:
          git show a3d0c98:packs-src/scripts/LioTweaks-v1.ps1 > LioTweaks-v1-original.ps1
        (a3d0c98 is the last version 1 that could still Apply; it writes the same backup format as every v1.)
     2. powershell -ExecutionPolicy Bypass -File capture-on-windows.ps1 -Original .\LioTweaks-v1-original.ps1
@@ -14,12 +15,17 @@
        pc-after-apply.json this script writes next to them.
   If Windows shows a security warning, stop and record it. Do not bypass it.
 #>
-param([Parameter(Mandatory = $true)][string]$Original)
-$ErrorActionPreference = 'Stop'
-if ($env:USERNAME -ne 'WDAGUtilityAccount') {
-    $a = Read-Host 'This does not look like Windows Sandbox. It will change real Windows settings. Type SANDBOX to continue'
-    if ($a -ne 'SANDBOX') { Write-Host 'Stopped. Nothing was changed.'; exit 1 }
+param([Parameter(Mandatory = $true)][string]$Original, [switch]$ThrowawayMachine, [string]$ConfirmPhrase)
+# Refuse unless isolated, before anything is read or changed: this runs the ORIGINAL version 1 Apply, which really
+# changes Windows. Windows Sandbox (decided by the process token, not by USERNAME) after typing SANDBOX, or a disposable
+# virtual machine started with -ThrowawayMachine after typing THIS-PC-IS-DISPOSABLE. Nothing else.
+. (Join-Path (Split-Path -Parent $PSScriptRoot) '../lib/IsolationGuard.ps1')
+if (-not (Test-VoidIsWindows)) { [Console]::Error.WriteLine('REFUSED: capture-on-windows.ps1 only runs on Windows (Windows Sandbox or a disposable virtual machine). Nothing was changed.'); exit 2 }
+$guard = Confirm-VoidIsolated -Purpose 'capture-on-windows.ps1' -Identity ([Security.Principal.WindowsIdentity]::GetCurrent()) -ThrowawayMachine:$ThrowawayMachine -ConfirmPhrase $ConfirmPhrase -Ask {
+    param($want) Read-Host "This runs the original Lio Tweaks v1 Apply and CHANGES Windows settings. Type $want to continue"
 }
+if (-not $guard.Allowed) { [Console]::Error.WriteLine("REFUSED: $($guard.Reason). Nothing was changed."); exit 2 }
+$ErrorActionPreference = 'Stop'
 $build = (Get-CimInstance Win32_OperatingSystem).BuildNumber
 $out = Join-Path $PWD ("windows-$build-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory $out | Out-Null

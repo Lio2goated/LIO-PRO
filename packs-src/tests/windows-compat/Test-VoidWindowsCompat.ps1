@@ -15,7 +15,9 @@
     E. The version 1 Undo script validates every genuine fixture (-Mode Validate only: nothing restored or changed).
 
   Possible system changes, and nothing else:
-    - a temporary folder under %TEMP% (the engine's only backup folder for this run), removed at the end;
+    - a NEW, empty void-compat-<GUID> folder directly inside the system temp folder (the engine's only backup folder for
+      this run). It is checked before any test (exact name and place, not a link, empty) and again before it is
+      deleted; the delete never follows a link, junction or other reparse point. If a check fails, nothing is deleted;
     - the temporary local account (B6-B9 only), created disabled and removed by its SID - an existing account with the
       same name, or one this run did not create, is never touched;
     - two report files (current folder, or %TEMP% if that fails).
@@ -31,16 +33,20 @@ if ($PSVersionTable.PSVersion.Major -ne 5) { Write-Host 'Run this in Windows Pow
 $me = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not (New-Object Security.Principal.WindowsPrincipal($me)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Write-Host 'Run as administrator.'; exit 1 }
 
-# The engine is loaded only after $env:ProgramData points at a fresh temporary folder
-$tmp = Join-Path $env:TEMP ("void-compat-" + [guid]::NewGuid()); New-Item -ItemType Directory $tmp | Out-Null
+# Helpers first (they change nothing), then a NEW, checked void-compat-<GUID> folder directly inside the system temp folder,
+# then $env:ProgramData pointed at it, and only then the engine
+. (Join-Path $PSScriptRoot 'VoidCompat.Helpers.ps1')
+$made = New-VoidTempFolder
+if (-not $made.Ok) { Write-Host "Stopped before any check: $($made.Problem). Nothing was changed or deleted."; exit 1 }
+$tmp = $made.Path
 $env:ProgramData = $tmp
 try {
     . (Join-Path $Repo 'packs-src\app\LioEngine.ps1')
-    . (Join-Path $PSScriptRoot 'VoidCompat.Helpers.ps1')
     $ErrorActionPreference = 'Stop'
 } catch {
     Write-Host "Could not load the engine: $($_.Exception.Message)"
-    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    $v = Test-VoidTempFolder $tmp -RequireEmpty
+    if ($v.Ok) { [void](Remove-VoidTree $v.Full) } else { Write-Host "The temporary folder $tmp was left in place: $($v.Problem)" }
     exit 1
 }
 $os = Get-CimInstance Win32_OperatingSystem; $cs = Get-CimInstance Win32_ComputerSystem

@@ -1,8 +1,10 @@
 <#
   Functions for Test-VoidWindowsCompat.ps1. Kept in their own file so test-harness-safety.ps1 can run the whole
   compatibility run on any OS with the Windows commands replaced, and check the account handling, cleanup and report.
-  Load ORDER: the engine (LioEngine.ps1) first, with $env:ProgramData already pointing at the temporary folder, then this file.
+  Load ORDER: this file first (it also loads ..\lib\IsolationGuard.ps1), then create the temporary folder with
+  New-VoidTempFolder, point $env:ProgramData at it, and only then load the engine (LioEngine.ps1).
 #>
+. (Join-Path (Split-Path -Parent $PSScriptRoot) 'lib/IsolationGuard.ps1')
 
 # ---------------- report ----------------
 $script:VoidCompatResults = New-Object System.Collections.Generic.List[object]
@@ -18,18 +20,7 @@ function Invoke-VoidSection([string]$Name, [scriptblock]$Body) {
     try { & $Body } catch { Add-VoidResult $false "$Name stopped" "$($_.Exception.GetType().FullName): $($_.Exception.Message)" }
 }
 
-# ---------------- Windows Sandbox ----------------
-# Evidence comes from the process TOKEN (who Windows says is running), never from environment variables alone:
-#   - the token's account name is <computer>\WDAGUtilityAccount, the account Windows Sandbox signs in, AND
-#   - the token's SID is a local account with RID 504, the fixed RID Windows gives WDAGUtilityAccount.
-# On an everyday PC that account exists but is disabled and never runs programs, so both together are strong evidence.
-# USERNAME is recorded only to show whether it agrees.
-function Get-VoidSandboxEvidence($Identity, [string]$EnvUserName) {
-    $name = [string]$Identity.Name; $sid = [string]$Identity.User.Value
-    $byName = ($name -match '\\WDAGUtilityAccount$')
-    $byRid = ($sid -match '^S-1-5-21-\d+-\d+-\d+-504$')
-    return [ordered]@{ IsSandbox = ($byName -and $byRid); TokenName = $name; TokenSid = $sid; NameIsWdag = $byName; RidIs504 = $byRid; EnvUserName = $EnvUserName }
-}
+# Windows Sandbox evidence, the temporary-folder checks and the link-safe delete are in ..\lib\IsolationGuard.ps1
 
 # ---------------- the temporary local account ----------------
 # Returns @{ Created; Name; Sid; Problem }. Created is $true ONLY when this call created the account and Windows
@@ -47,17 +38,26 @@ function New-VoidTempUser([string]$Name) {
     $r.Created = $true; $r.Sid = $sid
     return $r
 }
-# Removes the account recorded by New-VoidTempUser, matching ONLY by its SID. Returns @{ Removed; Skipped; Problem }.
+# Removes the account recorded by New-VoidTempUser, matching ONLY by its SID. Returns @{ Removed; Attempted; Skipped; Problem }.
 function Remove-VoidTempUser($Rec) {
-    $r = [ordered]@{ Removed = $false; Skipped = $false; Problem = $null }
+    $r = [ordered]@{ Removed = $false; Attempted = $false; Skipped = $false; Problem = $null }
     if (-not $Rec -or -not $Rec.Created -or -not $Rec.Sid) { $r.Skipped = $true; return $r }
+    $r.Attempted = $true
     try { Remove-LocalUser -SID $Rec.Sid -ErrorAction Stop }
     catch { $r.Problem = "removing $($Rec.Name) ($($Rec.Sid)) failed: $($_.Exception.Message)"; return $r }
-    $still = $true
-    try { $still = [bool]@(Get-LocalUser -SID $Rec.Sid -ErrorAction Stop).Count } catch { $still = $false }
-    if ($still) { $r.Problem = "$($Rec.Name) ($($Rec.Sid)) still exists after removal" ; return $r }
+    $v = Confirm-VoidUserGone $Rec.Sid
+    if (-not $v.Gone) { $r.Problem = "$($Rec.Name) ($($Rec.Sid)): $($v.Problem)"; return $r }
     $r.Removed = $true
     return $r
+}
+# Removal counts as done ONLY when Windows answers, for this exact SID, "no such local user" (the engine's strict
+# Get-LioLocalUserState: UserNotFoundException with id UserNotFound,...GetLocalUserCommand). An account still returned,
+# access denied, a missing module, an RPC error or any other answer is reported as a failure.
+function Confirm-VoidUserGone([string]$Sid) {
+    $st = Get-LioLocalUserState $Sid
+    if ($st -eq 'Absent') { return @{ Gone = $true; Problem = $null } }
+    if ($st -eq 'Present') { return @{ Gone = $false; Problem = 'Windows still lists this account after removal' } }
+    return @{ Gone = $false; Problem = "Windows could not confirm the account is gone ($(Get-VoidRawLookup $Sid))" }
 }
 
 # ---------------- version 1 script runner (replaced in tests) ----------------
@@ -65,21 +65,23 @@ function Invoke-VoidV1Validate([string]$V1, [string]$Pack, [string]$Path) {
     $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $V1 -Pack $Pack -Mode Validate -BackupPath $Path 2>&1 | Out-String
     return @{ Exit = $LASTEXITCODE; Out = $out }
 }
-function Test-VoidIsWindows { return ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) }
 
 # ---------------- the whole run ----------------
 # $Tmp is the temporary folder $env:ProgramData pointed at when the engine was loaded. Everything that writes goes there.
 function Invoke-VoidCompat([string]$Repo, [string]$Tmp, [string]$OutDir, [switch]$NoTempUser, $Identity, [string]$EnvUserName, [scriptblock]$Ask) {
     $script:VoidCompatResults.Clear()
-    $state = @{ TempUser = $null; Removed = $false }   # shared with the sections below (they run in child scopes)
+    $state = @{ TempUser = $null; Removed = $false; RemoveAttempted = $false; TmpTrusted = $false }   # shared with the sections below (child scopes)
     $outFiles = @()
     try { & {   # a block of its own, so 'return' below ends the checks but never skips the cleanup and the report
-        # Safety: the engine must be pointed at the temporary folder, or nothing is run at all
-        $root = [IO.Path]::GetFullPath($script:LioRoot); $tmpFull = [IO.Path]::GetFullPath($Tmp)
-        if (-not $root.StartsWith($tmpFull.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
-            Check $false 'SAFETY the engine works only in the temporary folder' "backup folder is $root, not inside $tmpFull - stopped before any check"
-            return
-        }
+        # Safety, before anything else: the folder must be a fresh, EMPTY void-compat-<GUID> folder directly inside the
+        # system temp folder (not a link), and the engine's backup folder must be exactly <that folder>\LioTweaks.
+        # Otherwise no check runs and nothing at all is deleted.
+        $v = Test-VoidTempFolder $Tmp -RequireEmpty
+        if (-not $v.Ok) { Check $false 'SAFETY temporary folder' "$($v.Problem) - stopped before any check; nothing will be deleted"; return }
+        $want = Get-VoidTrimmedPath (Join-Path $v.Full 'LioTweaks')
+        $root = Get-VoidTrimmedPath $script:LioRoot
+        if (-not [string]::Equals($root, $want, [StringComparison]::OrdinalIgnoreCase)) { Check $false 'SAFETY the engine works only in the temporary folder' "engine backup folder is $root, not $want - stopped before any check; nothing will be deleted"; return }
+        $state.TmpTrusted = $true
         Note 'safety' "engine backup folder: $root (temporary); real C:\ProgramData\LioTweaks and %LOCALAPPDATA%\LioTweaks are never used"
         # Test-only lock names, so a real Void Gaming Tweaks window on this PC is never blocked or confused
         $script:MachineLockName = 'Global\VoidGamingTweaks-CompatTest-' + [guid]::NewGuid().ToString('N')
@@ -125,7 +127,7 @@ function Invoke-VoidCompat([string]$Repo, [string]$Tmp, [string]$OutDir, [switch
                 Check ((Get-LioLocalUserState $tempUser.Sid) -eq 'Present') 'B6 a real local user that exists: Present' "$name $($tempUser.Sid)"
                 Check ((Get-LioAccountStatus $tempUser.Sid) -eq 'Exists') 'B7 ... Exists (no profile yet)' (Get-LioAccountStatus $tempUser.Sid)
                 $rm = Remove-VoidTempUser $tempUser
-                $state.Removed = [bool]$rm.Removed
+                $state.Removed = [bool]$rm.Removed; $state.RemoveAttempted = [bool]$rm.Attempted
                 if (-not $rm.Removed) { Check $false 'B8 temporary account removed by its SID' $rm.Problem; return }
                 Check ((Get-LioLocalUserState $tempUser.Sid) -eq 'Absent') 'B8 the same user after removal: Absent' (Get-VoidRawLookup $tempUser.Sid)
                 Check ((Get-LioAccountStatus $tempUser.Sid) -eq 'Deleted') 'B9 ... Deleted' (Get-LioAccountStatus $tempUser.Sid)
@@ -155,7 +157,7 @@ function Invoke-VoidCompat([string]$Repo, [string]$Tmp, [string]$OutDir, [switch
             }
         }
 
-        Invoke-VoidSection 'D' { Invoke-VoidSaveChecks -Tmp $Tmp }
+        Invoke-VoidSection 'D' { Invoke-VoidSaveChecks -LioRoot $want }
 
         Invoke-VoidSection 'E' {
             $v1 = Join-Path $Repo 'packs-src\scripts\LioTweaks-v1.ps1'
@@ -173,15 +175,34 @@ function Invoke-VoidCompat([string]$Repo, [string]$Tmp, [string]$OutDir, [switch
         # Cleanup always runs, and every problem is reported as a FAIL line
         try { Close-LioSession } catch { Add-VoidResult $false 'CLEANUP locks' $_.Exception.Message }
         $tempUser = $state.TempUser
-        if ($tempUser -and $tempUser.Created -and -not $state.Removed) {
-            $rm = Remove-VoidTempUser $tempUser
-            if ($rm.Removed) { Note 'CLEANUP temporary account' "removed $($tempUser.Name) ($($tempUser.Sid)) by its SID" }
-            else { Add-VoidResult $false 'CLEANUP temporary account' "$($rm.Problem) - remove it by hand: Remove-LocalUser -SID $($tempUser.Sid)" }
-        } elseif ($tempUser -and -not $tempUser.Created) { Note 'CLEANUP temporary account' "nothing removed: this run did not create an account ($($tempUser.Problem))" }
         try {
-            if (Test-Path -LiteralPath $Tmp) { Remove-Item -LiteralPath $Tmp -Recurse -Force -ErrorAction Stop }
-            if (Test-Path -LiteralPath $Tmp) { Add-VoidResult $false 'CLEANUP temporary folder' "$Tmp is still there" } else { Note 'CLEANUP temporary folder' "removed $Tmp" }
-        } catch { Add-VoidResult $false 'CLEANUP temporary folder' "$Tmp could not be removed: $($_.Exception.Message)" }
+        if ($tempUser -and $tempUser.Created -and -not $state.Removed) {
+            if ($state.RemoveAttempted) {
+                # Removal was already asked for but not confirmed: ask Windows again; do not remove a second time
+                $g = Confirm-VoidUserGone $tempUser.Sid
+                if ($g.Gone) { Note 'CLEANUP temporary account' "Windows now confirms $($tempUser.Name) ($($tempUser.Sid)) is gone" }
+                else { Add-VoidResult $false 'CLEANUP temporary account' "$($tempUser.Name) ($($tempUser.Sid)): $($g.Problem) - check it by hand: Get-LocalUser -SID $($tempUser.Sid)" }
+            } else {
+                $rm = Remove-VoidTempUser $tempUser
+                if ($rm.Removed) { Note 'CLEANUP temporary account' "removed $($tempUser.Name) ($($tempUser.Sid)) by its SID (Windows confirmed it is gone)" }
+                else { Add-VoidResult $false 'CLEANUP temporary account' "$($rm.Problem) - check or remove it by hand: Get-LocalUser -SID $($tempUser.Sid)" }
+            }
+        } elseif ($tempUser -and -not $tempUser.Created) { Note 'CLEANUP temporary account' "nothing removed: this run did not create an account ($($tempUser.Problem))" }
+        } catch { Add-VoidResult $false 'CLEANUP temporary account' "cleanup stopped: $($_.Exception.Message)$(if ($tempUser.Sid) { " - check it by hand: Get-LocalUser -SID $($tempUser.Sid)" })" }
+        try {
+        if (-not $state.TmpTrusted) { Note 'CLEANUP temporary folder' "nothing deleted: the folder given ($Tmp) did not pass the safety check" }
+        else {
+            # Checked again just before deleting (still void-compat-<GUID> directly in the temp folder, still not a link);
+            # the delete never follows a link, junction or other reparse point inside it
+            $v2 = Test-VoidTempFolder $Tmp
+            if (-not $v2.Ok) { Add-VoidResult $false 'CLEANUP temporary folder' "not deleted: $($v2.Problem)" }
+            else {
+                $del = Remove-VoidTree $v2.Full
+                if ($del.Ok -and -not [IO.Directory]::Exists($v2.Full)) { Note 'CLEANUP temporary folder' "removed $($v2.Full)" }
+                else { Add-VoidResult $false 'CLEANUP temporary folder' "$($v2.Full) not fully removed: $(@($del.Problems) -join ' | ')" }
+            }
+        }
+        } catch { Add-VoidResult $false 'CLEANUP temporary folder' "cleanup stopped: $($_.Exception.Message)" }
         $outFiles = Write-VoidReport $OutDir
     }
     return $outFiles
@@ -210,14 +231,14 @@ function Write-VoidReport([string]$OutDir) {
 }
 
 # ---------------- D: real Save-LioBackup round trips, only inside the temporary folder ----------------
-function Invoke-VoidSaveChecks([string]$Tmp) {
+function Invoke-VoidSaveChecks([string]$LioRoot) {
     $s1 = 'S-1-5-21-1000000001-1000000002-1000000003-1991'; $s2 = 'S-1-5-21-1000000001-1000000002-1000000003-1992'   # test SIDs, never real accounts
     $script:Ctx.Sid = $s1
     $open = Open-LioSession
     Check ($open.Ok) 'D1 a session opens on the temporary folder (folder protected, test lock taken)' "$($open.State) $($open.Problem)"
     if (-not $open.Ok) { return }
     $mf = Get-LioMachineFile
-    if (-not ([IO.Path]::GetFullPath($mf)).StartsWith([IO.Path]::GetFullPath($Tmp), [StringComparison]::OrdinalIgnoreCase)) { Check $false 'D SAFETY shared backup is in the temporary folder' $mf; return }
+    if (-not [string]::Equals((Get-VoidTrimmedPath ([IO.Path]::GetDirectoryName($mf))), $LioRoot, [StringComparison]::OrdinalIgnoreCase)) { Check $false 'D SAFETY shared backup is in the temporary folder' "$mf is not in $LioRoot"; return }
     $read = { (Get-Content -LiteralPath $mf -Raw | ConvertFrom-Json).entries | ConvertFrom-Json }
     # D2: a new record (hashtable) saved by the real Save-LioBackup, with its read-back check
     if (-not (Enter-LioMachineLock 5)) { Check $false 'D2 test shared lock' 'could not be taken'; return }

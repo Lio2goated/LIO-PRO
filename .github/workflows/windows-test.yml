@@ -83,7 +83,7 @@ jobs:
         run: |
           New-Item -ItemType Directory C:\LioSrc -Force | Out-Null
           Copy-Item packs-src/app C:\LioSrc\app -Recurse -Force
-          powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -AppDir "C:\LioSrc\app" -Out "results/engine-source-${{ matrix.os }}.txt"
+          powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -ThrowawayMachine -ConfirmPhrase THIS-PC-IS-DISPOSABLE -AppDir "C:\LioSrc\app" -Out "results/engine-source-${{ matrix.os }}.txt"
           exit $LASTEXITCODE
       - name: Engine test on real Windows (the built Void Optimizer package, not this branch's source)
         id: shipped
@@ -91,7 +91,7 @@ jobs:
         shell: powershell
         continue-on-error: true
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -AppDir "C:\VoidPack\Void-Optimizer\Void Optimizer\app" -Out "results/engine-package-${{ matrix.os }}.txt"
+          powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -ThrowawayMachine -ConfirmPhrase THIS-PC-IS-DISPOSABLE -AppDir "C:\VoidPack\Void-Optimizer\Void Optimizer\app" -Out "results/engine-package-${{ matrix.os }}.txt"
           exit $LASTEXITCODE
       - name: App self-test through the real launcher (Void Gaming Tweaks.bat) - all four packages
         id: apps

@@ -39,9 +39,15 @@ The real account-status and Owners-list functions with Get-LocalUser replaced by
 Windows PowerShell 5.1 throws: machine SID from the built-in Administrator (RID 500) with a consistency check, 'Deleted'
 only for UserNotFoundException + error ID UserNotFound,...GetLocalUserCommand, everything ambiguous 'Unknown'.
     pwsh -File packs-src/tests/test-harness-safety.ps1
-Tests the test tools: test-v1-restore.ps1 refuses to run on Windows before touching any file (it cannot redirect
-the real %LOCALAPPDATA% there); the compatibility script creates its temporary account disabled, removes only an account
-it created and only by SID, always cleans up and always writes its report (cleanup failures included).
+Tests the test tools: test-v1-restore.ps1 and make-genuine-fixtures.ps1 refuse to run on Windows before touching any
+file; capture-on-windows.ps1 and test-windows.ps1 refuse unless they are in Windows Sandbox (process token, then type
+SANDBOX) or on a machine started with -ThrowawayMachine (then type THIS-PC-IS-DISPOSABLE). The compatibility script only
+works in a fresh, empty void-compat-<GUID> folder directly inside the system temp folder (checked before any test and
+again before deleting; otherwise nothing runs and nothing is deleted), deletes without ever following links or junctions,
+creates its temporary account disabled, removes only an account it created and only by SID, reports removal only when
+Windows confirms that SID is gone, always cleans up and always writes its report (cleanup failures included).
+Shared guards: lib/IsolationGuard.ps1. test-windows.ps1 changes real Windows settings: never on an everyday PC, never
+started automatically (only the throwaway GitHub Actions runners pass its confirmation).
     windows-compat/Test-VoidWindowsCompat.ps1   (real Windows 10/11, Windows PowerShell 5.1, Windows Sandbox)
 Asks real Windows the same questions: machine SID against two other sources, the exact Get-LocalUser errors, a real
 temporary DISABLED local user created and removed by SID, Owners lists read/written by 5.1 (including the Add-Member
