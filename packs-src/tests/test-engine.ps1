@@ -30,7 +30,8 @@ function Invoke-Powercfg {
         '-duplicatescheme' {
             if ($a[1] -eq 'e9a42b02-d5df-448d-aa00-03f14749eb61' -and $script:PC.NoUltimate) { return 'Unable to perform operation. An internal error occurred.' }
             if ($a[1] -ne 'e9a42b02-d5df-448d-aa00-03f14749eb61' -and -not $script:PC.Plans.Contains($a[1])) { return 'Unable to perform operation. The power scheme does not exist.' }
-            $g = [guid]::NewGuid().ToString(); $script:PC.Plans[$g] = 'copy'; return "Power Scheme GUID: $g  (High performance)"
+            $g = if ($a.Count -ge 3 -and $a[2]) { ([string]$a[2]).ToLower() } else { [guid]::NewGuid().ToString() }   # optional destination GUID, as real powercfg
+            $script:PC.Plans[$g] = 'copy'; return "Power Scheme GUID: $g  (High performance)"
         }
         '/changename' { $script:PC.Plans[$a[1]] = $a[2]; return }
         '/setactive' { if ($script:PC.Plans.Contains($a[1])) { $script:PC.Active = $a[1] }; return }
@@ -51,7 +52,8 @@ function Get-LioNicKey($g) { return $script:NicKey }
 
 $script:DISP = @(@{ Device = '\\.\DISPLAY1'; Width = 1920; Height = 1080; CurrentHz = 60; MaxHz = 144 })
 function Get-LioDisplays { foreach ($d in $script:DISP) { [pscustomobject]$d } }
-function Set-LioDisplayHz($Device, $Hz) { foreach ($d in $script:DISP) { if ($d.Device -eq $Device) { $d.CurrentHz = [int]$Hz } }; return 0 }
+$script:DispSets = 0   # every attempt to change a display mode is counted: Lio must never make one
+function Set-LioDisplayHz($Device, $Hz) { $script:DispSets++; foreach ($d in $script:DISP) { if ($d.Device -eq $Device) { $d.CurrentHz = [int]$Hz } }; return 0 }
 
 $script:NIC = @{ 'Ethernet' = 'Enabled' }
 function Get-NetAdapter { param([switch]$Physical, $ErrorAction) [pscustomobject]@{ Name = 'Ethernet'; Status = 'Up'; ifIndex = 7; InterfaceGuid = '{4F1A2B3C-1111-2222-3333-444455556666}'; MediaType = '802.3'; InterfaceDescription = 'Realtek' } }
@@ -152,7 +154,7 @@ Check ((Get-LioReg (Get-LioMachinePath 'SOFTWARE\Microsoft\Windows NT\CurrentVer
 $dx = & $u 'Software\Microsoft\DirectX\UserGpuPreferences' 'DirectXUserGlobalSettings'
 Check ($dx -match 'VRROptimizeEnable=0' -and $dx -match 'SwapEffectUpgradeEnable=1') "windowed opt merged ($dx)"
 Check ((& $u 'Software\Microsoft\DirectX\UserGpuPreferences' $exe) -eq 'GpuPreference=2;') 'Fortnite GPU pref'
-Check ($script:DISP[0].CurrentHz -eq 144) 'refresh 144'
+Check ($script:DISP[0].CurrentHz -eq 60 -and $script:DispSets -eq 0 -and -not $script:Backup.ContainsKey('refresh-rate')) "refresh rate NOT changed by Optimize (still $($script:DISP[0].CurrentHz) Hz, $script:DispSets display change(s), no backup entry)"
 Check ($script:PC.Active -ne '381b4222-f694-41f0-9685-ff5bb260df2e' -and $script:PC.Plans[$script:PC.Active] -eq 'Lio Tweaks Performance') 'power plan active'
 Check ($script:PC.Usb[$script:PC.Active].Ac -eq 0) 'usb suspend off on active plan'
 Check ((Get-LioReg $script:NicKey 'PnPCapabilities').Value -eq 24) 'nic power saving off (PnPCapabilities=24)'
@@ -164,7 +166,7 @@ Check (Test-Path (Join-Path $profile 'AppData\Local\Temp\junk.tmp')) 'user Temp 
 Check (Test-Path (Join-Path $profile 'AppData\Local\Temp\fresh.tmp')) 'user Temp files are never touched (new file kept)'
 Check (@(Get-ChildItem $logsDir -Filter 'lio-*.txt').Count -eq 10) "old Lio logs cleaned, newest 10 kept ($(@(Get-ChildItem $logsDir -Filter 'lio-*.txt').Count) left)"
 Check (Test-Path (Join-Path $logsDir 'my-notes.txt')) 'unrelated file in the logs folder kept'
-Check (-not (Test-Path (Join-Path $script:LioRoot 'Fortnite-GameUserSettings-S-1-5-21-999-1002.backup.ini'))) 'orphaned Fortnite backup copy removed'
+Check (Test-Path (Join-Path $script:LioRoot 'Fortnite-GameUserSettings-S-1-5-21-999-1002.backup.ini')) 'Fortnite backup copy that no backup mentions is kept (cleanup never deletes original copies)'
 Check (Test-Path $script:Backup['fortnite-settings'].Copy) 'Fortnite backup copy still needed for Undo is kept'
 
 # Re-run: everything should be "already optimal", nothing duplicated
@@ -189,7 +191,7 @@ foreach ($k in $script:REG.Keys) { if (-not $snapshot.ContainsKey($k)) { $diff +
 Check ($diff.Count -eq 0) ("registry restored exactly: " + ($diff -join '; '))
 Check ($script:PC.Active -eq '381b4222-f694-41f0-9685-ff5bb260df2e') 'original plan restored'
 Check ($script:PC.Plans.Count -eq 2) 'lio plan deleted'
-Check ($script:DISP[0].CurrentHz -eq 60) 'refresh restored'
+Check ($script:DISP[0].CurrentHz -eq 60 -and $script:DispSets -eq 0) "refresh rate untouched by Undo ($script:DispSets display change(s))"
 Check (-not (Get-LioReg $script:NicKey 'PnPCapabilities').Exists) 'nic restored'
 Check (($script:DNS -join ',') -eq '192.168.1.1') 'dns restored'
 Check (((Get-Content $cfg) -join "`n") -eq ($origIni.Trim() -replace "`r", '')) 'fortnite ini restored'
@@ -364,6 +366,38 @@ Check (-not ((Get-LioTweaks @('input')).Id -contains 'fortnite-settings')) 'inpu
 Check (-not (Get-LioFortniteTargets).Contains('sg.ShadowQuality') -eq $false) 'smooth preset has sg values'
 $script:Ctx.Options.FortnitePreset = 'keep'
 Check (-not (Get-LioFortniteTargets).Contains('sg.ShadowQuality')) 'keep preset leaves graphics'
+
+# ---------------- refresh rate: check only, never changed (Step 2) ----------------
+Write-Host ''; Write-Host '== Refresh rate is only checked, never changed'
+$script:DISP = @(@{ Device = '\\.\DISPLAY1'; Width = 2560; Height = 1440; CurrentHz = 60; MaxHz = 144 }, @{ Device = '\\.\DISPLAY2'; Width = 1920; Height = 1080; CurrentHz = 75; MaxHz = 75 })
+$script:DispSets = 0; $script:Backup = @{}; Save-LioBackup
+$tr = Get-LioTweaks @('fps', 'input') | Where-Object Id -eq 'refresh-rate'
+Check ($tr -and -not $tr.Selected -and -not $tr.Recommended -and $tr.CheckOnly) "refresh-rate is a check-only item, never ticked by default (selected=$($tr.Selected), recommended=$($tr.Recommended), checkOnly=$($tr.CheckOnly))"
+Invoke-LioScan @($tr)
+Check ($tr.State -eq 'NotApplied' -and $tr.Detail -match '60 Hz' -and $tr.Detail -match '144 Hz' -and $tr.Detail -match 'Advanced display' -and -not $tr.Selected) "check message names the rates and the Windows Settings page ($($tr.Detail))"
+$tr.Selected = $true   # as a caller (or the Hub) could do
+$sr = Invoke-LioApply @($tr) $null
+Check ($tr.Result -eq 'Skipped' -and $sr.Applied -eq 0 -and $tr.Detail -match 'Advanced display' -and $script:DispSets -eq 0 -and $script:DISP[0].CurrentHz -eq 60 -and -not $script:Backup.ContainsKey('refresh-rate')) "explicitly selected: skipped with the Settings steps, no display change, no backup entry ($($tr.Result): $($tr.Detail))"
+foreach ($pid2 in (Get-LioPresets).Keys) {
+    $tp = Get-LioTweaks @('fps', 'input', 'network'); Invoke-LioScan $tp
+    $sel = Select-LioPreset $tp $pid2
+    [void](Invoke-LioApply $tp $null)
+    Check (-not ((Get-LioPresets)[$pid2].Ids -contains 'refresh-rate') -and $sel.Selected -notcontains 'refresh-rate' -and $script:DispSets -eq 0 -and $script:DISP[0].CurrentHz -eq 60 -and $script:DISP[1].Width -eq 1920) "preset '$pid2': refresh rate not in it, no display change ($script:DispSets)"
+    [void](Invoke-LioUndo $tp $null)
+}
+$script:DISP[0].CurrentHz = 144; $tr = Get-LioTweaks @('fps') | Where-Object Id -eq 'refresh-rate'; Invoke-LioScan @($tr)
+Check ($tr.State -eq 'Optimal' -and $script:DispSets -eq 0) "already at the highest rate: shown as already optimal ($($tr.Detail))"
+$ex = Get-LioExplanation $tr
+Check ($ex -notmatch 'Sets each monitor' -and $ex -notmatch 'Undo puts the old rate back' -and $ex -match '(?i)never changes') "explanation says Lio never changes it ($ex)"
+$script:DISP[0].CurrentHz = 60; $scr = @(Get-LioFpsCheck -NoLive | Where-Object { $_.Area -eq 'Screen' })
+Check ($scr.Count -eq 1 -and ($scr[0].Text -notmatch 'Click Optimize') -and $scr[0].Text -match 'Advanced display' -and $script:DispSets -eq 0) "PC Check screen tip points to Windows Settings, not to Optimize ($($scr[0].Text))"
+# No code anywhere that can change a display mode
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$scanFiles = @('packs-src/app/LioEngine.ps1', 'packs-src/app/LioApp.ps1', 'packs-src/app/LioControlCenter.ps1', 'hub/src-tauri/engine/lio-engine-bridge.ps1') + @(Get-ChildItem (Join-Path $repoRoot 'hub/src-tauri/src') -Filter *.rs | ForEach-Object { 'hub/src-tauri/src/' + $_.Name }) + @(Get-ChildItem (Join-Path $repoRoot 'hub/ui/js') -Recurse -Filter *.js | ForEach-Object { $_.FullName.Substring($repoRoot.Length + 1) -replace '\\', '/' })
+$hits = @(foreach ($f in $scanFiles) { Select-String -LiteralPath (Join-Path $repoRoot $f) -Pattern 'ChangeDisplaySettings|SetFrequency|Set-LioDisplayHz|CDS_UPDATEREGISTRY|DM_DISPLAYFREQUENCY' | ForEach-Object { "$f`:$($_.LineNumber)" } })
+Check ($hits.Count -eq 0) "no code that can change a display mode ($($scanFiles.Count) files scanned; found: $($hits -join ', '))"
+$copyHits = @(foreach ($f in 'tools/build_packs.py', 'public/products.json') { Select-String -LiteralPath (Join-Path $repoRoot $f) -Pattern '(?i)sets your monitor to its highest|monitor set to its highest' | ForEach-Object { "$f`:$($_.LineNumber)" } })
+Check ($copyHits.Count -eq 0) "no pack text or product page claims Lio Tweaks sets the refresh rate (found: $($copyHits -join ', '))"
 
 Write-Host ""
 Write-Host "PASSED $script:passes  FAILED $script:fails"

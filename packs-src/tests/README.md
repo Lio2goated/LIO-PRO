@@ -4,10 +4,34 @@
     pwsh -File packs-src/tests/test-engine.ps1
 Fake Windows (registry, powercfg, displays, adapters, Fortnite). 75 checks.
     pwsh -File packs-src/tests/test-center.ps1
-Optimization Center (PC Health, network info and test, presets, explanations, read-only proof). 108 checks.
+Optimization Center (PC Health, network info and test, presets, explanations, read-only proof). 122 checks.
+    pwsh -File packs-src/tests/test-backup.ps1               # add -RegressionOnly for parts A and C-K only
+Backup safety: an unreadable, damaged, locked or wrong-checksum backup - or a missing backup with a .bak,
+.tmp or support copy still next to it - stops every change and is never deleted, overwritten, moved or
+cleaned up; saves are atomic and keep the previous version (.bak). There is no recovery option: restoring
+a backup is a support task. Before .bak is replaced it is checked: a damaged .bak is kept as an exact support
+copy first (and logged), and if no copy can be kept the save is refused. Part A fails on the 4ede609 engine,
+part C on commit 91e3e3d, part D on commit 25555bb. Part E (a refused save never leaves an unrecorded power
+plan) and part F (Undo reports a restored setting as Restored even when its backup record cannot be updated)
+fail on commit 5012eaa. Part G (a real process killed while the power plan is created: it is always recorded or
+absent) and part H (registry folders recorded before they are created) fail on commit 28969ba. H8/H8b (a folder
+another program creates in the meantime keeps its values) and part I (power-plan cleanup only removes the exact
+new plan) fail on commit 53ba081. Part J (Undo never leaves power mode changed after a stale plan record)
+fails on commit 2eb34ae. Part K (the refresh rate is never changed; old refresh entries are guidance-only until
+the user confirms) fails on commit 9c4edb3.
 See also `optimize/README.md` for the website tests.
+    python3 hub/tests/e2e/e2e_rebuild_refresh_rate.py        # needs Playwright and Chrome
+Lio Hub's current shell (`rebuild.js`) in Chrome with a fake Windows backend: opens all 14 pages, clicks every
+action and checks that no Hub flow can call a display, refresh-rate or engine command, and that refresh rate is
+guidance text only. 10 checks. It passes on 9c4edb3 too (Step 2 did not change the shell); it was proven by
+adding a refresh-rate button or a display command to a copy, which fails it. `e2e_hub.py`, `e2e_macro_studio.py`
+and `e2e_lio_tweaks.py` target the old Hub layout and time out on the current shell; they are kept, not run.
 
 ## 2. Real Windows test (GitHub Actions, Windows Server 2022 + 2025, PowerShell 5.1)
+The workflow is read-only (`contents: read`): it never commits or pushes. Results are downloadable artifacts only.
+On `lio-hub-rebuild` it also runs the three simulated tests under Windows PowerShell 5.1 and runs
+`test-windows.ps1` against this branch's source (`packs-src/app`), separately from the shipped installer build.
+None of this replaces a test on a consumer Windows 10/11 PC.
 Push to the `windows-test` branch (its netlify.toml has `ignore = "exit 0"`, so Netlify never
 builds it). The workflow builds the real zips, extracts the Ultimate Bundle, runs
 `test-windows.ps1`, then opens the app through `Lio Tweaks Optimizer.bat -SelfTest`, which

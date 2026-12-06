@@ -2,9 +2,10 @@ name: windows-test
 on:
   workflow_dispatch:
   push:
-    branches: [windows-test]
+    branches: [windows-test, lio-hub-rebuild]
+# Read-only: this workflow never commits or pushes. Results are only uploaded as downloadable artifacts.
 permissions:
-  contents: write
+  contents: read
 jobs:
   test:
     strategy:
@@ -12,7 +13,7 @@ jobs:
       matrix:
         os: [windows-2022, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
       - name: Use the committed packs and installers (exactly what customers download)
@@ -50,7 +51,35 @@ jobs:
           New-Item -ItemType Directory C:\LioTestKeys -Force | Out-Null
           $acl = Get-Acl C:\LioTestKeys; $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule('Everyone','Modify','ContainerInherit,ObjectInherit','None','Allow'))); Set-Acl C:\LioTestKeys $acl
           Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$PWD\packs-src\tests\test-keys.ps1" -WindowStyle Minimized
-      - name: Engine test on real Windows
+      - name: Simulated engine tests on Windows PowerShell 5.1 (this branch's source)
+        id: simulated
+        timeout-minutes: 10
+        shell: powershell
+        continue-on-error: true
+        run: |
+          $r = "results/simulated-${{ matrix.os }}.txt"; $failed = $false
+          foreach ($t in 'test-engine.ps1', 'test-center.ps1', 'test-backup.ps1') {
+            "=== $t (PowerShell $($PSVersionTable.PSVersion))" | Add-Content $r -Encoding UTF8
+            $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "packs-src/tests/$t" 2>&1 | ForEach-Object { [string]$_ }
+            $o | Add-Content $r -Encoding UTF8
+            "exit code: $LASTEXITCODE" | Add-Content $r -Encoding UTF8
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
+      - name: Engine test on real Windows (this branch's source, packs-src/app)
+        id: source
+        timeout-minutes: 12
+        shell: powershell
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory C:\LioSrc -Force | Out-Null
+          Copy-Item packs-src/app C:\LioSrc\app -Recurse -Force
+          powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -AppDir "C:\LioSrc\app" -Out "results/engine-source-${{ matrix.os }}.txt"
+          exit $LASTEXITCODE
+      - name: Engine test on real Windows (shipped installer build in packs-src/dist, not this branch's source)
+        # Skipped on lio-hub-rebuild until the installers are rebuilt: this branch's test-windows.ps1 checks the new
+        # backup rules, which the 2.1.0 engine inside the shipped installers does not have.
+        if: github.ref != 'refs/heads/lio-hub-rebuild'
         timeout-minutes: 12
         shell: powershell
         continue-on-error: true
@@ -205,16 +234,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "results-${{ matrix.os }}", path: results }
-  publish:
-    needs: test
-    # Only the windows-test branch gets results committed back (never main, so Netlify never redeploys)
-    if: always() && github.ref == 'refs/heads/windows-test'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: dl }
-      - run: |
-          rm -rf results; mkdir -p results && cp -r dl/*/* results/ 2>/dev/null || true
-          git config user.name ci; git config user.email ci@users.noreply.github.com
-          git add -A results && git commit -m "test results [skip ci]" && git push || true
+      - name: Fail the job if a test of this branch's source failed
+        if: always() && (steps.simulated.outcome == 'failure' || steps.source.outcome == 'failure')
+        shell: powershell
+        run: |
+          "simulated tests: ${{ steps.simulated.outcome }}; real-Windows source test: ${{ steps.source.outcome }} (details in the results artifact)"
+          exit 1

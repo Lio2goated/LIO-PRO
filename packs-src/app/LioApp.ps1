@@ -75,6 +75,7 @@ try {
     function Write-Log($t) { try { Add-Content -Path $logFile -Encoding UTF8 -Value ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $t) } catch { } }
     Write-Log "Lio Tweaks $script:LioVersion - $($packInfo.title)"
     Write-Log "Optimizing account: $($script:Ctx.UserName) ($($script:Ctx.Sid)); approved by: $([Security.Principal.WindowsIdentity]::GetCurrent().Name); same account: $($script:Ctx.SameUser)"
+    Write-Log "Backup of original settings: $script:BackupState$(if ($script:BackupProblem) { " - $script:BackupProblem" })$(if ($script:BackupCopy) { "; support copy: $script:BackupCopy" })$(if ($script:BackupLegacy) { ' (older format, upgraded on the next save)' })"
     try {
         $os = Get-CimInstance Win32_OperatingSystem; $cs = Get-CimInstance Win32_ComputerSystem
         $gpu = (@(Get-CimInstance Win32_VideoController | ForEach-Object { "$($_.Name) (driver $($_.DriverVersion))" }) -join '; ')
@@ -271,6 +272,11 @@ function Get-StatusText($t, $phase) {
         'Failed'   { return @("$CROSS Failed", $C.Bad) }
         'Skipped'  { return @("$DASH Skipped", $C.Warn) }
         'Restored' { return @("$UNDO Restored", $C.Lilac) }
+        'Manual'   { return @('! Needs you', $C.Warn) }   # Lio Tweaks no longer undoes it itself: the user follows the steps, then confirms
+    }
+    if ($t.CheckOnly) {   # never changed by Lio Tweaks: only what was found
+        if ($t.State -eq 'Optimal') { return @("$CHECK Check only - OK", $C.Ok) }
+        if ($t.State -eq 'NotApplied') { return @('Check only - see steps', $C.Warn) }
     }
     switch ($t.State) {
         'Optimal'     { return @("$CHECK Already optimal", $C.Ok) }
@@ -290,6 +296,8 @@ function Update-Row($t, $phase) {
     $row.ForeColor = $(if ($t.State -eq 'Unsupported' -and -not $t.Result) { $C.Muted } else { $C.Text })
     [System.Windows.Forms.Application]::DoEvents()
 }
+# A check-only item (refresh rate) can never be ticked: Lio Tweaks only checks it
+$list.Add_ItemCheck({ param($sender, $e) $id = [string]$sender.Items[$e.Index].Tag; if (@($tweaks | Where-Object { $_.Id -eq $id -and $_.CheckOnly }).Count) { $e.NewValue = 'Unchecked' } })
 function Build-List {
     $list.Items.Clear(); $rows.Clear()
     foreach ($t in $tweaks) {
@@ -328,7 +336,19 @@ function Show-TextWindow($caption, $text) {
 # ---------------------------------------------------------------------
 #  Actions
 # ---------------------------------------------------------------------
+# The backup of the user's original settings could not be read (or is missing while earlier backup
+# files are still there): explain and change nothing. There is no recovery option; restoring a backup
+# is a support task. Returns $true while changes must stay blocked.
+function Show-LioBackupBlocked {
+    if (-not (Test-LioBackupBlocked)) { return $false }
+    Write-Log "BLOCKED: backup unreadable ($script:BackupProblem). Nothing was changed."
+    [void](Show-Ask (Get-LioBackupBlockedText) 'Lio Tweaks - backup could not be read' 'OK' 'Warning')
+    if ($summary) { $summary.Text = 'Changes are paused: the backup of your original settings could not be read. Nothing was changed.'; $summary.ForeColor = $C.Warn }
+    return $true
+}
+
 function Invoke-Optimize {
+    if (Show-LioBackupBlocked) { return }
     Sync-Selection
     if ($fnCombo) { $script:Ctx.Options.FortnitePreset = @('smooth', 'maxfps', 'keep')[$fnCombo.SelectedIndex] }
     if ($dnsBox) { ($tweaks | Where-Object { $_.Id -eq 'dns-cloudflare' }) | ForEach-Object { $_.Selected = $dnsBox.Checked } }
@@ -372,7 +392,23 @@ function Invoke-Optimize {
     }
 }
 
+# Lio Tweaks no longer undoes this setting itself (refresh rate): show the saved value and the Windows steps, then ask
+# whether the user has set it back. Only an explicit Yes clears the record (Confirm-LioManualUndo, guarded save).
+function Show-LioManualSteps($t) {
+    $open = Show-Ask "$($t.Name)`n`n$($t.Detail)`n`nOpen Windows display settings now?" 'Lio Tweaks - set it back yourself' 'YesNo' 'Information' 'No'
+    if ($open -eq 'Yes') { try { Start-Process 'ms-settings:display-advanced' } catch { Write-Log "Could not open display settings: $($_.Exception.Message)" } }
+    $done = Show-Ask "Have you set '$($t.Name)' back to the saved value in Windows Settings?`n`nChoose Yes only when it is done: Lio Tweaks then clears its saved record and will not show these steps again.`nChoose No to keep the record - Undo will show these steps again." 'Lio Tweaks - confirm' 'YesNo' 'Question' 'No'
+    Write-Log "MANUAL UNDO $($t.Id): user answered $done"
+    if ($done -ne 'Yes') { return $false }
+    $r = Confirm-LioManualUndo $t.Id
+    Write-Log "MANUAL UNDO $($t.Id): cleared=$($r.Ok) - $($r.Detail)"
+    [void](Show-Ask $r.Detail 'Lio Tweaks' 'OK' $(if ($r.Ok) { 'Information' } else { 'Warning' }))
+    if ($r.Ok) { $t.Result = ''; $t.Detail = $r.Detail }
+    return [bool]$r.Ok
+}
+
 function Invoke-UndoAll([switch]$NoConfirm) {
+    if (Show-LioBackupBlocked) { return }
     if (-not $NoConfirm) {
         $ans = Show-Ask 'Put every setting Lio Tweaks changed back to how it was?' 'Lio Tweaks - Undo All' 'YesNo' 'Question' 'Yes'
         if ($ans -ne 'Yes') { return }
@@ -391,13 +427,20 @@ function Invoke-UndoAll([switch]$NoConfirm) {
     Invoke-LioScan $tweaks
     foreach ($t in $tweaks) {
         $u = $all | Where-Object { $_.Id -eq $t.Id } | Select-Object -First 1
-        if ($u -and $u.Result -in @('Restored', 'Failed')) { $t.Result = $u.Result; $t.Detail = $u.Detail }
+        if ($u -and $u.Result -in @('Restored', 'Failed', 'Manual')) { $t.Result = $u.Result; $t.Detail = $u.Detail }
         Update-Row $t 'done'
     }
     Set-Busy $false
     $summary.Text = "$UNDO Undo complete: $($sum.Restored) setting group(s) restored" + $(if ($sum.Failed) { ", $($sum.Failed) could NOT be restored (see the list)" } else { '' }) + '.'
-    if ($sum.Restored -eq 0 -and $sum.Failed -eq 0) { $summary.Text = 'Nothing to undo - Lio Tweaks has not changed anything for this Windows account.' }
+    if ($sum.RecordNotUpdated) { $summary.Text += " For $($sum.RecordNotUpdated) of the restored group(s) the backup record could not be updated, so their backup entries were kept - running Undo again is safe." }
+    if ($sum.SaveError -and -not $sum.RecordNotUpdated) { $summary.Text += " The backup file could not be updated at the end ($($sum.SaveError)); it was left exactly as it was." }
+    if ($sum.Manual) { $summary.Text += " $($sum.Manual) setting(s) need you: Lio Tweaks no longer changes them back itself - follow the steps shown." }
+    if ($sum.Restored -eq 0 -and $sum.Failed -eq 0 -and -not $sum.Manual) { $summary.Text = 'Nothing to undo - Lio Tweaks has not changed anything for this Windows account.' }
     Write-Log "UNDO RESULT: $($summary.Text)"
+    foreach ($m in @($all | Where-Object { $_.Result -eq 'Manual' })) {
+        $row = $tweaks | Where-Object { $_.Id -eq $m.Id } | Select-Object -First 1
+        if ((Show-LioManualSteps $m) -and $row) { $row.Result = ''; $row.Detail = $m.Detail; Update-Row $row 'done' }
+    }
     if ($sum.Restart) {
         Show-RestartBanner @(Get-LioRestartPending)
         $a2 = Show-Ask 'Restart now to finish undoing?' 'Lio Tweaks' 'YesNo' 'Question' 'No'
@@ -522,6 +565,7 @@ function Format-LioSummary($sum) {
 }
 # Applies a list of changes the user has ALREADY confirmed. Same engine as the big Optimize button.
 function Invoke-LioConfirmedApply($items, $statusLabel) {
+    if (Show-LioBackupBlocked) { return @{ Applied = 0; Optimal = 0; Failed = 0; Skipped = 0; Restart = $false; RestartFor = @(); Blocked = $true } }
     if (-not $script:RestorePointDone) {
         $statusLabel.Text = 'Creating a Windows restore point first (can take up to a minute)...'; [System.Windows.Forms.Application]::DoEvents()
         $rp = New-LioRestorePoint; $script:RestorePointDone = $true; Write-Log "Restore point: $($rp.Detail)"
@@ -534,6 +578,7 @@ function Invoke-LioConfirmedApply($items, $statusLabel) {
     return $sum
 }
 function Invoke-LioApplyOne($lv, $statusLabel) {
+    if (Show-LioBackupBlocked) { $statusLabel.Text = 'Nothing was changed: the backup of your original settings could not be read.'; return }
     $t = Get-LioSelectedChange $lv
     if (-not $t) { [void](Show-Ask 'Click a change in the list first.' 'Lio Tweaks'); return }
     if ($t.State -eq 'Unsupported') { [void](Show-Ask "$($t.Name) isn't available on this PC:`n$($t.Detail)" 'Lio Tweaks'); return }
@@ -553,6 +598,7 @@ function Invoke-LioApplyOne($lv, $statusLabel) {
     $script:CenterLog["apply-$($t.Id)"] = @{ Result = $t.Result; Detail = $t.Detail; Summary = $sum }
 }
 function Invoke-LioUndoOne($lv, $statusLabel) {
+    if (Show-LioBackupBlocked) { $statusLabel.Text = 'Nothing was changed: the backup of your original settings could not be read.'; return }
     $t = Get-LioSelectedChange $lv
     if (-not $t) { [void](Show-Ask 'Click a change in the list first.' 'Lio Tweaks'); return }
     if (-not (Get-LioBackupEntry $t.Id)) { [void](Show-Ask "Lio Tweaks hasn't changed '$($t.Name)' on this account, so there is nothing to undo." 'Lio Tweaks'); return }
@@ -566,6 +612,7 @@ function Invoke-LioUndoOne($lv, $statusLabel) {
         Sync-LioAllLists
     } finally { Set-Busy $false }
     $statusLabel.Text = "$($t.Name): $res. $det"
+    if ($res -eq 'Manual' -and (Show-LioManualSteps $t)) { $statusLabel.Text = "$($t.Name): $($t.Detail)"; Sync-LioAllLists }
     if ($sum.Restart) { Show-RestartBanner @(Get-LioRestartPending) }
     $script:CenterLog["undo-$($t.Id)"] = @{ Result = $res; Detail = $det }
 }
@@ -643,6 +690,7 @@ function Select-LioFpsPreset($k) {
     $script:CenterLog['preset'] = @{ Id = $k; Selected = $p.Selected; NotInPack = $p.NotInPack }
 }
 function Invoke-LioPresetApply {
+    if (Show-LioBackupBlocked) { $fpsStatus.Text = 'Nothing was changed: the backup of your original settings could not be read.'; return }
     $k = $script:ChosenPreset; if (-not $k) { return }
     $p = Select-LioPreset $tweaks $k
     $items = @($tweaks | Where-Object { $_.Selected -and ($_.State -ne 'Optimal' -or $_.Id -eq 'flush-dns') })
@@ -882,6 +930,8 @@ function Set-Busy($busy) {
     foreach ($b in @($btnFps, $btnNetFix, $btnHealth, $fpsApply, $fpsUndo, $fpsUndoAll, $btnPresetApply, $netApply, $netUndo, $hTask, $hStartup, $hStorage) + @($script:PresetBtns.Values)) { if ($b) { $b.Enabled = -not $busy } }
     if (-not $busy -and -not $script:ChosenPreset) { $btnPresetApply.Enabled = $false }
     if (-not $busy -and -not $script:FpsItems.Count) { foreach ($ctl in @($fpsApply, $fpsUndo, $btnPresetApply)) { $ctl.Enabled = $false } }
+    # While the backup can't be read, every button that changes or undoes settings stays off (checks and reports still work)
+    if (-not $busy -and (Test-LioBackupBlocked)) { foreach ($ctl in @($btnOptimize, $btnUndo, $fpsApply, $fpsUndo, $fpsUndoAll, $btnPresetApply, $netApply, $netUndo)) { if ($ctl) { $ctl.Enabled = $false } } }
 }
 
 # Optimizer needs admin. In tray mode (started with Windows, no admin) show how to open it.
@@ -925,6 +975,7 @@ $form.Add_Shown({ Invoke-Safely 'the first scan' {
         $pending = Get-LioRestartPending
         if ($pending) { Show-RestartBanner $pending }
         if (-not ($packInfo.packs -contains 'network')) { $btnNet.Visible = $false }
+        [void](Show-LioBackupBlocked)   # explains the problem once at start; buttons stay off while it lasts
         Set-Busy $false
     }
 

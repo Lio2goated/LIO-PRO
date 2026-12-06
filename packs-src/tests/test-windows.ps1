@@ -52,6 +52,7 @@ function Get-Snapshot($Sid, $Profile, $Catalog) {
         $s["nic-pnp:$($a.Name)"] = Read-Real 'Machine' $null "SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\$(@(Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' -and [string]$_.GetValue('NetCfgInstanceId') -eq [string]$a.InterfaceGuid } | Select-Object -First 1).PSChildName)" 'PnPCapabilities'
     }
     foreach ($v in @(Get-CimInstance Win32_VideoController)) { $s["display:$($v.Name)"] = "$($v.CurrentRefreshRate)Hz" }
+    try { foreach ($d in @(Get-LioDisplays)) { $s["display-mode:$($d.Device)"] = "$($d.Width)x$($d.Height)@$($d.CurrentHz)Hz" } } catch { $s['display-mode'] = 'n/a' }   # Lio must never change these
     $ini = Join-Path $Profile 'AppData\Local\FortniteGame\Saved\Config\WindowsClient\GameUserSettings.ini'
     $s['fortnite:ini'] = if (Test-Path $ini) { (Get-FileHash $ini).Hash } else { '<missing>' }
     return $s
@@ -66,7 +67,7 @@ function Compare-Snapshot($a, $b, $label) {
 # Independent proof that an "Applied" tweak is really in effect
 function Test-ReallyApplied($t, $Sid, $Profile, $FnExe) {
     switch ($t.Id) {
-        'refresh-rate' { $d = @([LioNative]::GetDisplays()); return (@($d | Where-Object { $p = $_ -split '\|'; [int]$p[3] -lt [int]$p[4] }).Count -eq 0) }
+        'refresh-rate' { return $false }   # check only: Lio never applies it, so an 'Applied' result here is a defect
         'power-plan' { $act = Get-RealActivePlan; $name = (powercfg /getactivescheme) -join ' '; return ($name -match 'Lio Tweaks Performance' -or $act -in '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', 'e9a42b02-d5df-448d-aa00-03f14749eb61' -or ([LioNative]::GetOverlay() -eq 'ded574b5-45a0-4f42-8737-46345c09c238')) }
         'usb-suspend' { return ((Get-RealUsb (Get-RealActivePlan)) -eq '00000000/00000000') }
         'windowed-opt' { return ((Read-Real 'User' $Sid 'Software\Microsoft\DirectX\UserGpuPreferences' 'DirectXUserGlobalSettings') -match 'SwapEffectUpgradeEnable=1') }
@@ -145,7 +146,7 @@ try {
     Say ''; Say '[2] Native Windows calls'
     $disp = @(Get-LioDisplays)
     Check ($disp.Count -ge 1) ("display read: " + (($disp | % { "$($_.Device) $($_.Width)x$($_.Height) $($_.CurrentHz)Hz max $($_.MaxHz)Hz" }) -join '; '))
-    if ($disp.Count) { $code = Set-LioDisplayHz $disp[0].Device $disp[0].CurrentHz; Check ($code -eq 0) "display mode change API works (set same rate, code $code)" }
+    Check (-not (Get-Command Set-LioDisplayHz -ErrorAction SilentlyContinue) -and -not ([LioNative].GetMethod('SetFrequency'))) 'no display-mode change function exists in the engine (read-only display access)'
     $ov = Get-LioPowerOverlay
     Say "        power mode API: current overlay = $ov; Modern Standby = $(Test-LioModernStandby)"
     if ($ov) {
@@ -166,8 +167,11 @@ try {
     Check (@($tw | Where-Object State -eq 'Unknown').Count -eq 0) 'every tweak could be checked'
     $rp = New-LioRestorePoint; Say "        restore point: $($rp.Ok) - $($rp.Detail)"
     Check ((Read-Real 'Machine' $null 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' 'SystemRestorePointCreationFrequency') -eq $before['reg:Machine:SystemRestoreFreq']) 'restore-point frequency setting put back'
+    $dispBefore = @(Get-LioDisplays | ForEach-Object { "$($_.Device) $($_.Width)x$($_.Height)@$($_.CurrentHz)" }) -join '; '
     $sum = Invoke-LioApply $tw $null
     foreach ($t in $tw) { Say ("        apply {0,-24} {1,-8} {2}" -f $t.Id, $t.Result, $t.Detail) }
+    $dispAfter = @(Get-LioDisplays | ForEach-Object { "$($_.Device) $($_.Width)x$($_.Height)@$($_.CurrentHz)" }) -join '; '
+    Check ($dispAfter -eq $dispBefore -and ($tw | Where-Object Id -eq 'refresh-rate').Result -ne 'Applied') "Optimize did not change any display mode ($dispBefore -> $dispAfter)"
     Say "        summary: applied $($sum.Applied), optimal $($sum.Optimal), skipped $($sum.Skipped), failed $($sum.Failed), restart $($sum.Restart)"
     foreach ($t in @($tw | Where-Object Result -eq 'Applied')) { Check (Test-ReallyApplied $t $sid $prof $fnExe) "$($t.Id): Applied AND independently confirmed in Windows" }
     foreach ($t in @($tw | Where-Object Result -eq 'Failed')) { Check ($t.Detail.Length -gt 15) "$($t.Id): failure has an explanation -> $($t.Detail)" }
@@ -208,7 +212,27 @@ foreach ($t in $all) { if ($t.Result) { "        undo  {0,-24} {1,-8} {2}" -f $t
     $after = Get-Snapshot $sid $prof $catalog
     Compare-Snapshot $before $after 'after Undo All'
     $bf = Join-Path $script:LioRoot "backup-$sid.json"
-    Check (-not (Test-Path $bf)) ("backup cleared after a full undo" + $(if (Test-Path $bf) { ': ' + ((Get-Content $bf -Raw) -replace '\s+', ' ') } else { '' }))
+    $bfr = Read-LioBackupFile $bf
+    Check ($bfr.State -eq 'Ok' -and @($bfr.Entries.Keys | Where-Object { $_ -ne '_createdKeys' }).Count -eq 0) "after a full undo the backup is kept as a valid empty file, never deleted ($($bfr.State) $($bfr.Problem))"
+    Check (Test-Path "$bf.bak") 'previous backup version kept as .bak after a full undo'
+
+
+    # ---------------- 5b. An old refresh-rate entry is guidance only on real Windows ----------------
+    Say ''; Say '[5b] Old refresh-rate backup entry: Undo shows steps, changes nothing, keeps it until confirmed'
+    $d0 = @(Get-LioDisplays)
+    if (-not $d0.Count) { Say '        NOT TESTED: no display could be read' }
+    else {
+        Read-LioBackup
+        $script:Backup['refresh-rate'] = @{ Type = 'refresh'; Displays = @(@{ Device = $d0[0].Device; Hz = $d0[0].CurrentHz }) }; Save-LioBackup   # the rate it has now, so nothing could change even by mistake
+        $modes0 = @($d0 | ForEach-Object { "$($_.Device) $($_.Width)x$($_.Height)@$($_.CurrentHz)" }) -join '; '
+        $o = Invoke-Fresh "Initialize-LioContext; `$t = Get-LioTweaks @('fps') | Where-Object Id -eq 'refresh-rate'; `$s = Invoke-LioUndo @(`$t) `$null; 'RESULT=' + `$t.Result + ' MANUAL=' + `$s.Manual"
+        $modes1 = @(Get-LioDisplays | ForEach-Object { "$($_.Device) $($_.Width)x$($_.Height)@$($_.CurrentHz)" }) -join '; '
+        Read-LioBackup
+        Check ($o -match 'RESULT=Manual' -and $o -match 'MANUAL=1' -and $modes1 -eq $modes0 -and (Get-LioBackupEntry 'refresh-rate')) "Undo: needs you, no display change, entry kept ($(($o -split "`n" | Select-String 'RESULT=') -join ''))"
+        $o = Invoke-Fresh "Initialize-LioContext; `$r = Confirm-LioManualUndo 'refresh-rate'; 'CONFIRM=' + `$r.Ok"
+        Read-LioBackup
+        Check ($o -match 'CONFIRM=True' -and -not (Get-LioBackupEntry 'refresh-rate') -and (@(Get-LioDisplays | ForEach-Object { "$($_.Device) $($_.Width)x$($_.Height)@$($_.CurrentHz)" }) -join '; ') -eq $modes0) 'confirm clears only the record; display unchanged'
+    }
 
     # ---------------- 6. Fortnite NOT installed ----------------
     Say ''; Say '[6] Fortnite not installed'
@@ -314,19 +338,191 @@ foreach ($t in $all) { if ($t.Result) { "        undo  {0,-24} {1,-8} {2}" -f $t
     Check (Test-Path "$logs\important-notes.txt") 'an unrelated file inside the Lio logs folder is kept'
     Check (Test-Path $tempDecoy) 'a file in the user Temp folder is never touched'
     Check ((Test-Path $link) -and (Test-Path "$dec\target.txt")) 'a link disguised as an old log is skipped, and its target survives'
-    Check (-not (Test-Path (Join-Path $script:LioRoot 'Fortnite-GameUserSettings-S-1-5-21-0-0-0-1234.backup.ini'))) 'orphaned Fortnite backup copy removed'
+    Check (Test-Path (Join-Path $script:LioRoot 'Fortnite-GameUserSettings-S-1-5-21-0-0-0-1234.backup.ini')) 'Fortnite backup copy that no backup mentions is kept (cleanup never deletes original copies)'
+    Remove-Item (Join-Path $script:LioRoot 'Fortnite-GameUserSettings-S-1-5-21-0-0-0-1234.backup.ini') -Force   # test cleanup only
     Remove-Item $link, "$logs\important-notes.txt", $tempDecoy -Force -ErrorAction SilentlyContinue; Remove-Item $dec -Recurse -Force -ErrorAction SilentlyContinue
     # Tampered backups must not make Undo (running as admin) write anything else
     $tw10 = Get-LioTweaks @('fps'); Invoke-LioScan $tw10; [void](Invoke-LioApply $tw10 $null)
-    $raw = Get-Content $script:BackupFile -Raw | ConvertFrom-Json
-    $raw.'game-dvr'.Values += [pscustomobject]@{ Scope = 'Machine'; Sub = 'SOFTWARE\LioEvilTest'; Name = 'Debugger'; Existed = $true; Kind = 'String'; Value = 'evil.exe' }
-    $raw | Add-Member -NotePropertyName 'fortnite-settings' -NotePropertyValue ([pscustomobject]@{ Type = 'file'; File = 'C:\Windows\win.ini'; Copy = 'C:\Windows\Temp\x.ini' }) -Force
-    $raw | ConvertTo-Json -Depth 8 | Set-Content $script:BackupFile -Encoding UTF8
-    $uo = Invoke-Fresh "Initialize-LioContext; `$s = Invoke-LioUndo (Get-LioTweaks @('fps','input','network')) `$null; foreach (`$t in Get-LioTweaks @('fps')) { }; 'FAILED=' + `$s.Failed"
+    $goodBackup = [IO.File]::ReadAllBytes($script:BackupFile)
+    $winIni = (Get-FileHash 'C:\Windows\win.ini').Hash
+    # (a) edited by hand: the checksum no longer matches, so the whole backup is refused and kept as it is
+    $doc = Get-Content $script:BackupFile -Raw | ConvertFrom-Json
+    $doc.entries = $doc.entries -replace '"game-dvr":\{', '"game-dvr":{"Evil":"SOFTWARE\\LioEvilTest",'
+    [IO.File]::WriteAllText($script:BackupFile, ($doc | ConvertTo-Json -Compress)); $hT = (Get-FileHash $script:BackupFile).Hash
+    $uo = Invoke-Fresh "Initialize-LioContext; `$s = Invoke-LioUndo (Get-LioTweaks @('fps','input','network')) `$null; 'BLOCKED=' + `$s.Blocked + ' FAILED=' + `$s.Failed"
+    Check ($uo -match 'BLOCKED=True' -and (Get-FileHash $script:BackupFile).Hash -eq $hT) "hand-edited backup: Undo refuses and leaves the file exactly as it is ($(($uo -split "`n" | Select-String 'BLOCKED=') -join ''))"
+    [IO.File]::WriteAllBytes($script:BackupFile, $goodBackup)
+    Get-ChildItem $script:LioRoot -Filter "backup-$sid.unreadable-*.json" | Remove-Item -Force   # test cleanup only
+    # (b) a harmful entry written through the engine itself (valid checksum): each bad entry is refused by Undo's own checks
+    $script:BackupFile = Join-Path $script:LioRoot "backup-$sid.json"; Read-LioBackup
+    $dvr = $script:Backup['game-dvr']
+    $dvr.Values = @($dvr.Values) + [pscustomobject]@{ Scope = 'Machine'; Sub = 'SOFTWARE\LioEvilTest'; Name = 'Debugger'; Existed = $true; Kind = 'String'; Value = 'evil.exe' }
+    $script:Backup['fortnite-settings'] = [pscustomobject]@{ Type = 'file'; File = 'C:\Windows\win.ini'; Copy = 'C:\Windows\Temp\x.ini' }
+    Save-LioBackup
+    $uo = Invoke-Fresh "Initialize-LioContext; `$s = Invoke-LioUndo (Get-LioTweaks @('fps','input','network')) `$null; 'FAILED=' + `$s.Failed"
     Check (-not (Test-Path 'HKLM:\SOFTWARE\LioEvilTest')) 'tampered backup: Undo did NOT create the extra registry key'
-    Check ((Get-FileHash 'C:\Windows\win.ini').Hash -eq (Get-FileHash 'C:\Windows\win.ini').Hash -and $uo -match 'FAILED=[1-9]') "tampered backup entries refused and reported ($(($uo -split "`n" | Select-String 'FAILED=') -join ''))"
+    Check ((Get-FileHash 'C:\Windows\win.ini').Hash -eq $winIni -and $uo -match 'FAILED=[1-9]') "tampered backup entries refused and reported ($(($uo -split "`n" | Select-String 'FAILED=') -join ''))"
     Remove-Item 'HKLM:\SOFTWARE\LioEvilTest' -Recurse -Force -ErrorAction SilentlyContinue
+    [IO.File]::WriteAllBytes($script:BackupFile, $goodBackup)
     [void](Invoke-Fresh "Initialize-LioContext; [void](Invoke-LioUndo (Get-LioTweaks @('fps','input','network')) `$null)")
+
+    # ---------------- 10b. Backup safety on real NTFS, real permissions, real file locks ----------------
+    Say ''; Say '[10b] Unreadable backups are never changed'
+    $script:BackupFile = Join-Path $script:LioRoot "backup-$sid.json"; Read-LioBackup
+    $twB = Get-LioTweaks @('fps') | Where-Object Id -eq 'game-dvr'; Invoke-LioScan @($twB); $twB.Selected = $true
+    $dvrBefore = Read-Real 'User' $sid 'System\GameConfigStore' 'GameDVR_Enabled'
+    [void](Invoke-LioApply @($twB) $null)
+    Check (Test-Path $script:BackupFile) 'backup written in C:\ProgramData\LioTweaks'
+    $good = [IO.File]::ReadAllBytes($script:BackupFile)
+    function Set-RealDvr($v) { $k = [Microsoft.Win32.Registry]::Users.OpenSubKey("$sid\System\GameConfigStore", $true); try { $k.SetValue('GameDVR_Enabled', [int]$v, 'DWord') } finally { $k.Close() } }
+    foreach ($how in 'truncate', 'empty', 'garbage') {
+        Set-RealDvr 1   # Windows turned Game DVR back on, so a working Optimize WOULD change it
+        switch ($how) { 'truncate' { [IO.File]::WriteAllBytes($script:BackupFile, $good[0..([math]::Floor($good.Length / 2))]) } 'empty' { [IO.File]::WriteAllBytes($script:BackupFile, [byte[]]@()) } 'garbage' { [IO.File]::WriteAllBytes($script:BackupFile, [byte[]](0, 159, 146, 150, 255)) } }
+        $h0 = (Get-FileHash $script:BackupFile).Hash
+        $o = Invoke-Fresh "Initialize-LioContext; `$a = Invoke-LioApply (Get-LioTweaks @('fps')) `$null; `$u = Invoke-LioUndo (Get-LioTweaks @('fps','input','network')) `$null; 'STATE=' + `$script:BackupState + ' APPLYBLOCKED=' + `$a.Blocked + ' UNDOBLOCKED=' + `$u.Blocked + ' COPY=' + `$script:BackupCopy"
+        $copy = if ($o -match 'COPY=(\S+)') { $Matches[1] } else { $null }
+        Check ($o -match 'STATE=Unreadable' -and $o -match 'APPLYBLOCKED=True' -and $o -match 'UNDOBLOCKED=True') "[$how] new app session: Apply and Undo both refused"
+        Check ((Get-FileHash $script:BackupFile).Hash -eq $h0) "[$how] backup file byte-identical afterwards"
+        Check ($copy -and (Test-Path $copy) -and (Get-FileHash $copy).Hash -eq $h0) "[$how] identical support copy kept ($([IO.Path]::GetFileName($copy)))"
+        Check ((Read-Real 'User' $sid 'System\GameConfigStore' 'GameDVR_Enabled') -eq 'DWord:1') "[$how] no setting changed while blocked (Game DVR still on)"
+        Get-ChildItem $script:LioRoot -Filter "backup-$sid.unreadable-*.json" | Remove-Item -Force   # test cleanup only
+    }
+    [IO.File]::WriteAllBytes($script:BackupFile, $good)
+    Set-RealDvr 0   # back to the value Lio Tweaks set, so Undo below has its normal job
+    $lock = [IO.File]::Open($script:BackupFile, 'Open', 'ReadWrite', 'None')
+    try {
+        $o = Invoke-Fresh "Initialize-LioContext; `$a = Invoke-LioApply (Get-LioTweaks @('fps')) `$null; 'STATE=' + `$script:BackupState + ' APPLYBLOCKED=' + `$a.Blocked"
+        Check ($o -match 'STATE=Unreadable' -and $o -match 'APPLYBLOCKED=True') "backup locked by another program: Apply refused ($(($o -split "`n" | Select-String 'STATE=') -join ''))"
+    } finally { $lock.Dispose() }
+    Check (([IO.File]::ReadAllBytes($script:BackupFile) -join ',') -eq ($good -join ',')) 'locked backup unchanged after the lock is released'
+    Check (Test-LioFolderProtected) 'backup folder still admin-only after support copies were made'
+    # Main backup deleted (by hand or another program) while its previous version (.bak) is still there: not a first run
+    $bakPath = "$($script:BackupFile).bak"
+    if (Test-Path $bakPath) {
+        $hBak = (Get-FileHash $bakPath).Hash
+        [IO.File]::Delete($script:BackupFile)
+        Set-RealDvr 1
+        $o = Invoke-Fresh "Initialize-LioContext; `$a = Invoke-LioApply (Get-LioTweaks @('fps')) `$null; `$u = Invoke-LioUndo (Get-LioTweaks @('fps','input','network')) `$null; 'STATE=' + `$script:BackupState + ' APPLYBLOCKED=' + `$a.Blocked + ' UNDOBLOCKED=' + `$u.Blocked"
+        Check ($o -match 'STATE=Unreadable' -and $o -match 'APPLYBLOCKED=True' -and $o -match 'UNDOBLOCKED=True') "main backup missing + .bak present: Apply and Undo refused ($(($o -split "`n" | Select-String 'STATE=') -join ''))"
+        Check ((Get-FileHash $bakPath).Hash -eq $hBak -and -not (Test-Path $script:BackupFile)) 'main backup missing + .bak present: .bak unchanged and no new backup created'
+        Check ((Read-Real 'User' $sid 'System\GameConfigStore' 'GameDVR_Enabled') -eq 'DWord:1') 'main backup missing + .bak present: no setting changed'
+        [IO.File]::WriteAllBytes($script:BackupFile, $good)   # test cleanup only: put the backup back
+        Set-RealDvr 0
+    } else { Check $false 'expected a .bak next to the backup after two saves' }
+    # A damaged .bak is copied before it is replaced; a .bak held open by another program blocks the save
+    if (Test-Path $bakPath) {
+        $goodBak = [IO.File]::ReadAllBytes($bakPath)
+        [IO.File]::WriteAllBytes($bakPath, [byte[]](0, 159, 146, 150, 255)); $hBad = (Get-FileHash $bakPath).Hash
+        $o = Invoke-Fresh "Initialize-LioContext; `$script:Backup['lio-test'] = @{ Type = 'reg'; Values = @() }; try { Save-LioBackup; 'SAVED' } catch { 'BLOCKED ' + `$_.Exception.Message }"
+        $kept = @(Get-ChildItem $script:LioRoot -Filter "backup-$sid.unreadable-bak-*.json" | Where-Object { (Get-FileHash $_.FullName).Hash -eq $hBad })
+        Check ($o -match 'SAVED' -and $kept.Count -eq 1) "damaged .bak: exact support copy kept before it was replaced ($(@($kept | ForEach-Object Name) -join ', '))"
+        $good2 = [IO.File]::ReadAllBytes($script:BackupFile); $hBak2 = (Get-FileHash $bakPath).Hash
+        # Game Mode set to a value Optimize would change, so the Apply check below proves nothing was written
+        $gmSub = 'Software\Microsoft\GameBar'
+        $gmBefore = @{ A = (Read-Real 'User' $sid $gmSub 'AutoGameModeEnabled'); B = (Read-Real 'User' $sid $gmSub 'AllowAutoGameMode') }
+        $gk = [Microsoft.Win32.Registry]::Users.CreateSubKey("$sid\$gmSub"); try { $gk.SetValue('AutoGameModeEnabled', 0, 'DWord') } finally { $gk.Close() }
+        $gmSet = Read-Real 'User' $sid $gmSub 'AutoGameModeEnabled'
+        # The lock is held by THIS process with no sharing; the app runs in a SEPARATE powershell.exe (Invoke-Fresh),
+        # so this is a real Windows cross-process sharing violation, not a simulation.
+        $lockB = [IO.File]::Open($bakPath, 'Open', 'ReadWrite', 'None')
+        try {
+            $o = Invoke-Fresh "Initialize-LioContext; `$script:Backup['lio-test2'] = @{ Type = 'reg'; Values = @() }; try { Save-LioBackup; 'SAVED' } catch { 'BLOCKED: ' + `$_.Exception.Message }"
+            $why = (($o -split "`n" | Select-String 'SAVED|BLOCKED') -join '')
+            Check ($o -match 'BLOCKED: ' -and $o -match [regex]::Escape([IO.Path]::GetFileName($bakPath)) -and $o -match 'exact copy of it could not be kept') ".bak held open by another program: save refused BECAUSE of the locked .bak ($why)"
+            $oa = Invoke-Fresh "Initialize-LioContext; `$t = Get-LioTweaks @('fps') | Where-Object Id -eq 'game-mode'; Invoke-LioScan @(`$t); `$t.Selected = `$true; [void](Invoke-LioApply @(`$t) `$null); 'RESULT=' + `$t.Result + ' DETAIL=' + `$t.Detail"
+            $whyA = (($oa -split "`n" | Select-String 'RESULT=') -join '')
+            Check ($oa -match 'RESULT=Failed' -and $oa -match [regex]::Escape([IO.Path]::GetFileName($bakPath))) ".bak held open: Optimize refuses Game Mode because of the locked .bak ($whyA)"
+            Check ((Read-Real 'User' $sid $gmSub 'AutoGameModeEnabled') -eq $gmSet -and (Read-Real 'User' $sid $gmSub 'AllowAutoGameMode') -eq $gmBefore.B) '.bak held open: no Windows setting changed (Game Mode values exactly as before)'
+        } finally { $lockB.Dispose() }
+        Check ((([IO.File]::ReadAllBytes($script:BackupFile)) -join ',') -eq ($good2 -join ',') -and (Get-FileHash $bakPath).Hash -eq $hBak2) '.bak held open: main backup and .bak byte-identical after the refused save and the refused Optimize'
+        # test cleanup only: put Game Mode back exactly as it was
+        $gk = [Microsoft.Win32.Registry]::Users.CreateSubKey("$sid\$gmSub")
+        try { foreach ($n in @(@('AutoGameModeEnabled', $gmBefore.A), @('AllowAutoGameMode', $gmBefore.B))) { if ($n[1] -eq '<missing>') { $gk.DeleteValue($n[0], $false) } else { $gk.SetValue($n[0], [int](($n[1] -split ':')[1]), 'DWord') } } } finally { $gk.Close() }
+        [IO.File]::WriteAllBytes($script:BackupFile, $good); [IO.File]::WriteAllBytes($bakPath, $goodBak)   # test cleanup only
+        Get-ChildItem $script:LioRoot -Filter "backup-$sid.unreadable-*.json" | Remove-Item -Force   # test cleanup only
+    }
+    $o = Invoke-Fresh "Initialize-LioContext; `$u = Invoke-LioUndo (Get-LioTweaks @('fps','input','network')) `$null; 'RESTORED=' + `$u.Restored + ' FAILED=' + `$u.Failed"
+    Check ($o -match 'FAILED=0' -and (Read-Real 'User' $sid 'System\GameConfigStore' 'GameDVR_Enabled') -eq $dvrBefore) "readable again: Undo restores the original ($dvrBefore)"
+    Get-ChildItem $script:LioRoot -Filter "backup-$sid.unreadable-*.json" | Remove-Item -Force -ErrorAction SilentlyContinue   # test cleanup only
+
+    # ---------------- 10c. Crash safety: Lio picks the power plan ID first; registry folders are recorded first ----------------
+    Say ''; Say '[10c] Crash safety on real Windows: power plan ID chosen first, registry folders recorded first'
+    function Get-RealPlanIds { return @([regex]::Matches(((powercfg /list) -join ' '), '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}') | ForEach-Object { $_.Value.ToLower() }) }
+    $balancedId = '381b4222-f694-41f0-9685-ff5bb260df2e'
+    $activeOrig = Get-RealActivePlan
+    # (a) real powercfg creates a copy under the ID the caller chooses (what the fix relies on)
+    $tg = [guid]::NewGuid().ToString()
+    $o = (powercfg -duplicatescheme $balancedId $tg) -join ' '
+    Check ((Get-RealPlanIds) -contains $tg) "real powercfg creates a plan under the requested ID ($o)"
+    if ((Get-RealPlanIds) -contains $tg) { powercfg /delete $tg | Out-Null }
+    Check (-not ((Get-RealPlanIds) -contains $tg)) 'test plan removed again by its exact ID'
+    # (b) the app is killed right after Windows created its plan: the plan must already be recorded
+    Read-LioBackup
+    if (Test-LioModernStandby) { Say '        NOT TESTED: Modern Standby PC - Lio uses Windows power mode here, not a power plan' }
+    elseif (-not ((Get-RealPlanIds) -contains $balancedId)) { Say '        NOT TESTED: no Balanced plan to start from on this PC' }
+    elseif (Get-LioBackupEntry 'power-plan') { Check $false 'expected no power-plan entry before the crash test' }
+    else {
+        powercfg /setactive $balancedId | Out-Null   # a power-saving start, so Optimize has the plan to make
+        $plans0 = @(Get-RealPlanIds)
+        $o = Invoke-Fresh "Initialize-LioContext; function Invoke-Powercfg { `$r = Invoke-LioNative 'powercfg.exe' `$args; if (`$args[0] -eq '-duplicatescheme' -and ((`$r -join ' ') -match '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-')) { Stop-Process -Id `$PID -Force }; `$r }; `$t = Get-LioTweaks @('fps') | Where-Object Id -eq 'power-plan'; Invoke-LioScan @(`$t); `$t.Selected = `$true; [void](Invoke-LioApply @(`$t) `$null); 'RESULT=' + `$t.Result"
+        Read-LioBackup; $e = Get-LioBackupEntry 'power-plan'; $newPlans = @(Get-RealPlanIds | Where-Object { $_ -notin $plans0 })
+        Check ($o -notmatch 'RESULT=' -and $newPlans.Count -eq 1 -and $e -and ([string]$e.Created).ToLower() -eq $newPlans[0]) "app killed right after Windows created its plan: already recorded (new $($newPlans -join ','); recorded '$($e.Created)')"
+        Check ((Get-RealActivePlan) -eq $balancedId) 'killed before switching: the active plan is unchanged'
+        $o = Invoke-Fresh "Initialize-LioContext; `$t = Get-LioTweaks @('fps') | Where-Object Id -eq 'power-plan'; `$u = Invoke-LioUndo @(`$t) `$null; 'RESTORED=' + `$u.Restored + ' FAILED=' + `$u.Failed"
+        Check ($o -match 'RESTORED=1' -and -not (Compare-Object $plans0 @(Get-RealPlanIds)) -and (Get-RealActivePlan) -eq $balancedId) "Undo in a new session removes exactly that plan; every other plan kept ($(($o -split "`n" | Select-String 'RESTORED=') -join ''))"
+        foreach ($p in $newPlans) { if ((Get-RealPlanIds) -contains $p) { powercfg /delete $p | Out-Null } }   # test cleanup only, by exact ID
+        if ($activeOrig -and (Get-RealPlanIds) -contains $activeOrig) { powercfg /setactive $activeOrig | Out-Null }   # test cleanup only
+    }
+    # (c) registry folders: recorded before they are created, never created if that fails, removed again by Undo
+    function Test-RealKey($Scope, $Sub) { $k = Open-RealKey $Scope $sid $Sub; if ($k) { $k.Close(); return $true }; return $false }
+    $cands = @(@('User', 'Software\Microsoft\DirectX\UserGpuPreferences'), @('Machine', 'SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'))
+    $pick = $null; foreach ($c in $cands) { if (-not (Test-RealKey $c[0] $c[1])) { $pick = $c; break } }
+    if (-not $pick) { Say '        NOT TESTED: every registry folder Lio may create already exists on this PC' }
+    else {
+        $rp = if ($pick[0] -eq 'User') { "Registry::HKEY_USERS\$sid\$($pick[1])" } else { "Registry::HKEY_LOCAL_MACHINE\$($pick[1])" }
+        $missing = @(); $sub = $pick[1]
+        while ($sub -and -not (Test-RealKey $pick[0] $sub)) { $missing += $sub; $i = $sub.LastIndexOf('\'); $sub = if ($i -gt 0) { $sub.Substring(0, $i) } else { $null } }
+        $existingParent = $sub
+        Say "        registry folder test: $rp ($($missing.Count) missing level(s); '$existingParent' exists)"
+        if (Test-Path $bakPath) {
+            $lockR = [IO.File]::Open($bakPath, 'Open', 'ReadWrite', 'None')
+            try { $o = Invoke-Fresh "Initialize-LioContext; try { Set-LioReg '$rp' 'LioTestValue' 'DWord' 1; 'WROTE' } catch { 'REFUSED: ' + `$_.Exception.Message }" } finally { $lockR.Dispose() }
+            Check ($o -match 'REFUSED: ' -and -not (Test-RealKey $pick[0] $pick[1])) "backup cannot be saved (.bak locked): the registry folder is NOT created ($(($o -split "`n" | Select-String 'REFUSED|WROTE') -join ''))"
+        } else { Say '        NOT TESTED: no .bak to lock for the refused-save case' }
+        # killed right after the real New-LioRegKey created the first missing level
+        $o = Invoke-Fresh "Initialize-LioContext; `$script:RealNewKey = `${function:New-LioRegKey}; function New-LioRegKey(`$Path) { `$r = & `$script:RealNewKey `$Path; Stop-Process -Id `$PID -Force; `$r }; Set-LioReg '$rp' 'LioTestValue' 'DWord' 1; 'WROTE'"
+        Read-LioBackup; $ck = @($script:Backup['_createdKeys'] | Where-Object { $_ })
+        $firstLevel = if ($pick[0] -eq 'User') { "Registry::HKEY_USERS\$sid\$($missing[-1])" } else { "Registry::HKEY_LOCAL_MACHINE\$($missing[-1])" }
+        Check ($o -notmatch 'WROTE' -and (Test-RealKey $pick[0] $missing[-1]) -and ($ck -contains $rp) -and ($ck -contains $firstLevel)) "app killed right after creating the first folder: it exists AND every folder is already recorded ($($ck.Count) recorded)"
+        $o = Invoke-Fresh "Initialize-LioContext; `$u = Invoke-LioUndo @() `$null; 'UNDONE'"
+        Check ($o -match 'UNDONE' -and -not (Test-RealKey $pick[0] $missing[-1]) -and (Test-RealKey $pick[0] $existingParent)) "Undo in a new session removes every folder Lio created and keeps '$existingParent'"
+        foreach ($m in $missing) {   # test cleanup only: deepest first, only folders that did not exist before, only if empty
+            try { if ($pick[0] -eq 'User') { [Microsoft.Win32.Registry]::Users.DeleteSubKey("$sid\$m", $false) } else { [Microsoft.Win32.Registry]::LocalMachine.DeleteSubKey($m, $false) } } catch { }
+        }
+        # Race: another program creates the folder (with its own value) between Lio's check and Lio's create.
+        # The backup save that happens in exactly that gap is used as the moment the "other program" acts.
+        if (-not (Test-RealKey $pick[0] $pick[1])) {
+            $hiveExpr = if ($pick[0] -eq 'User') { "[Microsoft.Win32.Registry]::Users.CreateSubKey('$sid\$($pick[1])')" } else { "[Microsoft.Win32.Registry]::LocalMachine.CreateSubKey('$($pick[1])')" }
+            $o = Invoke-Fresh "Initialize-LioContext; `$script:RealSave = `${function:Save-LioBackup}; `$script:Raced = `$false; function Save-LioBackup { & `$script:RealSave; if (-not `$script:Raced) { `$script:Raced = `$true; `$k = $hiveExpr; `$k.SetValue('LioOtherApp', 7, 'DWord'); `$k.Close() } }; Set-LioReg '$rp' 'LioTestValue' 'DWord' 1; 'WROTE'"
+            Read-LioBackup; $ck = @($script:Backup['_createdKeys'] | Where-Object { $_ })
+            Check ($o -match 'WROTE' -and (Read-Real $pick[0] $sid $pick[1] 'LioOtherApp') -eq 'DWord:7' -and (Read-Real $pick[0] $sid $pick[1] 'LioTestValue') -eq 'DWord:1') "race: the other program's value is kept and Lio's value is written ($(($o -split "`n" | Select-String 'WROTE|rror') -join ''))"
+            Check (-not ($ck -contains $rp)) "race: the folder the other program made is not on Lio's record ($($ck.Count) recorded)"
+            $o = Invoke-Fresh "Initialize-LioContext; `$u = Invoke-LioUndo @() `$null; 'UNDONE'"
+            Check ((Read-Real $pick[0] $sid $pick[1] 'LioOtherApp') -eq 'DWord:7') 'race: Undo never removes the other program''s folder or value'
+            $rk = if ($pick[0] -eq 'User') { [Microsoft.Win32.Registry]::Users.OpenSubKey("$sid\$($pick[1])", $true) } else { [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($pick[1], $true) }
+            if ($rk) { foreach ($n in 'LioOtherApp', 'LioTestValue') { $rk.DeleteValue($n, $false) }; $rk.Close() }   # test cleanup only
+            foreach ($m in $missing) { try { if ($pick[0] -eq 'User') { [Microsoft.Win32.Registry]::Users.DeleteSubKey("$sid\$m", $false) } else { [Microsoft.Win32.Registry]::LocalMachine.DeleteSubKey($m, $false) } } catch { } }
+        }
+    }
+    # (d) New-LioRegKey on real Windows: an existing folder is opened untouched, a missing one is created, and Windows says which
+    $tk = "Software\LioTest-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+    $k = [Microsoft.Win32.Registry]::Users.CreateSubKey("$sid\$tk"); $k.SetValue('Keep', 5, 'DWord'); $k.Close()
+    try {
+        $r1 = New-LioRegKey "Registry::HKEY_USERS\$sid\$tk"; $r2 = New-LioRegKey "Registry::HKEY_USERS\$sid\$tk\Child"
+        Check ($r1 -eq 'Existed' -and (Read-Real 'User' $sid $tk 'Keep') -eq 'DWord:5') "New-LioRegKey opens an existing folder without touching its values ($r1, $(Read-Real 'User' $sid $tk 'Keep'))"
+        Check ($r2 -eq 'Created' -and (Test-RealKey 'User' "$tk\Child")) "New-LioRegKey creates a missing folder and reports it as created ($r2)"
+    } catch { Check $false "New-LioRegKey failed on real Windows: $($_.Exception.Message)" }
+    finally { [Microsoft.Win32.Registry]::Users.DeleteSubKeyTree("$sid\$tk", $false) }   # test cleanup only: made by this test
 
     # ---------------- 11. PC Check / FPS check change nothing; frame cap never lowered; support report ----------------
     Say ''; Say '[11] FPS diagnosis: read-only check, frame cap rules, support report'

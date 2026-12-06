@@ -98,7 +98,8 @@ OLD_UNDO = "\r\n".join([
 
 FEATURE_TEXT = {
     "fps": [
-        "- Sets your monitor to its highest refresh rate (many 144Hz screens are stuck at 60Hz)",
+        "- Checks your monitor's refresh rate and shows how to raise it in Windows Settings",
+        "  (many 144Hz screens are stuck at 60Hz; Lio Tweaks never changes it for you)",
         "- High-performance power mode (laptops: Windows 'Best performance' power mode)",
         "- Fortnite: uses your strongest graphics card",
         "- Fortnite: V-Sync off, motion blur off, a frame cap below your monitor's rate is raised",
@@ -109,12 +110,13 @@ FEATURE_TEXT = {
         "- Hardware-accelerated GPU scheduling (supported graphics cards)",
         "- Fewer Windows animations, faster menus, no tips/suggestion pop-ups",
         "- Lio Tweaks cleanup: removes ONLY Lio Tweaks' own old files (logs older than 30 days,",
-        "  test leftovers, Fortnite backup copies no longer needed). It never deletes Windows",
+        "  test leftovers). It never deletes a backup, Windows",
         "  temporary files or any of your files. For Windows temp files use Settings > System >",
         "  Storage > Temporary files (Windows' own tool).",
     ],
     "input": [
-        "- Sets your monitor to its highest refresh rate (smoother, more responsive)",
+        "- Checks your monitor's refresh rate and shows how to raise it in Windows Settings",
+        "  (Lio Tweaks never changes it for you)",
         "- USB devices stay awake (no sleep delay for mouse, keyboard, controller)",
         "- Mouse acceleration off (desktop), fastest keyboard repeat",
         "- Sticky Keys / Filter Keys / Toggle Keys pop-ups off",
@@ -271,7 +273,7 @@ def transparency(pack, files):
         "    using it.",
         "  - Deletes files ONLY in Lio Tweaks' own folders (C:\\ProgramData\\LioTweaks and",
         "    %LOCALAPPDATA%\\LioTweaks), ONLY with Lio Tweaks' own file names: logs older than 30 days",
-        "    (the newest 10 are kept), test leftovers, Fortnite backup copies no longer needed.",
+        "    (the newest 10 are kept) and test leftovers. Backups and backup copies are never deleted.",
         "    No subfolders, no shortcuts or links, never Windows temp files or your files.",
         "  - Optional: Fortnite's own settings file (only while Fortnite is closed, with a backup copy).",
         "",

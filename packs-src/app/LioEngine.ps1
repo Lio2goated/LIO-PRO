@@ -55,21 +55,89 @@ function Get-LioReg($Path, $Name) {
     return $r
 }
 function Set-LioReg($Path, $Name, $Kind, $Value) {
+    Assert-LioRegistryWritable   # never change Windows while the backup of the originals is unreadable
     if (-not (Test-Path -LiteralPath $Path)) {
-        New-Item -Path $Path -Force | Out-Null
-        if ($null -ne $script:Backup) {
-            $list = @($script:Backup['_createdKeys']) | Where-Object { $_ }
-            if ($list -notcontains $Path) { $script:Backup['_createdKeys'] = @($list) + $Path; Save-LioBackup }
+        # Every folder about to be created (the folder and any missing parents) is saved in the backup FIRST, so a crash
+        # at any point leaves only folders that are recorded; Undo later removes them again if they are empty.
+        # If that cannot be saved, nothing is created.
+        if ($null -eq $script:Backup) { throw "The registry folder '$Path' does not exist and the backup is not loaded, so it was not created." }
+        $missing = @(Get-LioMissingRegKeys $Path)
+        $notAllowed = @($missing | Where-Object { -not (Test-LioSafeCreatedKey $_) })
+        if ($notAllowed.Count) { throw "The registry folder '$($notAllowed[0])' does not exist and is not one Lio Tweaks could remove again, so it was not created." }
+        $hadList = $script:Backup.ContainsKey('_createdKeys'); $oldList = $script:Backup['_createdKeys']
+        $list = @(@($oldList) | Where-Object { $_ })
+        $add = @($missing | Where-Object { $list -notcontains $_ })
+        if ($add.Count) {
+            $script:Backup['_createdKeys'] = @($list) + $add
+            try { Save-LioBackup } catch { if ($hadList) { $script:Backup['_createdKeys'] = $oldList } else { [void]$script:Backup.Remove('_createdKeys') }; throw }
+        }
+        # Create one level at a time, top down. New-Item -Force is never used: on an existing registry folder it
+        # recreates it and its values are lost. Windows itself says whether each level was created or already there.
+        $foreign = @()
+        for ($i = $missing.Count - 1; $i -ge 0; $i--) {
+            if ((New-LioRegKey $missing[$i]) -eq 'Existed') { $foreign += $missing[$i] }
+        }
+        if ($foreign.Count) {
+            # Another program created these folders after the check: they are not Lio's, so they come off the record
+            # (their values were never touched, and Undo will never remove them)
+            $before = $script:Backup['_createdKeys']
+            $script:Backup['_createdKeys'] = @(@($before) | Where-Object { $_ -and $foreign -notcontains $_ })
+            if (-not @($script:Backup['_createdKeys']).Count) { [void]$script:Backup.Remove('_createdKeys') }
+            try { Save-LioBackup } catch {
+                $script:Backup['_createdKeys'] = $before   # memory matches the file again
+                throw "Another program created the registry folder '$($foreign[0])' at the same moment, and the backup could not be updated to say it is not Lio's ($($_.Exception.Message)). Its contents were not touched and nothing was written."
+            }
         }
     }
     New-ItemProperty -LiteralPath $Path -Name $Name -PropertyType $Kind -Value $Value -Force | Out-Null
 }
+# Creates ONE registry folder (its parent must exist) or opens it if it already exists. Unlike New-Item -Force it never
+# recreates an existing folder, so nothing in it is lost. Returns 'Created' or 'Existed' as Windows reports it
+# (RegCreateKeyEx disposition), so a folder another program made at the same moment is never taken for Lio's.
+$script:RegCreateSource = @'
+using System;
+using System.Runtime.InteropServices;
+public static class LioRegCreate {
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
+    static extern int RegCreateKeyExW(IntPtr hKey, string lpSubKey, int Reserved, string lpClass, int dwOptions, int samDesired, IntPtr lpSecurityAttributes, out IntPtr phkResult, out int lpdwDisposition);
+    [DllImport("advapi32.dll")]
+    static extern int RegCloseKey(IntPtr hKey);
+    // Returns 1 (REG_CREATED_NEW_KEY) or 2 (REG_OPENED_EXISTING_KEY); throws on any error
+    public static int Create(bool machine, string subKey) {
+        IntPtr root = new IntPtr(unchecked(machine ? (int)0x80000002 : (int)0x80000003));   // HKEY_LOCAL_MACHINE / HKEY_USERS
+        IntPtr key; int disposition;
+        int rc = RegCreateKeyExW(root, subKey, 0, null, 0, 0x20019, IntPtr.Zero, out key, out disposition);   // KEY_READ: the handle is only closed
+        if (rc != 0) { throw new System.ComponentModel.Win32Exception(rc); }
+        RegCloseKey(key);
+        return disposition;
+    }
+}
+'@
+function New-LioRegKey($Path) {
+    if ([string]$Path -notmatch '^Registry::(HKEY_USERS|HKEY_LOCAL_MACHINE)\\(.+)$') { throw "Lio Tweaks does not create registry folders here: $Path" }
+    $machine = ($Matches[1] -eq 'HKEY_LOCAL_MACHINE'); $sub = $Matches[2]
+    if (-not ('LioRegCreate' -as [type])) { Add-Type -TypeDefinition $script:RegCreateSource -Language CSharp }
+    $d = [LioRegCreate]::Create($machine, $sub)
+    if ($d -eq 1) { return 'Created' }
+    return 'Existed'
+}
+# The folder and each parent that does not exist yet, deepest first
+function Get-LioMissingRegKeys($Path) {
+    $out = @(); $p = [string]$Path
+    while (-not (Test-Path -LiteralPath $p)) {
+        $out += $p
+        $i = $p.LastIndexOf('\'); if ($i -lt 0) { break }
+        $p = $p.Substring(0, $i); if ($p.IndexOf('\') -lt 0) { break }   # stop at the hive itself (Registry::HKEY_...)
+    }
+    return $out
+}
 function Remove-LioReg($Path, $Name) {
+    Assert-LioRegistryWritable
     if (Test-Path -LiteralPath $Path) { Remove-ItemProperty -LiteralPath $Path -Name $Name -ErrorAction SilentlyContinue }
 }
 
 # =====================================================================
-#  Native helpers: display refresh rate, power mode, live mouse/keyboard
+#  Native helpers: display refresh rate (read only - Lio Tweaks never changes a display mode), power mode, live mouse/keyboard
 # =====================================================================
 $script:NativeSource = @'
 using System;
@@ -105,7 +173,6 @@ public static class LioNative
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevices(string lpDevice, int iDevNum, ref DISPLAY_DEVICE lpDisplayDevice, int dwFlags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettings(string deviceName, int modeNum, ref DEVMODE devMode);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsEx(string deviceName, ref DEVMODE devMode, IntPtr hwnd, int flags, IntPtr lParam);
     [DllImport("user32.dll", SetLastError = true)] public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, int[] pvParam, uint fWinIni);
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfo", SetLastError = true)] public static extern bool SystemParametersInfoPtr(uint uiAction, uint uiParam, IntPtr pvParam, uint fWinIni);
     [DllImport("powrprof.dll", EntryPoint = "PowerSetActiveOverlayScheme")] static extern uint PowerSetActiveOverlayScheme(ref Guid overlay);
@@ -113,9 +180,6 @@ public static class LioNative
 
     const int ENUM_CURRENT_SETTINGS = -1;
     const int DISPLAY_DEVICE_ATTACHED_TO_DESKTOP = 0x1;
-    const int DM_DISPLAYFREQUENCY = 0x400000;
-    const int CDS_UPDATEREGISTRY = 0x1;
-    const int CDS_TEST = 0x2;
 
     static DEVMODE NewMode() { DEVMODE m = new DEVMODE(); m.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE)); return m; }
 
@@ -141,18 +205,6 @@ public static class LioNative
             result.Add(d.DeviceName + "|" + cur.dmPelsWidth + "|" + cur.dmPelsHeight + "|" + cur.dmDisplayFrequency + "|" + max);
         }
         return result.ToArray();
-    }
-
-    // Returns 0 on success (DISP_CHANGE_SUCCESSFUL), otherwise the Windows error code.
-    public static int SetFrequency(string deviceName, int hz)
-    {
-        DEVMODE cur = NewMode();
-        if (!EnumDisplaySettings(deviceName, ENUM_CURRENT_SETTINGS, ref cur)) return -100;
-        cur.dmDisplayFrequency = hz;
-        cur.dmFields = DM_DISPLAYFREQUENCY;
-        int test = ChangeDisplaySettingsEx(deviceName, ref cur, IntPtr.Zero, CDS_TEST, IntPtr.Zero);
-        if (test != 0) return test;
-        return ChangeDisplaySettingsEx(deviceName, ref cur, IntPtr.Zero, CDS_UPDATEREGISTRY, IntPtr.Zero);
     }
 
     // Windows 11: the power mode the user picked in Settings (plugged in). Missing on older Windows.
@@ -190,7 +242,6 @@ function Get-LioDisplays {
         [pscustomobject]@{ Device = $p[0]; Width = [int]$p[1]; Height = [int]$p[2]; CurrentHz = [int]$p[3]; MaxHz = [int]$p[4] }
     }
 }
-function Set-LioDisplayHz($Device, $Hz) { Initialize-LioNative; return [LioNative]::SetFrequency($Device, [int]$Hz) }
 function Get-LioPowerOverlay { Initialize-LioNative; return [LioNative]::GetOverlay() }
 function Get-LioUserPowerMode { Initialize-LioNative; return [LioNative]::GetUserAcMode() }
 function Set-LioUserPowerMode($Guid) { Initialize-LioNative; return [LioNative]::SetUserAcMode($Guid) }
@@ -278,24 +329,190 @@ function Test-LioAdmin {
 
 # =====================================================================
 #  Backups (original values are kept from the FIRST time a tweak runs)
+#
+#  The backup is the only record of the user's original settings, so it is handled strictly:
+#   - Read-LioBackup sets $script:BackupState to Missing, Ok or Unreadable.
+#   - Unreadable (damaged, cut off, too large, wrong checksum, locked, unknown format, invalid entry)
+#     stops every Apply, Undo, registry write and save. The file is never deleted, overwritten,
+#     moved or cleaned up; an identical copy is kept next to it for support.
+#   - A missing backup with leftovers next to it (<backup>.bak, <backup>.tmp or a support copy) is
+#     treated the same way: it is not a first run, and every file is left as it is.
+#   - Saving writes a temporary file, reads it back and checks it, then swaps it in with
+#     File.Replace, which keeps the previous version as <backup>.bak.
+#   - Before an existing <backup>.bak is replaced it is checked. If it does not read correctly, an
+#     exact support copy is kept first (and the log says so); if no copy can be kept, the save is
+#     refused and nothing is changed.
+#   - There is no automatic or offered recovery: restoring from .bak or a support copy is a manual
+#     support task, so no code path ever replaces the main backup with another version.
+#   - File format 2: {"_format":2,"sha256":"<hash of entries>","entries":"<entries as JSON text>"}.
+#     The checksum catches damage, not deliberate edits; the folder permissions (Protect-LioFolder)
+#     are what stop other accounts from editing it.
 # =====================================================================
+$script:BackupFormat = 2
+$script:BackupMaxBytes = 1MB
+$script:BackupState = 'NotLoaded'   # NotLoaded | Missing | Ok | Unreadable
+$script:BackupProblem = $null
+$script:BackupCopy = $null          # support copy of an unreadable backup
+$script:BackupLegacy = $false       # read from the format written by version 2.1.0 and earlier
+$script:BackupNotes = @()           # things the user or support should know, e.g. a damaged .bak that was copied
+
+function Get-LioTextHash([string]$Text) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return (-join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Text)) | ForEach-Object { $_.ToString('x2') })) } finally { $sha.Dispose() }
+}
+# True only for a JSON object (not a string, number or list that PowerShell happens to wrap)
+function Test-LioJsonObject($x) { return ($null -ne $x -and $x.PSObject.BaseObject -is [System.Management.Automation.PSCustomObject]) }
+function Get-LioFileHashText($Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
+
+# Reads and checks one backup file without changing anything. Returns State, Entries, Problem, Legacy.
+#  -StructureOnly skips the per-entry Undo safety check (used to check a freshly written temporary file).
+function Read-LioBackupFile($Path, [switch]$StructureOnly) {
+    $r = @{ State = 'Missing'; Entries = @{}; Problem = $null; Legacy = $false }
+    if (Test-Path -LiteralPath $Path -PathType Container) { $r.State = 'Unreadable'; $r.Problem = 'a folder is where the backup file should be'; return $r }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $r }
+    $r.State = 'Unreadable'
+    try {
+        $len = (Get-Item -LiteralPath $Path -Force).Length
+        if ($len -eq 0) { $r.Problem = 'the file is empty'; return $r }
+        if ($len -gt $script:BackupMaxBytes) { $r.Problem = "the file is larger than $([int]($script:BackupMaxBytes / 1KB)) KB"; return $r }
+        $bytes = [IO.File]::ReadAllBytes($Path)
+        $text = (New-Object Text.UTF8Encoding($false, $true)).GetString($bytes)   # throws on invalid text
+        if ($text.Length -and $text[0] -eq [char]0xFEFF) { $text = $text.Substring(1) }
+        $doc = $text | ConvertFrom-Json
+        if (-not (Test-LioJsonObject $doc)) { $r.Problem = 'the file does not contain a backup'; return $r }
+        $names = @($doc.PSObject.Properties.Name)
+        if ($names -contains '_format') {
+            if ([string]$doc._format -ne [string]$script:BackupFormat) { $r.Problem = "unknown backup format '$($doc._format)'"; return $r }
+            if ($doc.entries -isnot [string] -or $doc.sha256 -isnot [string]) { $r.Problem = 'the backup is missing its checksum or entries'; return $r }
+            if ((Get-LioTextHash $doc.entries) -ne $doc.sha256.ToLowerInvariant()) { $r.Problem = 'the checksum does not match (the file was damaged or changed)'; return $r }
+            $entries = $doc.entries | ConvertFrom-Json
+        } else {
+            $entries = $doc; $r.Legacy = $true
+        }
+        if (-not (Test-LioJsonObject $entries)) { $r.Problem = 'the backup entries are not readable'; return $r }
+        $catalog = @{}; foreach ($t in Get-LioCatalog) { $catalog[$t.Id] = $t }
+        foreach ($p in $entries.PSObject.Properties) {
+            if ($p.Name -eq '_createdKeys') {
+                if (@($p.Value | Where-Object { $_ -isnot [string] }).Count) { $r.Problem = 'the list of created registry folders is not valid'; return $r }
+            } elseif (-not (Test-LioJsonObject $p.Value) -or [string]::IsNullOrWhiteSpace([string]$p.Value.Type)) {
+                $r.Problem = "the saved entry '$($p.Name)' is not valid"; return $r
+            } elseif ($r.Legacy -and -not $StructureOnly) {
+                # Old files have no checksum: check every entry the way Undo would before trusting the file
+                if (-not $catalog.ContainsKey($p.Name)) { $r.Problem = "the backup contains an unknown change '$($p.Name)'"; return $r }
+                $why = Test-LioSafeUndo $catalog[$p.Name] $p.Value
+                if ($why) { $r.Problem = "the saved entry '$($p.Name)' failed the safety check ($why)"; return $r }
+            }
+            $r.Entries[$p.Name] = $p.Value
+        }
+        $r.State = 'Ok'
+    } catch {
+        $r.State = 'Unreadable'; $r.Problem = "the file could not be read ($($_.Exception.Message))"
+    }
+    return $r
+}
+
+# Keeps a byte-for-byte copy of an unreadable backup file (the main backup by default, or its .bak) for
+# support, named <backup>.unreadable-[<Kind>]<time>.json. Never moves or changes the original; never
+# overwrites a file. Returns the copy's path, or $null if no exact copy could be kept.
+function Save-LioBackupSupportCopy([string]$Source = $script:BackupFile, [string]$Kind = '') {
+    try {
+        if (-not (Test-Path -LiteralPath $Source -PathType Leaf)) { return $null }
+        $want = Get-LioFileHashText $Source
+        $dir = [IO.Path]::GetDirectoryName($script:BackupFile); $stem = [IO.Path]::GetFileNameWithoutExtension($script:BackupFile)
+        foreach ($c in @(Get-ChildItem -LiteralPath $dir -Filter "$stem.unreadable-*.json" -File -ErrorAction SilentlyContinue)) {
+            if ((Get-LioFileHashText $c.FullName) -eq $want) { return $c.FullName }   # already kept (app opened again)
+        }
+        $copy = Join-Path $dir ("{0}.unreadable-{1}{2}.json" -f $stem, $Kind, (Get-Date -Format 'yyyyMMdd-HHmmss'))
+        for ($i = 2; Test-Path -LiteralPath $copy; $i++) { $copy = Join-Path $dir ("{0}.unreadable-{1}{2}-{3}.json" -f $stem, $Kind, (Get-Date -Format 'yyyyMMdd-HHmmss'), $i) }
+        [IO.File]::Copy($Source, $copy, $false)
+        if ((Get-LioFileHashText $copy) -ne $want) { return $null }
+        return $copy
+    } catch { return $null }   # e.g. the file is locked: the original is still left exactly as it is
+}
+
+# Files that mean a backup existed before: the previous version, an interrupted save, or a support copy
+function Get-LioBackupLeftovers {
+    $dir = [IO.Path]::GetDirectoryName($script:BackupFile); $stem = [IO.Path]::GetFileNameWithoutExtension($script:BackupFile)
+    if (-not (Test-Path -LiteralPath $dir)) { return @() }
+    $names = @("$([IO.Path]::GetFileName($script:BackupFile)).bak", "$([IO.Path]::GetFileName($script:BackupFile)).tmp")
+    return @(Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -in $names -or $_.Name -like "$stem.unreadable-*" } | ForEach-Object Name)
+}
+
 function Read-LioBackup {
-    $script:Backup = @{}
-    if (Test-Path $script:BackupFile) {
-        try {
-            $raw = Get-Content -Path $script:BackupFile -Raw | ConvertFrom-Json
-            foreach ($p in $raw.PSObject.Properties) { $script:Backup[$p.Name] = $p.Value }
-        } catch { $script:Backup = @{} }
+    $script:Backup = @{}; $script:BackupProblem = $null; $script:BackupCopy = $null; $script:BackupLegacy = $false
+    $r = Read-LioBackupFile $script:BackupFile
+    if ($r.State -eq 'Missing') {
+        # Not a first run if earlier backup files are still there: block until support has looked at them
+        $left = @(Get-LioBackupLeftovers)
+        if ($left.Count) { $r.State = 'Unreadable'; $r.Problem = "the backup file is missing, but earlier backup files are still there ($($left -join ', '))" }
+    }
+    $script:BackupState = $r.State
+    if ($r.State -eq 'Ok') { $script:Backup = $r.Entries; $script:BackupLegacy = $r.Legacy }
+    elseif ($r.State -eq 'Unreadable') {
+        $script:BackupProblem = $r.Problem
+        if (Test-Path -LiteralPath $script:BackupFile -PathType Leaf) { $script:BackupCopy = Save-LioBackupSupportCopy }
     }
 }
+
+function Test-LioBackupBlocked { return ($script:BackupState -eq 'Unreadable') }
+function Get-LioBackupBlockedText {
+    $t = "Lio Tweaks could not read the file that holds your original Windows settings ($($script:BackupProblem)), so nothing was changed and the file was left exactly as it is."
+    if ($script:BackupCopy) { $t += " A copy was kept at $($script:BackupCopy)." }
+    return $t + ' Click Save report and send it to Lio Tweaks support.'
+}
+# Called by every registry write and delete
+function Assert-LioRegistryWritable { if (Test-LioBackupBlocked) { throw (Get-LioBackupBlockedText) } }
+# Called before every save: only after a successful read (or when there was no backup yet)
+function Assert-LioBackupWritable {
+    if ($script:BackupState -notin @('Ok', 'Missing')) {
+        if (Test-LioBackupBlocked) { throw (Get-LioBackupBlockedText) }
+        throw 'The backup was not loaded yet, so it was not saved.'
+    }
+}
+
 function Save-LioBackup {
-    if ($script:Backup.Count -eq 0) { Remove-Item -LiteralPath $script:BackupFile -Force -ErrorAction SilentlyContinue; return }   # nothing left to undo
-    if (-not (Test-Path $script:LioRoot)) { New-Item -ItemType Directory -Path $script:LioRoot -Force | Out-Null }
-    $script:Backup | ConvertTo-Json -Depth 8 | Set-Content -Path $script:BackupFile -Encoding UTF8
+    Assert-LioBackupWritable
+    if (-not (Test-Path -LiteralPath $script:LioRoot)) { New-Item -ItemType Directory -Path $script:LioRoot -Force | Out-Null }
+    $entries = ConvertTo-Json -InputObject $script:Backup -Depth 8 -Compress
+    $doc = [ordered]@{ _format = $script:BackupFormat; sha256 = (Get-LioTextHash $entries); entries = $entries; saved = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
+    $text = ConvertTo-Json -InputObject $doc -Depth 2 -Compress
+    $tmp = "$($script:BackupFile).tmp"
+    $bak = "$($script:BackupFile).bak"
+    # The previous version is about to be replaced: check it first, and never overwrite a damaged one
+    # without an exact copy. Done before anything is written, so a refusal changes nothing.
+    if (Test-Path -LiteralPath $bak) {
+        $bakCheck = Read-LioBackupFile $bak
+        if ($bakCheck.State -ne 'Ok') {
+            $bakCopy = Save-LioBackupSupportCopy $bak 'bak-'
+            if (-not $bakCopy) { throw "Could not save the backup of your original settings: the previous version ($([IO.Path]::GetFileName($bak))) could not be read ($($bakCheck.Problem)) and an exact copy of it could not be kept, so nothing was changed." }
+            $note = "The previous backup version ($([IO.Path]::GetFileName($bak))) could not be read ($($bakCheck.Problem)); an exact copy was kept at $bakCopy before it was replaced."
+            $script:BackupNotes += $note
+            if (Get-Command Write-Log -CommandType Function -ErrorAction SilentlyContinue) { Write-Log $note }
+        }
+    }
+    try {
+        [IO.File]::WriteAllText($tmp, $text, (New-Object Text.UTF8Encoding($false)))
+        $check = Read-LioBackupFile $tmp -StructureOnly
+        if ($check.State -ne 'Ok') { throw "the new backup did not read back correctly ($($check.Problem))" }
+        if (Test-Path -LiteralPath $script:BackupFile -PathType Leaf) { [IO.File]::Replace($tmp, $script:BackupFile, "$($script:BackupFile).bak") }
+        else { [IO.File]::Move($tmp, $script:BackupFile) }
+    } catch {
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        throw "Could not save the backup of your original settings: $($_.Exception.Message). The previous backup was kept unchanged."
+    }
+    $script:BackupState = 'Ok'; $script:BackupLegacy = $false
 }
 function Get-LioBackupEntry($Id) { if ($script:Backup.ContainsKey($Id)) { return $script:Backup[$Id] } return $null }
-function Set-LioBackupEntry($Id, $Data) { if (-not $script:Backup.ContainsKey($Id)) { $script:Backup[$Id] = $Data; Save-LioBackup } }
-function Remove-LioBackupEntry($Id) { if ($script:Backup.ContainsKey($Id)) { $script:Backup.Remove($Id); Save-LioBackup } }
+function Set-LioBackupEntry($Id, $Data) {
+    if ($script:Backup.ContainsKey($Id)) { return }
+    $script:Backup[$Id] = $Data
+    try { Save-LioBackup } catch { $script:Backup.Remove($Id); throw }   # not saved = not kept, so the change is not made either
+}
+function Remove-LioBackupEntry($Id) {
+    if (-not $script:Backup.ContainsKey($Id)) { return }
+    $old = $script:Backup[$Id]; $script:Backup.Remove($Id)
+    try { Save-LioBackup } catch { $script:Backup[$Id] = $old; throw }
+}
 
 # =====================================================================
 #  Registry tweak helpers (scan / apply+verify / undo)
@@ -361,6 +578,78 @@ $script:PlanHigh = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
 $script:OverlayBest = 'ded574b5-45a0-4f42-8737-46345c09c238'
 function Get-LioActivePlan { $o = (Invoke-Powercfg /getactivescheme) -join ' '; if ($o -match $script:GuidRx) { return $Matches[0].ToLower() } return $null }
 function Test-LioPlanExists($Guid) { if (-not $Guid) { return $false }; return (((Invoke-Powercfg /list) -join ' ') -match [regex]::Escape($Guid)) }
+function Get-LioPlanIds { return @([regex]::Matches(((Invoke-Powercfg /list) -join ' '), $script:GuidRx) | ForEach-Object { $_.Value.ToLower() }) }
+$script:BuiltInPlans = @('381b4222-f694-41f0-9685-ff5bb260df2e', 'a1841308-3541-4fab-bc81-f71556f20b4a', $script:PlanHigh, $script:PlanUltimate)
+function New-LioRandomGuid { return [guid]::NewGuid().ToString() }
+# A fresh ID for the plan Lio is about to create: never one that exists on this PC or a Windows built-in plan
+function New-LioPlanGuid($Existing) {
+    for ($i = 0; $i -lt 10; $i++) {
+        $g = ([string](New-LioRandomGuid)).ToLower()
+        if ($g -match $script:GuidOnly -and $g -notin @($Existing) -and $g -notin $script:BuiltInPlans) { return $g }
+    }
+    return $null
+}
+# The only way Lio removes a plan outside Undo. Removes the plan with exactly this ID, and only if it is a valid ID,
+# not a Windows built-in plan, absent from the list taken before this run, present now, and not the active plan.
+# Never by name. Returns Gone (no plan with this ID remains) and Keep (true when the plan must never be removed).
+function Remove-LioNewPlan($Id, $PlansBefore) {
+    $id = ([string]$Id).ToLower()
+    if ($id -notmatch $script:GuidOnly) { return @{ Gone = $false; Keep = $true; Reason = 'it is not a valid plan ID' } }
+    if ($id -in $script:BuiltInPlans) { return @{ Gone = $false; Keep = $true; Reason = 'it is a Windows built-in plan' } }
+    if ($id -in @($PlansBefore)) { return @{ Gone = $false; Keep = $true; Reason = 'it existed before Lio Tweaks ran' } }
+    if (-not (Test-LioPlanExists $id)) { return @{ Gone = $true; Keep = $false; Reason = 'no plan with this ID exists' } }
+    if ($id -eq (Get-LioActivePlan)) { return @{ Gone = $false; Keep = $false; Reason = 'it is the active plan' } }
+    [void](Invoke-Powercfg /delete $id)
+    if (Test-LioPlanExists $id) { return @{ Gone = $false; Keep = $false; Reason = 'Windows did not remove it' } }
+    return @{ Gone = $true; Keep = $false; Reason = 'removed' }
+}
+# Windows answered with an ID Lio did not ask for, so the backup does not know it: remove that plan only if it is new.
+function Remove-LioUnrecordedPlan($Created, $PlansBefore, $Why) {
+    $id = ([string]$Created).ToLower()
+    if (-not (Test-LioPlanExists $id) -and $id -notin $script:BuiltInPlans -and $id -notin @($PlansBefore)) { return @{ Ok = $false; Detail = "$Why No plan with that ID is present, so nothing was removed. Nothing else was changed." } }
+    $r = Remove-LioNewPlan $id $PlansBefore
+    if ($r.Keep) { return @{ Ok = $false; Detail = "$Why That plan was left alone because $($r.Reason). Nothing else was changed." } }
+    if ($r.Gone) { return @{ Ok = $false; Detail = "$Why The power plan Windows had just created was removed again. Nothing else was changed." } }
+    return @{ Ok = $false; Detail = "$Why The power plan Windows created ($id) could not be removed automatically ($($r.Reason)). Remove the plan with that ID in Control Panel > Power Options. Nothing else was changed." }
+}
+function Set-LioPlanEntryCreated($b, $Value) { if ($b -is [hashtable]) { $b['Created'] = $Value } else { $b | Add-Member -NotePropertyName Created -NotePropertyValue $Value -Force } }
+# Take back the ID recorded before creating the plan. Throws if that cannot be saved; the record in memory then still
+# matches the file (it keeps the new ID).
+function Undo-LioPlanRecord($b, $OldCreated, $NewId) {
+    if ($b) {
+        Set-LioPlanEntryCreated $b $OldCreated
+        try { Save-LioBackup } catch { Set-LioPlanEntryCreated $b $NewId; throw }
+    } else { Remove-LioBackupEntry 'power-plan' }
+}
+# Before Windows power mode is used instead of a plan: a plan record left by an earlier run whose plan does not exist
+# (interrupted run, or a record that could not be taken back) is removed - but only if Undo of it would change nothing.
+# If its previous plan still exists and is not the active one, Undo would switch the user back to it, so the record
+# is real recovery data: it is kept and power mode is not changed. Returns the problem text, or $null to go ahead.
+function Clear-LioStalePlanRecord {
+    $e = Get-LioBackupEntry 'power-plan'
+    if (-not $e) { return $null }
+    if ($e.Type -ne 'plan') { return 'An earlier Lio Tweaks power record is in the backup, so power mode was not changed. Run Undo, then Optimize again. Nothing was changed.' }
+    if ($e.Created -and (Test-LioPlanExists $e.Created)) { return 'The Lio Tweaks power plan from an earlier run still exists, so power mode was not changed. Run Undo, then Optimize again. Nothing was changed.' }
+    $p = ([string]$e.Previous).ToLower()
+    if ($p -match $script:GuidOnly -and $p -ne (Get-LioActivePlan) -and (Test-LioPlanExists $p)) {
+        return "An earlier Lio Tweaks record still holds the power plan you used before ($p), so power mode was not changed: the record is kept so Undo can switch you back to it. Run Undo, then Optimize again. Nothing was changed."
+    }
+    try { Remove-LioBackupEntry 'power-plan' } catch {   # the record is put back in memory and the file is unchanged
+        return "An earlier Lio Tweaks power-plan record could not be cleared from the backup ($($_.Exception.Message)), so power mode was not changed. It is kept. Nothing was changed."
+    }
+    return $null
+}
+# No usable plan came back under Lio's ID. Windows may still have created it despite reporting an error, so before
+# the recorded ID is taken back, any plan under exactly that ID is removed (subject to Remove-LioNewPlan's checks).
+# If it cannot be removed, the record stays so Undo can remove it later. Returns the problem text, or $null.
+function Clear-LioPlanRecord($b, $OldCreated, $NewId, $PlansBefore) {
+    if (Test-LioPlanExists $NewId) {
+        $r = Remove-LioNewPlan $NewId $PlansBefore
+        if (-not $r.Gone) { return "Windows reported an error, but a power plan with the ID Lio Tweaks chose ($NewId) exists and could not be removed ($($r.Reason)). It stays recorded in the backup, so Undo will remove it." }
+    }
+    try { Undo-LioPlanRecord $b $OldCreated $NewId } catch { return "The backup could not be updated ($($_.Exception.Message)); the recorded plan ID ($NewId) was kept, which is harmless because no plan exists under it." }
+    return $null
+}
 function Test-LioModernStandby { return (((Invoke-Powercfg /a) -join ' ') -match 'S0 Low Power Idle') }
 function Test-LioOnBattery {
     try { $b = Get-CimInstance Win32_Battery -ErrorAction Stop | Select-Object -First 1; return ($b -and $b.BatteryStatus -eq 1) } catch { return $false }
@@ -393,23 +682,53 @@ $script:PowerTweak = @{
         $target = $null
         if ($b -and $b.Created -and (Test-LioPlanExists $b.Created)) { $target = $b.Created }
         else {
+            # Crash-safe order: Lio picks the new plan's ID itself, saves it in the backup, and only then asks Windows to
+            # create the plan under that exact ID (powercfg /duplicatescheme <source> <new ID>). Whatever moment the app
+            # stops at, the plan either does not exist yet or is recorded, and Undo removes exactly that ID.
+            $plansBefore = @(Get-LioPlanIds)
+            $newId = New-LioPlanGuid $plansBefore
+            if (-not $newId) { return @{ Ok = $false; Detail = 'Could not pick a new ID for the power plan. Nothing was changed.' } }
+            $oldCreated = if ($b) { $b.Created } else { $null }
+            try {
+                if ($b) { Set-LioPlanEntryCreated $b $newId; Save-LioBackup }
+                else { Set-LioBackupEntry 'power-plan' @{ Type = 'plan'; Previous = $prev; Created = $newId } }
+            } catch {
+                if ($b) { Set-LioPlanEntryCreated $b $oldCreated }   # memory matches the file again
+                return @{ Ok = $false; Detail = "The backup of your original settings could not be saved ($($_.Exception.Message)), so no power plan was created. Nothing was changed." }
+            }
             foreach ($base in @($script:PlanUltimate, $script:PlanHigh)) {
-                $out = (Invoke-Powercfg -duplicatescheme $base) -join ' '
+                $out = (Invoke-Powercfg -duplicatescheme $base $newId) -join ' '
                 if ($out -match $script:GuidRx) { $target = $Matches[0].ToLower(); break }
             }
+            if ($target -and $target -ne $newId) {
+                # Windows answered with another ID: that plan is not in the backup, so it is removed again if it is new
+                $m = Remove-LioUnrecordedPlan $target $plansBefore "Windows answered with a different power plan ID than Lio Tweaks asked for ($target instead of $newId), so it was not used."
+                $problem = Clear-LioPlanRecord $b $oldCreated $newId $plansBefore
+                if ($problem) { $m.Detail += " $problem" }
+                return $m
+            }
+            if ($target -and -not (Test-LioPlanExists $newId)) {
+                $d = 'Windows reported a new power plan but it is not in the list of plans, so it was not used. Nothing else was changed.'
+                $problem = Clear-LioPlanRecord $b $oldCreated $newId $plansBefore
+                if ($problem) { $d += " $problem" }
+                return @{ Ok = $false; Detail = $d }
+            }
             if (-not $target) {
+                # No plan came back: make sure none exists under Lio's ID, take the recorded ID back, then fall back to
+                # Windows power mode, so the power-mode code sees exactly the backup it saw before
+                $problem = Clear-LioPlanRecord $b $oldCreated $newId $plansBefore
+                if ($problem) { return @{ Ok = $false; Detail = "No performance power plan could be created. $problem Power mode was not changed." } }
                 if ($script:LioOverlayTried) { $d = $script:LioOverlayTried; $script:LioOverlayTried = $null; return @{ Ok = $false; Detail = "This PC has no high-performance power plan, and $d" } }
+                # Power mode is only ever changed under its own backup record, so a stale plan record from an earlier run
+                # (no plan behind it: an interrupted run, or a record that could not be taken back) must go first.
+                $stale = Clear-LioStalePlanRecord
+                if ($stale) { return @{ Ok = $false; Detail = $stale } }
                 # No performance plan on this PC (many laptops): use Windows power mode instead
                 $o = Invoke-LioOverlayApply
                 if ($o.Ok) { return $o }
                 return @{ Ok = $false; Detail = 'This PC has no high-performance power plan, and ' + $o.Detail }
             }
             [void](Invoke-Powercfg /changename $target 'Lio Tweaks Performance' 'Created by Lio Tweaks. Undo removes it.')
-            if ($b) {
-                if ($b -is [hashtable]) { $b['Created'] = $target } else { $b | Add-Member -NotePropertyName Created -NotePropertyValue $target -Force }
-                Save-LioBackup
-            }
-            else { Set-LioBackupEntry 'power-plan' @{ Type = 'plan'; Previous = $prev; Created = $target } }
         }
         [void](Invoke-Powercfg /setactive $target)
         if ((Get-LioActivePlan) -eq $target.ToLower()) {
@@ -430,12 +749,14 @@ $script:PowerTweak = @{
             if ($okO -and $okU) { return @{ Ok = $true; Detail = 'Previous power mode restored (checked).' } }
             return @{ Ok = $false; Detail = 'Windows did not switch the power mode back. Set it in Settings > System > Power > Power mode.' }
         }
+        $planThere = [bool]($E.Created -and (Test-LioPlanExists $E.Created))   # false if the app stopped before Windows created it
         if ($E.Previous -and (Test-LioPlanExists $E.Previous)) { [void](Invoke-Powercfg /setactive $E.Previous) }
-        elseif ($E.Created -and (Get-LioActivePlan) -eq ([string]$E.Created).ToLower()) { [void](Invoke-Powercfg /setactive '381b4222-f694-41f0-9685-ff5bb260df2e') }  # original gone: fall back to Balanced
-        if ($E.Created -and (Test-LioPlanExists $E.Created)) { [void](Invoke-Powercfg /delete $E.Created) }
+        elseif ($planThere -and (Get-LioActivePlan) -eq ([string]$E.Created).ToLower()) { [void](Invoke-Powercfg /setactive '381b4222-f694-41f0-9685-ff5bb260df2e') }  # original gone: fall back to Balanced
+        if ($planThere) { [void](Invoke-Powercfg /delete $E.Created) }
         $active = Get-LioActivePlan
-        if ($E.Created -and (Test-LioPlanExists $E.Created)) { return @{ Ok = $false; Detail = 'The Lio Tweaks power plan could not be removed.' } }
+        if ($planThere -and (Test-LioPlanExists $E.Created)) { return @{ Ok = $false; Detail = 'The Lio Tweaks power plan could not be removed.' } }
         if ($E.Previous -and $active -ne ([string]$E.Previous).ToLower() -and (Test-LioPlanExists $E.Previous)) { return @{ Ok = $false; Detail = 'Windows did not switch back to your previous power plan.' } }
+        if (-not $planThere) { return @{ Ok = $true; Detail = 'Previous power plan restored (checked). The Lio Tweaks plan was not on this PC, so there was nothing to remove.' } }
         return @{ Ok = $true; Detail = 'Previous power plan restored and the Lio Tweaks plan removed (checked).' }
     }
 }
@@ -444,7 +765,10 @@ function Test-LioBestMode { $o = Get-LioPowerOverlay; $u = Get-LioUserPowerMode;
 function Invoke-LioOverlayApply {
     $prev = Get-LioPowerOverlay; $prevUser = Get-LioUserPowerMode
     if (-not $prev -and -not $prevUser) { return @{ Ok = $false; Detail = 'this version of Windows does not let apps change power mode. Set it yourself in Settings > System > Power > Power mode > Best performance.' } }
-    $hadEntry = [bool](Get-LioBackupEntry 'power-plan')
+    $existing = Get-LioBackupEntry 'power-plan'
+    # Never change power mode without its own record: an entry of another kind would keep this change from being undone
+    if ($existing -and $existing.Type -ne 'overlay') { return @{ Ok = $false; Detail = 'an earlier Lio Tweaks power-plan record is still in the backup, so power mode was not changed (Undo could not put it back). Run Undo, then Optimize again.' } }
+    $hadEntry = [bool]$existing
     Set-LioBackupEntry 'power-plan' @{ Type = 'overlay'; Previous = $prev; PreviousUser = $prevUser }
     if ($prevUser) { [void](Set-LioUserPowerMode $script:OverlayBest) }   # what Settings shows (Windows 11)
     [void](Set-LioPowerOverlay $script:OverlayBest)                          # takes effect right away
@@ -506,45 +830,32 @@ $script:UsbTweak = @{
 # =====================================================================
 #  Display refresh rate (the most common real problem: 144Hz monitor at 60Hz)
 # =====================================================================
+# Lio Tweaks never changes a display mode (not even to undo). The item only checks, and tells the user where Windows
+# lets them change it. Entries written by older versions (which did change it) are handled as guidance only: Undo
+# shows the saved rate and the steps, and the entry is kept until the user confirms they set it back.
+$script:RefreshSteps = "To change it: Settings > System > Display > Advanced display, choose the display, then pick the rate under 'Choose a refresh rate'. Windows asks you to keep or revert the change. Lio Tweaks never changes it for you."
+function Get-LioDisplayLabel($Device) { if ([string]$Device -match 'DISPLAY(\d+)$') { return "Display $($Matches[1]) ($Device)" }; return [string]$Device }
 $script:RefreshTweak = @{
     Detect = {
         $d = @(Get-LioDisplays)
         if (-not $d.Count) { return @{ State = 'Unsupported'; Detail = 'Could not read your displays.' } }
         $low = @($d | Where-Object { $_.MaxHz -gt $_.CurrentHz })
         if ($low.Count) {
-            return @{ State = 'NotApplied'; Detail = (($low | ForEach-Object { "Display running at $($_.CurrentHz)Hz but supports $($_.MaxHz)Hz" }) -join '; ') }
+            $what = ($low | ForEach-Object { "$(Get-LioDisplayLabel $_.Device) runs at $($_.CurrentHz) Hz but supports $($_.MaxHz) Hz" }) -join '; '
+            return @{ State = 'NotApplied'; Detail = "$what. $script:RefreshSteps" }
         }
-        return @{ State = 'Optimal'; Detail = 'Every display is already at its highest refresh rate (' + (($d | ForEach-Object { "$($_.CurrentHz)Hz" }) -join ', ') + ').' }
+        return @{ State = 'Optimal'; Detail = 'Every display already runs at its highest refresh rate (' + (($d | ForEach-Object { "$($_.CurrentHz) Hz" }) -join ', ') + ').' }
     }
-    Apply = {
-        $d = @(Get-LioDisplays)
-        $prev = @($d | ForEach-Object { @{ Device = $_.Device; Hz = $_.CurrentHz } })
-        Set-LioBackupEntry 'refresh-rate' @{ Type = 'refresh'; Displays = $prev }
-        $msgs = @(); $ok = $true
-        foreach ($x in $d) {
-            if ($x.MaxHz -le $x.CurrentHz) { continue }
-            $code = Set-LioDisplayHz $x.Device $x.MaxHz
-            $after = @(Get-LioDisplays) | Where-Object { $_.Device -eq $x.Device } | Select-Object -First 1
-            if ($code -eq 0 -and $after -and $after.CurrentHz -eq $x.MaxHz) { $msgs += "Display set from $($x.CurrentHz)Hz to $($x.MaxHz)Hz" }
-            else { $ok = $false; $msgs += "Display could not be set to $($x.MaxHz)Hz (Windows code $code) - check your cable supports it" }
-        }
-        if (-not $msgs.Count) { $msgs += 'Already at the highest refresh rate.' }
-        return @{ Ok = $ok; Detail = ($msgs -join '; ') }
-    }
+    Apply = { return @{ Ok = $false; Skip = $true; Detail = "Not changed - Lio Tweaks only checks the refresh rate. $script:RefreshSteps" } }   # never called for a check-only item; kept as a second guard
     Undo = {
         param($E)
-        $bad = @()
-        foreach ($p in @($E.Displays)) {
-            $cur = @(Get-LioDisplays) | Where-Object { $_.Device -eq $p.Device } | Select-Object -First 1
-            if (-not $cur) { continue }   # that monitor is unplugged now
-            if ($cur.CurrentHz -ne [int]$p.Hz) {
-                try { [void](Set-LioDisplayHz $p.Device $p.Hz) } catch { }
-                $cur = @(Get-LioDisplays) | Where-Object { $_.Device -eq $p.Device } | Select-Object -First 1
-                if ($cur.CurrentHz -ne [int]$p.Hz) { $bad += "$($p.Hz)Hz" }
-            }
+        $cur = @(); try { $cur = @(Get-LioDisplays) } catch { }
+        $lines = foreach ($p in @($E.Displays)) {
+            $now = $cur | Where-Object { $_.Device -eq $p.Device } | Select-Object -First 1
+            $state = if (-not $now) { 'it is not connected now' } elseif ([int]$now.CurrentHz -eq [int]$p.Hz) { "it already runs at $($p.Hz) Hz again" } else { "it runs at $($now.CurrentHz) Hz now" }
+            "$(Get-LioDisplayLabel $p.Device) ran at $($p.Hz) Hz before Lio Tweaks changed it; $state."
         }
-        if ($bad.Count) { return @{ Ok = $false; Detail = "Could not set the display back to $($bad -join ', '). Change it in Settings > System > Display > Advanced display." } }
-        return @{ Ok = $true; Detail = 'Previous refresh rate restored (checked).' }
+        return @{ Ok = $false; Manual = $true; Detail = (@($lines) -join ' ') + " Lio Tweaks no longer changes display settings, so it will not change this back for you. To set it back: Settings > System > Display > Advanced display, choose the display, then pick the saved rate under 'Choose a refresh rate' (Windows asks you to keep or revert the change). When you are done, confirm that you set it back so Lio Tweaks can clear this record; until then it is kept." }
     }
 }
 
@@ -699,9 +1010,14 @@ $script:FortniteSettingsTweak = @{
         $cfg = Get-LioFortniteConfig
         if (-not (Test-Path $cfg)) { return @{ Ok = $false; Skip = $true; Detail = 'Fortnite settings file not found - launch Fortnite once first.' } }
         if (Test-LioFortniteRunning) { return @{ Ok = $false; Skip = $true; Detail = 'Close Fortnite (and the Fortnite launcher), then click Optimize again.' } }
-        $backupCopy = Join-Path $script:LioRoot "Fortnite-GameUserSettings-$($script:Ctx.Sid).backup.ini"
-        if (-not (Get-LioBackupEntry 'fortnite-settings')) { Copy-Item -Path $cfg -Destination $backupCopy -Force }
-        Set-LioBackupEntry 'fortnite-settings' @{ Type = 'file'; File = $cfg; Copy = $backupCopy }
+        if (-not (Get-LioBackupEntry 'fortnite-settings')) {
+            # An existing copy may be the only record of the user's original file (for example if the backup was lost),
+            # so it is never overwritten: a new copy gets its own name.
+            $backupCopy = Join-Path $script:LioRoot "Fortnite-GameUserSettings-$($script:Ctx.Sid).backup.ini"
+            for ($i = 1; Test-Path -LiteralPath $backupCopy; $i++) { $backupCopy = Join-Path $script:LioRoot ("Fortnite-GameUserSettings-{0}-{1}{2}.backup.ini" -f $script:Ctx.Sid, (Get-Date -Format 'yyyyMMddHHmmss'), $i) }
+            [IO.File]::Copy($cfg, $backupCopy, $false)
+            Set-LioBackupEntry 'fortnite-settings' @{ Type = 'file'; File = $cfg; Copy = $backupCopy }
+        }
         $item = Get-Item -Path $cfg
         $wasReadOnly = $item.IsReadOnly
         if ($wasReadOnly) { $item.IsReadOnly = $false }
@@ -876,13 +1192,8 @@ function Get-LioCleanupFiles {
         $out += @($lio | Select-Object -Skip 10 | Where-Object { $_.LastWriteTime -lt $cut } | ForEach-Object { @{ File = $_; Why = 'log older than 30 days' } })
         $out += @($all | Where-Object { $_.Name -match '^selftest(-tray)?\.json$' } | ForEach-Object { @{ File = $_; Why = 'test result file' } })
     }
-    if (Test-Path -LiteralPath $script:LioRoot) {
-        $needed = ''
-        foreach ($bf in @(Get-ChildItem -LiteralPath $script:LioRoot -Filter 'backup-*.json' -File -ErrorAction SilentlyContinue)) { $needed += (Get-Content -LiteralPath $bf.FullName -Raw -ErrorAction SilentlyContinue) }
-        $out += @(Get-ChildItem -LiteralPath $script:LioRoot -File -Force -ErrorAction SilentlyContinue |
-            Where-Object { (& $plain $_) -and (& $inDir $_ $script:LioRoot) -and $_.Name -match '^Fortnite-GameUserSettings-S-[\d-]+\.backup\.ini$' -and $needed -notlike "*$($_.Name)*" } |
-            ForEach-Object { @{ File = $_; Why = 'Fortnite backup copy no longer needed (already undone)' } })
-    }
+    # Backups, their previous versions, support copies and Fortnite original copies are never cleaned up:
+    # a copy that looks unused may be the only record of someone's original settings.
     $v1 = Join-Path $script:Ctx.ProfilePath 'AppData\Local\LioTweaks'
     if (Test-Path -LiteralPath $v1) {
         $out += @(Get-ChildItem -LiteralPath $v1 -File -Force -ErrorAction SilentlyContinue |
@@ -894,8 +1205,8 @@ function Get-LioCleanupFiles {
 $script:TempTweak = @{
     Detect = {
         $f = @(Get-LioCleanupFiles)
-        if (-not $f.Count) { return @{ State = 'Optimal'; Detail = 'Nothing to clean. Lio Tweaks only ever removes its own old log and backup files.' } }
-        return @{ State = 'NotApplied'; Detail = "$($f.Count) old Lio Tweaks file(s): logs older than 30 days, test leftovers or Fortnite backup copies no longer needed. Never touches your other files." }
+        if (-not $f.Count) { return @{ State = 'Optimal'; Detail = 'Nothing to clean. Lio Tweaks only ever removes its own old log files and never deletes a backup.' } }
+        return @{ State = 'NotApplied'; Detail = "$($f.Count) old Lio Tweaks file(s): logs older than 30 days or test leftovers. Never touches your other files or any backup." }
     }
     Apply = {
         $removed = 0; $kept = 0; $bytes = 0
@@ -903,7 +1214,7 @@ $script:TempTweak = @{
             try { $len = $x.File.Length; Remove-Item -LiteralPath $x.File.FullName -Force -ErrorAction Stop; $removed++; $bytes += $len; Write-Verbose "removed $($x.File.FullName) ($($x.Why))" }
             catch { $kept++ }
         }
-        $msg = "Removed $removed old Lio Tweaks file(s) ($('{0:N1}' -f ($bytes / 1KB)) KB) - only Lio Tweaks' own logs and backup copies"
+        $msg = "Removed $removed old Lio Tweaks file(s) ($('{0:N1}' -f ($bytes / 1KB)) KB) - only Lio Tweaks' own old logs; backups are always kept"
         if ($kept) { $msg += "; $kept in use were left alone" }
         $msg += '. To clear Windows temporary files, use Settings > System > Storage > Temporary files.'
         return @{ Ok = $true; NoUndo = $true; Detail = $msg }
@@ -963,8 +1274,8 @@ $script:AccessTweak = @{
 # =====================================================================
 function Get-LioCatalog {
     return @(
-        @{ Id = 'refresh-rate'; Name = 'Monitor at its highest refresh rate'; Packs = 'fps', 'input'; Recommended = $true; Restart = $false
-           Why = 'Many 120/144/165Hz monitors are left at 60Hz.'; Custom = $script:RefreshTweak }
+        @{ Id = 'refresh-rate'; Name = 'Monitor refresh rate (check only)'; Packs = 'fps', 'input'; Recommended = $false; CheckOnly = $true; GuidanceUndo = $true; Restart = $false
+           Why = 'Many 120/144/165 Hz monitors are left at 60 Hz. Lio Tweaks checks it and shows where to change it in Windows; it never changes it.'; Custom = $script:RefreshTweak }
         @{ Id = 'power-plan'; Name = 'High-performance power mode'; Packs = 'fps'; Recommended = $true; Restart = $false; Custom = $script:PowerTweak }
         @{ Id = 'fortnite-gpu'; Name = 'Fortnite uses your strongest graphics card'; Packs = 'fps'; Recommended = $true; Restart = $false; Custom = $script:FortniteGpuTweak }
         @{ Id = 'fortnite-settings'; Name = 'Fortnite performance settings'; Packs = 'fps'; Recommended = $true; Restart = $false; Custom = $script:FortniteSettingsTweak }
@@ -1020,7 +1331,7 @@ function Get-LioTweaks([string[]]$Packs) {
             $o | Add-Member -NotePropertyName State -NotePropertyValue 'Unknown' -Force
             $o | Add-Member -NotePropertyName Detail -NotePropertyValue '' -Force
             $o | Add-Member -NotePropertyName Result -NotePropertyValue '' -Force
-            $o | Add-Member -NotePropertyName Selected -NotePropertyValue ([bool]$t.Recommended) -Force
+            $o | Add-Member -NotePropertyName Selected -NotePropertyValue ([bool]$t.Recommended -and -not $t.CheckOnly) -Force
             $o
         }
     }
@@ -1036,7 +1347,7 @@ function Invoke-LioScan($Tweaks) {
             if ($t.MinBuild -and $script:Ctx.Build -and $script:Ctx.Build -lt $t.MinBuild) { $r = @{ State = 'Unsupported'; Detail = 'Needs a newer version of Windows (update Windows to use this).' } }
             else { $r = if ($t.Custom) { & $t.Custom.Detect } else { Get-LioRegTweakState $t } }
             $t.State = $r.State; $t.Detail = $r.Detail
-            if ($r.State -eq 'Unsupported') { $t.Selected = $false }
+            if ($r.State -eq 'Unsupported' -or $t.CheckOnly) { $t.Selected = $false }   # a check-only item is never selected for a change
         } catch { $t.State = 'Unknown'; $t.Detail = "Could not check: $($_.Exception.Message)" }
     }
 }
@@ -1067,10 +1378,21 @@ function New-LioRestorePoint {
 }
 
 function Invoke-LioApply($Tweaks, [scriptblock]$OnProgress) {
-    $sum = [ordered]@{ Applied = 0; Optimal = 0; Failed = 0; Skipped = 0; Restart = $false; RestartFor = @() }
+    $sum = [ordered]@{ Applied = 0; Optimal = 0; Failed = 0; Skipped = 0; Restart = $false; RestartFor = @(); Blocked = $false; BlockedDetail = $null }
+    if (Test-LioBackupBlocked) { $sum.Blocked = $true; $sum.BlockedDetail = Get-LioBackupBlockedText; return $sum }   # nothing is changed
     foreach ($t in @($Tweaks | Where-Object { $_.Selected })) {
         if ($OnProgress) { & $OnProgress $t 'working' }
         try {
+            if ($t.CheckOnly) {
+                # Never changed, even if a caller selected it: report what was found and where Windows lets the user change it
+                $s = $null; try { $s = & $t.Custom.Detect } catch { }
+                $found = if ($s -and $s.Detail) { [string]$s.Detail } else { '' }
+                $t.Result = 'Skipped'; $sum.Skipped++
+                $t.Detail = "Not changed - Lio Tweaks only checks this. $found"
+                if ($t.Detail -notmatch 'Advanced display') { $t.Detail += " $script:RefreshSteps" }
+                if ($OnProgress) { & $OnProgress $t 'done' }
+                continue
+            }
             if ($t.State -eq 'Unknown' -or -not $t.State) {
                 $s = if ($t.Custom) { & $t.Custom.Detect } else { Get-LioRegTweakState $t }
                 $t.State = $s.State; $t.Detail = $s.Detail
@@ -1104,10 +1426,27 @@ function Invoke-LioApply($Tweaks, [scriptblock]$OnProgress) {
 $script:GuidOnly = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 # Checks a backup entry before Undo uses it, so a damaged or edited backup can never make
 # Undo (which runs as administrator) change anything outside what the tweak itself changes.
+# The user confirms they restored a setting Lio Tweaks no longer undoes itself (refresh rate). Only then is its backup
+# entry cleared, through the guarded save. Refused (entry kept) if the backup is unreadable, the item is not one of
+# these, the entry fails validation, or the save fails.
+function Confirm-LioManualUndo([string]$Id) {
+    if (Test-LioBackupBlocked) { return @{ Ok = $false; Detail = "Nothing was cleared: $(Get-LioBackupBlockedText)" } }
+    $c = Get-LioCatalog | Where-Object { $_.Id -eq $Id } | Select-Object -First 1
+    if (-not $c -or -not $c.GuidanceUndo) { return @{ Ok = $false; Detail = "'$Id' is not a setting you restore by hand, so its backup record was not cleared." } }
+    $e = Get-LioBackupEntry $Id
+    if (-not $e) { return @{ Ok = $false; Detail = 'There is no record to clear for this setting.' } }
+    $why = Test-LioSafeUndo ([pscustomobject]$c) $e
+    if ($why) { return @{ Ok = $false; Detail = "The saved record is not valid ($why), so it was kept. Nothing was changed." } }
+    try { Remove-LioBackupEntry $Id } catch { return @{ Ok = $false; Detail = "The backup could not be updated ($($_.Exception.Message)), so the record was kept. Nothing was changed." } }
+    return @{ Ok = $true; Detail = 'Record cleared. Lio Tweaks will not show these steps again.' }
+}
 function Test-LioSafeUndo($T, $E) {
     $g = { param($x) ([string]::IsNullOrEmpty([string]$x)) -or ([string]$x -match $script:GuidOnly) }
     switch ($T.Id) {
-        'power-plan' { if (-not ((& $g $E.Previous) -and (& $g $E.Created) -and (& $g $E.PreviousUser))) { return 'power plan IDs are not valid' } }
+        'power-plan' {
+            if (-not ((& $g $E.Previous) -and (& $g $E.Created) -and (& $g $E.PreviousUser))) { return 'power plan IDs are not valid' }
+            if ($E.Created -and ([string]$E.Created).ToLower() -in $script:BuiltInPlans) { return 'the recorded plan is a Windows built-in plan, which Lio Tweaks never removes' }
+        }
         'usb-suspend' { if (-not ((& $g $E.Plan) -and [int]$E.Ac -in 0..3 -and [int]$E.Dc -in 0..3)) { return 'USB setting values are not valid' } }
         'refresh-rate' { foreach ($d in @($E.Displays)) { if ([string]$d.Device -notmatch '^\\\\\.\\DISPLAY\d+$' -or [int]$d.Hz -lt 23 -or [int]$d.Hz -gt 1000) { return 'display values are not valid' } } }
         'fortnite-gpu' { if ([string]$E.Exe -notmatch '[\\/]FortniteClient-Win64-Shipping\.exe$') { return 'Fortnite path is not valid' } }
@@ -1123,13 +1462,21 @@ function Test-LioSafeUndo($T, $E) {
     return $null
 }
 function Test-LioSafeCreatedKey($k) {
-    $subs = @(foreach ($t in Get-LioCatalog) { foreach ($r in @($t.Reg)) { if ($r) { $r[1] } } }) + @($script:DxSub) + @($script:AccessKeys | ForEach-Object { $_.Sub })
+    # Folders Lio Tweaks writes to, plus their parents at least three levels deep (a missing parent is created with
+    # them). Removal also requires the folder to be empty, and only folders recorded as missing beforehand are listed.
+    $subs = @(foreach ($t in Get-LioCatalog) { foreach ($r in @($t.Reg)) { if ($r) { $r[1] } } }) + @($script:DxSub) + @($script:AccessKeys | ForEach-Object { $_.Sub }) + @('SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore')
+    $all = @(foreach ($sub in $subs) { $parts = @($sub -split '\\'); for ($n = [math]::Min(3, $parts.Count); $n -le $parts.Count; $n++) { $parts[0..($n - 1)] -join '\' } })
     $roots = @("Registry::HKEY_USERS\$($script:Ctx.Sid)\", 'Registry::HKEY_LOCAL_MACHINE\')
-    foreach ($root in $roots) { foreach ($sub in $subs) { if ([string]$k -ieq ($root + $sub)) { return $true } } }
+    foreach ($root in $roots) { foreach ($sub in $all) { if ([string]$k -ieq ($root + $sub)) { return $true } } }
     return $false
 }
 function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
-    $sum = [ordered]@{ Restored = 0; Failed = 0; Restart = $false }
+    # Restored counts settings that are really back in Windows. RecordNotUpdated counts those whose backup entry could
+    # not be removed afterwards: the entry (with the original values) is kept, so running Undo again is safe.
+    # Manual counts entries Lio no longer undoes itself (refresh rate): the steps are shown and the entry is kept until
+    # the user confirms with Confirm-LioManualUndo.
+    $sum = [ordered]@{ Restored = 0; Failed = 0; Manual = 0; RecordNotUpdated = 0; Restart = $false; Blocked = $false; BlockedDetail = $null; SaveError = $null }
+    if (Test-LioBackupBlocked) { $sum.Blocked = $true; $sum.BlockedDetail = Get-LioBackupBlockedText; return $sum }   # nothing is changed, the file is not touched
     foreach ($t in $Tweaks) {
         $e = Get-LioBackupEntry $t.Id
         if (-not $e) { continue }
@@ -1139,11 +1486,17 @@ function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
             $r = if ($why) { @{ Ok = $false; Detail = "Backup not used - $why. Nothing was changed for this item." } }
                  elseif ($t.Custom) { & $t.Custom.Undo $e } else { Invoke-LioRegTweakUndo $t $e }
             if ($r.Ok) {
-                Remove-LioBackupEntry $t.Id
+                $recordError = $null
+                try { Remove-LioBackupEntry $t.Id } catch { $recordError = $_.Exception.Message -replace ',? so nothing was changed\.?\s*$', '' }   # the setting is already back either way; 'nothing was changed' would be untrue here
                 if ($t.After) { & $t.After }
-                $t.Result = 'Restored'; $t.Detail = $r.Detail; $sum.Restored++
+                $t.Result = 'Restored'; $sum.Restored++
+                if ($recordError) {
+                    $t.Detail = "$($r.Detail) Your setting was restored, but the backup record could not be updated ($recordError). The backup entry with your original values was kept, so running Undo again is safe."
+                    $sum.RecordNotUpdated++
+                } else { $t.Detail = $r.Detail }
                 if ($t.Restart) { $sum.Restart = $true }
-            } else { $t.Result = 'Failed'; $t.Detail = $r.Detail; $sum.Failed++ }
+            } elseif ($r.Manual) { $t.Result = 'Manual'; $t.Detail = $r.Detail; $sum.Manual++ }   # entry kept until the user confirms
+            else { $t.Result = 'Failed'; $t.Detail = $r.Detail; $sum.Failed++ }
         } catch { $t.Result = 'Failed'; $t.Detail = "Unexpected error while undoing: $($_.Exception.Message) (the backup is kept, so you can try Undo again)"; $sum.Failed++ }
         if ($OnProgress) { & $OnProgress $t 'done' }
     }
@@ -1161,7 +1514,7 @@ function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
         } catch { $left += $k }
     }
     if ($left.Count) { $script:Backup['_createdKeys'] = $left } elseif ($script:Backup.ContainsKey('_createdKeys')) { $script:Backup.Remove('_createdKeys') }
-    Save-LioBackup
+    try { Save-LioBackup } catch { $sum.SaveError = $_.Exception.Message -replace ',? so nothing was changed\.?\s*$', '' }   # reported with the summary; the backup on disk is unchanged
     return $sum
 }
 
@@ -1320,7 +1673,7 @@ function Get-LioFpsCheck([switch]$NoLive) {
 
     # 4. Screen
     if ($maxHz) {
-        if ($curHz -lt $maxHz) { $r.Add((New-LioFpsItem 'warn' 'Screen' "$curHz Hz, but it supports $maxHz Hz." 'With V-Sync or a matching frame cap, FPS is held at this number.' 'Click Optimize, or Settings > System > Display > Advanced display.')) }
+        if ($curHz -lt $maxHz) { $r.Add((New-LioFpsItem 'warn' 'Screen' "$curHz Hz, but it supports $maxHz Hz." 'With V-Sync or a matching frame cap, FPS is held at this number.' 'Change it in Settings > System > Display > Advanced display (Lio Tweaks never changes it).')) }
         else { $r.Add((New-LioFpsItem 'ok' 'Screen' "$curHz Hz (its maximum)." "You only SEE up to $curHz frames per second; more FPS mainly lowers input delay." $null)) }
     }
 
@@ -1358,6 +1711,14 @@ function New-LioSupportReport($LogDir, $Packs, $Folder) {
     $l = New-Object System.Collections.Generic.List[string]
     $l.Add("LIO TWEAKS SUPPORT REPORT - version $script:LioVersion - $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
     $l.Add('Your Windows account name, account ID, PC name and profile folder were removed from this file.')
+    $l.Add('')
+    $l.Add('=== BACKUP OF ORIGINAL SETTINGS')
+    $l.Add("State: $script:BackupState$(if ($script:BackupLegacy) { ' (older format)' })")
+    if ($script:BackupProblem) { $l.Add("Problem: $script:BackupProblem") }
+    if ($script:BackupCopy) { $l.Add("Support copy: $([IO.Path]::GetFileName($script:BackupCopy))") }
+    $copies = @(Get-ChildItem -LiteralPath ([IO.Path]::GetDirectoryName($script:BackupFile)) -Filter "$([IO.Path]::GetFileNameWithoutExtension($script:BackupFile)).unreadable-*.json" -File -ErrorAction SilentlyContinue | ForEach-Object Name)
+    if ($copies.Count) { $l.Add("Support copies kept: $($copies -join ', ')") }
+    foreach ($n in @($script:BackupNotes)) { $l.Add("Note: $n") }
     $l.Add('')
     $l.Add('=== PC CHECK'); foreach ($i in @(Get-LioPcCheck)) { $l.Add("[$($i.Level)] $($i.Text)") }
     if (@($Packs) -contains 'fps') { $l.Add(''); $l.Add('=== WHAT LIMITS FORTNITE FPS'); foreach ($i in @(Get-LioFpsCheck)) { $l.Add("[$($i.Level)] $($i.Text)") } }
@@ -1400,7 +1761,7 @@ function Measure-LioConnection($Target = '1.1.1.1', $Count = 20) {
 
 # Plain-language explanation of every optimization, shown before it is applied
 $script:LioExplain = @{
-    'refresh-rate'          = @{ What = 'Sets each monitor to the highest refresh rate it reports (for example 60Hz -> 144Hz).'; Where = 'Windows display settings.'; Risk = 'Very low. If a cable or adapter cannot carry the higher rate the screen may flicker; Undo puts the old rate back.' }
+    'refresh-rate'          = @{ What = 'Nothing. Lio Tweaks only checks whether each monitor runs at the highest refresh rate it supports, and never changes it.'; Where = 'You change it yourself in Settings > System > Display > Advanced display.'; Risk = 'None from Lio Tweaks. When you change it in Windows, Windows shows a keep-or-revert prompt.' }
     'power-plan'            = @{ What = 'Switches Windows to a high-performance power plan or the Best performance power mode.'; Where = 'Windows power settings.'; Risk = 'Low. Uses more power and on laptops more heat and fan noise. Battery life is shorter while it is on.' }
     'fortnite-gpu'          = @{ What = 'Tells Windows to run Fortnite on your strongest graphics card (matters on PCs with two graphics chips).'; Where = 'Settings > System > Display > Graphics, for Fortnite only.'; Risk = 'Very low. Uses more power on laptops.' }
     'fortnite-settings'     = @{ What = "Changes Fortnite's own video settings (V-Sync off, motion blur off, frame cap to your screen's rate, and lower heavy effects depending on the preset). Never lowers your frame cap."; Where = "Fortnite's settings file (the same settings as its menu), only while Fortnite is closed. A copy of the file is kept."; Risk = 'Low. The game may look less detailed with the Smooth or Max FPS presets.' }
@@ -1410,7 +1771,7 @@ $script:LioExplain = @{
     'gpu-scheduling'        = @{ What = 'Turns on hardware-accelerated GPU scheduling (supported graphics cards, Windows 10 2004 or newer).'; Where = 'Windows graphics settings. Needs a restart.'; Risk = 'Low. On a few older drivers it can cause stutter; Undo turns it off again.' }
     'visual-effects'        = @{ What = 'Reduces window animations and transparency so Windows feels snappier.'; Where = 'Windows appearance settings (your account).'; Risk = 'Very low. Windows looks a little plainer.' }
     'windows-tips'          = @{ What = 'Turns off Windows tips, suggestions and "finish setting up" pop-ups.'; Where = 'Windows notification settings (your account).'; Risk = 'None for performance or security.' }
-    'temp-clean'            = @{ What = "Deletes Lio Tweaks' own old log and backup files. Never touches your files or Windows Temp folders."; Where = 'C:\ProgramData\LioTweaks only.'; Risk = 'None. (Cannot be undone, but only Lio Tweaks files are removed.)' }
+    'temp-clean'            = @{ What = "Deletes Lio Tweaks' own old log files. Never touches your files, Windows Temp folders or any backup."; Where = 'C:\ProgramData\LioTweaks only.'; Risk = 'None. (Cannot be undone, but only Lio Tweaks files are removed.)' }
     'usb-suspend'           = @{ What = 'Stops Windows putting USB devices (mouse, keyboard, controller) to sleep to save power.'; Where = 'Power plan setting.'; Risk = 'Very low. Slightly more power use.' }
     'mouse-accel'           = @{ What = "Turns off 'Enhance pointer precision' so the cursor moves the same distance for the same hand movement."; Where = 'Settings > Bluetooth & devices > Mouse (your account).'; Risk = 'None. The desktop cursor may feel different for a day.' }
     'keyboard-repeat'       = @{ What = 'Sets the shortest delay and fastest speed for held keys.'; Where = 'Control Panel > Keyboard (your account).'; Risk = 'None. Held keys repeat sooner when typing.' }
@@ -1435,7 +1796,7 @@ function Get-LioExplanation($T) {
 
 # Presets: which optimizations each one turns on. Only items in the customer's pack are used.
 function Get-LioPresets {
-    $bal = @('game-mode', 'game-dvr', 'windowed-opt', 'refresh-rate', 'fortnite-gpu', 'fortnite-settings', 'windows-tips', 'temp-clean')
+    $bal = @('game-mode', 'game-dvr', 'windowed-opt', 'fortnite-gpu', 'fortnite-settings', 'windows-tips', 'temp-clean')
     $perf = $bal + @('power-plan', 'gpu-scheduling', 'visual-effects', 'usb-suspend')
     $comp = $perf + @('mouse-accel', 'keyboard-repeat', 'accessibility-popups', 'nic-power', 'delivery-optimization', 'network-throttling', 'flush-dns')
     return [ordered]@{
@@ -1448,7 +1809,7 @@ function Select-LioPreset($Tweaks, [string]$PresetId) {
     $p = (Get-LioPresets)[$PresetId]
     if (-not $p) { throw "Unknown preset '$PresetId'" }
     $have = @($Tweaks | ForEach-Object Id)
-    foreach ($t in $Tweaks) { $t.Selected = ($p.Ids -contains $t.Id) -and $t.State -ne 'Unsupported' }
+    foreach ($t in $Tweaks) { $t.Selected = ($p.Ids -contains $t.Id) -and $t.State -ne 'Unsupported' -and -not $t.CheckOnly }
     return @{
         Name = $p.Name; Fortnite = $p.Fortnite
         Selected = @($Tweaks | Where-Object Selected | ForEach-Object Id)
