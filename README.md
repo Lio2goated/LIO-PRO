@@ -26,7 +26,7 @@ lio-tweaks/
 │        ├─ guides.js, dashboard.js, pro.js, app.js
 ├─ public/products.json     ← download pack names, prices, Stripe links  ← edit here
 ├─ packs-src/               ← the Windows pack scripts (source)
-├─ tools/build_packs.py     ← rebuilds the pack zips after editing packs-src
+├─ tools/build_void_packs.py ← builds the four Void package zips (tools/build_packs.py is retired)
 ├─ netlify/functions/       ← Stripe payments + secure downloads (runs on Netlify)
 ├─ supabase/setup.sql       ← database tables + security rules
 ├─ netlify.toml, package.json
@@ -81,8 +81,9 @@ Pro members get every pack included.
 5. Your existing Stripe webhook already sends `checkout.session.completed`. Optionally also add
    `charge.refunded` (removes access after a refund) and `checkout.session.async_payment_succeeded`.
 
-To change what a pack does, edit `packs-src/scripts/LioTweaks.ps1`, then run
-`python tools/build_packs.py` and upload the changes.
+To change what a package does, edit `packs-src/app/` (the reviewed engine), then run
+`python3 tools/build_void_packs.py`. It only builds the zips in `packs-src/dist`; downloads stay paused until
+real Windows testing passes and they are approved. The old `tools/build_packs.py` is retired.
 
 ## Admin: Gift Pro (free Pro without Stripe)
 1. Supabase → SQL Editor → run `supabase/admin.sql`. Its last section makes `llbcn126@gmail.com`

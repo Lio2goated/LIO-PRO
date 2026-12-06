@@ -1,6 +1,6 @@
 # Netlify deploys the "main" branch of Lio2goated/LIO-PRO.
 # No build command: the site is static (public/) and the download packs are
-# pre-built into netlify/lib/downloads-data.mjs by tools/build_packs.py.
+# listed in netlify/lib/downloads-data.mjs (paused: empty). tools/build_packs.py is retired; nothing rewrites it automatically.
 #
 # !!! THIS FILE IS THE store-test BRANCH VERSION !!!
 # It only builds the "store-test" branch deploy: a TEST copy with Stripe test links

@@ -83,4 +83,41 @@ check("downloads still paused: the server's download list is empty", "export con
 b = (REPO / "tools/build_void_packs.py").read_text()
 code = b.split('"""', 2)[2]
 check("the builder never reads the archive of unsafe packages", "archive" not in code.lower())
+
+# ---- The old Lio builder is retired and cannot generate old packages ----
+def snapshot():
+    out = {}
+    for d in ("packs-src/dist", "netlify/lib", "public/download", "public"):
+        for f in sorted((REPO / d).glob("*")):
+            if f.is_file(): out[str(f.relative_to(REPO))] = sha(f.read_bytes())
+    return out
+before = snapshot()
+stub = REPO / "tools/build_packs.py"
+r = subprocess.run([sys.executable, str(stub)], capture_output=True, text=True, cwd=REPO)
+check("old builder tools/build_packs.py is a stub: exits 2 and says it is retired", r.returncode == 2 and "RETIRED" in r.stderr and "build_void_packs.py" in r.stderr, (r.returncode, r.stderr[:200]))
+stub_code = stub.read_text()
+check("the stub contains no code that zips, writes or reads package sources", not re.search(r"zipfile|open\(|write_|\.write\(|shutil|base64|packs-src/app", stub_code.split('"""', 2)[2]))
+RET = REPO / "archive/RETIRED-old-Lio-builder-DO-NOT-RUN-2026-12-06"
+ret = RET / "build_packs.py.retired"
+r2 = subprocess.run([sys.executable, str(ret)], capture_output=True, text=True, cwd=REPO)
+check("archived old builder stops immediately if run (exit 1, retired message)", r2.returncode == 1 and "RETIRED" in r2.stderr, (r2.returncode, r2.stderr[-200:]))
+rt = ret.read_text(); first_code = rt.split('"""', 2)[2].lstrip().splitlines()[0]
+check("the archived builder's first statement is the refuse-to-run guard", first_code.startswith("raise SystemExit(\"RETIRED"))
+orig_sha = re.search(r"Original SHA-256 ([0-9a-f]{64})", (RET / "README.txt").read_text()).group(1)
+guard_line = [l for l in rt.splitlines(keepends=True) if "# guard added when retired" in l]
+restored = rt.replace(guard_line[0] + "\n", "", 1) if len(guard_line) == 1 else ""
+check("the archived builder is the original plus only the guard line", sha(restored.encode()) == orig_sha, f"{len(guard_line)} guard lines")
+check("running both old builders changed no file in packs-src/dist, netlify/lib, public/download or public/", snapshot() == before)
+check("archive of the retired builder is outside public/ and netlify/", RET.is_dir() and not (REPO / "public/archive").exists())
+check("no other tool or test calls the old builder", not [str(f.relative_to(REPO)) for f in list((REPO / "tools").glob("*.py")) + list((REPO / "packs-src/tests").rglob("*.py")) + list((REPO / ".github").rglob("*.yml"))
+      if f.name not in ("build_packs.py", "test_void_packages.py") and re.search(r"tools/build_packs\.py|import build_packs", f.read_text(errors="ignore"))])
+
+# ---- windows-test.yml uses the Void packages ----
+wf = (REPO / ".github/workflows/windows-test.yml").read_text()
+check("windows-test.yml uses the four Void zip names", all(n in wf for n in EXPECT) and all(EXPECT[n][0] in wf for n in EXPECT))
+check("windows-test.yml has no old Lio package, installer or launcher names", not re.search(r"Lio-Ultimate-Tweaks|Lio-FPS-Boost|Input-Delay-Pack|Lio-Ping-Reducer|Lio Tweaks Optimizer\.bat|Uninstall\.exe|liotweaks://|\.exe /S", wf))
+check("windows-test.yml is read-only (contents: read, no write permission, never pushes)", re.search(r"(?m)^permissions:\n  contents: read$", wf) is not None and "write" not in wf.split("jobs:")[0] and not re.search(r"git (push|commit)", wf))
+check("windows-test.yml checks package fingerprints against void-packages.json and SHA256SUMS.txt", "void-packages.json" in wf and "packs-src/dist/SHA256SUMS.txt" in wf)
+check("windows-test.yml refuses to run if downloads are not paused", "downloads-data.mjs is not in the paused state" in wf)
+
 print(f"\n{len(fails)} failed"); sys.exit(1 if fails else 0)

@@ -20,7 +20,7 @@ export default async (req) => {
   const q = new URL(req.url).searchParams;
   const product = q.get("product") || "";
   const installer = q.get("format") === "installer";
-  // The Windows installer is only handed out once it's tested on Windows AND signed (packs-src/release.json)
+  // No installer is released (INSTALLER_RELEASED is false in downloads-data.mjs). Code signing is not arranged or promised.
   if (installer && !INSTALLER_RELEASED) return json(404, { error: "The Windows installer isn't released yet. Download the zip version from your Dashboard." });
   const file = Object.hasOwn(installer ? INSTALLERS : DOWNLOADS, product) ? (installer ? INSTALLERS : DOWNLOADS)[product] : null;
   const paused = !file && !installer && PAUSED.includes(product);   // owned download that is being rebuilt

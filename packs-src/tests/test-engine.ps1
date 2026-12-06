@@ -415,7 +415,7 @@ $webJs = @(Get-ChildItem (Join-Path $repoRoot 'public/assets/js') -Filter *.js -
 $scanFiles += $webJs
 $hits = @(foreach ($f in $scanFiles) { Select-String -LiteralPath (Join-Path $repoRoot $f) -Pattern 'ChangeDisplaySettings|SetFrequency|Set-LioDisplayHz|CDS_UPDATEREGISTRY|DM_DISPLAYFREQUENCY' | ForEach-Object { "$f`:$($_.LineNumber)" } })
 Check ($scanFiles.Count -ge $coreFiles.Count -and $hits.Count -eq 0) "no code that can change a display mode ($($scanFiles.Count) files scanned: $($coreFiles.Count) Windows app, $($webJs.Count) website, $($scanFiles.Count - $coreFiles.Count - $webJs.Count) Lio Hub; found: $($hits -join ', '))"
-$copyFiles = @('tools/build_packs.py', 'public/products.json', 'public/void-products.json', 'public/assets/js/optimize.js') | Where-Object { Test-Path -LiteralPath (Join-Path $repoRoot $_) }
+$copyFiles = @('tools/build_void_packs.py', 'public/products.json', 'public/void-products.json', 'public/assets/js/optimize.js') | Where-Object { Test-Path -LiteralPath (Join-Path $repoRoot $_) }
 $copyHits = @(foreach ($f in $copyFiles) { Select-String -LiteralPath (Join-Path $repoRoot $f) -Pattern '(?i)sets your monitor to its highest|monitor set to its highest|sets the screen to' | ForEach-Object { "$f`:$($_.LineNumber)" } })
 Check ($copyHits.Count -eq 0) "no pack text or product page claims Lio Tweaks sets the refresh rate (found: $($copyHits -join ', '))"
 
