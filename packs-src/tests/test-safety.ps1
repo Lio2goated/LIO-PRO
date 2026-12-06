@@ -35,7 +35,7 @@ function Reset-Lab {
     if (Test-Path -LiteralPath $script:LioRoot) { $it = Get-Item -LiteralPath $script:LioRoot -Force; if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { $it.Delete() } else { Remove-Item -LiteralPath $script:LioRoot -Recurse -Force } }
     New-Item -ItemType Directory $script:LioRoot -Force | Out-Null
     Get-ChildItem $script:Sig -File | Remove-Item -Force
-    $script:REG = @{}; $script:RegLog.Clear(); $script:Acl = @{}; $script:IcaclsExit = 0; $script:IcaclsFailAt = 0; $script:IcaclsCalls.Clear(); $script:GoneAccounts = @(); $script:LookupErrors = @(); $script:NameErrors = @(); $script:ProfileGone = @(); $script:RP = 'ok'; $script:RPMade = 0
+    $script:REG = @{}; $script:RegLog.Clear(); $script:Acl = @{}; $script:IcaclsExit = 0; $script:IcaclsFailAt = 0; $script:IcaclsCalls.Clear(); $script:GoneAccounts = @(); $script:LookupErrors = @(); $script:NameErrors = @(); $script:ProfileGone = @(); $script:DomainOffline = @(); $script:MachineSid = 'S-1-5-21-111'; $script:RP = 'ok'; $script:RPMade = 0
     $script:PC.Plans = [ordered]@{ '381b4222-f694-41f0-9685-ff5bb260df2e' = 'Balanced'; '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' = 'High performance' }; $script:PC.Active = '381b4222-f694-41f0-9685-ff5bb260df2e'; $script:PC.Usb = @{}
     if (Get-Command Reset-LioStores -ErrorAction SilentlyContinue) { Reset-LioStores }
     Use-FakeAccount $A
@@ -343,11 +343,31 @@ foreach ($kind in @('LookupErrors', 'NameErrors', 'ProfileGone')) {
     Check ((Get-NT) -eq 10) "S12 $what - the other account's own Undo later restores the original (got $(Get-NT))"
 }
 # S13: the account-status rules themselves
-$cases = @(@('S-1-5-21-9-1', 'Exists', 'profile present'), @('S-1-5-21-9-2', 'Deleted', 'no profile and the SID maps to no account'), @('S-1-5-21-9-3', 'Unknown', 'profile list unreadable'),
-           @('S-1-5-21-9-4', 'Unknown', 'no profile, account lookup fails'), @('S-1-5-21-9-5', 'Exists', 'no profile, account still exists'), @('not-a-sid', 'Unknown', 'malformed SID'))
-$script:GoneAccounts = @('S-1-5-21-9-2'); $script:LookupErrors = @('S-1-5-21-9-3'); $script:NameErrors = @('S-1-5-21-9-4'); $script:ProfileGone = @('S-1-5-21-9-5')
-foreach ($c in $cases) { $got = if (Get-Command Get-LioAccountStatus -ErrorAction SilentlyContinue) { Get-LioAccountStatus $c[0] } else { '<no status function>' }; Check ($got -eq $c[1]) "S13 $($c[2]) -> $($c[1]) (got $got)" }
-$script:GoneAccounts = @(); $script:LookupErrors = @(); $script:NameErrors = @(); $script:ProfileGone = @()
+$cases = @(@('S-1-5-21-111-2001', 'Exists', 'local account, profile present'), @('S-1-5-21-111-2002', 'Deleted', 'local account, no profile, and this PC''s account database has no such user'),
+           @('S-1-5-21-111-2003', 'Unknown', 'profile list unreadable'), @('S-1-5-21-111-2004', 'Unknown', 'local account, no profile, account database cannot be asked'),
+           @('S-1-5-21-111-2005', 'Exists', 'local account, no profile, account still exists'), @('not-a-sid', 'Unknown', 'malformed SID'),
+           @('S-1-5-21-777-1103', 'Unknown', 'DOMAIN account, no profile, domain controller out of reach (name lookup says not mapped)'),
+           @('S-1-12-1-11-22-33-44', 'Unknown', 'Microsoft Entra ID account, no profile'),
+           @('S-1-5-21-111-2006', 'Unknown', 'this PC''s own account-domain SID cannot be read'))
+$script:GoneAccounts = @('S-1-5-21-111-2002', 'S-1-5-21-111-2006'); $script:LookupErrors = @('S-1-5-21-111-2003'); $script:NameErrors = @('S-1-5-21-111-2004'); $script:ProfileGone = @('S-1-5-21-111-2005'); $script:DomainOffline = @('S-1-5-21-777-1103', 'S-1-12-1-11-22-33-44')
+foreach ($c in $cases) {
+    if ($c[0] -eq 'S-1-5-21-111-2006') { $script:MachineSid = $null }
+    $got = if (Get-Command Get-LioAccountStatus -ErrorAction SilentlyContinue) { Get-LioAccountStatus $c[0] } else { '<no status function>' }
+    $script:MachineSid = 'S-1-5-21-111'
+    Check ($got -eq $c[1]) "S13 $($c[2]) -> $($c[1]) (got $got)"
+}
+$script:GoneAccounts = @(); $script:LookupErrors = @(); $script:NameErrors = @(); $script:ProfileGone = @(); $script:DomainOffline = @()
+# S12b: a DOMAIN owner while the domain controller is out of reach is never pruned, even though a name lookup says "not mapped"
+$D = 'S-1-5-21-777-1103'
+Reset-Lab; Set-NT 10
+$s = Switch-Account $D; [void](Invoke-LioApply @(Get-T 'network-throttling') $null)
+$s = Switch-Account $A; [void](Invoke-LioApply @(Get-T 'network-throttling') $null)
+$script:DomainOffline = @($D)
+$u = Undo-One 'network-throttling'
+Check ((Get-NT) -eq -1 -and $u.T.Result -eq 'Shared' -and (Use-LioStore 'Machine' { (Get-LioEntryOwners (Get-LioBackupEntry 'network-throttling')) -join ',' }) -eq $D) "S12b domain owner, domain controller out of reach: kept as an owner, the setting stays (value $(Get-NT), result $($u.T.Result))"
+$script:DomainOffline = @()
+$s = Switch-Account $D; [void](Undo-One 'network-throttling')
+Check ((Get-NT) -eq 10) "S12b the domain account's own Undo later restores the original (got $(Get-NT))"
 # S14: every owner was deleted and another account undoes: no empty list is saved; that account adopts and restores
 Reset-Lab; Set-NT 10
 $s = Switch-Account $A; [void](Invoke-LioApply @(Get-T 'network-throttling') $null)
@@ -374,10 +394,19 @@ $ntJson = '{"Type":"reg","Values":[{"Scope":"Machine","Sub":"SOFTWARE\\Microsoft
 Reset-Lab; Set-NT -1; Write-MachineFile ('{"network-throttling":' + $ntJson + ',"Owners":[]}}')
 $s = Switch-Account $B; $u = Undo-One 'network-throttling'
 Check ($s.Ok -and (Get-NT) -eq 10 -and $u.T.Result -eq 'Restored' -and (Test-MachineFileReadable)) "S16 orphaned record on disk: the app opens normally and any account's Undo restores the original (session $($s.State), got $(Get-NT))"
-foreach ($bad in @(@(',"Owners":["not a sid"]', 'an owner that is not a SID'), @('', 'no Owners list at all'), @(',"Owners":"S-1-5-21-1-1"', 'Owners that is not a list'))) {
+foreach ($bad in @(@(',"Owners":["not a sid"]', 'an owner that is not a SID'), @('', 'no Owners list at all'), @(',"Owners":"S-1-5-21-1-1"', 'Owners that is not a list'), @(',"Owners":null', 'Owners:null'), @(',"Owners":[null]', 'Owners:[null]'), @(',"Owners":{}', 'Owners that is an object'))) {
     Reset-Lab; Set-NT -1; Write-MachineFile ('{"network-throttling":' + $ntJson + $bad[0] + '}}'); $h0 = Get-Bytes $mf
     $s = Switch-Account $B; $sum = Invoke-LioApply @(Get-T 'network-throttling') $null
     Check (-not $s.Ok -and $sum.Blocked -and (Get-NT) -eq -1 -and (Get-Bytes $mf) -eq $h0) "S16 $($bad[1]): still refused as unreadable, nothing changed, file kept (session $($s.State))"
+}
+
+# S17: the Owners rule itself (what the reader accepts)
+if (Get-Command Test-LioOwnerList -ErrorAction SilentlyContinue) {
+    $rules = @(@('{"Type":"reg","Owners":[]}', $true, 'an empty array (orphaned record)'), @('{"Type":"reg","Owners":["S-1-5-21-111-1001"]}', $true, 'one SID'),
+               @('{"Type":"reg","Owners":null}', $false, 'Owners:null'), @('{"Type":"reg"}', $false, 'no Owners'), @('{"Type":"reg","Owners":"S-1-5-21-111-1001"}', $false, 'a single string'),
+               @('{"Type":"reg","Owners":[null]}', $false, 'an array holding null'), @('{"Type":"reg","Owners":[5]}', $false, 'an array holding a number'))
+    foreach ($x in $rules) { $got = Test-LioOwnerList ($x[0] | ConvertFrom-Json); Check ($got -eq $x[1]) "S17 Owners as $($x[2]): $(if ($x[1]) { 'accepted' } else { 'rejected' }) (got $got)" }
+    Check (-not (Test-LioOwnerList @{ Type = 'reg'; Owners = $null }) -and (Test-LioOwnerList @{ Type = 'reg'; Owners = @() })) 'S17 the same rule for records in memory (null rejected, empty array accepted)'
 }
 
 # S9: per-account settings stay per account

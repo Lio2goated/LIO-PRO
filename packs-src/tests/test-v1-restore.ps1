@@ -308,6 +308,39 @@ $b = Read-Fixture 'input'; $b.registry = @(); $b.usbSuspend = $null
 $b = Read-Fixture 'network'; $b.registry = @(); $b.dns = @()
 [void](Test-Refused 'a network backup with an empty registry list and no DNS records' 'network' $b)
 
+# 0fd8929 review: null elements are refused (never filtered out), and every DNS record must have staticServers
+function Read-StaticDns { Get-Content -LiteralPath (Join-Path $fx 'genuine/static-dns-two-adapters/backup-network.json') -Raw | ConvertFrom-Json -AsHashtable }
+$b = Read-Fixture 'fps'; $b.registry = @($b.registry) + @($null)
+[void](Test-Refused 'a null element after genuine registry entries' 'fps' $b)
+$b = Read-Fixture 'input'; $b.registry = @($null) + @($b.registry)
+[void](Test-Refused 'a null element before genuine registry entries' 'input' $b)
+[void](Test-Refused 'a registry list holding only null' 'fps' '{"dns":[],"created":"2026-01-01T00:00:00","usbSuspend":null,"powerPrevious":null,"powerCreated":null,"registry":[null]}')
+$b = Read-StaticDns; $b.dns = @($b.dns) + @($null)
+[void](Test-Refused 'a null element in the DNS list' 'network' $b)
+$b = Read-StaticDns; $b.dns[0].Remove('staticServers')
+[void](Test-Refused 'a DNS record without staticServers (must not mean "automatic")' 'network' $b)
+$b = Read-StaticDns; $b.dns[1].Remove('staticServers')
+[void](Test-Refused "a DNS record without staticServers on an adapter that was automatic" 'network' $b)
+$b = Read-StaticDns; $b.dns[0].staticServers = $null
+[void](Test-Refused 'a DNS record with staticServers null' 'network' $b)
+$b = Read-StaticDns; $b.dns[0].staticServers = 0
+[void](Test-Refused 'a DNS record with staticServers that is a number' 'network' $b)
+$b = Read-StaticDns; $b.dns[0].staticServers = @('1.1.1.1')
+[void](Test-Refused 'a DNS record with staticServers that is a list' 'network' $b)
+$b = Read-StaticDns; $b.dns[0].Remove('index')
+[void](Test-Refused 'a DNS record without index' 'network' $b)
+$b = Read-StaticDns; $b.dns[0].Remove('name')
+[void](Test-Refused 'a DNS record without name' 'network' $b)
+$b = Read-StaticDns; $b.dns[0].index = 'seven'
+[void](Test-Refused 'a DNS record whose index is text' 'network' $b)
+$b = Read-StaticDns; $b.dns[0].extra = 'x'
+[void](Test-Refused 'a DNS record with an extra field' 'network' $b)
+# The genuine format still restores: '' means automatic, a server list means those servers (both covered by the G
+# fixtures); here the automatic adapter alone, to prove '' is still accepted as automatic
+$lab = New-Lab; $b = Read-StaticDns; $b.dns = @($b.dns[1]); $dest = Join-Path $lab.Backup 'backup-network.json'; $b | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $dest
+$sdS = Get-ScenarioState (Join-Path $fx 'genuine/static-dns-two-adapters'); $r = Invoke-V1 $lab $sdS 'network' 'Undo'
+Check ($r.exit -eq 0 -and $r.log -contains 'DNS 12 automatic' -and -not (Test-Path -LiteralPath $dest)) "X staticServers '' (genuine automatic adapter) is still restored to automatic (exit $($r.exit))"
+
 # Planted LOCALAPPDATA: the folder named by the environment variable is not the account's real folder
 $lab = New-Lab; $evil = Join-Path $lab.Dir 'planted'; New-Item -ItemType Directory (Join-Path $evil 'LioTweaks') -Force | Out-Null
 $b = Read-Fixture 'fps'; $b.registry += @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'; Name = 'Updater'; Existed = $true; Type = 'String'; Value = 'C:\evil.exe' }

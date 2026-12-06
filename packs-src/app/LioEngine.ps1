@@ -795,22 +795,27 @@ function Remove-LioBackupEntry($Id) {
 
 # ---- shared machine settings: who relies on each record ----
 function Test-LioMachineTweak($T) { return ([string]$T.Id -in $script:MachineIds) }
-# A shared entry must have an Owners list (written with every entry). Each owner must be a SID. An EMPTY list is an
-# orphaned record (every account that relied on it was deleted from Windows): it stays readable, so it never blocks
-# anyone; any account may undo it (restoring the true original), and the next account that applies it adopts it.
+# A shared entry must have an Owners list (written with every entry): a real JSON array of SIDs. Owners:null, a missing
+# Owners, a single string or anything else is not valid. An EMPTY array is an orphaned record (every account that relied
+# on it was deleted from Windows): it stays readable, so it never blocks anyone; any account may undo it (restoring the
+# true original), and the next account that applies it adopts it.
 function Test-LioOwnerList($Entry) {
-    $prop = $Entry.PSObject.Properties['Owners']
     if ($Entry -is [hashtable]) { if (-not $Entry.ContainsKey('Owners')) { return $false }; $v = $Entry['Owners'] }
-    elseif (-not $prop) { return $false } else { $v = $prop.Value }
-    if ($null -eq $v) { return $true }
-    if ($v -isnot [array]) { return $false }
+    else { $prop = $Entry.PSObject.Properties['Owners']; if (-not $prop) { return $false }; $v = $prop.Value }
+    if ($null -eq $v -or $v -isnot [array]) { return $false }
     foreach ($x in $v) { if ($x -isnot [string] -or $x -notmatch '^S-1-[0-9]+(-[0-9]+)+$') { return $false } }
     return $true
 }
 # Is this Windows account still on the PC? Returns 'Exists', 'Deleted' or 'Unknown'.
-# 'Deleted' only when BOTH are confirmed: Windows' profile list was read and has no entry for the SID, AND Windows says
-# the SID belongs to no account. Any lookup error, a malformed SID, or an account without a profile is never 'Deleted',
-# so an owner is never taken off a shared record because a lookup failed (a domain controller out of reach, say).
+# 'Deleted' is returned only when deletion is established by a source that cannot be out of reach:
+#   - the SID is a LOCAL account of this PC (its domain part is this PC's own account-domain SID), AND
+#   - Windows' profile list was read and has no entry for it, AND
+#   - this PC's own account database (SAM, via Get-LocalUser -SID) says no such user exists.
+# A name lookup (SID -> name, LookupAccountSid / .NET Translate) is NOT used to decide deletion: it reports
+# IdentityNotMappedException (STATUS_NONE_MAPPED / STATUS_SOME_NOT_MAPPED) not only for deleted accounts but also when a
+# domain controller cannot be reached, so a domain account could look deleted while the PC is offline. Domain, Microsoft
+# Entra ID (S-1-12-...) and other non-local accounts are therefore never 'Deleted' - they stay owners until they undo,
+# or until the user chooses "restore for every account". Any error or unknown result is 'Unknown', which never prunes.
 function Get-LioProfileListState([string]$Sid) {
     try {
         $k = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList')
@@ -818,10 +823,19 @@ function Get-LioProfileListState([string]$Sid) {
         try { $s = $k.OpenSubKey($Sid); if ($s) { $s.Close(); return 'Present' }; return 'Absent' } finally { $k.Close() }
     } catch { return 'Error' }
 }
-function Resolve-LioSidName([string]$Sid) {
-    try { [void](New-Object Security.Principal.SecurityIdentifier($Sid)).Translate([Security.Principal.NTAccount]); return 'Mapped' }
+# This PC's own account-domain SID (the part every local account SID starts with), or $null if it cannot be read
+function Get-LioMachineSid {
+    try {
+        $u = @(Get-LocalUser -ErrorAction Stop | Where-Object { $_.SID } | Select-Object -First 1)
+        if ($u.Count -and $u[0].SID.AccountDomainSid) { return $u[0].SID.AccountDomainSid.Value }
+    } catch { }
+    return $null
+}
+# Asks this PC's own account database (no network involved). 'Present', 'Absent' (Windows answered "no such user") or 'Error'
+function Get-LioLocalUserState([string]$Sid) {
+    try { $u = Get-LocalUser -SID $Sid -ErrorAction Stop; if ($u) { return 'Present' }; return 'Error' }
     catch {
-        for ($e = $_.Exception; $e; $e = $e.InnerException) { if ($e -is [Security.Principal.IdentityNotMappedException]) { return 'NotMapped' } }
+        if ($_.FullyQualifiedErrorId -like 'UserNotFound*' -or $_.Exception.GetType().Name -eq 'UserNotFoundException') { return 'Absent' }
         return 'Error'
     }
 }
@@ -830,9 +844,11 @@ function Get-LioAccountStatus([string]$Sid) {
     $p = Get-LioProfileListState $Sid
     if ($p -eq 'Present') { return 'Exists' }
     if ($p -ne 'Absent') { return 'Unknown' }
-    $n = Resolve-LioSidName $Sid
-    if ($n -eq 'Mapped') { return 'Exists' }     # the account is still there (its profile was removed)
-    if ($n -eq 'NotMapped') { return 'Deleted' }
+    $machine = Get-LioMachineSid
+    if (-not $machine -or $Sid -notmatch ('^' + [regex]::Escape($machine) + '-[0-9]+$')) { return 'Unknown' }   # not a local account of this PC
+    $l = Get-LioLocalUserState $Sid
+    if ($l -eq 'Present') { return 'Exists' }    # the account is still there (its profile was removed)
+    if ($l -eq 'Absent') { return 'Deleted' }
     return 'Unknown'
 }
 function Get-LioEntryOwners($e) { return @(@($e.Owners) | Where-Object { $_ } | ForEach-Object { [string]$_ }) }

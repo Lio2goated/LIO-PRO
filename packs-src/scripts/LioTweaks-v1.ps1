@@ -156,7 +156,10 @@ function Test-V1Backup([string]$p, [string]$Path) {
     if ($null -ne $raw.created -and ($raw.created -isnot [string] -and $raw.created -isnot [datetime])) { $r.Problem = 'the creation date is not valid'; return $r }
 
     $reg = @(); $seen = @{}
-    foreach ($e in @($raw.registry | Where-Object { $null -ne $_ })) {
+    foreach ($e in @($raw.registry)) {
+        # Version 1 never wrote an empty slot in the list: a null element means the file was damaged or edited, and
+        # restoring "the rest" would be a partial restore of a damaged backup
+        if ($null -eq $e) { $r.Problem = 'the registry list has an empty element'; return $r }
         if (-not (Test-IsObject $e)) { $r.Problem = 'a registry entry is not valid'; return $r }
         $ef = @($e.PSObject.Properties.Name)
         if (@($ef | Where-Object { $_ -notin @('Path', 'Name', 'Existed', 'Type', 'Value') }).Count -or $ef.Count -ne 5) { $r.Problem = 'a registry entry has unexpected fields'; return $r }
@@ -192,12 +195,22 @@ function Test-V1Backup([string]$p, [string]$Path) {
     }
 
     $dns = @()
-    foreach ($d in @($raw.dns | Where-Object { $null -ne $_ })) {
+    foreach ($d in @($raw.dns)) {
+        if ($null -eq $d) { $r.Problem = 'the DNS list has an empty element'; return $r }
         if ($p -ne 'network') { $r.Problem = 'this pack never changed DNS settings'; return $r }
-        if (-not (Test-IsObject $d) -or @($d.PSObject.Properties.Name | Where-Object { $_ -notin @('guid', 'index', 'name', 'staticServers') }).Count) { $r.Problem = 'a DNS record is not valid'; return $r }
-        if ([string]$d.guid -notmatch '^\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}$') { $r.Problem = 'a network adapter ID is not valid'; return $r }
-        if ($null -ne $d.name -and ($d.name -isnot [string] -or $d.name.Length -gt 256)) { $r.Problem = 'a network adapter name is not valid'; return $r }
-        if ($null -ne $d.staticServers -and ($d.staticServers -isnot [string] -or -not (Test-IpList $d.staticServers))) { $r.Problem = 'saved DNS servers are not valid IP addresses (at most 4)'; return $r }
+        # Version 1 wrote every DNS record as exactly { guid, index, name, staticServers }: the adapter's InterfaceGuid,
+        # its ifIndex, its name, and the static servers read from the registry - '' when the adapter used automatic DNS.
+        # staticServers is therefore always a string: a missing or null value is not "automatic", it is a damaged record.
+        if (-not (Test-IsObject $d)) { $r.Problem = 'a DNS record is not valid'; return $r }
+        $df = @($d.PSObject.Properties.Name)
+        $dm = @(@('guid', 'index', 'name', 'staticServers') | Where-Object { $_ -notin $df })
+        if ($dm.Count) { $r.Problem = "a DNS record is missing $($dm -join ', ')"; return $r }
+        if (@($df | Where-Object { $_ -notin @('guid', 'index', 'name', 'staticServers') }).Count) { $r.Problem = 'a DNS record has unexpected fields'; return $r }
+        if ($d.guid -isnot [string] -or $d.guid -notmatch '^\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}$') { $r.Problem = 'a network adapter ID is not valid'; return $r }
+        if (-not (Test-IsInteger $d.index) -or [int64]$d.index -lt 0) { $r.Problem = 'a network adapter number is not valid'; return $r }
+        if ($d.name -isnot [string] -or $d.name.Length -gt 256) { $r.Problem = 'a network adapter name is not valid'; return $r }
+        if ($d.staticServers -isnot [string]) { $r.Problem = "the saved DNS servers of adapter $($d.guid) are missing or not text (version 1 always saved them, '' for automatic)"; return $r }
+        if (-not (Test-IpList $d.staticServers)) { $r.Problem = 'saved DNS servers are not valid IP addresses (at most 4)'; return $r }
         $dns += $d
     }
     # It must hold something this pack can restore. Version 1 recorded the original value BEFORE each change, so even an

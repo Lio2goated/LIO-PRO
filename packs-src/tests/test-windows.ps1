@@ -567,6 +567,14 @@ foreach ($t in $all) { if ($t.Result) { "        undo  {0,-24} {1,-8} {2}" -f $t
     $o = Invoke-Fresh "Initialize-LioContext; 'STATE=' + `$script:FreshSession.State"
     Check ($o -match 'STATE=(Ok|Missing)') "after a copy is killed while holding the lock, the next copy opens normally ($(($o -split "`n" | Select-String 'STATE=') -join ''))"
 
+    # Account status on real Windows: 'Deleted' only for a LOCAL account this PC's own account database does not have
+    $ms = Get-LioMachineSid
+    Check ($ms -match '^S-1-5-21-\d+-\d+-\d+$') "this PC's account-domain SID read ($ms)"
+    Check ((Get-LioAccountStatus $sid) -eq 'Exists') "the signed-in account counts as existing ($(Get-LioAccountStatus $sid))"
+    if ($ms) { $ghost = "$ms-987654"; Check ((Get-LioAccountStatus $ghost) -eq 'Deleted') "a local account RID that does not exist counts as deleted ($(Get-LioAccountStatus $ghost))" }
+    Check ((Get-LioAccountStatus 'S-1-5-21-1111111111-2222222222-3333333333-1105') -eq 'Unknown') 'an account of another domain is never counted as deleted'
+    Check ((Get-LioAccountStatus 'S-1-12-1-111-222-333-444') -eq 'Unknown') 'a Microsoft Entra ID account without a profile here is never counted as deleted'
+
     # ---------------- 10e. Folder protection on real Windows: links and loosened permissions ----------------
     Say ''; Say '[10e] Backup folder: links and loosened permissions are refused'
     $j = Join-Path $script:LioRoot 'lio-test-junction'; $jt = 'C:\LioDecoy2'; New-Item -ItemType Directory $jt -Force | Out-Null

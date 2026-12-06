@@ -72,19 +72,33 @@ function Invoke-LioNative($Exe, [object[]]$ArgList) { if ($Exe -eq 'icacls.exe')
 function Test-LioAdmin { return $true }
 
 # ---- Windows accounts ----
-#   $script:GoneAccounts      deleted from Windows: no profile entry, and the SID maps to no account
+#   $script:MachineSid        this PC's account-domain SID (local accounts are <MachineSid>-<RID>); $null = cannot be read
+#   $script:GoneAccounts      deleted from Windows: no profile entry, and the account database has no such user
 #   $script:LookupErrors      the profile list cannot be read for this SID (e.g. registry error)
-#   $script:NameErrors        no profile entry, and the SID lookup itself fails (e.g. domain controller out of reach)
-#   $script:ProfileGone       no profile entry, but the account still exists (SID still maps to a name)
-$script:GoneAccounts = @(); $script:LookupErrors = @(); $script:NameErrors = @(); $script:ProfileGone = @()
+#   $script:NameErrors        no profile entry, and asking the account database fails
+#   $script:ProfileGone       no profile entry, but the account still exists
+#   $script:DomainOffline     a DOMAIN account (not local), no profile entry, domain controller out of reach: a name
+#                             lookup answers "not mapped" exactly as it would for a deleted account
+$script:MachineSid = 'S-1-5-21-111'
+$script:GoneAccounts = @(); $script:LookupErrors = @(); $script:NameErrors = @(); $script:ProfileGone = @(); $script:DomainOffline = @()
 function Get-LioProfileListState([string]$Sid) {
     if ($Sid -in $script:LookupErrors) { return 'Error' }
-    if ($Sid -in @($script:GoneAccounts) + @($script:NameErrors) + @($script:ProfileGone)) { return 'Absent' }
+    if ($Sid -in @($script:GoneAccounts) + @($script:NameErrors) + @($script:ProfileGone) + @($script:DomainOffline)) { return 'Absent' }
     return 'Present'
 }
+function Get-LioMachineSid { return $script:MachineSid }
+# This PC's own account database only knows local accounts; for anything else it has no answer
+function Get-LioLocalUserState([string]$Sid) {
+    if (-not $script:MachineSid -or $Sid -notmatch ('^' + [regex]::Escape([string]$script:MachineSid) + '-[0-9]+$')) { return 'Error' }
+    if ($Sid -in $script:NameErrors -or $Sid -in $script:LookupErrors) { return 'Error' }
+    if ($Sid -in $script:GoneAccounts) { return 'Absent' }
+    return 'Present'
+}
+# What a SID -> name lookup answers (used by the 0fd8929 engine): "not mapped" for deleted accounts AND for domain
+# accounts whose domain controller is out of reach
 function Resolve-LioSidName([string]$Sid) {
     if ($Sid -in $script:NameErrors -or $Sid -in $script:LookupErrors) { return 'Error' }
-    if ($Sid -in $script:GoneAccounts) { return 'NotMapped' }
+    if ($Sid -in $script:GoneAccounts -or $Sid -in $script:DomainOffline) { return 'NotMapped' }
     return 'Mapped'
 }
 # The cce0a86 engine asked only "does the profile-list key exist?" (Test-Path), so any lookup problem counted as deleted
