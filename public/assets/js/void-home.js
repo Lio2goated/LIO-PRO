@@ -13,5 +13,12 @@
     }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
     items.forEach(el => io.observe(el));
   }
+  // in-page links (e.g. the hero's "Get the Ultimate Bundle") scroll without touching the #/ router
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a[data-scroll]");
+    if (!a) return;
+    const el = document.getElementById(a.dataset.scroll);
+    if (el) { e.preventDefault(); el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

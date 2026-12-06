@@ -37,9 +37,10 @@ with sync_playwright() as p:
     for label, vp, mobile in [("desktop", {"width": 1440, "height": 900}, False), ("mobile", {"width": 390, "height": 844}, True)]:
         ctx = b.new_context(viewport=vp, device_scale_factor=1 if not mobile else 2, is_mobile=mobile, has_touch=mobile)
         ctx.add_init_script(f"window.__FAKE = {json.dumps({'user': None, 'ps5Table': False})};")
+        # Playwright runs the LAST matching route first, so the catch-all block goes first
+        ctx.route(re.compile(r"https://(?!127\.0\.0\.1).*"), lambda r: r.abort())
         ctx.route("https://cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, body=FAKE_SB, headers={"content-type": "application/javascript"}))
         ctx.route(re.compile(r"https://fonts\.(googleapis|gstatic)\.com/.*"), font_route)
-        ctx.route(re.compile(r"https://(?!127\.0\.0\.1).*"), lambda r: r.abort())
         pg = ctx.new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto(BASE + "#/"); pg.wait_for_selector(".v-hero h1"); pg.wait_for_timeout(2600)
@@ -50,6 +51,7 @@ with sync_playwright() as p:
         if HAVE_FONTS: check(f"[{label}] fonts loaded (Sora + Inter)", pg.evaluate("document.fonts.check('800 40px Sora') && document.fonts.check('400 16px Inter')"))
         else: print(f"  skip  [{label}] fonts (not installed in /tmp/fonts)")
         check(f"[{label}] featured guides + games still filled by guides.js", pg.locator("#featuredGuides > *").count() > 0 and pg.locator("#gamesGrid > *").count() > 0)
+        check(f"[{label}] fake Supabase loaded (so the account checks are real)", pg.evaluate("!!(window.LT && LT.sb && window.__SBLOG)"))
         check(f"[{label}] account chip set by auth.js", pg.inner_text("#accountChip").strip() == "Not logged in", pg.inner_text("#accountChip"))
         check(f"[{label}] no old brand text on the home view", not re.search(r"lio", pg.inner_text('[data-view="home"]'), re.I))
         check(f"[{label}] home links to the free Optimization Center", pg.locator('[data-view=home] a.card[href="#/optimize"]').count() == 1)
@@ -62,6 +64,38 @@ with sync_playwright() as p:
         else:
             pg.click('#mainNav a[data-route="store"]'); pg.wait_for_timeout(500)
         check(f"[{label}] nav routes to the store and marks it active", pg.locator('.view[data-view="store"].active').count() == 1 and pg.locator('#mainNav a.active[data-route="store"]').count() == 1)
+        # --- Ultimate Bundle is the main featured product
+        check(f"[{label}] Ultimate Bundle is the spotlight product at $79.99", pg.locator('#bundle .v-spot h3').inner_text().strip().upper().startswith("ULTIMATE") and "$79.99" in pg.inner_text('#bundle .v-spot'))
+        check(f"[{label}] Void Pro shown at $15/month", "$15" in pg.inner_text('#bundle .v-cards') and "/mo" in pg.inner_text('#bundle .v-cards'))
+        # --- login, sign-up and account links (fake Supabase: free@test.local / correct-horse)
+        pg.goto(BASE + "#/"); pg.wait_for_selector(".v-hero h1")
+        pg.click('[data-view=home] a[data-scroll="bundle"]'); pg.wait_for_timeout(900)
+        check(f"[{label}] hero 'Get the Ultimate Bundle' scrolls to the bundle and stays on home", pg.locator('.view[data-view="home"].active').count() == 1 and pg.evaluate("document.getElementById('bundle').getBoundingClientRect().top < innerHeight*0.6"))
+        if mobile:
+            pg.click("#navToggle"); pg.wait_for_timeout(200); pg.click('#mainNav a[data-route="account"]')
+        else:
+            pg.click("#accountChip")
+        pg.wait_for_timeout(400)
+        check(f"[{label}] {'menu Account link' if mobile else 'header account chip'} opens the account page with the log-in form", pg.locator('.view[data-view="account"].active').count() == 1 and pg.locator("#loginForm").is_visible())
+        pg.click('[data-tab="signup"]'); check(f"[{label}] Create Account tab shows the sign-up form", pg.locator("#signupForm").is_visible())
+        pg.fill("#suEmail", "new@test.local"); pg.fill("#suPw", "longpassword1"); pg.fill("#suPw2", "longpassword1"); pg.click("#signupForm button[type=submit]"); pg.wait_for_timeout(400)
+        check(f"[{label}] sign-up calls Supabase and says to confirm the email", "Account created" in pg.inner_text("#acctMsg") and pg.evaluate("window.__SBLOG.some(x => x.auth === 'signUp' && x.email === 'new@test.local')"))
+        pg.click('[data-tab="forgot"]'); pg.fill("#fpEmail", "free@test.local"); pg.click("#forgotForm button[type=submit]"); pg.wait_for_timeout(400)
+        check(f"[{label}] Forgot Password sends a reset request", "reset link" in pg.inner_text("#acctMsg") and pg.evaluate("window.__SBLOG.some(x => x.auth === 'reset')"))
+        pg.click('[data-tab="login"]'); pg.fill("#loginEmail", "free@test.local"); pg.fill("#loginPw", "wrong"); pg.click("#loginForm button[type=submit]"); pg.wait_for_timeout(400)
+        check(f"[{label}] wrong password shows an error and stays logged out", "incorrect" in pg.inner_text("#acctMsg").lower() and "Not logged in" in pg.inner_text("#accountChip"))
+        pg.fill("#loginPw", "correct-horse"); pg.click("#loginForm button[type=submit]"); pg.wait_for_timeout(900)
+        check(f"[{label}] log-in works and opens the dashboard", pg.locator('.view[data-view="dashboard"].active').count() == 1 and "free@test.local" in pg.inner_text("#accountChip"), pg.inner_text("#accountChip"))
+        pg.goto(BASE + "#/account"); pg.wait_for_timeout(400)
+        check(f"[{label}] account page shows the signed-in email", pg.locator("#acctSignedIn").is_visible() and "free@test.local" in pg.inner_text("#acctEmail"))
+        pg.click('#acctSignedIn [data-action="logout"]'); pg.wait_for_timeout(700)
+        check(f"[{label}] log-out works and returns to the homepage", "Not logged in" in pg.inner_text("#accountChip") and pg.locator('.view[data-view="home"].active').count() == 1 and pg.evaluate("window.__SBLOG.some(x => x.auth === 'signOut')"))
+        pg.goto(BASE + "#/dashboard"); pg.wait_for_timeout(400)
+        pg.click('[data-view=dashboard] a[href="#/account"]'); pg.wait_for_timeout(400)
+        check(f"[{label}] dashboard 'Log In or Create Account' link opens the account page", pg.locator('.view[data-view="account"].active').count() == 1)
+        pg.goto(BASE + "#/"); pg.wait_for_timeout(300); pg.click('footer a[href="#/account"]'); pg.wait_for_timeout(400)
+        check(f"[{label}] footer Account link opens the account page", pg.locator('.view[data-view="account"].active').count() == 1)
+        check(f"[{label}] no script errors during the account checks", not errs, errs[:3])
         if not mobile:
             for route in ["store", "tools", "pro", "account", "download", "guides", "dashboard", "optimize"]:
                 errs.clear(); pg.goto(BASE + f"#/{route}"); pg.wait_for_timeout(500)
