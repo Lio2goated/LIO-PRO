@@ -110,6 +110,8 @@ $MaxBytes = 64KB
 
 function Get-BackupPath($p) { Join-Path $BackupDir "backup-$p.json" }
 function Test-IsObject($x) { return ($null -ne $x -and $x.PSObject.BaseObject -is [System.Management.Automation.PSCustomObject]) }
+# A JSON list as PowerShell hands it over (Windows PowerShell 5.1 and PowerShell 7 may use different list types)
+function Test-IsList($x) { return ($null -ne $x -and $x -isnot [string] -and $x -isnot [System.Collections.IDictionary] -and $x -is [System.Collections.IList]) }
 function Test-IsInteger($x) { return ($x -is [int] -or $x -is [long] -or $x -is [int16] -or $x -is [byte]) }
 function Test-IpList([string]$Text) {
     if ([string]::IsNullOrWhiteSpace($Text)) { return $true }
@@ -151,8 +153,8 @@ function Test-V1Backup([string]$p, [string]$Path) {
     # registry and dns as lists. A file without them is not a version 1 backup.
     $missing = @(@('created', 'registry', 'powerPrevious', 'powerCreated', 'usbSuspend', 'dns') | Where-Object { $_ -notin $fields })
     if ($missing.Count) { $r.Problem = "the file is missing fields every version 1 backup has ($($missing -join ', '))"; return $r }
-    if ($raw.registry -isnot [array]) { $r.Problem = "the registry list is not a list"; return $r }
-    if ($raw.dns -isnot [array]) { $r.Problem = "the DNS list is not a list"; return $r }
+    if (-not (Test-IsList $raw.registry)) { $r.Problem = "the registry list is not a list"; return $r }
+    if (-not (Test-IsList $raw.dns)) { $r.Problem = "the DNS list is not a list"; return $r }
     if ($null -ne $raw.created -and ($raw.created -isnot [string] -and $raw.created -isnot [datetime])) { $r.Problem = 'the creation date is not valid'; return $r }
 
     $reg = @(); $seen = @{}

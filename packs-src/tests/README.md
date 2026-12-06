@@ -34,6 +34,13 @@ The version 1 Undo script: every genuine old backup (fixtures/v1/genuine, made b
 real-Windows captures in fixtures/v1/windows) restores completely; tampered, malformed, oversized, linked, planted
 or foreign backups change nothing and are kept; partial failures keep the backup; the allowlist equals the original
 apply code. Real-Windows fixtures: run fixtures/v1/capture-on-windows.ps1 in Windows Sandbox.
+    pwsh -File packs-src/tests/test-account-status.ps1
+The real account-status and Owners-list functions with Get-LocalUser replaced by a stand-in that throws exactly what
+Windows PowerShell 5.1 throws: machine SID from the built-in Administrator (RID 500) with a consistency check, 'Deleted'
+only for UserNotFoundException + error ID UserNotFound,...GetLocalUserCommand, everything ambiguous 'Unknown'.
+    windows-compat/Test-VoidWindowsCompat.ps1   (real Windows 10/11, Windows PowerShell 5.1, Windows Sandbox)
+Asks real Windows the same questions: machine SID against two other sources, the exact Get-LocalUser errors, a real
+temporary local user created and deleted, Owners lists read/written by 5.1, and v1 Validate on every genuine fixture.
     pwsh -File packs-src/tests/tools/test-snapshot.ps1
 The checklist's read-only snapshot command (tools/Save-VoidSnapshot.ps1) against stand-in Windows readers.
 See also `optimize/README.md` for the website tests.

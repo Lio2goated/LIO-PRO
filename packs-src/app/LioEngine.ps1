@@ -493,7 +493,10 @@ function Read-LioBackupFile($Path, [switch]$StructureOnly) {
                 if (@($p.Value | Where-Object { $_ -isnot [string] }).Count) { $r.Problem = 'the list of created registry folders is not valid'; return $r }
             } elseif (-not (Test-LioJsonObject $p.Value) -or [string]::IsNullOrWhiteSpace([string]$p.Value.Type)) {
                 $r.Problem = "the saved entry '$($p.Name)' is not valid"; return $r
-            } elseif ($script:StoreName -eq 'Machine' -and -not $StructureOnly -and -not (Test-LioOwnerList $p.Value)) {
+            } elseif ($script:StoreName -eq 'Machine' -and -not (Test-LioOwnerList $p.Value)) {
+                # Checked on every read, including the read-back of a freshly written temporary file (-StructureOnly): if the
+                # JSON writer ever turned a one-owner list into a plain string, the save fails before the real file is
+                # replaced, instead of leaving a shared backup that would not read back
                 $r.Problem = "the shared entry '$($p.Name)' has no valid list of Windows accounts"; return $r
             } elseif ($r.Legacy -and -not $StructureOnly) {
                 # Old files have no checksum: check every entry the way Undo would before trusting the file
@@ -802,9 +805,15 @@ function Test-LioMachineTweak($T) { return ([string]$T.Id -in $script:MachineIds
 function Test-LioOwnerList($Entry) {
     if ($Entry -is [hashtable]) { if (-not $Entry.ContainsKey('Owners')) { return $false }; $v = $Entry['Owners'] }
     else { $prop = $Entry.PSObject.Properties['Owners']; if (-not $prop) { return $false }; $v = $prop.Value }
-    if ($null -eq $v -or $v -isnot [array]) { return $false }
+    if (-not (Test-LioJsonList $v)) { return $false }
     foreach ($x in $v) { if ($x -isnot [string] -or $x -notmatch '^S-1-[0-9]+(-[0-9]+)+$') { return $false } }
     return $true
+}
+# A JSON list as PowerShell hands it over: an array (or another IList - Windows PowerShell 5.1 and PowerShell 7 may use
+# different list types), never $null, a string, a dictionary or an object
+function Test-LioJsonList($v) {
+    if ($null -eq $v -or $v -is [string] -or $v -is [System.Collections.IDictionary]) { return $false }
+    return ($v -is [System.Collections.IList])
 }
 # Is this Windows account still on the PC? Returns 'Exists', 'Deleted' or 'Unknown'.
 # 'Deleted' is returned only when deletion is established by a source that cannot be out of reach:
@@ -823,19 +832,35 @@ function Get-LioProfileListState([string]$Sid) {
         try { $s = $k.OpenSubKey($Sid); if ($s) { $s.Close(); return 'Present' }; return 'Absent' } finally { $k.Close() }
     } catch { return 'Error' }
 }
-# This PC's own account-domain SID (the part every local account SID starts with), or $null if it cannot be read
+# This PC's own account-domain SID (the part every local account SID starts with), or $null when it cannot be
+# established. Taken from the built-in Administrator account (RID 500): Windows always has it on every edition, even when
+# it is disabled or renamed, and it cannot be deleted. As a cross-check, EVERY local account Windows lists must share the
+# same account-domain SID; if anything is inconsistent or unreadable, $null is returned and no owner is ever pruned.
 function Get-LioMachineSid {
     try {
-        $u = @(Get-LocalUser -ErrorAction Stop | Where-Object { $_.SID } | Select-Object -First 1)
-        if ($u.Count -and $u[0].SID.AccountDomainSid) { return $u[0].SID.AccountDomainSid.Value }
-    } catch { }
-    return $null
+        $all = @(Get-LocalUser -ErrorAction Stop)
+        $admin = @($all | Where-Object { $_.SID -and [string]$_.SID.Value -match '^S-1-5-21-\d+-\d+-\d+-500$' })
+        if ($admin.Count -ne 1) { return $null }
+        $domain = [string]$admin[0].SID.AccountDomainSid.Value
+        if ($domain -notmatch '^S-1-5-21-\d+-\d+-\d+$') { return $null }
+        foreach ($u in $all) { if (-not $u.SID -or [string]$u.SID.AccountDomainSid.Value -ne $domain) { return $null } }
+        return $domain
+    } catch { return $null }
 }
-# Asks this PC's own account database (no network involved). 'Present', 'Absent' (Windows answered "no such user") or 'Error'
+# Asks this PC's own account database (no network involved). 'Present', 'Absent' or 'Error'.
+# 'Absent' only for the one answer that means "no such local user": Get-LocalUser's UserNotFoundException with the error
+# ID UserNotFound,Microsoft.PowerShell.Commands.GetLocalUserCommand. Both must match. Anything else - access denied,
+# the module missing (32-bit PowerShell), RPC or SAM errors, a different exception - is 'Error'. A user object whose SID
+# is not the one asked for is 'Error' too.
 function Get-LioLocalUserState([string]$Sid) {
-    try { $u = Get-LocalUser -SID $Sid -ErrorAction Stop; if ($u) { return 'Present' }; return 'Error' }
-    catch {
-        if ($_.FullyQualifiedErrorId -like 'UserNotFound*' -or $_.Exception.GetType().Name -eq 'UserNotFoundException') { return 'Absent' }
+    try {
+        $u = @(Get-LocalUser -SID $Sid -ErrorAction Stop)
+        if ($u.Count -eq 1 -and $u[0].SID -and [string]$u[0].SID.Value -eq $Sid) { return 'Present' }
+        return 'Error'
+    } catch {
+        $e = $_.Exception
+        if ($e -and $e.GetType().FullName -eq 'Microsoft.PowerShell.Commands.UserNotFoundException' -and
+            [string]$_.FullyQualifiedErrorId -eq 'UserNotFound,Microsoft.PowerShell.Commands.GetLocalUserCommand') { return 'Absent' }
         return 'Error'
     }
 }
