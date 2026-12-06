@@ -1,0 +1,88 @@
+{
+  "plans": {
+    "381b4222-f694-41f0-9685-ff5bb260df2e": "Balanced",
+    "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c": "High performance",
+    "f9615f94-d142-479c-8804-c1126697e021": "Lio Tweaks Performance"
+  },
+  "active": "f9615f94-d142-479c-8804-c1126697e021",
+  "adapters": [
+    {
+      "Static": "192.168.1.10,8.8.8.8",
+      "Name": "Ethernet",
+      "Index": 7,
+      "InterfaceGuid": "{4F1A2B3C-1111-2222-3333-444455556666}"
+    },
+    {
+      "Static": "",
+      "Name": "Wi-Fi",
+      "Index": 12,
+      "InterfaceGuid": "{9A8B7C6D-AAAA-BBBB-CCCC-DDDDEEEEFFFF}"
+    }
+  ],
+  "registryAfterApply": {
+    "HKCU:\\Control Panel\\Mouse|MouseThreshold2": {
+      "Value": "0",
+      "Kind": "String"
+    },
+    "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization|DODownloadMode": {
+      "Value": 0,
+      "Kind": "DWord"
+    },
+    "HKCU:\\Control Panel\\Accessibility\\StickyKeys|Flags": {
+      "Value": "506",
+      "Kind": "String"
+    },
+    "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR|AppCaptureEnabled": {
+      "Value": 0,
+      "Kind": "DWord"
+    },
+    "HKCU:\\Control Panel\\Accessibility\\ToggleKeys|Flags": {
+      "Value": "58",
+      "Kind": "String"
+    },
+    "HKCU:\\Software\\Microsoft\\GameBar|AllowAutoGameMode": {
+      "Value": 1,
+      "Kind": "DWord"
+    },
+    "HKCU:\\Control Panel\\Keyboard|KeyboardDelay": {
+      "Value": "0",
+      "Kind": "String"
+    },
+    "HKCU:\\Software\\Microsoft\\GameBar|AutoGameModeEnabled": {
+      "Value": 1,
+      "Kind": "DWord"
+    },
+    "HKCU:\\System\\GameConfigStore|GameDVR_Enabled": {
+      "Value": 0,
+      "Kind": "DWord"
+    },
+    "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize|EnableTransparency": {
+      "Value": 0,
+      "Kind": "DWord"
+    },
+    "HKCU:\\Control Panel\\Keyboard|KeyboardSpeed": {
+      "Value": "31",
+      "Kind": "String"
+    },
+    "HKCU:\\Control Panel\\Mouse|MouseThreshold1": {
+      "Value": "0",
+      "Kind": "String"
+    },
+    "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile|NetworkThrottlingIndex": {
+      "Value": -1,
+      "Kind": "DWord"
+    },
+    "HKCU:\\Control Panel\\Accessibility\\Keyboard Response|Flags": {
+      "Value": "122",
+      "Kind": "String"
+    },
+    "HKCU:\\Control Panel\\Mouse|MouseSpeed": {
+      "Value": "0",
+      "Kind": "String"
+    },
+    "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers|HwSchMode": {
+      "Value": 2,
+      "Kind": "DWord"
+    }
+  }
+}

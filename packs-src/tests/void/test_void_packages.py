@@ -1,6 +1,11 @@
 """Checks the four Void Gaming Tweaks packages in packs-src/dist (built by tools/build_void_packs.py).
 Run from the repo root:  python3 packs-src/tests/void/test_void_packages.py      (needs pwsh for the parse check)
-Read-only. Reads the archived old packages only to prove the version 1 undo file is unchanged."""
+Read-only. Reads the archived old packages only to prove the version 1 undo file is unchanged.
+
+Since the 2026-12-06 safety remediation the source in packs-src (engine, app, version 1 undo script) is newer than the
+packages. The packages are NOT rebuilt until that change is reviewed and approved, so these checks describe the
+packages as they are: built from commit d8cd118, with the four recorded SHA-256 values. When the rebuild is approved,
+the expected source moves to the remediation commit and the byte-identical version 1 check is dropped (decision D3)."""
 import hashlib, io, json, pathlib, re, subprocess, sys, tempfile, zipfile
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
@@ -31,6 +36,13 @@ check("manifest says not published (downloads stay paused)", man["published"] is
 engine_want = void_rebrand.rebrand(void_rebrand.reviewed("packs-src/app/LioEngine.ps1"))
 app_want = void_rebrand.rebrand(void_rebrand.reviewed("packs-src/app/LioApp.ps1"), app=True)
 v1_repo = (REPO / "packs-src/scripts/LioTweaks-v1.ps1").read_bytes()
+BUILT_FROM = "d8cd118"   # the commit the current packages were built from (not rebuilt since)
+PINNED = {"Void-Optimizer.zip": "877df678531e6c0fbc5ad0b2a50523b4f9487583508e5746e269f16c4cb503e9",
+          "Void-FPS-Boost.zip": "009ef6644ac75df8b260808222d744d78791e0e5832cf45e31d86edb4bdff6dc",
+          "Void-Zero-Delay.zip": "d09400e6f811f906c37059bbee8ae3f2763a6ced79f969a55785979e972b098b",
+          "Void-Ping-Reducer.zip": "99ef1776f3f4d44d7cb6553456fc5137770069a92a22751f38d57f69c0131c68"}
+git_show = lambda path: subprocess.run(["git", "-C", str(REPO), "show", f"{BUILT_FROM}:{path}"], capture_output=True, check=True).stdout
+v1_built = git_show("packs-src/scripts/LioTweaks-v1.ps1")
 old_zip = next((REPO / "archive").glob("UNSAFE-*/Lio-Ultimate-Tweaks.zip.unsafe"), None)
 v1_previous = None
 if old_zip:
@@ -40,6 +52,7 @@ ps_files = []
 for fname, (folder, pack, sets, key) in EXPECT.items():
     b = (DIST / fname).read_bytes()
     mp = next(p for p in man["packages"] if p["file"] == fname)
+    check(f"{fname}: not rebuilt - SHA-256 is still the recorded value", sha(b) == PINNED[fname], sha(b))
     check(f"{fname}: SHA-256 matches SHA256SUMS.txt and the manifest", sums.get(fname) == sha(b) == mp["sha256"] and mp["bytes"] == len(b))
     z = zipfile.ZipFile(io.BytesIO(b))
     names = [n[len(folder) + 1:] for n in z.namelist()]
@@ -56,8 +69,8 @@ for fname, (folder, pack, sets, key) in EXPECT.items():
         d = data[n]; check(f"{fname}: {n} has a UTF-8 BOM and Windows line endings (PowerShell 5.1)", d[:3] == b"\xef\xbb\xbf" and d.count(b"\n") == d.count(b"\r\n"))
     check(f"{fname}: engine is exactly the Void rebrand of the reviewed engine (97c67f0)", norm(data["app/LioEngine.ps1"]) == engine_want.replace("\r\n", "\n"))
     check(f"{fname}: app is exactly the Void rebrand of the reviewed app (97c67f0)", norm(data["app/LioApp.ps1"]) == app_want.replace("\r\n", "\n"))
-    check(f"{fname}: version 1 undo script = repo source", norm(data["Extras/LioTweaks-v1.ps1"]) == v1_repo.decode("utf-8-sig").replace("\r\n", "\n"))
-    if v1_previous is not None:
+    check(f"{fname}: version 1 undo script = the {BUILT_FROM} source the package was built from", norm(data["Extras/LioTweaks-v1.ps1"]) == v1_built.decode("utf-8-sig").replace("\r\n", "\n"))
+    if v1_previous is not None:   # true for these packages; no longer required for the rebuild (decision D3)
         check(f"{fname}: version 1 undo script is byte-identical to the one in the previous packages", data["Extras/LioTweaks-v1.ps1"] == v1_previous)
     rd = norm(data["READ ME FIRST.txt"])
     check(f"{fname}: read-me has install steps, fingerprint check, backups, undo and refresh-rate rule", all(s in rd for s in ("INSTALL AND RUN", "Get-FileHash", "SHA256SUMS.txt", "BACKUPS", "UNDO", "never changes your resolution or refresh rate", "C:\\ProgramData\\LioTweaks")))
@@ -122,4 +135,10 @@ check("windows-test.yml uses no secrets or tokens, has no deploy/publish/release
 check("windows-test.yml checkout does not keep the token on the test machine", "persist-credentials: false" in wf)
 check("windows-test.yml refuses to run if downloads are not paused", "downloads-data.mjs is not in the paused state" in wf)
 
+# Rebuild pending: the remediated source is not in any package yet (expected until the rebuild is approved)
+pending = [f for f in ("packs-src/app/LioEngine.ps1", "packs-src/app/LioApp.ps1", "packs-src/scripts/LioTweaks-v1.ps1")
+           if (REPO / f).read_bytes().decode("utf-8-sig").replace("\r\n", "\n") != git_show(f).decode("utf-8-sig").replace("\r\n", "\n")]
+print(f"  note  REBUILD PENDING (not a failure): {len(pending)} source file(s) changed since {BUILT_FROM} and are not in the packages yet: {', '.join(pending) or 'none'}")
+
 print(f"\n{len(fails)} failed"); sys.exit(1 if fails else 0)
+

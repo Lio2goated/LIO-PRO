@@ -93,12 +93,19 @@ function Test-ReallyApplied($t, $Sid, $Profile, $FnExe) {
     }
 }
 
-function Invoke-Fresh([string]$Code) {
-    # Runs code in a brand-new PowerShell process, like a user opening the app again later
+function Invoke-Fresh([string]$Code, [switch]$KeepLock) {
+    # Runs code in a brand-new PowerShell process, like a user opening the app again later. Like the app, the new process
+    # opens a session (takes this account's lock), so this test process lets go of its own lock while the child runs.
     $f = Join-Path $env:TEMP ("lio-fresh-" + [guid]::NewGuid() + '.ps1')
-    Set-Content -Path $f -Encoding UTF8 -Value (". '$engine'`n`$ErrorActionPreference='Stop'`n" + $Code)
-    $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $f 2>&1
-    Remove-Item $f -Force
+    $open = "`$script:LioInitReal = `${function:Initialize-LioContext}`nfunction Initialize-LioContext { & `$script:LioInitReal; `$script:FreshSession = Open-LioSession 60; if (`$script:FreshSession.State -eq 'Locked') { 'SESSION=Locked' } }`n"
+    Set-Content -Path $f -Encoding UTF8 -Value (". '$engine'`n`$ErrorActionPreference='Stop'`n" + $open + $Code)
+    $held = (-not $KeepLock) -and (Test-LioBackupLockHeld)
+    if ($held) { Close-LioSession }
+    try { $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $f 2>&1 }
+    finally {
+        Remove-Item $f -Force
+        if ($held) { $s = Open-LioSession 60; if (-not $s.Ok) { Say "        (this test process reopened its session as $($s.State): $($s.Problem))" } }
+    }
     return ($o | Out-String)
 }
 
@@ -135,6 +142,8 @@ try {
     # ---------------- 1. Account detection ----------------
     Say ''; Say '[1] Account + admin detection'
     Initialize-LioContext
+    $sess = Open-LioSession
+    Check ($sess.Ok -and (Test-LioBackupLockHeld)) "session opened: account lock taken, folder protected and checked ($($sess.State) $($sess.Problem))"
     $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     Check (Test-LioAdmin) 'running as administrator is detected'
     Check ($script:Ctx.Sid -eq $me) "player account = desktop owner ($($script:Ctx.UserName))"
@@ -166,7 +175,7 @@ try {
     foreach ($t in $tw) { Say ("        scan  {0,-24} {1,-11} {2}" -f $t.Id, $t.State, $t.Detail) }
     Check (@($tw | Where-Object State -eq 'Unknown').Count -eq 0) 'every tweak could be checked'
     $rp = New-LioRestorePoint; Say "        restore point: $($rp.Ok) - $($rp.Detail)"
-    Check ((Read-Real 'Machine' $null 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' 'SystemRestorePointCreationFrequency') -eq $before['reg:Machine:SystemRestoreFreq']) 'restore-point frequency setting put back'
+    Check ((Read-Real 'Machine' $null 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' 'SystemRestorePointCreationFrequency') -eq $before['reg:Machine:SystemRestoreFreq']) 'restore-point frequency setting never changed (Windows'' once-a-day limit is respected)'
     $dispBefore = @(Get-LioDisplays | ForEach-Object { "$($_.Device) $($_.Width)x$($_.Height)@$($_.CurrentHz)" }) -join '; '
     $sum = Invoke-LioApply $tw $null
     foreach ($t in $tw) { Say ("        apply {0,-24} {1,-8} {2}" -f $t.Id, $t.Result, $t.Detail) }
@@ -184,6 +193,20 @@ try {
     Check ((Get-Content $ini) -contains 'PreferredRHI=dx12' -and (Get-Content $ini) -contains 'sg.TextureQuality=3') 'Fortnite: rendering mode and textures untouched (Smooth preset)'
     Check (-not (Read-Real 'User' $sid 'Software\Microsoft\GameBar' 'AutoGameModeEnabled').StartsWith('<')) 'per-user settings written to HKEY_USERS\<player SID>'
     if ($sum.Restart) { Check (@(Get-LioRestartPending).Count -ge 1) "restart reminder saved: $((Get-LioRestartPending) -join ', ')" }
+    # Exact values (type and value) for the four changes the 2026-12-06 review found without apply checks, read independently
+    $exact = @(
+        @('visual-effects', 'User', 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'EnableTransparency', 'DWord', '0'), @('visual-effects', 'User', 'Control Panel\Desktop\WindowMetrics', 'MinAnimate', 'String', '0'),
+        @('visual-effects', 'User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'TaskbarAnimations', 'DWord', '0'), @('visual-effects', 'User', 'Control Panel\Desktop', 'MenuShowDelay', 'String', '100'),
+        @('windows-tips', 'User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SubscribedContent-338389Enabled', 'DWord', '0'), @('windows-tips', 'User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SystemPaneSuggestionsEnabled', 'DWord', '0'),
+        @('windows-tips', 'User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SoftLandingEnabled', 'DWord', '0'), @('windows-tips', 'User', 'Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement', 'ScoobeSystemSettingEnabled', 'DWord', '0'),
+        @('keyboard-repeat', 'User', 'Control Panel\Keyboard', 'KeyboardDelay', 'String', '0'), @('keyboard-repeat', 'User', 'Control Panel\Keyboard', 'KeyboardSpeed', 'String', '31'),
+        @('delivery-optimization', 'Machine', 'SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization', 'DODownloadMode', 'DWord', '0'))
+    foreach ($x in $exact) {
+        $t = $tw | Where-Object Id -eq $x[0]
+        if ($t.Result -notin 'Applied', 'Optimal') { continue }
+        $found = Read-Real $x[1] $(if ($x[1] -eq 'User') { $sid } else { $null }) $x[2] $x[3]
+        Check ($found -eq "$($x[4]):$($x[5])") "$($x[0]): $($x[3]) is exactly $($x[4]) $($x[5]) (found $found)"
+    }
 
     Say ''; Say '[4] Re-scan and second run (nothing should be applied twice)'
     $tw2 = Get-LioTweaks @('fps', 'input', 'network'); ($tw2 | Where-Object Id -eq 'dns-cloudflare').Selected = $true
@@ -322,7 +345,10 @@ foreach ($t in $all) { if ($t.Result) { "        undo  {0,-24} {1,-8} {2}" -f $t
     Say ''; Say '[10] Cleanup safety + protected backups'
     $script:Ctx.Sid = $sid; $script:Ctx.ProfilePath = $prof; $script:Ctx.SameUser = $true
     $script:BackupFile = Join-Path $script:LioRoot "backup-$sid.json"; Read-LioBackup
-    Check (Test-LioFolderProtected) 'C:\ProgramData\LioTweaks: only administrators and Windows can change it'
+    $fp = Test-LioFolderProtected
+    Check ($fp.Ok) "C:\ProgramData\LioTweaks: only administrators and Windows can change it ($($fp.Problem))"
+    $acl = Get-LioAclInfo $script:LioRoot
+    Check ($acl.OwnerSid -eq 'S-1-5-32-544' -and $acl.Protected -and -not @($acl.Rules | Where-Object { $_.Allow -and $_.Sid -eq 'S-1-5-32-545' -and ($_.Rights -band $script:WriteRights) }).Count) "folder owner Administrators, inheritance off, Users read-only ($($acl.OwnerSid))"
     $logs = Join-Path $script:LioRoot 'logs'; New-Item -ItemType Directory $logs -Force | Out-Null
     $dec = 'C:\LioDecoy'; New-Item -ItemType Directory $dec -Force | Out-Null; Set-Content "$dec\target.txt" 'must survive'
     for ($i = 1; $i -le 14; $i++) { $f = Join-Path $logs ("lio-201901{0:D2}-120000.txt" -f $i); Set-Content $f 'old'; (Get-Item $f).LastWriteTime = (Get-Date).AddDays(-60) }
@@ -395,7 +421,7 @@ foreach ($t in $all) { if ($t.Result) { "        undo  {0,-24} {1,-8} {2}" -f $t
         Check ($o -match 'STATE=Unreadable' -and $o -match 'APPLYBLOCKED=True') "backup locked by another program: Apply refused ($(($o -split "`n" | Select-String 'STATE=') -join ''))"
     } finally { $lock.Dispose() }
     Check (([IO.File]::ReadAllBytes($script:BackupFile) -join ',') -eq ($good -join ',')) 'locked backup unchanged after the lock is released'
-    Check (Test-LioFolderProtected) 'backup folder still admin-only after support copies were made'
+    Check ((Test-LioFolderProtected).Ok) 'backup folder still admin-only after support copies were made'
     # Main backup deleted (by hand or another program) while its previous version (.bak) is still there: not a first run
     $bakPath = "$($script:BackupFile).bak"
     if (Test-Path $bakPath) {
@@ -525,6 +551,58 @@ foreach ($t in $all) { if ($t.Result) { "        undo  {0,-24} {1,-8} {2}" -f $t
     finally { [Microsoft.Win32.Registry]::Users.DeleteSubKeyTree("$sid\$tk", $false) }   # test cleanup only: made by this test
 
     # ---------------- 11. PC Check / FPS check change nothing; frame cap never lowered; support report ----------------
+    # ---------------- 10d. One copy per account (real processes, real Windows named locks) ----------------
+    Say ''; Say '[10d] Two copies for the same account at once'
+    $script:Ctx.Sid = $sid; $script:Ctx.ProfilePath = $prof; $script:Ctx.SameUser = $true
+    $r = Open-LioSession 10; Check ($r.Ok -or (Test-LioBackupLockHeld)) "this test process holds the account lock ($($r.State))"
+    $o = Invoke-Fresh -KeepLock "Initialize-LioContext; `$t = Get-LioTweaks @('fps') | Where-Object Id -eq 'game-dvr'; Invoke-LioScan @(`$t); `$t.Selected = `$true; `$a = Invoke-LioApply @(`$t) `$null; 'STATE=' + `$script:FreshSession.State + ' BLOCKED=' + `$a.Blocked"
+    Check ($o -match 'STATE=Locked' -and $o -match 'BLOCKED=True') "a second copy for the same account is refused and changes nothing ($(($o -split "`n" | Select-String 'STATE=') -join ''))"
+    $hold = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-Command', "`$m = New-Object System.Threading.Mutex(`$false, 'Global\VoidGamingTweaks-Machine'); [void]`$m.WaitOne(); Start-Sleep 25; `$m.ReleaseMutex()") -PassThru -WindowStyle Hidden
+    Start-Sleep 3
+    $o = Invoke-Fresh "Initialize-LioContext; `$script:MachineLockWait = 3; `$t = Get-LioTweaks @('network') | Where-Object Id -eq 'network-throttling'; Invoke-LioScan @(`$t); `$t.Selected = `$true; `$a = Invoke-LioApply @(`$t) `$null; 'RESULT=' + `$t.Result + ' ' + `$t.Detail"
+    Check ($o -match 'RESULT=(Failed|Optimal)' -and ($o -match 'RESULT=Optimal' -or $o -match 'Another Windows account')) "while the shared lock is held elsewhere, shared settings are not changed ($(($o -split "`n" | Select-String 'RESULT=') -join ''))"
+    $hold.WaitForExit(40000) | Out-Null
+    $kill = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-Command', ". '$engine'; Initialize-LioContext; `$s = Open-LioSession 30; Stop-Process -Id `$PID -Force") -PassThru -WindowStyle Hidden
+    $kill.WaitForExit(60000) | Out-Null
+    $o = Invoke-Fresh "Initialize-LioContext; 'STATE=' + `$script:FreshSession.State"
+    Check ($o -match 'STATE=(Ok|Missing)') "after a copy is killed while holding the lock, the next copy opens normally ($(($o -split "`n" | Select-String 'STATE=') -join ''))"
+
+    # ---------------- 10e. Folder protection on real Windows: links and loosened permissions ----------------
+    Say ''; Say '[10e] Backup folder: links and loosened permissions are refused'
+    $j = Join-Path $script:LioRoot 'lio-test-junction'; $jt = 'C:\LioDecoy2'; New-Item -ItemType Directory $jt -Force | Out-Null
+    cmd /c mklink /J "$j" "$jt" | Out-Null
+    $o = Invoke-Fresh "Initialize-LioContext; 'STATE=' + `$script:FreshSession.State + ' ' + `$script:FreshSession.Problem"
+    Check ($o -match 'STATE=Unprotected' -and $o -match 'link') "a junction inside the backup folder: the app refuses to use the folder ($(($o -split "`n" | Select-String 'STATE=') -join ''))"
+    cmd /c rmdir "$j" | Out-Null; Remove-Item $jt -Recurse -Force -ErrorAction SilentlyContinue
+    $probe = Join-Path $script:LioRoot 'lio-test-probe.txt'; Set-Content $probe 'probe'
+    & icacls.exe $probe /grant '*S-1-5-32-545:(M)' | Out-Null
+    Check (-not (Test-LioFolderProtected).Ok) 'a file Users can modify makes the folder untrusted'
+    Remove-Item $probe -Force
+    $o = Invoke-Fresh "Initialize-LioContext; 'STATE=' + `$script:FreshSession.State"
+    Check ($o -match 'STATE=(Ok|Missing)') "after the file is gone, the folder is protected and trusted again ($(($o -split "`n" | Select-String 'STATE=') -join ''))"
+    Check ($o -notmatch 'SystemRestorePointCreationFrequency') 'nothing mentions the restore-point frequency setting'
+
+    # ---------------- 13. Version 1 Undo script on real Windows PowerShell 5.1 ----------------
+    Say ''; Say '[13] Version 1 Undo script: Validate a genuine backup (nothing changed)'
+    $v1 = Join-Path (Split-Path $engine) '..\scripts\LioTweaks-v1.ps1'; if (-not (Test-Path $v1)) { $v1 = Join-Path (Split-Path $engine) 'Extras\LioTweaks-v1.ps1' }
+    $fxv = Join-Path $PSScriptRoot 'fixtures\v1\genuine\fresh-pc\backup-input.bom.json'
+    if ((Test-Path $v1) -and (Test-Path $fxv)) {
+        $v1dir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'LioTweaks'
+        $hadV1 = Test-Path (Join-Path $v1dir 'backup-input.json')
+        if ($hadV1) { Say '        a real version 1 backup is on this PC: it is left alone and this step is skipped' }
+        else {
+            New-Item -ItemType Directory $v1dir -Force | Out-Null; Copy-Item $fxv (Join-Path $v1dir 'backup-input.json')
+            $h = (Get-FileHash (Join-Path $v1dir 'backup-input.json')).Hash
+            $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $v1 -Pack input -Mode Validate 2>&1 | Out-String; $code = $LASTEXITCODE
+            Check ($code -eq 0 -and (Get-FileHash (Join-Path $v1dir 'backup-input.json')).Hash -eq $h) "v1 Validate accepts a genuine backup written by Windows PowerShell 5.1 and changes nothing (exit $code)"
+            Set-Content (Join-Path $v1dir 'backup-input.json') '{"registry":[{"Path":"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run","Name":"x","Existed":true,"Type":"String","Value":"x"}]}'
+            $h = (Get-FileHash (Join-Path $v1dir 'backup-input.json')).Hash
+            $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $v1 -Pack input -Mode Undo 2>&1 | Out-String; $code = $LASTEXITCODE
+            Check ($code -eq 2 -and (Get-FileHash (Join-Path $v1dir 'backup-input.json')).Hash -eq $h -and -not (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name x -ErrorAction SilentlyContinue)) "v1 Undo refuses a tampered backup on real Windows: nothing written, file kept (exit $code)"
+            Remove-Item (Join-Path $v1dir 'backup-input.json') -Force -ErrorAction SilentlyContinue
+        }
+    } else { Say '        v1 script or fixture not found next to this test: step skipped' }
+
     Say ''; Say '[11] FPS diagnosis: read-only check, frame cap rules, support report'
     $script:Ctx.Sid = $sid; $script:Ctx.ProfilePath = $prof; $script:Ctx.SameUser = $true
     $script:BackupFile = Join-Path $script:LioRoot "backup-$sid.json"; Read-LioBackup

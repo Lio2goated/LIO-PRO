@@ -1,0 +1,66 @@
+{
+  "plans": {
+    "381b4222-f694-41f0-9685-ff5bb260df2e": "Balanced",
+    "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c": "High performance"
+  },
+  "active": "381b4222-f694-41f0-9685-ff5bb260df2e",
+  "adapters": [],
+  "registryAfterApply": {
+    "HKCU:\\Control Panel\\Mouse|MouseThreshold2": {
+      "Value": "10",
+      "Kind": "String"
+    },
+    "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization|DODownloadMode": {
+      "Value": 0,
+      "Kind": "DWord"
+    },
+    "HKCU:\\Control Panel\\Accessibility\\StickyKeys|Flags": {
+      "Value": "510",
+      "Kind": "String"
+    },
+    "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR|AppCaptureEnabled": {
+      "Value": 1,
+      "Kind": "DWord"
+    },
+    "HKCU:\\Control Panel\\Accessibility\\ToggleKeys|Flags": {
+      "Value": "62",
+      "Kind": "String"
+    },
+    "HKCU:\\Control Panel\\Keyboard|KeyboardDelay": {
+      "Value": "1",
+      "Kind": "String"
+    },
+    "HKCU:\\System\\GameConfigStore|GameDVR_Enabled": {
+      "Value": 1,
+      "Kind": "DWord"
+    },
+    "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize|EnableTransparency": {
+      "Value": 1,
+      "Kind": "DWord"
+    },
+    "HKCU:\\Control Panel\\Keyboard|KeyboardSpeed": {
+      "Value": "31",
+      "Kind": "String"
+    },
+    "HKCU:\\Control Panel\\Mouse|MouseThreshold1": {
+      "Value": "6",
+      "Kind": "String"
+    },
+    "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile|NetworkThrottlingIndex": {
+      "Value": -1,
+      "Kind": "DWord"
+    },
+    "HKCU:\\Control Panel\\Accessibility\\Keyboard Response|Flags": {
+      "Value": "126",
+      "Kind": "String"
+    },
+    "HKCU:\\Control Panel\\Mouse|MouseSpeed": {
+      "Value": "1",
+      "Kind": "String"
+    },
+    "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers|HwSchMode": {
+      "Value": 1,
+      "Kind": "DWord"
+    }
+  }
+}

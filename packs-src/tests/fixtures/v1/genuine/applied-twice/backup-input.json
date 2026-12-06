@@ -1,0 +1,69 @@
+{
+  "dns": [],
+  "created": "2026-12-06T15:44:50",
+  "usbSuspend": {
+    "dc": 1,
+    "scheme": "68a6be16-b87d-40a7-8f2f-e9539d3a8289",
+    "ac": 1
+  },
+  "powerPrevious": null,
+  "powerCreated": null,
+  "registry": [
+    {
+      "Path": "HKCU:\\Control Panel\\Mouse",
+      "Name": "MouseSpeed",
+      "Existed": true,
+      "Type": "String",
+      "Value": "1"
+    },
+    {
+      "Path": "HKCU:\\Control Panel\\Mouse",
+      "Name": "MouseThreshold1",
+      "Existed": true,
+      "Type": "String",
+      "Value": "6"
+    },
+    {
+      "Path": "HKCU:\\Control Panel\\Mouse",
+      "Name": "MouseThreshold2",
+      "Existed": true,
+      "Type": "String",
+      "Value": "10"
+    },
+    {
+      "Path": "HKCU:\\Control Panel\\Keyboard",
+      "Name": "KeyboardDelay",
+      "Existed": true,
+      "Type": "String",
+      "Value": "1"
+    },
+    {
+      "Path": "HKCU:\\Control Panel\\Keyboard",
+      "Name": "KeyboardSpeed",
+      "Existed": true,
+      "Type": "String",
+      "Value": "31"
+    },
+    {
+      "Path": "HKCU:\\Control Panel\\Accessibility\\StickyKeys",
+      "Name": "Flags",
+      "Existed": true,
+      "Type": "String",
+      "Value": "510"
+    },
+    {
+      "Path": "HKCU:\\Control Panel\\Accessibility\\Keyboard Response",
+      "Name": "Flags",
+      "Existed": true,
+      "Type": "String",
+      "Value": "126"
+    },
+    {
+      "Path": "HKCU:\\Control Panel\\Accessibility\\ToggleKeys",
+      "Name": "Flags",
+      "Existed": true,
+      "Type": "String",
+      "Value": "62"
+    }
+  ]
+}

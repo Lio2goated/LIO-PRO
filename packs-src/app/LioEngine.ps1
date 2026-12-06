@@ -1,4 +1,4 @@
-<#
+﻿<#
   =====================================================================
    VOID GAMING TWEAKS OPTIMIZER - engine
    Created by slpet lio  -  https://liostweaks.netlify.app
@@ -41,6 +41,15 @@ function Invoke-LioNative($Exe, [object[]]$ArgList) {
     return $out
 }
 function Invoke-Powercfg { Invoke-LioNative 'powercfg.exe' $args }
+# Like Invoke-LioNative, but also returns the program's exit code, so a failure is never taken for success
+function Invoke-LioNativeChecked($Exe, [object[]]$ArgList) {
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    $out = @(); $code = -1
+    try { $global:LASTEXITCODE = 0; $out = @(& $Exe @ArgList 2>&1 | ForEach-Object { [string]$_ }); $code = [int]$global:LASTEXITCODE }
+    catch { $out = @([string]$_.Exception.Message); $code = -1 }
+    finally { $ErrorActionPreference = $old }
+    return @{ Output = $out; ExitCode = $code }
+}
 
 function Get-LioReg($Path, $Name) {
     $r = @{ Exists = $false; Kind = $null; Value = $null }
@@ -268,29 +277,114 @@ function Update-LioKeyboardLive {
 # =====================================================================
 #  Which Windows account is the player? (fixes the "wrong account" bug)
 # =====================================================================
-function Protect-LioFolder {
-    # Backups are used by Undo, which runs as administrator, so only administrators (and Windows itself)
-    # may change this folder. Everyone else can read it. SIDs are used so this works in every language.
-    try {
-        if (-not (Test-Path $script:LioRoot)) { New-Item -ItemType Directory -Path $script:LioRoot -Force | Out-Null }
-        [void](Invoke-LioNative 'icacls.exe' @($script:LioRoot, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-32-545:(OI)(CI)RX', '/Q'))
-        [void](Invoke-LioNative 'icacls.exe' @((Join-Path $script:LioRoot '*'), '/reset', '/T', '/C', '/Q'))
-        [void](Invoke-LioNative 'icacls.exe' @($script:LioRoot, '/setowner', '*S-1-5-32-544', '/T', '/C', '/Q'))
-    } catch { }
+# =====================================================================
+#  Backup folder protection (C:\ProgramData\LioTweaks)
+#  Backups are read by Undo, which runs as administrator, so only administrators, Windows (SYSTEM) and
+#  TrustedInstaller may change the folder or anything in it. The permissions are set AND checked: every icacls step
+#  must succeed, and the permissions Windows then reports are verified before any backup is read, and again before
+#  every save. Links (symbolic links, junctions) are refused. A file that a standard account owned, or could change,
+#  before the folder was protected is listed in untrusted-files.json (name + SHA-256) and is never read.
+# =====================================================================
+$script:TrustedSids = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')   # SYSTEM, Administrators, TrustedInstaller
+# Write data, append, write extended attributes, write attributes, delete child, delete, change permissions, take ownership, generic all, generic write
+$script:WriteRights = 0x2 -bor 0x4 -bor 0x10 -bor 0x40 -bor 0x100 -bor 0x10000 -bor 0x40000 -bor 0x80000 -bor 0x10000000 -bor 0x40000000
+$script:UntrustedListName = 'untrusted-files.json'
+$script:LioUntrusted = @()
+$script:FolderProblem = $null
+function Test-LioReparsePoint($Path) {
+    try { $i = Get-Item -LiteralPath $Path -Force -ErrorAction Stop; return [bool]($i.Attributes -band [IO.FileAttributes]::ReparsePoint) } catch { return $false }
 }
+# Owner, inheritance and allow/deny rules of one file or folder, as SIDs (works in every Windows language)
+function Get-LioAclInfo([string]$Path) {
+    $acl = Get-Acl -LiteralPath $Path
+    $rules = @(foreach ($r in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+        @{ Sid = $r.IdentityReference.Value; Allow = ($r.AccessControlType -eq 'Allow'); Rights = [int64][int]$r.FileSystemRights }
+    })
+    return @{ OwnerSid = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value; Protected = [bool]$acl.AreAccessRulesProtected; Rules = $rules; IsLink = (Test-LioReparsePoint $Path) }
+}
+# The trusted accounts, plus the administrator this app runs as (Windows can be set to make that account, rather than
+# the Administrators group, the owner of files an administrator creates)
+function Get-LioTrustedSids {
+    $t = @($script:TrustedSids)
+    try { if (Test-LioAdmin) { $t += [Security.Principal.WindowsIdentity]::GetCurrent().User.Value } } catch { }
+    return $t
+}
+# Why this file or folder cannot be trusted ($null when it can). -Folder also requires inherited permissions to be off.
+function Get-LioUntrustedReason($Info, [switch]$Folder) {
+    $trusted = Get-LioTrustedSids
+    if ($Info.IsLink) { return 'it is a link to another location' }
+    if ([string]$Info.OwnerSid -notin $trusted) { return "its owner is $($Info.OwnerSid), not an administrator or Windows" }
+    if ($Folder -and -not $Info.Protected) { return 'it still takes its permissions from the parent folder' }
+    foreach ($r in @($Info.Rules)) {
+        if ($r.Allow -and [string]$r.Sid -notin $trusted -and (([int64]$r.Rights) -band $script:WriteRights)) { return ('{0} can change it (rights 0x{1:x})' -f $r.Sid, [int64]$r.Rights) }
+    }
+    return $null
+}
+# Checks the folder and everything directly in it. Returns @{ Ok; Problem }.
 function Test-LioFolderProtected {
     try {
-        $acl = Get-Acl -LiteralPath $script:LioRoot
-        foreach ($r in $acl.Access) {
-            $sid = try { $r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { '' }
-            if ($sid -in @('S-1-5-18', 'S-1-5-32-544')) { continue }
-            if ($r.AccessControlType -eq 'Allow' -and ($r.FileSystemRights -band 0x116)) { return $false }   # write / append / delete
+        if (-not (Test-Path -LiteralPath $script:LioRoot -PathType Container)) { return @{ Ok = $false; Problem = "the folder $($script:LioRoot) does not exist" } }
+        $why = Get-LioUntrustedReason (Get-LioAclInfo $script:LioRoot) -Folder
+        if ($why) { return @{ Ok = $false; Problem = "the folder $($script:LioRoot) is not protected: $why" } }
+        foreach ($item in @(Get-ChildItem -LiteralPath $script:LioRoot -Force -ErrorAction Stop)) {
+            $why = Get-LioUntrustedReason (Get-LioAclInfo $item.FullName)
+            if ($why) { return @{ Ok = $false; Problem = "$($item.Name) in the backup folder is not protected: $why" } }
         }
-        return $true
-    } catch { return $false }
+        return @{ Ok = $true; Problem = $null }
+    } catch { return @{ Ok = $false; Problem = "the folder permissions could not be checked ($($_.Exception.Message))" } }
+}
+# Run once when the app opens (Open-LioSession). Returns @{ Ok; State; Problem; Untrusted = names of files never to read }.
+function Initialize-LioFolder {
+    $res = @{ Ok = $false; State = 'Unprotected'; Problem = $null; Untrusted = @() }
+    try {
+        $root = $script:LioRoot
+        if (Test-Path -LiteralPath $root) {
+            if (Test-LioReparsePoint $root) { $res.Problem = "the folder $root is a link to another location"; return $res }
+            if (-not (Test-Path -LiteralPath $root -PathType Container)) { $res.Problem = "$root is a file, not a folder"; return $res }
+        } else { New-Item -ItemType Directory -Path $root | Out-Null }
+        $items = @(Get-ChildItem -LiteralPath $root -Force -ErrorAction Stop)
+        # Before anything is changed: a link is refused (icacls would change what it points to), and every file a standard
+        # account owns or can change is remembered now, because protecting the folder makes such a file look trusted.
+        $suspect = @()
+        foreach ($i in $items) {
+            if (Test-LioReparsePoint $i.FullName) { $res.Problem = "$($i.Name) in the backup folder is a link to another location"; return $res }
+            $why = Get-LioUntrustedReason (Get-LioAclInfo $i.FullName)
+            if ($why -and -not $i.PSIsContainer) { $suspect += [ordered]@{ Name = $i.Name; Sha256 = (Get-LioFileHashText $i.FullName); Why = $why; Found = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } }
+        }
+        if (Test-LioAdmin) {
+            $steps = @(, @($root, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-32-545:(OI)(CI)RX', '/Q'))
+            if ($items.Count) { $steps += , @((Join-Path $root '*'), '/reset', '/T', '/C', '/Q') }
+            $steps += , @($root, '/setowner', '*S-1-5-32-544', '/T', '/C', '/Q')
+            foreach ($st in $steps) {
+                $r = Invoke-LioNativeChecked 'icacls.exe' $st
+                if ($r.ExitCode -ne 0) { $res.Problem = "Windows could not set the folder permissions (icacls $($st[1]) ended with code $($r.ExitCode): $(@($r.Output) | Select-Object -First 1))"; return $res }
+            }
+        }
+        $t = Test-LioFolderProtected
+        if (-not $t.Ok) { $res.Problem = $t.Problem; return $res }
+        # The list is read only once the folder is protected, and only ever grows
+        $listPath = Join-Path $root $script:UntrustedListName
+        $list = @()
+        if (Test-Path -LiteralPath $listPath) {
+            try { $list = @(Get-Content -LiteralPath $listPath -Raw | ConvertFrom-Json) } catch { $res.Problem = "the list of untrusted backup files ($script:UntrustedListName) could not be read ($($_.Exception.Message))"; return $res }
+        }
+        $new = @($suspect | Where-Object { $s = $_; -not @($list | Where-Object { [string]$_.Name -eq $s.Name -and [string]$_.Sha256 -eq $s.Sha256 }).Count })
+        if ($new.Count) {
+            $all = @($list) + $new
+            $tmp = "$listPath.tmp"
+            [IO.File]::WriteAllText($tmp, (ConvertTo-Json -InputObject @($all) -Depth 3), (New-Object Text.UTF8Encoding($false)))
+            Move-Item -LiteralPath $tmp -Destination $listPath -Force
+            $list = $all
+        }
+        foreach ($e in @($list)) {
+            $p = Join-Path $root ([IO.Path]::GetFileName([string]$e.Name))
+            if ((Test-Path -LiteralPath $p -PathType Leaf) -and (Get-LioFileHashText $p) -eq [string]$e.Sha256) { $res.Untrusted += [IO.Path]::GetFileName([string]$e.Name) }
+        }
+        $res.Ok = $true; $res.State = 'Ok'
+    } catch { $res.Problem = "the backup folder could not be checked ($($_.Exception.Message))" }
+    return $res
 }
 function Initialize-LioContext {
-    if (Test-LioAdmin) { Protect-LioFolder }
     $me = [Security.Principal.WindowsIdentity]::GetCurrent()
     $sid = $me.User.Value; $name = $me.Name
     try {
@@ -314,9 +408,9 @@ function Initialize-LioContext {
     $script:Ctx.SameUser = ($sid -eq $me.User.Value)
     $script:Ctx.Build = 0
     try { $script:Ctx.Build = [int](Get-CimInstance Win32_OperatingSystem).BuildNumber } catch { }
-    # One backup per Windows account, so two players on one PC never mix up their originals
+    # One backup per Windows account, so two players on one PC never mix up their originals. It is read by
+    # Open-LioSession, after this account's lock is taken and the folder is protected and checked.
     $script:BackupFile = Join-Path $script:LioRoot "backup-$sid.json"
-    Read-LioBackup
 }
 function Get-LioUserPath($Sub) { return "Registry::HKEY_USERS\$($script:Ctx.Sid)\$Sub" }
 function Get-LioMachinePath($Sub) { return "Registry::HKEY_LOCAL_MACHINE\$Sub" }
@@ -345,12 +439,15 @@ function Test-LioAdmin {
 #   - There is no automatic or offered recovery: restoring from .bak or a support copy is a manual
 #     support task, so no code path ever replaces the main backup with another version.
 #   - File format 2: {"_format":2,"sha256":"<hash of entries>","entries":"<entries as JSON text>"}.
-#     The checksum catches damage, not deliberate edits; the folder permissions (Protect-LioFolder)
-#     are what stop other accounts from editing it.
+#     The checksum catches damage, not deliberate edits; the folder permissions (Initialize-LioFolder,
+#     checked again before every save) are what stop other accounts from editing it.
+#   - Nothing is saved, applied or undone unless this copy holds the account's lock (see Open-LioSession), and every
+#     save first checks that the file on disk is still exactly the one this copy read (compare-and-swap on SHA-256).
 # =====================================================================
 $script:BackupFormat = 2
 $script:BackupMaxBytes = 1MB
-$script:BackupState = 'NotLoaded'   # NotLoaded | Missing | Ok | Unreadable
+$script:BackupState = 'NotLoaded'   # NotLoaded | Missing | Ok | Unreadable | Untrusted | Unprotected | ChangedOnDisk | Locked
+$script:BackupHash = $null          # SHA-256 of the file as this copy last read or wrote it ('<none>' = no file)
 $script:BackupProblem = $null
 $script:BackupCopy = $null          # support copy of an unreadable backup
 $script:BackupLegacy = $false       # read from the format written by version 2.1.0 and earlier
@@ -396,6 +493,8 @@ function Read-LioBackupFile($Path, [switch]$StructureOnly) {
                 if (@($p.Value | Where-Object { $_ -isnot [string] }).Count) { $r.Problem = 'the list of created registry folders is not valid'; return $r }
             } elseif (-not (Test-LioJsonObject $p.Value) -or [string]::IsNullOrWhiteSpace([string]$p.Value.Type)) {
                 $r.Problem = "the saved entry '$($p.Name)' is not valid"; return $r
+            } elseif ($script:StoreName -eq 'Machine' -and -not $StructureOnly -and -not (Test-LioOwnerList $p.Value.Owners)) {
+                $r.Problem = "the shared entry '$($p.Name)' has no valid list of Windows accounts"; return $r
             } elseif ($r.Legacy -and -not $StructureOnly) {
                 # Old files have no checksum: check every entry the way Undo would before trusting the file
                 if (-not $catalog.ContainsKey($p.Name)) { $r.Problem = "the backup contains an unknown change '$($p.Name)'"; return $r }
@@ -438,8 +537,17 @@ function Get-LioBackupLeftovers {
     return @(Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -in $names -or $_.Name -like "$stem.unreadable-*" } | ForEach-Object Name)
 }
 
-function Read-LioBackup {
-    $script:Backup = @{}; $script:BackupProblem = $null; $script:BackupCopy = $null; $script:BackupLegacy = $false
+# Reads the backup the backup functions currently point at (this account's, or the shared machine one inside Use-LioStore)
+function Read-LioBackupStore {
+    $script:Backup = @{}; $script:BackupProblem = $null; $script:BackupCopy = $null; $script:BackupLegacy = $false; $script:BackupHash = $null
+    $leaf = [IO.Path]::GetFileName($script:BackupFile)
+    $listed = @(@("$leaf", "$leaf.bak", "$leaf.tmp") | Where-Object { $_ -in @($script:LioUntrusted) })
+    if ($listed.Count) {
+        $script:BackupState = 'Untrusted'
+        $script:BackupProblem = "$($listed -join ', ') was created or could be changed by a standard (non-administrator) Windows account before the backup folder was protected, so it was not read"
+        return
+    }
+    if (Test-LioReparsePoint $script:BackupFile) { $script:BackupState = 'Unprotected'; $script:BackupProblem = 'the backup file is a link to another location, so it was not read'; return }
     $r = Read-LioBackupFile $script:BackupFile
     if ($r.State -eq 'Missing') {
         # Not a first run if earlier backup files are still there: block until support has looked at them
@@ -447,27 +555,196 @@ function Read-LioBackup {
         if ($left.Count) { $r.State = 'Unreadable'; $r.Problem = "the backup file is missing, but earlier backup files are still there ($($left -join ', '))" }
     }
     $script:BackupState = $r.State
-    if ($r.State -eq 'Ok') { $script:Backup = $r.Entries; $script:BackupLegacy = $r.Legacy }
+    if ($r.State -eq 'Ok') { $script:Backup = $r.Entries; $script:BackupLegacy = $r.Legacy; $script:BackupHash = Get-LioFileHashText $script:BackupFile }
+    elseif ($r.State -eq 'Missing') { $script:BackupHash = '<none>' }
     elseif ($r.State -eq 'Unreadable') {
         $script:BackupProblem = $r.Problem
         if (Test-Path -LiteralPath $script:BackupFile -PathType Leaf) { $script:BackupCopy = Save-LioBackupSupportCopy }
     }
 }
+# This account's backup, and (unless -SkipMachine) the shared backup of settings that belong to the whole PC
+function Read-LioBackup([switch]$SkipMachine) {
+    Use-LioStore 'Account' { Read-LioBackupStore }
+    if (-not $SkipMachine) { Use-LioStore 'Machine' { Read-LioBackupStore } }
+}
 
-function Test-LioBackupBlocked { return ($script:BackupState -eq 'Unreadable') }
+# =====================================================================
+#  One copy per Windows account, and settings shared by every account on the PC
+#  - Open-LioSession takes a named lock for this account (Global\VoidGamingTweaks-Backup-<SID>) and keeps it until the
+#    app closes, so a second copy for the same account is refused instead of overwriting the first copy's records.
+#    Nothing is saved, applied or undone without it. A lock belongs to the thread that took it and is only released
+#    there; if a copy crashes, Windows frees the lock and the next copy reads whatever was saved.
+#  - Settings that belong to the whole PC (MachineIds) are kept in backup-machine.json, one record per setting, with
+#    the list of Windows accounts that rely on it ("Owners"). The first account to change a setting records the TRUE
+#    original; later accounts are only added to the list - they never record a value another account set as their
+#    "original". Undo by one account removes it from the list and leaves the setting as it is (result 'Shared'); the
+#    last account's Undo restores the true original. Accounts that no longer exist in Windows are taken off the list.
+#    Undo with -ForAllAccounts (only after the user confirms) restores the original at once for everyone.
+#    The shared file is only read and written while holding Global\VoidGamingTweaks-Machine, and is read again under
+#    that lock before every change, so changes made by other accounts in between are never lost.
+# =====================================================================
+$script:MachineIds = @('power-plan', 'gpu-scheduling', 'usb-suspend', 'nic-power', 'delivery-optimization', 'network-throttling', 'dns-cloudflare')
+$script:MachineLockName = 'Global\VoidGamingTweaks-Machine'
+$script:MachineLockWait = 10
+$script:Locks = @{}
+$script:StoreName = 'Account'
+$script:Stores = @{}
+function Get-LioMachineFile { return (Join-Path $script:LioRoot 'backup-machine.json') }
+function New-LioStoreRecord([string]$File) { return @{ Backup = @{}; BackupFile = $File; BackupState = 'NotLoaded'; BackupProblem = $null; BackupCopy = $null; BackupLegacy = $false; BackupHash = $null } }
+function Get-LioStoreSnapshot { return @{ Backup = $script:Backup; BackupFile = $script:BackupFile; BackupState = $script:BackupState; BackupProblem = $script:BackupProblem; BackupCopy = $script:BackupCopy; BackupLegacy = $script:BackupLegacy; BackupHash = $script:BackupHash } }
+function Set-LioStoreSnapshot($x) { $script:Backup = $x.Backup; $script:BackupFile = $x.BackupFile; $script:BackupState = $x.BackupState; $script:BackupProblem = $x.BackupProblem; $script:BackupCopy = $x.BackupCopy; $script:BackupLegacy = $x.BackupLegacy; $script:BackupHash = $x.BackupHash }
+function Reset-LioStores {
+    if ($script:StoreName -ne 'Account') { Set-LioStoreSnapshot $script:Stores['Account'] }
+    $script:StoreName = 'Account'
+    $script:Backup = @{}; $script:BackupState = 'NotLoaded'; $script:BackupProblem = $null; $script:BackupCopy = $null; $script:BackupLegacy = $false; $script:BackupHash = $null
+    $script:Stores = @{ Machine = (New-LioStoreRecord (Get-LioMachineFile)) }
+    $script:LioUntrusted = @(); $script:FolderProblem = $null
+}
+# Runs $Body with every backup function pointed at this account's backup or at the shared machine backup
+function Use-LioStore([ValidateSet('Account', 'Machine')][string]$Name, [scriptblock]$Body) {
+    if ($script:StoreName -eq $Name) { return (& $Body) }
+    if (-not $script:Stores.ContainsKey($Name)) { $script:Stores[$Name] = New-LioStoreRecord (Get-LioMachineFile) }
+    $prev = $script:StoreName
+    $script:Stores[$prev] = Get-LioStoreSnapshot
+    Set-LioStoreSnapshot $script:Stores[$Name]; $script:StoreName = $Name
+    try { return (& $Body) }
+    finally {
+        $script:Stores[$Name] = Get-LioStoreSnapshot
+        Set-LioStoreSnapshot $script:Stores[$prev]; $script:StoreName = $prev
+    }
+}
+function Get-LioStoreState([string]$Name) {
+    if ($script:StoreName -eq $Name) { return $script:BackupState }
+    if ($script:Stores.ContainsKey($Name)) { return $script:Stores[$Name].BackupState }
+    return 'NotLoaded'
+}
+function Get-LioStoreValue([string]$Name, [string]$Field) {
+    if ($script:StoreName -eq $Name) { return (Get-LioStoreSnapshot)[$Field] }
+    if ($script:Stores.ContainsKey($Name)) { return $script:Stores[$Name][$Field] }
+    return $null
+}
+
+# ---- named locks (System.Threading.Mutex) ----
+function Get-LioThreadId { return [Threading.Thread]::CurrentThread.ManagedThreadId }
+function Enter-LioLock([string]$Name, [int]$WaitSeconds = 0) {
+    $l = $script:Locks[$Name]
+    if ($l) { if ($l.ThreadId -ne (Get-LioThreadId)) { return $false }; $l.Count++; return $true }
+    $m = $null
+    try { $m = New-Object System.Threading.Mutex($false, $Name) } catch { return $false }   # e.g. another program made it and Windows does not let this app open it
+    $got = $false
+    try { $got = $m.WaitOne([TimeSpan]::FromSeconds([math]::Max(0, $WaitSeconds))) }
+    catch [System.Threading.AbandonedMutexException] { $got = $true }   # the copy that held it ended without releasing it (a crash): it is ours now
+    catch { $got = $false }
+    if (-not $got) { $m.Dispose(); return $false }
+    $script:Locks[$Name] = @{ Name = $Name; Mutex = $m; ThreadId = (Get-LioThreadId); Count = 1 }
+    return $true
+}
+function Assert-LioLockThread($l) {
+    if ($l.ThreadId -ne (Get-LioThreadId)) { throw "The lock $($l.Name) was taken on thread $($l.ThreadId) and can only be released on that thread (this is thread $(Get-LioThreadId)), so it was kept." }
+}
+function Exit-LioLock([string]$Name, [switch]$All) {
+    $l = $script:Locks[$Name]; if (-not $l) { return }
+    Assert-LioLockThread $l
+    if ($All) { $l.Count = 0 } else { $l.Count-- }
+    if ($l.Count -gt 0) { return }
+    try { $l.Mutex.ReleaseMutex() } finally { $l.Mutex.Dispose(); [void]$script:Locks.Remove($Name) }
+}
+function Get-LioBackupLockName { return "Global\VoidGamingTweaks-Backup-$($script:Ctx.Sid)" }
+function Enter-LioBackupLock([int]$WaitSeconds = 0) { if (-not $script:Ctx.Sid) { return $false }; return (Enter-LioLock (Get-LioBackupLockName) $WaitSeconds) }
+function Test-LioLockHeld([string]$Name) { $l = $script:Locks[$Name]; return [bool]($l -and $l.ThreadId -eq (Get-LioThreadId)) }
+function Test-LioBackupLockHeld { return (Test-LioLockHeld (Get-LioBackupLockName)) }
+function Enter-LioMachineLock([int]$WaitSeconds = $script:MachineLockWait) { return (Enter-LioLock $script:MachineLockName $WaitSeconds) }
+function Exit-LioMachineLock { Exit-LioLock $script:MachineLockName }
+function Test-LioMachineLockHeld { return (Test-LioLockHeld $script:MachineLockName) }
+
+# Opens this account's backups for this window: takes the account's lock, protects and checks the folder, reads the
+# account backup and (under the shared lock) the shared machine backup, and moves shared settings that older versions
+# kept in the account's own file into the shared file. Returns @{ Ok; State; Problem }. The lock is kept until
+# Close-LioSession, which must run on the same thread (the window's thread in the app).
+function Open-LioSession([int]$WaitSeconds = 0) {
+    Reset-LioStores
+    $script:BackupFile = Join-Path $script:LioRoot "backup-$($script:Ctx.Sid).json"
+    $script:Stores['Machine'] = New-LioStoreRecord (Get-LioMachineFile)
+    if (-not (Enter-LioBackupLock $WaitSeconds)) {
+        $script:BackupState = 'Locked'; $script:BackupProblem = 'Void Gaming Tweaks is already open for this Windows account (or another program is holding its lock)'
+        return @{ Ok = $false; State = 'Locked'; Problem = $script:BackupProblem }
+    }
+    $f = Initialize-LioFolder
+    if (-not $f.Ok) { $script:BackupState = $f.State; $script:BackupProblem = $f.Problem; return @{ Ok = $false; State = $f.State; Problem = $f.Problem } }
+    $script:LioUntrusted = @($f.Untrusted)
+    $script:SessionNotes = @()
+    $haveMachine = Enter-LioMachineLock
+    try {
+        Read-LioBackup -SkipMachine:(-not $haveMachine)
+        if (-not $haveMachine) { $script:SessionNotes += 'Another Windows account was changing shared settings, so the shared backup will be read when it is needed.' }
+        elseif ((Get-LioStoreState 'Account') -in @('Ok', 'Missing') -and (Get-LioStoreState 'Machine') -in @('Ok', 'Missing')) {
+            $m = Move-LioSharedEntries; if ($m) { $script:SessionNotes += $m }
+        }
+    } finally { if ($haveMachine) { Exit-LioMachineLock } }
+    $a = Get-LioStoreState 'Account'; $ms = Get-LioStoreState 'Machine'
+    if ($a -notin @('Ok', 'Missing')) { return @{ Ok = $false; State = $a; Problem = $script:BackupProblem } }
+    if ($ms -notin @('Ok', 'Missing', 'NotLoaded')) { return @{ Ok = $false; State = $ms; Problem = (Get-LioStoreValue 'Machine' 'BackupProblem') } }
+    return @{ Ok = $true; State = $a; Problem = $null }
+}
+# Releases this window's locks. Refuses (and releases nothing) when called from a different thread than the one that took them.
+function Close-LioSession {
+    foreach ($l in @($script:Locks.Values)) { Assert-LioLockThread $l }
+    foreach ($n in @($script:Locks.Keys)) { Exit-LioLock $n -All }
+    if ($script:StoreName -ne 'Account') { Set-LioStoreSnapshot $script:Stores['Account']; $script:StoreName = 'Account' }
+    $script:BackupState = 'NotLoaded'
+    if ($script:Stores.ContainsKey('Machine')) { $script:Stores['Machine'].BackupState = 'NotLoaded' }
+}
+
+# Why changes are blocked right now ($null = not blocked)
+function Get-LioBlockReason {
+    if (-not (Test-LioBackupLockHeld)) { return 'NoLock' }
+    if ($script:FolderProblem) { return 'Folder' }
+    $a = Get-LioStoreState 'Account'; if ($a -notin @('Ok', 'Missing')) { return "Account:$a" }
+    $m = Get-LioStoreState 'Machine'; if ($m -notin @('Ok', 'Missing', 'NotLoaded')) { return "Machine:$m" }
+    return $null
+}
+function Test-LioBackupBlocked { return [bool](Get-LioBlockReason) }
 function Get-LioBackupBlockedText {
-    $t = "Void Gaming Tweaks could not read the file that holds your original Windows settings ($($script:BackupProblem)), so nothing was changed and the file was left exactly as it is."
-    if ($script:BackupCopy) { $t += " A copy was kept at $($script:BackupCopy)." }
+    $why = Get-LioBlockReason
+    if (-not $why) { return '' }
+    if ($why -eq 'NoLock') {
+        if ((Get-LioStoreState 'Account') -eq 'Locked') { return 'Void Gaming Tweaks is already open for this Windows account (or another program is holding its lock), so nothing was changed. Close the other Void Gaming Tweaks window and try again.' }
+        return 'Void Gaming Tweaks is not open for this Windows account (its backup lock is not held), so nothing was changed.'
+    }
+    if ($why -eq 'Folder') { return "The Void Gaming Tweaks backup folder ($script:LioRoot) is no longer protected ($script:FolderProblem), so nothing was changed and no backup was saved. Close Void Gaming Tweaks and open it again; if this keeps happening, click Save report and send it to Void Gaming Tweaks support." }
+    $store, $state = $why -split ':', 2
+    $problem = Get-LioStoreValue $store 'BackupProblem'; $copy = Get-LioStoreValue $store 'BackupCopy'
+    $what = if ($store -eq 'Machine') { 'the file that holds the original values of settings shared by every Windows account on this PC' } else { 'the file that holds your original Windows settings' }
+    switch ($state) {
+        'Unprotected' { return "Void Gaming Tweaks could not make sure that only administrators can change $what ($problem), so nothing was read or changed. Click Save report and send it to Void Gaming Tweaks support." }
+        'Untrusted' { return "Void Gaming Tweaks did not use $what ($problem). Nothing was changed and the file was left exactly as it is. Click Save report and send it to Void Gaming Tweaks support." }
+        'ChangedOnDisk' { return "$($what.Substring(0,1).ToUpper())$($what.Substring(1)) changed on disk after this window read it (another program or another copy changed it), so nothing more was changed or saved. Close Void Gaming Tweaks and open it again." }
+        'NotLoaded' { return 'The backup was not loaded yet, so nothing was changed.' }
+    }
+    $t = "Void Gaming Tweaks could not read $what ($problem), so nothing was changed and the file was left exactly as it is."
+    if ($copy) { $t += " A copy was kept at $copy." }
     return $t + ' Click Save report and send it to Void Gaming Tweaks support.'
 }
 # Called by every registry write and delete
 function Assert-LioRegistryWritable { if (Test-LioBackupBlocked) { throw (Get-LioBackupBlockedText) } }
-# Called before every save: only after a successful read (or when there was no backup yet)
+# The file on disk is not the one this copy read or last wrote
+function Test-LioBackupFileChanged {
+    if ($null -eq $script:BackupHash) { return $false }
+    $now = if (Test-Path -LiteralPath $script:BackupFile -PathType Leaf) { Get-LioFileHashText $script:BackupFile } else { '<none>' }
+    return ($now -ne $script:BackupHash)
+}
+function Set-LioChangedOnDisk {
+    $script:BackupState = 'ChangedOnDisk'; $script:BackupProblem = 'the file changed on disk after this window read it'
+}
+# Called before every save
 function Assert-LioBackupWritable {
-    if ($script:BackupState -notin @('Ok', 'Missing')) {
-        if (Test-LioBackupBlocked) { throw (Get-LioBackupBlockedText) }
-        throw 'The backup was not loaded yet, so it was not saved.'
-    }
+    if (-not (Test-LioBackupLockHeld)) { throw 'Void Gaming Tweaks is not open for this Windows account (its backup lock is not held), so nothing was saved.' }
+    if ($script:StoreName -eq 'Machine' -and -not (Test-LioMachineLockHeld)) { throw 'The lock for settings shared by every Windows account is not held, so the shared backup was not saved.' }
+    if (Test-LioBackupBlocked) { throw (Get-LioBackupBlockedText) }
+    if ($script:BackupState -notin @('Ok', 'Missing')) { throw 'The backup was not loaded yet, so it was not saved.' }
+    $p = Test-LioFolderProtected
+    if (-not $p.Ok) { $script:FolderProblem = $p.Problem; throw "The backup folder is no longer protected ($($p.Problem)), so nothing was saved." }
+    if (Test-LioBackupFileChanged) { Set-LioChangedOnDisk; throw 'The backup file changed on disk after this window read it (another program or another copy changed it), so it was not saved. Close Void Gaming Tweaks and open it again.' }
 }
 
 function Save-LioBackup {
@@ -501,10 +778,12 @@ function Save-LioBackup {
         throw "Could not save the backup of your original settings: $($_.Exception.Message). The previous backup was kept unchanged."
     }
     $script:BackupState = 'Ok'; $script:BackupLegacy = $false
+    $script:BackupHash = Get-LioFileHashText $script:BackupFile
 }
 function Get-LioBackupEntry($Id) { if ($script:Backup.ContainsKey($Id)) { return $script:Backup[$Id] } return $null }
 function Set-LioBackupEntry($Id, $Data) {
     if ($script:Backup.ContainsKey($Id)) { return }
+    if ($script:StoreName -eq 'Machine' -and $Data -is [hashtable]) { $Data = $Data.Clone(); $Data['Owners'] = @($script:Ctx.Sid) }   # the account that records the true original
     $script:Backup[$Id] = $Data
     try { Save-LioBackup } catch { $script:Backup.Remove($Id); throw }   # not saved = not kept, so the change is not made either
 }
@@ -512,6 +791,119 @@ function Remove-LioBackupEntry($Id) {
     if (-not $script:Backup.ContainsKey($Id)) { return }
     $old = $script:Backup[$Id]; $script:Backup.Remove($Id)
     try { Save-LioBackup } catch { $script:Backup[$Id] = $old; throw }
+}
+
+# ---- shared machine settings: who relies on each record ----
+function Test-LioMachineTweak($T) { return ([string]$T.Id -in $script:MachineIds) }
+function Test-LioOwnerList($Owners) {
+    $o = @($Owners)
+    if (-not $o.Count) { return $false }
+    foreach ($x in $o) { if ($x -isnot [string] -or $x -notmatch '^S-1-[0-9]+(-[0-9]+)+$') { return $false } }
+    return $true
+}
+# A Windows account exists while Windows keeps a profile for it
+function Test-LioAccountExists([string]$Sid) {
+    if ($Sid -notmatch '^S-1-[0-9]+(-[0-9]+)+$') { return $false }
+    return (Test-Path -LiteralPath "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$Sid")
+}
+function Get-LioEntryOwners($e) { return @(@($e.Owners) | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
+function Set-LioEntryOwners($e, $Owners) {
+    $o = @($Owners)
+    if ($e -is [hashtable]) { $e['Owners'] = $o } else { $e | Add-Member -NotePropertyName Owners -NotePropertyValue $o -Force }
+}
+# The following run with the machine backup selected (Use-LioStore 'Machine') and the shared lock held.
+# Each saves at once; if the save fails, the record in memory is put back so it still matches the file.
+function Update-LioEntryOwners($Id, [scriptblock]$Change) {
+    $e = Get-LioBackupEntry $Id; if (-not $e) { return $false }
+    $old = Get-LioEntryOwners $e
+    $new = @(& $Change $old)
+    if (($new -join ',') -eq ($old -join ',')) { return $false }
+    Set-LioEntryOwners $e $new
+    try { Save-LioBackup } catch { Set-LioEntryOwners $e $old; throw }
+    return $true
+}
+function Remove-LioGoneOwners($Id) { $me = $script:Ctx.Sid; return (Update-LioEntryOwners $Id { param($o) @($o | Where-Object { $_ -eq $me -or (Test-LioAccountExists $_) }) }) }
+function Add-LioSharedOwner($Id) { $me = $script:Ctx.Sid; return (Update-LioEntryOwners $Id { param($o) if ($o -contains $me) { $o } else { @($o) + $me } }) }
+function Remove-LioSharedOwner($Id) { $me = $script:Ctx.Sid; return (Update-LioEntryOwners $Id { param($o) @($o | Where-Object { $_ -ne $me }) }) }
+function ConvertTo-LioHashtable($e) {
+    if ($e -is [hashtable]) { return $e.Clone() }
+    $h = @{}; foreach ($p in $e.PSObject.Properties) { $h[$p.Name] = $p.Value }; return $h
+}
+# True when a saved registry 'original' is exactly the value the tweak sets - i.e. it recorded a change another
+# account had already made, not the PC's real original
+function Test-LioEntryIsTarget($T, $e) {
+    if (-not $T -or $T.Custom -or [string]$e.Type -ne 'reg') { return $false }
+    $vals = @($e.Values); if (-not $vals.Count) { return $false }
+    foreach ($v in $vals) {
+        $r = @($T.Reg | Where-Object { $_[0] -eq $v.Scope -and $_[1] -eq $v.Sub -and $_[2] -eq $v.Name })[0]
+        if (-not $r -or -not $v.Existed -or -not (Test-LioValueEqual @{ Exists = $true; Value = $v.Value } $r[3] $r[4])) { return $false }
+    }
+    return $true
+}
+# Versions before this one kept shared settings in each account's own file, so a second account could record the first
+# account's change as its "original". Moves them into the shared file (account backup selected, shared lock held):
+#  - no shared record yet: this account's record becomes it, with this account as owner;
+#  - a shared record exists: this account is added as an owner; if the shared record's original is just the tweak's
+#    own value and this account's is not, this account's (earlier, true) original replaces it.
+# The shared file is saved first, then the account file; if the second save fails both hold the record, which is
+# harmless: Undo of shared settings only reads the shared file, and the move is repeated next time.
+function Move-LioSharedEntries {
+    $ids = @($script:MachineIds | Where-Object { $script:Backup.ContainsKey($_) })
+    $hk = @(@($script:Backup['_createdKeys']) | Where-Object { [string]$_ -like 'Registry::HKEY_LOCAL_MACHINE\*' })
+    if (-not $ids.Count -and -not $hk.Count) { return $null }
+    $cat = @{}; foreach ($c in Get-LioCatalog) { $cat[$c.Id] = $c }
+    $legacy = @{}; foreach ($id in $ids) { $legacy[$id] = $script:Backup[$id] }
+    $sid = $script:Ctx.Sid
+    try {
+        Use-LioStore 'Machine' {
+            foreach ($id in $legacy.Keys) {
+                $mine = $legacy[$id]; $cur = Get-LioBackupEntry $id
+                if (-not $cur) { $h = ConvertTo-LioHashtable $mine; $h['Owners'] = @($sid); $script:Backup[$id] = $h }
+                else {
+                    $owners = @(Get-LioEntryOwners $cur)
+                    if ($owners -notcontains $sid) { $owners += $sid }
+                    if ((Test-LioEntryIsTarget $cat[$id] $cur) -and -not (Test-LioEntryIsTarget $cat[$id] $mine)) { $h = ConvertTo-LioHashtable $mine; $h['Owners'] = $owners; $script:Backup[$id] = $h }
+                    else { Set-LioEntryOwners $cur $owners }
+                }
+            }
+            if ($hk.Count) { $list = @(@($script:Backup['_createdKeys']) | Where-Object { $_ }); $script:Backup['_createdKeys'] = @($list) + @($hk | Where-Object { $list -notcontains $_ }) }
+            Save-LioBackup
+        }
+    } catch {
+        Use-LioStore 'Machine' { Read-LioBackupStore }   # memory matches the file again
+        return "Shared settings recorded by an older version could not be moved to the shared backup ($($_.Exception.Message)); they were left where they are."
+    }
+    $oldBackup = $script:Backup.Clone()
+    foreach ($id in $ids) { [void]$script:Backup.Remove($id) }
+    if ($hk.Count) { $rest = @(@($script:Backup['_createdKeys']) | Where-Object { $_ -and $hk -notcontains $_ }); if ($rest.Count) { $script:Backup['_createdKeys'] = $rest } else { [void]$script:Backup.Remove('_createdKeys') } }
+    try { Save-LioBackup } catch { $script:Backup = $oldBackup; return "Shared settings were copied to the shared backup, but this account's backup could not be updated ($($_.Exception.Message)); both keep the record, which is safe." }
+    return "Moved $($ids.Count) shared setting record(s) from this account's backup to the shared backup."
+}
+# Is there anything this account can undo for this tweak? (a shared record counts only if this account relies on it)
+function Test-LioHasUndoRecord($t) {
+    if (-not (Test-LioMachineTweak $t)) { return [bool](Get-LioBackupEntry $t.Id) }
+    $e = Use-LioStore 'Machine' { Get-LioBackupEntry $t.Id }
+    if (-not $e) { return $false }
+    $o = @(Get-LioEntryOwners $e)
+    return (-not $o.Count -or $o -contains $script:Ctx.Sid)
+}
+# Reads the shared backup again under the shared lock, so changes other accounts made since are never overwritten.
+# Returns @{ Ok; Problem }. On Ok the caller must call Exit-LioMachineLock.
+function Open-LioMachineStore {
+    if (-not (Enter-LioMachineLock)) { return @{ Ok = $false; Problem = 'Another Windows account is changing settings shared by the whole PC right now, so shared settings were not changed. Try again in a moment.' } }
+    Use-LioStore 'Machine' { Read-LioBackupStore }
+    if ((Get-LioStoreState 'Machine') -notin @('Ok', 'Missing')) { Exit-LioMachineLock; return @{ Ok = $false; Problem = (Get-LioBackupBlockedText) } }
+    # Shared records an older version kept in this account's file (not moved at start because the shared lock was busy)
+    # are moved now, before anything reads or records a shared setting: otherwise a new record could take an earlier
+    # change as the original, and the true original would be left behind in the account's file
+    $legacy = Use-LioStore 'Account' { @($script:MachineIds | Where-Object { $script:Backup.ContainsKey($_) }) }
+    if ($legacy.Count) {
+        $m = Use-LioStore 'Account' { Move-LioSharedEntries }
+        $still = Use-LioStore 'Account' { @($script:MachineIds | Where-Object { $script:Backup.ContainsKey($_) }) }
+        $inShared = Use-LioStore 'Machine' { @($still | Where-Object { -not $script:Backup.ContainsKey($_) }) }
+        if ($inShared.Count) { Exit-LioMachineLock; return @{ Ok = $false; Problem = "Shared settings recorded by an older version could not be moved to the shared backup ($m), so shared settings were not changed. Nothing was changed." } }
+    }
+    return @{ Ok = $true; Problem = $null }
 }
 
 # =====================================================================
@@ -1341,28 +1733,36 @@ function Get-LioTweaks([string[]]$Packs) {
 # =====================================================================
 #  Scan / Apply / Undo
 # =====================================================================
+# Detects one tweak; shared machine settings are checked against the shared backup
+function Get-LioTweakState($t) {
+    if (Test-LioMachineTweak $t) { return (Use-LioStore 'Machine' { if ($t.Custom) { & $t.Custom.Detect } else { Get-LioRegTweakState $t } }) }
+    if ($t.Custom) { return (& $t.Custom.Detect) }
+    return (Get-LioRegTweakState $t)
+}
 function Invoke-LioScan($Tweaks) {
     foreach ($t in $Tweaks) {
         try {
             if ($t.MinBuild -and $script:Ctx.Build -and $script:Ctx.Build -lt $t.MinBuild) { $r = @{ State = 'Unsupported'; Detail = 'Needs a newer version of Windows (update Windows to use this).' } }
-            else { $r = if ($t.Custom) { & $t.Custom.Detect } else { Get-LioRegTweakState $t } }
+            else { $r = Get-LioTweakState $t }
             $t.State = $r.State; $t.Detail = $r.Detail
             if ($r.State -eq 'Unsupported' -or $t.CheckOnly) { $t.Selected = $false }   # a check-only item is never selected for a change
         } catch { $t.State = 'Unknown'; $t.Detail = "Could not check: $($_.Exception.Message)" }
     }
 }
 
+# Creates a Windows restore point. Windows' own limit (one restore point every 24 hours) is respected: the
+# SystemRestorePointCreationFrequency setting is never changed.
 function New-LioRestorePoint {
     if (-not (Get-Command Checkpoint-Computer -ErrorAction SilentlyContinue)) {
         return @{ Ok = $false; Detail = 'Restore points are not available on this edition of Windows. Your settings are still backed up for Undo.' }
     }
-    $key = Get-LioMachinePath 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
-    $old = Get-LioReg $key 'SystemRestorePointCreationFrequency'
     $started = Get-Date
     try {
-        Set-LioReg $key 'SystemRestorePointCreationFrequency' 'DWord' 0    # allow a restore point even if Windows made one today
         $warn = $null
         Checkpoint-Computer -Description 'Before Void Gaming Tweaks' -RestorePointType 'MODIFY_SETTINGS' -WarningAction SilentlyContinue -WarningVariable warn -ErrorAction Stop
+        if ($warn -and ([string]$warn[0] -match '1440|24 hours|already been created')) {
+            return @{ Ok = $false; Detail = 'Windows already made a restore point in the last 24 hours, so it did not make another one (Windows allows one a day). Your settings are still backed up for Undo.' }
+        }
         # Verify: the restore point must really exist
         $rp = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Where-Object { $_.Description -eq 'Before Void Gaming Tweaks' -and $_.ConvertToDateTime($_.CreationTime) -ge $started.AddMinutes(-2) })
         if ($rp.Count) { return @{ Ok = $true; Detail = 'Windows restore point created (checked).' } }
@@ -1372,53 +1772,83 @@ function New-LioRestorePoint {
         $why = $_.Exception.Message
         if ($why -match 'disabled|turned off|0x80042306|service') { $why = 'System Protection is turned off on this PC' }
         return @{ Ok = $false; Detail = "Restore point not created ($why). Your settings are still backed up for Undo." }
-    } finally {
-        try { if ($old.Exists) { Set-LioReg $key 'SystemRestorePointCreationFrequency' $old.Kind $old.Value } else { Remove-LioReg $key 'SystemRestorePointCreationFrequency' } } catch { }
     }
 }
 
+# One shared machine setting, with the machine backup selected and the shared lock held. The setting is checked again
+# first (another account may have changed it since the scan). If a record exists, its true original is kept and this
+# account is only added to its list of owners. Returns @{ Done = result to report } or @{ R = what Apply returned }.
+function Invoke-LioSharedApply($t) {
+    $s = if ($t.Custom) { & $t.Custom.Detect } else { Get-LioRegTweakState $t }
+    $t.State = $s.State; if ($s.Detail) { $t.Detail = $s.Detail }
+    [void](Remove-LioGoneOwners $t.Id)
+    $had = [bool](Get-LioBackupEntry $t.Id)
+    if ($t.State -eq 'Unsupported') { return @{ Done = 'Skipped' } }
+    if ($t.State -eq 'Optimal' -and $t.Id -notin @('flush-dns')) {
+        if ($had) {
+            [void](Add-LioSharedOwner $t.Id)
+            $t.Detail = 'Already set by Void Gaming Tweaks for another Windows account on this PC. This account now relies on it too; the original value is kept until every account that relies on it has undone it.'
+        }
+        return @{ Done = 'Optimal' }
+    }
+    $r = if ($t.Custom) { & $t.Custom.Apply } else { Invoke-LioRegTweakApply $t }
+    if ($had) { [void](Add-LioSharedOwner $t.Id) }   # the existing record keeps its true original; this account is added to it
+    return @{ R = $r }
+}
 function Invoke-LioApply($Tweaks, [scriptblock]$OnProgress) {
     $sum = [ordered]@{ Applied = 0; Optimal = 0; Failed = 0; Skipped = 0; Restart = $false; RestartFor = @(); Blocked = $false; BlockedDetail = $null }
+    if (-not (Test-LioBackupBlocked) -and (Use-LioStore 'Account' { Test-LioBackupFileChanged })) { Use-LioStore 'Account' { Set-LioChangedOnDisk } }
     if (Test-LioBackupBlocked) { $sum.Blocked = $true; $sum.BlockedDetail = Get-LioBackupBlockedText; return $sum }   # nothing is changed
-    foreach ($t in @($Tweaks | Where-Object { $_.Selected })) {
-        if ($OnProgress) { & $OnProgress $t 'working' }
-        try {
-            if ($t.CheckOnly) {
-                # Never changed, even if a caller selected it: report what was found and where Windows lets the user change it
-                $s = $null; try { $s = & $t.Custom.Detect } catch { }
-                $found = if ($s -and $s.Detail) { [string]$s.Detail } else { '' }
-                $t.Result = 'Skipped'; $sum.Skipped++
-                $t.Detail = "Not changed - Void Gaming Tweaks only checks this. $found"
-                if ($t.Detail -notmatch 'Advanced display') { $t.Detail += " $script:RefreshSteps" }
-                if ($OnProgress) { & $OnProgress $t 'done' }
-                continue
+    $chosen = @($Tweaks | Where-Object { $_.Selected })
+    $machine = $null
+    if (@($chosen | Where-Object { (Test-LioMachineTweak $_) -and -not $_.CheckOnly }).Count) { $machine = Open-LioMachineStore }
+    try {
+        foreach ($t in $chosen) {
+            if ($OnProgress) { & $OnProgress $t 'working' }
+            try {
+                if ($t.CheckOnly) {
+                    # Never changed, even if a caller selected it: report what was found and where Windows lets the user change it
+                    $s = $null; try { $s = & $t.Custom.Detect } catch { }
+                    $found = if ($s -and $s.Detail) { [string]$s.Detail } else { '' }
+                    $t.Result = 'Skipped'; $sum.Skipped++
+                    $t.Detail = "Not changed - Void Gaming Tweaks only checks this. $found"
+                    if ($t.Detail -notmatch 'Advanced display') { $t.Detail += " $script:RefreshSteps" }
+                    if ($OnProgress) { & $OnProgress $t 'done' }
+                    continue
+                }
+                $r = $null; $done = $null
+                if (Test-LioMachineTweak $t) {
+                    if (-not $machine.Ok) { $t.Result = 'Failed'; $t.Detail = $machine.Problem; $sum.Failed++; if ($OnProgress) { & $OnProgress $t 'done' }; continue }
+                    $x = Use-LioStore 'Machine' { Invoke-LioSharedApply $t }
+                    $done = $x.Done; $r = $x.R
+                } else {
+                    if ($t.State -eq 'Unknown' -or -not $t.State) { $s = Get-LioTweakState $t; $t.State = $s.State; $t.Detail = $s.Detail }
+                    if ($t.State -eq 'Unsupported') { $done = 'Skipped' }
+                    elseif ($t.State -eq 'Optimal' -and $t.Id -notin @('flush-dns')) { $done = 'Optimal' }
+                    else { $r = if ($t.Custom) { & $t.Custom.Apply } else { Invoke-LioRegTweakApply $t } }
+                }
+                if ($done -eq 'Skipped') { $t.Result = 'Skipped'; $sum.Skipped++ }
+                elseif ($done -eq 'Optimal') { $t.Result = 'Optimal'; $sum.Optimal++ }
+                else {
+                    $t.Detail = $r.Detail
+                    if ($r.Ok) {
+                        if ($t.After) { & $t.After }
+                        $t.Result = 'Applied'; $t.State = 'Optimal'; $sum.Applied++
+                        if ($t.Restart) { $sum.Restart = $true; $sum.RestartFor += $t.Name }
+                        elseif ($t.After -and -not $script:Ctx.SameUser) {
+                            # Live refresh only works for the signed-in admin; another account picks it up at next sign-in
+                            $t.Detail += ' Takes effect after you restart or sign out and back in.'
+                            $sum.Restart = $true; $sum.RestartFor += $t.Name
+                        }
+                    } elseif ($r.Skip) { $t.Result = 'Skipped'; $sum.Skipped++ }
+                    else { $t.Result = 'Failed'; $sum.Failed++ }
+                }
+            } catch {
+                $t.Result = 'Failed'; $t.Detail = "Unexpected error while applying: $($_.Exception.Message) (nothing else was changed for this item; Undo can restore it)"; $sum.Failed++
             }
-            if ($t.State -eq 'Unknown' -or -not $t.State) {
-                $s = if ($t.Custom) { & $t.Custom.Detect } else { Get-LioRegTweakState $t }
-                $t.State = $s.State; $t.Detail = $s.Detail
-            }
-            if ($t.State -eq 'Unsupported') { $t.Result = 'Skipped'; $sum.Skipped++ }
-            elseif ($t.State -eq 'Optimal' -and $t.Id -notin @('flush-dns')) { $t.Result = 'Optimal'; $sum.Optimal++ }
-            else {
-                $r = if ($t.Custom) { & $t.Custom.Apply } else { Invoke-LioRegTweakApply $t }
-                $t.Detail = $r.Detail
-                if ($r.Ok) {
-                    if ($t.After) { & $t.After }
-                    $t.Result = 'Applied'; $t.State = 'Optimal'; $sum.Applied++
-                    if ($t.Restart) { $sum.Restart = $true; $sum.RestartFor += $t.Name }
-                    elseif ($t.After -and -not $script:Ctx.SameUser) {
-                        # Live refresh only works for the signed-in admin; another account picks it up at next sign-in
-                        $t.Detail += ' Takes effect after you restart or sign out and back in.'
-                        $sum.Restart = $true; $sum.RestartFor += $t.Name
-                    }
-                } elseif ($r.Skip) { $t.Result = 'Skipped'; $sum.Skipped++ }
-                else { $t.Result = 'Failed'; $sum.Failed++ }
-            }
-        } catch {
-            $t.Result = 'Failed'; $t.Detail = "Unexpected error while applying: $($_.Exception.Message) (nothing else was changed for this item; Undo can restore it)"; $sum.Failed++
+            if ($OnProgress) { & $OnProgress $t 'done' }
         }
-        if ($OnProgress) { & $OnProgress $t 'done' }
-    }
+    } finally { if ($machine -and $machine.Ok) { Exit-LioMachineLock } }
     Add-LioRestartReasons @($sum.RestartFor)
     return $sum
 }
@@ -1464,45 +1894,56 @@ function Test-LioSafeUndo($T, $E) {
 function Test-LioSafeCreatedKey($k) {
     # Folders Void Gaming Tweaks writes to, plus their parents at least three levels deep (a missing parent is created with
     # them). Removal also requires the folder to be empty, and only folders recorded as missing beforehand are listed.
-    $subs = @(foreach ($t in Get-LioCatalog) { foreach ($r in @($t.Reg)) { if ($r) { $r[1] } } }) + @($script:DxSub) + @($script:AccessKeys | ForEach-Object { $_.Sub }) + @('SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore')
+    $subs = @(foreach ($t in Get-LioCatalog) { foreach ($r in @($t.Reg)) { if ($r) { $r[1] } } }) + @($script:DxSub) + @($script:AccessKeys | ForEach-Object { $_.Sub })
     $all = @(foreach ($sub in $subs) { $parts = @($sub -split '\\'); for ($n = [math]::Min(3, $parts.Count); $n -le $parts.Count; $n++) { $parts[0..($n - 1)] -join '\' } })
     $roots = @("Registry::HKEY_USERS\$($script:Ctx.Sid)\", 'Registry::HKEY_LOCAL_MACHINE\')
     foreach ($root in $roots) { foreach ($sub in $all) { if ([string]$k -ieq ($root + $sub)) { return $true } } }
     return $false
 }
-function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
-    # Restored counts settings that are really back in Windows. RecordNotUpdated counts those whose backup entry could
-    # not be removed afterwards: the entry (with the original values) is kept, so running Undo again is safe.
-    # Manual counts entries Lio no longer undoes itself (refresh rate): the steps are shown and the entry is kept until
-    # the user confirms with Confirm-LioManualUndo.
-    $sum = [ordered]@{ Restored = 0; Failed = 0; Manual = 0; RecordNotUpdated = 0; Restart = $false; Blocked = $false; BlockedDetail = $null; SaveError = $null }
-    if (Test-LioBackupBlocked) { $sum.Blocked = $true; $sum.BlockedDetail = Get-LioBackupBlockedText; return $sum }   # nothing is changed, the file is not touched
-    foreach ($t in $Tweaks) {
-        $e = Get-LioBackupEntry $t.Id
-        if (-not $e) { continue }
-        if ($OnProgress) { & $OnProgress $t 'working' }
-        try {
-            $why = Test-LioSafeUndo $t $e
-            $r = if ($why) { @{ Ok = $false; Detail = "Backup not used - $why. Nothing was changed for this item." } }
-                 elseif ($t.Custom) { & $t.Custom.Undo $e } else { Invoke-LioRegTweakUndo $t $e }
-            if ($r.Ok) {
-                $recordError = $null
-                try { Remove-LioBackupEntry $t.Id } catch { $recordError = $_.Exception.Message -replace ',? so nothing was changed\.?\s*$', '' }   # the setting is already back either way; 'nothing was changed' would be untrue here
-                if ($t.After) { & $t.After }
-                $t.Result = 'Restored'; $sum.Restored++
-                if ($recordError) {
-                    $t.Detail = "$($r.Detail) Your setting was restored, but the backup record could not be updated ($recordError). The backup entry with your original values was kept, so running Undo again is safe."
-                    $sum.RecordNotUpdated++
-                } else { $t.Detail = $r.Detail }
-                if ($t.Restart) { $sum.Restart = $true }
-            } elseif ($r.Manual) { $t.Result = 'Manual'; $t.Detail = $r.Detail; $sum.Manual++ }   # entry kept until the user confirms
-            else { $t.Result = 'Failed'; $t.Detail = $r.Detail; $sum.Failed++ }
-        } catch { $t.Result = 'Failed'; $t.Detail = "Unexpected error while undoing: $($_.Exception.Message) (the backup is kept, so you can try Undo again)"; $sum.Failed++ }
-        if ($OnProgress) { & $OnProgress $t 'done' }
+# Undoes one tweak from the backup currently selected. For a shared machine setting (-Shared) only the last account that
+# relies on it restores the true original; an earlier account is taken off the list and the setting stays (result
+# 'Shared'). -ForAll restores the original for every account at once (the user confirmed this).
+function Invoke-LioUndoEntry($t, $sum, [scriptblock]$OnProgress, [switch]$Shared, [switch]$ForAll) {
+    $e = Get-LioBackupEntry $t.Id
+    if (-not $e) { return }
+    if ($Shared) {
+        [void](Remove-LioGoneOwners $t.Id); $e = Get-LioBackupEntry $t.Id
+        $owners = @(Get-LioEntryOwners $e); $me = $script:Ctx.Sid
+        if (-not $ForAll -and $owners.Count -and $owners -notcontains $me) { return }   # another account's change: nothing for this account to undo
+        if (-not $ForAll -and $owners.Count -gt 1) {
+            if ($OnProgress) { & $OnProgress $t 'working' }
+            [void](Remove-LioSharedOwner $t.Id)
+            $others = $owners.Count - 1
+            $t.Result = 'Shared'; $sum.Shared++
+            $t.Detail = "Left as it is: $others other Windows account(s) on this PC still rely on this setting. It goes back to its original value when the last of them undoes it (or choose to restore it for every account)."
+            if ($OnProgress) { & $OnProgress $t 'done' }
+            return
+        }
     }
-    if ($sum.Restart) { Add-LioRestartReasons @('Undoing earlier changes') }
-    # Remove registry folders that Void Gaming Tweaks created, if they are empty again
+    if ($OnProgress) { & $OnProgress $t 'working' }
+    try {
+        $why = Test-LioSafeUndo $t $e
+        $r = if ($why) { @{ Ok = $false; Detail = "Backup not used - $why. Nothing was changed for this item." } }
+             elseif ($t.Custom) { & $t.Custom.Undo $e } else { Invoke-LioRegTweakUndo $t $e }
+        if ($r.Ok) {
+            $recordError = $null
+            try { Remove-LioBackupEntry $t.Id } catch { $recordError = $_.Exception.Message -replace ',? so nothing was changed\.?\s*$', '' }   # the setting is already back either way; 'nothing was changed' would be untrue here
+            if ($t.After) { & $t.After }
+            $t.Result = 'Restored'; $sum.Restored++
+            if ($recordError) {
+                $t.Detail = "$($r.Detail) Your setting was restored, but the backup record could not be updated ($recordError). The backup entry with your original values was kept, so running Undo again is safe."
+                $sum.RecordNotUpdated++
+            } else { $t.Detail = $r.Detail }
+            if ($t.Restart) { $sum.Restart = $true }
+        } elseif ($r.Manual) { $t.Result = 'Manual'; $t.Detail = $r.Detail; $sum.Manual++ }   # entry kept until the user confirms
+        else { $t.Result = 'Failed'; $t.Detail = $r.Detail; $sum.Failed++ }
+    } catch { $t.Result = 'Failed'; $t.Detail = "Unexpected error while undoing: $($_.Exception.Message) (the backup is kept, so you can try Undo again)"; $sum.Failed++ }
+    if ($OnProgress) { & $OnProgress $t 'done' }
+}
+# Removes registry folders recorded in the selected backup as created by Void Gaming Tweaks, if they are empty again
+function Remove-LioCreatedKeys($sum, [switch]$OnlyIfAny) {
     $keys = @($script:Backup['_createdKeys']) | Where-Object { $_ }
+    if ($OnlyIfAny -and -not @($keys).Count) { return }
     $left = @()
     foreach ($k in ($keys | Sort-Object Length -Descending)) {
         if (-not (Test-LioSafeCreatedKey $k)) { continue }   # only folders Void Gaming Tweaks itself creates
@@ -1514,7 +1955,32 @@ function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
         } catch { $left += $k }
     }
     if ($left.Count) { $script:Backup['_createdKeys'] = $left } elseif ($script:Backup.ContainsKey('_createdKeys')) { $script:Backup.Remove('_createdKeys') }
-    try { Save-LioBackup } catch { $sum.SaveError = $_.Exception.Message -replace ',? so nothing was changed\.?\s*$', '' }   # reported with the summary; the backup on disk is unchanged
+    try { Save-LioBackup } catch { if (-not $sum.SaveError) { $sum.SaveError = $_.Exception.Message -replace ',? so nothing was changed\.?\s*$', '' } }   # reported with the summary; the backup on disk is unchanged
+}
+function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress, [switch]$ForAllAccounts) {
+    # Restored counts settings that are really back in Windows. RecordNotUpdated counts those whose backup entry could
+    # not be removed afterwards: the entry (with the original values) is kept, so running Undo again is safe.
+    # Manual counts entries Lio no longer undoes itself (refresh rate): the steps are shown and the entry is kept until
+    # the user confirms with Confirm-LioManualUndo. Shared counts shared settings left on because other accounts rely on them.
+    $sum = [ordered]@{ Restored = 0; Failed = 0; Manual = 0; Shared = 0; RecordNotUpdated = 0; Restart = $false; Blocked = $false; BlockedDetail = $null; SaveError = $null }
+    if (-not (Test-LioBackupBlocked) -and (Use-LioStore 'Account' { Test-LioBackupFileChanged })) { Use-LioStore 'Account' { Set-LioChangedOnDisk } }
+    if (Test-LioBackupBlocked) { $sum.Blocked = $true; $sum.BlockedDetail = Get-LioBackupBlockedText; return $sum }   # nothing is changed, the file is not touched
+    $machine = $null
+    if (@($Tweaks | Where-Object { Test-LioMachineTweak $_ }).Count) { $machine = Open-LioMachineStore }
+    try {
+        foreach ($t in $Tweaks) {
+            if (Test-LioMachineTweak $t) {
+                if (-not $machine.Ok) {
+                    if (Use-LioStore 'Machine' { Get-LioBackupEntry $t.Id }) { $t.Result = 'Failed'; $t.Detail = $machine.Problem; $sum.Failed++; if ($OnProgress) { & $OnProgress $t 'done' } }
+                    continue
+                }
+                Use-LioStore 'Machine' { Invoke-LioUndoEntry $t $sum $OnProgress -Shared -ForAll:$ForAllAccounts }
+            } else { Invoke-LioUndoEntry $t $sum $OnProgress }
+        }
+        if ($sum.Restart) { Add-LioRestartReasons @('Undoing earlier changes') }
+        Remove-LioCreatedKeys $sum
+        if ($machine -and $machine.Ok) { Use-LioStore 'Machine' { Remove-LioCreatedKeys $sum -OnlyIfAny } }
+    } finally { if ($machine -and $machine.Ok) { Exit-LioMachineLock } }
     return $sum
 }
 

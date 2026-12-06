@@ -1,0 +1,36 @@
+{
+  "dns": [
+    {
+      "guid": "{4F1A2B3C-1111-2222-3333-444455556666}",
+      "index": 7,
+      "name": "Ethernet",
+      "staticServers": "192.168.1.10,8.8.8.8"
+    },
+    {
+      "guid": "{9A8B7C6D-AAAA-BBBB-CCCC-DDDDEEEEFFFF}",
+      "index": 12,
+      "name": "Wi-Fi",
+      "staticServers": ""
+    }
+  ],
+  "created": "2026-12-06T15:44:50",
+  "usbSuspend": null,
+  "powerPrevious": null,
+  "powerCreated": null,
+  "registry": [
+    {
+      "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+      "Name": "NetworkThrottlingIndex",
+      "Existed": true,
+      "Type": "DWord",
+      "Value": 10
+    },
+    {
+      "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization",
+      "Name": "DODownloadMode",
+      "Existed": false,
+      "Type": null,
+      "Value": null
+    }
+  ]
+}

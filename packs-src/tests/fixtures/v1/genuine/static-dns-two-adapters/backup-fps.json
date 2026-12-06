@@ -1,0 +1,51 @@
+{
+  "dns": [],
+  "created": "2026-12-06T15:44:50",
+  "usbSuspend": null,
+  "powerPrevious": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+  "powerCreated": "f9615f94-d142-479c-8804-c1126697e021",
+  "registry": [
+    {
+      "Path": "HKCU:\\Software\\Microsoft\\GameBar",
+      "Name": "AutoGameModeEnabled",
+      "Existed": false,
+      "Type": null,
+      "Value": null
+    },
+    {
+      "Path": "HKCU:\\Software\\Microsoft\\GameBar",
+      "Name": "AllowAutoGameMode",
+      "Existed": false,
+      "Type": null,
+      "Value": null
+    },
+    {
+      "Path": "HKCU:\\System\\GameConfigStore",
+      "Name": "GameDVR_Enabled",
+      "Existed": true,
+      "Type": "DWord",
+      "Value": 1
+    },
+    {
+      "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+      "Name": "AppCaptureEnabled",
+      "Existed": true,
+      "Type": "DWord",
+      "Value": 1
+    },
+    {
+      "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+      "Name": "HwSchMode",
+      "Existed": true,
+      "Type": "DWord",
+      "Value": 1
+    },
+    {
+      "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+      "Name": "EnableTransparency",
+      "Existed": true,
+      "Type": "DWord",
+      "Value": 1
+    }
+  ]
+}

@@ -71,6 +71,31 @@ $origIni = "[/Script/FortniteGame.FortGameUserSettings]`r`nbUseVSync=True`r`nbMo
 New-Item -ItemType Directory $script:LioRoot -Force | Out-Null
 $script:Ctx.Sid = 'S-1-5-21-111-1001'; $script:Ctx.UserName = 'PC\gamer'; $script:Ctx.ProfilePath = $profile; $script:Ctx.SameUser = $true
 $script:BackupFile = Join-Path $script:LioRoot "backup-$($script:Ctx.Sid).json"
+# Since 2026-12-06 the engine saves, applies and undoes only while it holds this account's lock, and checks the folder
+# permissions before every save (both covered by test-safety.ps1). Here the folder counts as protected and the lock is
+# taken once. Older engines have none of these functions, so nothing changes when they are tested.
+$lockSrc = @'
+function Get-LioAclInfo([string]$Path) { @{ OwnerSid = 'S-1-5-32-544'; Protected = $true; Rules = @(); IsLink = $false } }
+function Invoke-LioNativeChecked($Exe, [object[]]$ArgList) { @{ Output = @(); ExitCode = 0 } }
+function Test-LioAccountExists([string]$Sid) { $true }
+if (Get-Command Enter-LioBackupLock -ErrorAction SilentlyContinue) { function Test-LioAdmin { $true }; if (-not (Enter-LioBackupLock 30)) { throw 'could not take the account lock' } }
+'@
+. ([scriptblock]::Create($lockSrc))
+# Since 2026-12-06 the power plan is a setting shared by every account, so its record lives in the shared machine backup
+# (backup-machine.json). On older engines it is still in the account's own file. These helpers pick the right one.
+$script:HasMachineStore = [bool](Get-Command Get-LioMachineFile -ErrorAction SilentlyContinue)
+function Get-PlanFile { if ($script:HasMachineStore) { return (Get-LioMachineFile) }; return $script:BackupFile }
+function Get-PlanEntryInMemory { if ($script:HasMachineStore) { return (Use-LioStore 'Machine' { Get-LioBackupEntry 'power-plan' }) }; return (Get-LioBackupEntry 'power-plan') }
+function Set-PlanRecord($Entry) {
+    if (-not $script:HasMachineStore) { $script:Backup['power-plan'] = $Entry; Save-LioBackup; return }
+    if (-not (Enter-LioMachineLock 30)) { throw 'could not take the shared lock' }
+    try { Use-LioStore 'Machine' { Read-LioBackupStore; $h = $Entry.Clone(); $h['Owners'] = @($script:Ctx.Sid); $script:Backup['power-plan'] = $h; Save-LioBackup } } finally { Exit-LioMachineLock }
+}
+function New-MachineFile {   # an empty, valid shared backup (so a later save replaces it and keeps a .bak)
+    if (-not $script:HasMachineStore) { return }
+    if (-not (Enter-LioMachineLock 30)) { throw 'could not take the shared lock' }
+    try { Use-LioStore 'Machine' { Read-LioBackupStore; Save-LioBackup } } finally { Exit-LioMachineLock }
+}
 $copyName = "Fortnite-GameUserSettings-$($script:Ctx.Sid).backup.ini"
 $copyPath = Join-Path $script:LioRoot $copyName
 
@@ -81,6 +106,7 @@ function Reset-Lab {
     $script:REG["$(Get-LioUserPath 'System\GameConfigStore')|GameDVR_Enabled"] = @{ Kind = 'DWord'; Value = 1 }
     $script:REG["$(Get-LioUserPath 'Software\Microsoft\Windows\CurrentVersion\GameDVR')|AppCaptureEnabled"] = @{ Kind = 'DWord'; Value = 1 }
     Get-ChildItem -LiteralPath $script:LioRoot -File -Force -ErrorAction SilentlyContinue | Remove-Item -Force
+    if ($script:HasMachineStore) { Use-LioStore 'Machine' { $script:Backup = @{}; $script:BackupState = 'NotLoaded'; $script:BackupHash = $null } }
     Set-Content -LiteralPath $cfg -Value $origIni -NoNewline
 }
 function Get-Tweak($id) { $t = Get-LioTweaks @('fps', 'input', 'network') | Where-Object Id -eq $id; Invoke-LioScan @($t); $t.Selected = $true; return $t }
@@ -355,32 +381,32 @@ function Invoke-Powercfg {
 }
 function Test-LioOnBattery { return $false }
 $balanced = '381b4222-f694-41f0-9685-ff5bb260df2e'; $highPerf = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'; $userPlan = '11111111-2222-3333-4444-555555555555'
+$pf = Get-PlanFile; $pbak = "$pf.bak"
 function New-PlanLab {
     $script:PC = @{ Plans = [ordered]@{ $balanced = 'Balanced'; $highPerf = 'High performance'; $userPlan = 'My own plan' }; Active = $balanced }
     $script:PlanDeleteWorks = $true
-    New-BakLab
-    [IO.File]::WriteAllBytes($bak, [byte[]](0, 159, 146, 150, 255))   # damaged .bak whose copy will fail -> every save is refused
+    New-BakLab; New-MachineFile
+    [IO.File]::WriteAllBytes($pbak, [byte[]](0, 159, 146, 150, 255))   # damaged .bak whose copy will fail -> every save is refused
 }
 function Get-PlanState { return (@($script:PC.Plans.Keys | Sort-Object | ForEach-Object { "$_=$($script:PC.Plans[$_])" }) -join '; ') }
 
 # E1: no power-plan entry yet; the backup save is refused after the plan would be created
-New-PlanLab; $plans0 = Get-PlanState; $hMain = Get-Hash $script:BackupFile; $hBak = Get-Hash $bak
+New-PlanLab; $plans0 = Get-PlanState; $hMain = Get-Hash $pf; $hBak = Get-Hash $pbak
 $t = Get-Tweak 'power-plan'
 & { function Save-LioBackupSupportCopy { return $null }; [void](Invoke-LioApply @($t) $null) }
 Check ((Get-PlanState) -eq $plans0) "E1 refused save: no new power plan left behind ($($script:PC.Plans.Count) plans: $(@($script:PC.Plans.Values) -join ', '))"
-Check ($script:PC.Active -eq $balanced -and $t.Result -eq 'Failed' -and (Get-Hash $script:BackupFile) -eq $hMain -and (Get-Hash $bak) -eq $hBak) "E1 refused save: active plan, main backup and .bak unchanged; reported as failed ($($t.Result))"
+Check ($script:PC.Active -eq $balanced -and $t.Result -eq 'Failed' -and (Get-Hash $pf) -eq $hMain -and (Get-Hash $pbak) -eq $hBak) "E1 refused save: active plan, main backup and .bak unchanged; reported as failed ($($t.Result))"
 Check ($t.Detail -match '(?i)no power plan was created|removed again') "E1 refused save: the message says no plan was left behind ($($t.Detail))"
 
 # E2: a power-plan entry already exists but its plan was deleted (so a new one is made); the save is refused
 New-PlanLab
-$script:Backup['power-plan'] = @{ Type = 'plan'; Previous = $balanced; Created = '99999999-8888-7777-6666-555555555555' }   # that plan no longer exists
-Save-LioBackup   # saved normally: the damaged .bak is copied first, then replaced
-[IO.File]::WriteAllBytes($bak, [byte[]](0, 159, 146, 150, 255))
-$plans0 = Get-PlanState; $hMain = Get-Hash $script:BackupFile
+Set-PlanRecord @{ Type = 'plan'; Previous = $balanced; Created = '99999999-8888-7777-6666-555555555555' }   # that plan no longer exists; saved normally: the damaged .bak is copied first, then replaced
+[IO.File]::WriteAllBytes($pbak, [byte[]](0, 159, 146, 150, 255))
+$plans0 = Get-PlanState; $hMain = Get-Hash $pf
 $t = Get-Tweak 'power-plan'
 & { function Save-LioBackupSupportCopy { return $null }; [void](Invoke-LioApply @($t) $null) }
-Check ((Get-PlanState) -eq $plans0 -and (Get-Hash $script:BackupFile) -eq $hMain) "E2 existing entry, refused save: no new plan left behind, main backup unchanged ($(@($script:PC.Plans.Values) -join ', '))"
-Check ([string]$script:Backup['power-plan'].Created -eq '99999999-8888-7777-6666-555555555555') 'E2 existing entry, refused save: the entry in memory is put back as it was'
+Check ((Get-PlanState) -eq $plans0 -and (Get-Hash $pf) -eq $hMain) "E2 existing entry, refused save: no new plan left behind, main backup unchanged ($(@($script:PC.Plans.Values) -join ', '))"
+Check ([string](Get-PlanEntryInMemory).Created -eq '99999999-8888-7777-6666-555555555555') 'E2 existing entry, refused save: the entry in memory is put back as it was'
 
 # E3: the new plan cannot be deleted either -> reported plainly, and pre-existing plans are never deleted
 New-PlanLab; $script:PlanDeleteWorks = $false
@@ -390,9 +416,9 @@ Check ($t.Result -eq 'Failed' -and ($script:PC.Plans.Count -eq 3 -or ($t.Detail 
 Check ($script:PC.Plans.Contains($balanced) -and $script:PC.Plans.Contains($highPerf) -and $script:PC.Plans.Contains($userPlan)) 'E3 every power plan that existed before is still there'
 
 # E4: normal case still works - plan created, recorded and active; Undo removes only that plan
-New-PlanLab; Remove-Item -LiteralPath $bak -Force   # healthy again
+New-PlanLab; Remove-Item -LiteralPath $pbak -Force   # healthy again
 $t = Get-Tweak 'power-plan'; [void](Invoke-LioApply @($t) $null); Read-LioBackup
-$created = [string](Get-LioBackupEntry 'power-plan').Created
+$created = [string](Get-PlanEntryInMemory).Created
 Check ($t.Result -eq 'Applied' -and $created -and $script:PC.Active -eq $created -and $script:PC.Plans[$created] -eq 'Void Gaming Tweaks Performance') "E4 normal save: plan created, recorded and active ($($t.Result))"
 [void](Invoke-LioUndo @(Get-Tweak 'power-plan') $null)
 Check ($script:PC.Active -eq $balanced -and -not $script:PC.Plans.Contains($created) -and $script:PC.Plans.Contains($userPlan) -and $script:PC.Plans.Contains($highPerf)) 'E4 Undo removes only the plan Lio created and switches back'
@@ -554,11 +580,16 @@ function Invoke-LioChild([string]$Code, [string]$KillAt, [switch]$Registry) {
     $pre = "`$ErrorActionPreference = 'Stop'`n`$env:SystemRoot = '$env:SystemRoot'`n. '$enginePath'`n" +
            "`$script:Ctx.Sid = '$($script:Ctx.Sid)'; `$script:Ctx.UserName = 'PC\gamer'; `$script:Ctx.ProfilePath = '$profile'; `$script:Ctx.SameUser = `$true`n" +
            "`$script:BackupFile = '$($script:BackupFile)'`nfunction Test-LioFortniteRunning { return `$false }`n"
-    $body = $pre + $fakeStateSrc + "`n" + $fakePowerSrc + "`n" + $(if ($Registry) { $fakeRegSrc + "`n" } else { '' }) + "Read-LioBackup`n" + $Code
+    $body = $pre + $lockSrc + "`n" + $fakeStateSrc + "`n" + $fakePowerSrc + "`n" + $(if ($Registry) { $fakeRegSrc + "`n" } else { '' }) + "Read-LioBackup`n" + $Code
     [IO.File]::WriteAllText($f, $body)
     $fakeRoot = $env:SystemRoot; $env:SystemRoot = $script:OrigSystemRoot; $env:LIO_KILL = $KillAt
+    $lock = [bool](Get-Command Exit-LioLock -ErrorAction SilentlyContinue)
+    if ($lock) { Exit-LioLock (Get-LioBackupLockName) -All }   # the child is another copy of the app for the same account: it needs the account's lock
     try { $o = & $hostExe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $f 2>&1 | Out-String; $code = $LASTEXITCODE }
-    finally { $env:SystemRoot = $fakeRoot; Remove-Item env:LIO_KILL -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+    finally {
+        $env:SystemRoot = $fakeRoot; Remove-Item env:LIO_KILL -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue
+        if ($lock -and -not (Enter-LioBackupLock 30)) { throw 'could not take the account lock back after the child process' }
+    }
     return @{ Out = $o; Exit = $code; Killed = ($o -notmatch 'CHILD-END') }
 }
 $applyCode = "`$t = Get-LioTweaks @('fps', 'input', 'network') | Where-Object Id -eq 'power-plan'; Invoke-LioScan @(`$t); `$t.Selected = `$true; [void](Invoke-LioApply @(`$t) `$null); 'RESULT=' + `$t.Result + ' DETAIL=' + `$t.Detail; 'CHILD-END'"
@@ -573,7 +604,7 @@ function New-PlanCrashLab([switch]$NoHigh, [switch]$IgnoreDest, [switch]$NoDelet
 }
 function Get-NewPlans { return @((Get-FakePC).Plans.Keys | Where-Object { $_ -notin $script:PlansAtStart }) }
 function Test-StartPlansKept { $s = Get-FakePC; return (@($script:PlansAtStart | Where-Object { -not $s.Plans.Contains($_) }).Count -eq 0) }
-function Get-DiskPlanEntry { $r = Read-LioBackupFile $script:BackupFile; if ($r.Entries.ContainsKey('power-plan')) { return $r.Entries['power-plan'] }; return $null }
+function Get-DiskPlanEntry { $r = Read-LioBackupFile (Get-PlanFile); if ($r.Entries.ContainsKey('power-plan')) { return $r.Entries['power-plan'] }; return $null }
 
 # G1: killed right after Windows created the plan (before it was renamed or switched to)
 New-PlanCrashLab; $c = Invoke-LioChild $applyCode 'after:create'
@@ -613,7 +644,7 @@ Check ($c.Out -match 'RESULT=Applied' -and $new.Count -eq 1 -and [string]$e.Crea
 
 # G6: an entry already exists but its plan was deleted; killed right after the replacement plan was created
 New-PlanCrashLab
-$script:Backup['power-plan'] = @{ Type = 'plan'; Previous = $balanced; Created = '99999999-8888-7777-6666-555555555555' }; Save-LioBackup
+Set-PlanRecord @{ Type = 'plan'; Previous = $balanced; Created = '99999999-8888-7777-6666-555555555555' }
 $c = Invoke-LioChild $applyCode 'after:create'; $new = @(Get-NewPlans); $e = Get-DiskPlanEntry
 Check ($c.Killed -and $new.Count -eq 1 -and [string]$e.Created -eq $new[0]) "G6 existing entry: after the crash the entry already holds the new plan's ID (recorded '$($e.Created)')"
 $u = Invoke-LioChild $undoCode
@@ -780,7 +811,7 @@ $u = Invoke-LioChild $undoCode
 Check ($u.Out -match 'RESTORED=1' -and (Get-FakePC).Overlay -eq $overlayStart -and (Test-StartPlansKept) -and (Test-NoUnrelatedDelete)) "J2 Undo puts the original power mode back; no plan deleted (power mode now $((Get-FakePC).Overlay))"
 # J3: the stale record still holds a real restore target (previous plan exists and is not the active one) -> kept, power mode untouched
 New-PlanCrashLab -NoHigh
-$script:Backup['power-plan'] = @{ Type = 'plan'; Previous = $userPlan; Created = '99999999-8888-7777-6666-555555555555' }; Save-LioBackup
+Set-PlanRecord @{ Type = 'plan'; Previous = $userPlan; Created = '99999999-8888-7777-6666-555555555555' }
 $c = Invoke-LioChild $applyCode; $e = Get-DiskPlanEntry
 Check ($c.Out -match 'RESULT=Failed' -and (Get-FakePC).Overlay -eq $overlayStart -and $c.Out -match 'Undo' -and $e.Type -eq 'plan' -and [string]$e.Previous -eq $userPlan -and [string]$e.Created -eq '99999999-8888-7777-6666-555555555555') "J3 previous plan still restorable: record kept with the same data, power mode NOT changed, user told to Undo first ($(Get-ChildLine $c 'RESULT='))"
 $u = Invoke-LioChild $undoCode
@@ -794,14 +825,15 @@ Check ($c.Out -match 'RESULT=Failed' -and (Get-FakePC).Overlay -eq $overlayStart
 Check ((Test-StartPlansKept) -and (Test-NoUnrelatedDelete) -and @(Get-NewPlans).Count -eq 0) 'J4 no plan left behind and none deleted that was there before'
 # J5: killed in the middle of the save that clears the stale record -> afterwards the record is either the old one or gone, never half; power mode untouched; Undo works
 New-G4State
-$c = Invoke-LioChild $applyCode 'save-readback:3'; $e = Get-DiskPlanEntry; $st = (Read-LioBackupFile $script:BackupFile).State
+$c = Invoke-LioChild $applyCode 'save-readback:3'; $e = Get-DiskPlanEntry; $st = (Read-LioBackupFile (Get-PlanFile)).State
 Check ($c.Killed -and $st -eq 'Ok' -and (Get-FakePC).Overlay -eq $overlayStart -and $e.Type -eq 'plan' -and [string]$e.Created -eq $script:StaleId) "J5 killed while clearing the stale record: backup readable, old record intact, power mode untouched (state $st)"
 $u = Invoke-LioChild $undoCode
 Check ($u.Out -match 'RESTORED=1' -and (Get-FakePC).Overlay -eq $overlayStart -and (Test-StartPlansKept) -and (Test-NoUnrelatedDelete) -and -not (Get-DiskPlanEntry)) 'J5 Undo in a new session clears it; nothing deleted, power mode as at the start'
 # J6: power mode is never changed while another kind of power record is in the backup (guard in the power-mode code itself)
 New-PlanCrashLab -NoHigh
-$script:Backup['power-plan'] = @{ Type = 'plan'; Previous = $balanced; Created = '99999999-8888-7777-6666-555555555555' }; Save-LioBackup
-$c = Invoke-LioChild "`$o = Invoke-LioOverlayApply; 'OVERLAY=' + `$o.Ok + ' ' + `$o.Detail; 'CHILD-END'"
+Set-PlanRecord @{ Type = 'plan'; Previous = $balanced; Created = '99999999-8888-7777-6666-555555555555' }
+# (since 2026-12-06 the power record is in the shared machine backup, so the power-mode code runs with it selected, as Apply does)
+$c = Invoke-LioChild "if (Get-Command Open-LioMachineStore -ErrorAction SilentlyContinue) { [void](Open-LioMachineStore); `$o = Use-LioStore 'Machine' { Invoke-LioOverlayApply } } else { `$o = Invoke-LioOverlayApply }; 'OVERLAY=' + `$o.Ok + ' ' + `$o.Detail; 'CHILD-END'"
 Check ($c.Out -match 'OVERLAY=False' -and (Get-FakePC).Overlay -eq $overlayStart -and (Get-DiskPlanEntry).Type -eq 'plan') "J6 power-mode code refuses to run without its own record ($(Get-ChildLine $c 'OVERLAY='))"
 Remove-Item env:LIO_FAKE_PC -ErrorAction SilentlyContinue
 

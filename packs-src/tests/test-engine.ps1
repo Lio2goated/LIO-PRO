@@ -103,8 +103,13 @@ Set-Content $cfg $origIni
 
 # Context: player account differs from the admin who approved
 $script:Ctx.Sid = 'S-1-5-21-111-1001'; $script:Ctx.UserName = 'PC\gamer'; $script:Ctx.ProfilePath = $profile; $script:Ctx.SameUser = $false
-$script:BackupFile = Join-Path $script:LioRoot "backup-$($script:Ctx.Sid).json"
-Read-LioBackup
+# Folder permissions, locks and accounts are covered by test-safety.ps1; here the folder is simply protected
+function Get-LioAclInfo([string]$Path) { @{ OwnerSid = 'S-1-5-32-544'; Protected = $true; Rules = @(); IsLink = $false } }
+function Invoke-LioNativeChecked($Exe, [object[]]$ArgList) { @{ Output = @(); ExitCode = 0 } }
+function Test-LioAccountExists([string]$Sid) { $true }
+function Test-LioAdmin { $true }
+$session = Open-LioSession
+Check ($session.Ok) "session opened (account lock taken, folder checked): $($session.State) $($session.Problem)"
 function Get-CimInstance { param($ClassName, $Filter, $ErrorAction) if ($ClassName -eq 'Win32_OperatingSystem') { [pscustomobject]@{ LastBootUpTime = $script:BootTime } } }
 $script:BootTime = (Get-Date).AddHours(-3)
 
@@ -154,6 +159,15 @@ Check ((Get-LioReg (Get-LioMachinePath 'SOFTWARE\Microsoft\Windows NT\CurrentVer
 $dx = & $u 'Software\Microsoft\DirectX\UserGpuPreferences' 'DirectXUserGlobalSettings'
 Check ($dx -match 'VRROptimizeEnable=0' -and $dx -match 'SwapEffectUpgradeEnable=1') "windowed opt merged ($dx)"
 Check ((& $u 'Software\Microsoft\DirectX\UserGpuPreferences' $exe) -eq 'GpuPreference=2;') 'Fortnite GPU pref'
+# Exact values for the four tweaks the 2026-12-06 review found without apply assertions
+$vfx = @(@((& $u 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency'), (& $u 'Control Panel\Desktop\WindowMetrics' 'MinAnimate'), (& $u 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAnimations'), (& $u 'Control Panel\Desktop' 'MenuShowDelay')))
+Check ($vfx[0] -eq 0 -and (Get-LioReg (Get-LioUserPath 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') 'EnableTransparency').Kind -eq 'DWord' -and $vfx[1] -eq '0' -and $vfx[2] -eq 0 -and $vfx[3] -eq '100') "visual-effects exact values (transparency DWord 0, MinAnimate '0', TaskbarAnimations 0, MenuShowDelay '100'; got $($vfx -join ', '))"
+$cdm = 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+$tips = @((& $u $cdm 'SubscribedContent-338389Enabled'), (& $u $cdm 'SystemPaneSuggestionsEnabled'), (& $u $cdm 'SoftLandingEnabled'), (& $u 'Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement' 'ScoobeSystemSettingEnabled'))
+Check (@($tips | Where-Object { $_ -ne 0 }).Count -eq 0 -and $tips.Count -eq 4) "windows-tips exact values (all four DWord 0; got $($tips -join ', '))"
+Check ((& $u 'Control Panel\Keyboard' 'KeyboardDelay') -eq '0' -and (& $u 'Control Panel\Keyboard' 'KeyboardSpeed') -eq '31') "keyboard-repeat exact values (KeyboardDelay '0', KeyboardSpeed '31')"
+$dop = Get-LioReg (Get-LioMachinePath 'SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization') 'DODownloadMode'
+Check ($dop.Kind -eq 'DWord' -and $dop.Value -eq 0) "delivery-optimization exact value (machine policy DODownloadMode DWord 0; got $($dop.Kind) $($dop.Value))"
 Check ($script:DISP[0].CurrentHz -eq 60 -and $script:DispSets -eq 0 -and -not $script:Backup.ContainsKey('refresh-rate')) "refresh rate NOT changed by Optimize (still $($script:DISP[0].CurrentHz) Hz, $script:DispSets display change(s), no backup entry)"
 Check ($script:PC.Active -ne '381b4222-f694-41f0-9685-ff5bb260df2e' -and $script:PC.Plans[$script:PC.Active] -eq 'Void Gaming Tweaks Performance') 'power plan active'
 Check ($script:PC.Usb[$script:PC.Active].Ac -eq 0) 'usb suspend off on active plan'
@@ -189,6 +203,20 @@ $diff = @()
 foreach ($k in $snapshot.Keys) { if (-not $script:REG.ContainsKey($k) -or [string]$script:REG[$k].Value -ne [string]$snapshot[$k].Value) { $diff += "changed $k" } }
 foreach ($k in $script:REG.Keys) { if (-not $snapshot.ContainsKey($k)) { $diff += "left $k" } }
 Check ($diff.Count -eq 0) ("registry restored exactly: " + ($diff -join '; '))
+$kinds = @(foreach ($k in $snapshot.Keys) { if ($script:REG.ContainsKey($k) -and [string]$script:REG[$k].Kind -ne [string]$snapshot[$k].Kind) { "$k $($snapshot[$k].Kind)->$($script:REG[$k].Kind)" } })
+Check ($kinds.Count -eq 0) ("registry value types restored exactly: " + ($kinds -join '; '))
+# The four changes that had no apply check: original type and value back, or removed if they did not exist before
+$four = @(
+    @((Get-LioUserPath 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'), 'EnableTransparency'), @((Get-LioUserPath 'Control Panel\Desktop\WindowMetrics'), 'MinAnimate'),
+    @((Get-LioUserPath 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'), 'TaskbarAnimations'), @((Get-LioUserPath 'Control Panel\Desktop'), 'MenuShowDelay'),
+    @((Get-LioUserPath 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'), 'SubscribedContent-338389Enabled'), @((Get-LioUserPath 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'), 'SystemPaneSuggestionsEnabled'),
+    @((Get-LioUserPath 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'), 'SoftLandingEnabled'), @((Get-LioUserPath 'Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement'), 'ScoobeSystemSettingEnabled'),
+    @((Get-LioUserPath 'Control Panel\Keyboard'), 'KeyboardDelay'), @((Get-LioUserPath 'Control Panel\Keyboard'), 'KeyboardSpeed'),
+    @((Get-LioMachinePath 'SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'), 'DODownloadMode'))
+$bad4 = @(foreach ($v in $four) { $k = "$($v[0])|$($v[1])"
+    if ($snapshot.ContainsKey($k)) { if (-not $script:REG.ContainsKey($k) -or $script:REG[$k].Kind -ne $snapshot[$k].Kind -or [string]$script:REG[$k].Value -ne [string]$snapshot[$k].Value) { "$($v[1]) not back" } }
+    elseif ($script:REG.ContainsKey($k)) { "$($v[1]) not removed" } })
+Check ($bad4.Count -eq 0) "visual-effects, windows-tips, keyboard-repeat, delivery-optimization: originals back with their types, or removed ($($bad4 -join '; '))"
 Check ($script:PC.Active -eq '381b4222-f694-41f0-9685-ff5bb260df2e') 'original plan restored'
 Check ($script:PC.Plans.Count -eq 2) 'lio plan deleted'
 Check ($script:DISP[0].CurrentHz -eq 60 -and $script:DispSets -eq 0) "refresh rate untouched by Undo ($script:DispSets display change(s))"

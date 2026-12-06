@@ -1,29 +1,43 @@
 <#
   =====================================================================
-   LIO TWEAKS - Windows performance packs
+   LIO TWEAKS - version 1 UNDO ONLY
    Created by slpet lio  -  https://liostweaks.netlify.app
 
-   Every setting is backed up BEFORE it is changed, and the Undo file
-   puts it back. Backups and logs are saved in:
+   This script only puts back settings that the original Lio Tweaks
+   version 1 changed. It cannot change anything else and cannot optimize.
+   Backups are read from your own account's folder:
        %LOCALAPPDATA%\LioTweaks
-   Nothing here edits game files, installs drivers, or touches anti-cheat.
+   Every backup file is checked completely before anything is changed:
+     - only the 16 settings version 1 ever changed can be restored;
+     - power plan and network adapter IDs, DNS addresses and USB power
+       values must have exactly the form version 1 wrote;
+     - the file must be small, not a link, and owned by you or by
+       Administrators/Windows.
+   If anything in a backup is unexpected, nothing at all is changed and the
+   backup is kept. A backup is deleted only after every setting in it was
+   restored. Run with -Mode Validate to check backups without changing anything.
   =====================================================================
 #>
 param(
     [ValidateSet('fps', 'input', 'network', 'all')]
     [string]$Pack = 'all',
 
-    [ValidateSet('Apply', 'Undo')]
-    [string]$Mode = 'Apply'
+    [ValidateSet('Undo', 'Validate', 'Apply')]
+    [string]$Mode = 'Undo',
+
+    # Validate only: check this one file (for support), print a JSON verdict, change nothing
+    [string]$BackupPath
 )
 
 $ErrorActionPreference = 'Stop'
-try { $Host.UI.RawUI.WindowTitle = "Lio Tweaks - $Pack - $Mode" } catch { }
-$BackupDir = Join-Path $env:LOCALAPPDATA 'LioTweaks'
+try { $Host.UI.RawUI.WindowTitle = "Lio Tweaks v1 - $Pack - $Mode" } catch { }
+# The account's real folder (not whatever the LOCALAPPDATA variable says)
+$BackupDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'LioTweaks'
 $PackNames = @{ fps = 'FPS Boost Pack'; input = 'Input Delay Pack'; network = 'Network & Ping Pack' }
 $script:Done = New-Object System.Collections.Generic.List[string]
 $script:Skipped = New-Object System.Collections.Generic.List[string]
 $script:NeedsRestart = $false
+$script:Failed = $false
 
 # ---------------------------------------------------------------------
 #  Output helpers
@@ -36,6 +50,7 @@ function Write-Title($text) {
 }
 function Write-Ok($text)   { Write-Host "  [OK]   $text" -ForegroundColor Green;  $script:Done.Add($text) }
 function Write-Skip($text) { Write-Host "  [SKIP] $text" -ForegroundColor Yellow; $script:Skipped.Add($text) }
+function Write-Fail($text) { Write-Host "  [NOT RESTORED] $text" -ForegroundColor Red; $script:Failed = $true }
 function Write-Info($text) { Write-Host "         $text" -ForegroundColor Gray }
 
 # ---------------------------------------------------------------------
@@ -45,56 +60,148 @@ function Test-Admin {
     $id = [Security.Principal.WindowsIdentity]::GetCurrent()
     return (New-Object Security.Principal.WindowsPrincipal($id)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
+function Get-V1FileOwnerSid($Path) {
+    try { return (Get-Acl -LiteralPath $Path).GetOwner([Security.Principal.SecurityIdentifier]).Value } catch { return $null }
+}
+function Get-V1TrustedOwners {
+    $t = @('S-1-5-32-544', 'S-1-5-18')   # Administrators, SYSTEM (version 1 always ran as administrator)
+    try { $t += [Security.Principal.WindowsIdentity]::GetCurrent().User.Value } catch { }
+    return $t
+}
+# The account whose desktop this window runs on (the person at the PC). Version 1 kept its backups in the folder of the
+# account that ran it as administrator; if an administrator approved the prompt for a standard user, that is not the
+# player's folder, so Undo refuses instead of restoring someone else's settings.
+function Get-V1DesktopSid {
+    try {
+        $session = (Get-Process -Id $PID).SessionId
+        $ex = Get-CimInstance Win32_Process -Filter "Name='explorer.exe' AND SessionId=$session" | Select-Object -First 1
+        if ($ex) { return (Invoke-CimMethod -InputObject $ex -MethodName GetOwnerSid).Sid }
+    } catch { }
+    return $null
+}
+function Get-V1CurrentSid { try { return [Security.Principal.WindowsIdentity]::GetCurrent().User.Value } catch { return $null } }
+function Test-V1SameAccount {
+    $me = Get-V1CurrentSid
+    $desk = Get-V1DesktopSid
+    if (-not $desk -or -not $me) { return $true }   # no desktop to compare with (e.g. a remote shell): the running account is used
+    return ($desk -eq $me)
+}
+function Test-V1Link($Path) {
+    try { return [bool]((Get-Item -LiteralPath $Path -Force -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint) } catch { return $false }
+}
 
 # ---------------------------------------------------------------------
-#  Backup file (one per pack). Re-running Apply keeps the ORIGINAL values.
+#  What version 1 could change (identical in every released version 1)
 # ---------------------------------------------------------------------
+$Allowed = @{
+    fps     = @('HKCU:\Software\Microsoft\GameBar|AutoGameModeEnabled', 'HKCU:\Software\Microsoft\GameBar|AllowAutoGameMode', 'HKCU:\System\GameConfigStore|GameDVR_Enabled',
+                'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR|AppCaptureEnabled', 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers|HwSchMode',
+                'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize|EnableTransparency')
+    input   = @('HKCU:\Control Panel\Mouse|MouseSpeed', 'HKCU:\Control Panel\Mouse|MouseThreshold1', 'HKCU:\Control Panel\Mouse|MouseThreshold2', 'HKCU:\Control Panel\Keyboard|KeyboardDelay',
+                'HKCU:\Control Panel\Keyboard|KeyboardSpeed', 'HKCU:\Control Panel\Accessibility\StickyKeys|Flags', 'HKCU:\Control Panel\Accessibility\Keyboard Response|Flags',
+                'HKCU:\Control Panel\Accessibility\ToggleKeys|Flags')
+    network = @('HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile|NetworkThrottlingIndex', 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization|DODownloadMode')
+}
+$AllowedType = @{ fps = 'DWord'; input = 'String'; network = 'DWord' }   # the type version 1 wrote, and Windows keeps, for each pack's settings
+$GuidOnly = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+$BuiltInPlans = @('381b4222-f694-41f0-9685-ff5bb260df2e', 'a1841308-3541-4fab-bc81-f71556f20b4a', '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', 'e9a42b02-d5df-448d-aa00-03f14749eb61')
+$LioPlanName = 'Lio Tweaks Performance'
+$MaxBytes = 64KB
+
 function Get-BackupPath($p) { Join-Path $BackupDir "backup-$p.json" }
-
-function Read-Backup($p) {
-    $path = Get-BackupPath $p
-    if (Test-Path $path) {
-        $raw = Get-Content -Path $path -Raw | ConvertFrom-Json
-        return @{
-            created        = $raw.created
-            registry       = @($raw.registry | Where-Object { $_ })
-            powerPrevious  = $raw.powerPrevious
-            powerCreated   = $raw.powerCreated
-            usbSuspend     = $raw.usbSuspend
-            dns            = @($raw.dns | Where-Object { $_ })
-        }
+function Test-IsObject($x) { return ($null -ne $x -and $x.PSObject.BaseObject -is [System.Management.Automation.PSCustomObject]) }
+function Test-IsInteger($x) { return ($x -is [int] -or $x -is [long] -or $x -is [int16] -or $x -is [byte]) }
+function Test-IpList([string]$Text) {
+    if ([string]::IsNullOrWhiteSpace($Text)) { return $true }
+    $parts = @($Text -split '[,\s]+' | Where-Object { $_ })
+    if ($parts.Count -gt 4) { return $false }
+    foreach ($ip in $parts) {
+        $x = $null
+        $form = ($ip -match '^\d{1,3}(\.\d{1,3}){3}$') -or ($ip -match '^[0-9a-fA-F:.]+$' -and $ip.Contains(':'))
+        if (-not $form -or -not [System.Net.IPAddress]::TryParse($ip, [ref]$x)) { return $false }
     }
-    return @{ created = (Get-Date).ToString('s'); registry = @(); powerPrevious = $null; powerCreated = $null; usbSuspend = $null; dns = @() }
+    return $true
 }
 
-function Save-Backup($p, $data) {
-    if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
-    $data | ConvertTo-Json -Depth 6 | Set-Content -Path (Get-BackupPath $p) -Encoding UTF8
+# Reads and checks one backup file completely. Changes nothing. Returns @{ State = Missing | Ok | Invalid; Problem; Data }.
+function Test-V1Backup([string]$p, [string]$Path) {
+    $r = @{ State = 'Invalid'; Problem = $null; Data = $null }
+    $path = if ($Path) { $Path } else { Get-BackupPath $p }
+    $dir = Split-Path -Parent $path
+    if (-not (Test-Path -LiteralPath $dir)) { $r.State = 'Missing'; return $r }
+    if (Test-V1Link $dir) { $r.Problem = "the folder $dir is a link to another location"; return $r }
+    if (-not (Test-Path -LiteralPath $path)) { $r.State = 'Missing'; return $r }
+    if (Test-V1Link $path) { $r.Problem = 'the backup file is a link to another file'; return $r }
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $r.Problem = 'a folder is where the backup file should be'; return $r }
+    try {
+        $owner = Get-V1FileOwnerSid $path
+        if ($owner -notin @(Get-V1TrustedOwners)) { $r.Problem = "the backup file belongs to another account ($owner)"; return $r }
+        $len = (Get-Item -LiteralPath $path -Force).Length
+        if ($len -eq 0) { $r.Problem = 'the file is empty'; return $r }
+        if ($len -gt $MaxBytes) { $r.Problem = 'the file is larger than 64 KB'; return $r }
+        $text = (New-Object Text.UTF8Encoding($false, $true)).GetString([IO.File]::ReadAllBytes($path))
+        if ($text.Length -and $text[0] -eq [char]0xFEFF) { $text = $text.Substring(1) }   # Windows PowerShell 5.1 wrote a byte order mark
+        $raw = $text | ConvertFrom-Json
+    } catch { $r.Problem = "the file could not be read ($($_.Exception.Message))"; return $r }
+    if (-not (Test-IsObject $raw)) { $r.Problem = 'the file does not contain a version 1 backup'; return $r }
+    $fields = @($raw.PSObject.Properties.Name)
+    $extra = @($fields | Where-Object { $_ -notin @('created', 'registry', 'powerPrevious', 'powerCreated', 'usbSuspend', 'dns') })
+    if ($extra.Count) { $r.Problem = "the file has fields version 1 never wrote ($($extra -join ', '))"; return $r }
+    if ($null -ne $raw.created -and ($raw.created -isnot [string] -and $raw.created -isnot [datetime])) { $r.Problem = 'the creation date is not valid'; return $r }
+
+    $reg = @(); $seen = @{}
+    foreach ($e in @($raw.registry | Where-Object { $null -ne $_ })) {
+        if (-not (Test-IsObject $e)) { $r.Problem = 'a registry entry is not valid'; return $r }
+        $ef = @($e.PSObject.Properties.Name)
+        if (@($ef | Where-Object { $_ -notin @('Path', 'Name', 'Existed', 'Type', 'Value') }).Count -or $ef.Count -ne 5) { $r.Problem = 'a registry entry has unexpected fields'; return $r }
+        $key = "$($e.Path)|$($e.Name)"
+        if ($e.Path -isnot [string] -or $e.Name -isnot [string] -or $key -notin $Allowed[$p]) { $r.Problem = "the backup names a setting this pack never changed ($($e.Path)\$($e.Name))"; return $r }
+        if ($seen.ContainsKey($key.ToLowerInvariant())) { $r.Problem = "the setting $key is listed twice"; return $r }
+        $seen[$key.ToLowerInvariant()] = $true
+        if ($e.Existed -isnot [bool]) { $r.Problem = "the setting $key is not valid"; return $r }
+        if ($e.Existed) {
+            if ($e.Type -ne $AllowedType[$p]) { $r.Problem = "the saved value of $key has the type '$($e.Type)', but this setting is always $($AllowedType[$p])"; return $r }
+            if ($e.Type -eq 'DWord') {
+                if (-not (Test-IsInteger $e.Value) -or [int64]$e.Value -lt [int32]::MinValue -or [int64]$e.Value -gt [uint32]::MaxValue) { $r.Problem = "the saved value of $key is not a valid number"; return $r }
+            } elseif ($e.Type -eq 'String') {
+                if ($e.Value -isnot [string] -or $e.Value.Length -gt 64 -or $e.Value -notmatch '^[\x20-\x7E]*$') { $r.Problem = "the saved value of $key is not valid"; return $r }
+            } else { $r.Problem = "the saved value of $key has a type version 1 never restored ($($e.Type))"; return $r }
+        } elseif ($null -ne $e.Type -or $null -ne $e.Value) { $r.Problem = "the setting $key is marked as not existing but has a value"; return $r }
+        $reg += $e
+    }
+
+    $prev = $raw.powerPrevious; $created = $raw.powerCreated
+    foreach ($g in @($prev, $created)) { if ($null -ne $g -and ($g -isnot [string] -or ($g -ne '' -and $g -notmatch $GuidOnly))) { $r.Problem = 'a power plan ID is not valid'; return $r } }
+    if (($prev -or $created) -and $p -ne 'fps') { $r.Problem = 'this pack never changed the power plan'; return $r }
+    if ($created) {
+        if ($created.ToLowerInvariant() -in $BuiltInPlans) { $r.Problem = 'the backup names a Windows built-in power plan as created by Lio Tweaks'; return $r }
+        if ($prev -and $created.ToLowerInvariant() -eq $prev.ToLowerInvariant()) { $r.Problem = 'the created power plan is the same as the previous one'; return $r }
+    }
+
+    $usb = $raw.usbSuspend
+    if ($null -ne $usb) {
+        if ($p -ne 'input') { $r.Problem = 'this pack never changed USB power settings'; return $r }
+        if (-not (Test-IsObject $usb) -or @($usb.PSObject.Properties.Name | Where-Object { $_ -notin @('scheme', 'ac', 'dc') }).Count) { $r.Problem = 'the USB power record is not valid'; return $r }
+        if ([string]$usb.scheme -notmatch $GuidOnly -or -not (Test-IsInteger $usb.ac) -or -not (Test-IsInteger $usb.dc) -or [int]$usb.ac -notin 0, 1 -or [int]$usb.dc -notin 0, 1) { $r.Problem = 'the USB power values are not valid'; return $r }
+    }
+
+    $dns = @()
+    foreach ($d in @($raw.dns | Where-Object { $null -ne $_ })) {
+        if ($p -ne 'network') { $r.Problem = 'this pack never changed DNS settings'; return $r }
+        if (-not (Test-IsObject $d) -or @($d.PSObject.Properties.Name | Where-Object { $_ -notin @('guid', 'index', 'name', 'staticServers') }).Count) { $r.Problem = 'a DNS record is not valid'; return $r }
+        if ([string]$d.guid -notmatch '^\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}$') { $r.Problem = 'a network adapter ID is not valid'; return $r }
+        if ($null -ne $d.name -and ($d.name -isnot [string] -or $d.name.Length -gt 256)) { $r.Problem = 'a network adapter name is not valid'; return $r }
+        if ($null -ne $d.staticServers -and ($d.staticServers -isnot [string] -or -not (Test-IpList $d.staticServers))) { $r.Problem = 'saved DNS servers are not valid IP addresses (at most 4)'; return $r }
+        $dns += $d
+    }
+    $r.State = 'Ok'
+    $r.Data = @{ registry = $reg; powerPrevious = $prev; powerCreated = $created; usbSuspend = $usb; dns = $dns }
+    return $r
 }
 
 # ---------------------------------------------------------------------
-#  Registry helpers (record the old value, then change it)
+#  Restore (only ever called with a backup that passed Test-V1Backup)
 # ---------------------------------------------------------------------
-function Get-RegState($Path, $Name) {
-    $state = [ordered]@{ Path = $Path; Name = $Name; Existed = $false; Type = $null; Value = $null }
-    if (Test-Path $Path) {
-        $key = Get-Item -Path $Path
-        if ($key.GetValueNames() -contains $Name) {
-            $state.Existed = $true
-            $state.Type = $key.GetValueKind($Name).ToString()
-            $state.Value = $key.GetValue($Name)
-        }
-    }
-    return $state
-}
-
-function Set-Reg($B, $Path, $Name, $Type, $Value) {
-    $already = $B.registry | Where-Object { $_.Path -eq $Path -and $_.Name -eq $Name }
-    if (-not $already) { $B.registry += , (Get-RegState $Path $Name) }
-    if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
-    New-ItemProperty -Path $Path -Name $Name -PropertyType $Type -Value $Value -Force | Out-Null
-}
-
 function Restore-Registry($B) {
     foreach ($e in @($B.registry)) {
         try {
@@ -104,17 +211,14 @@ function Restore-Registry($B) {
                 if ($e.Type -eq 'DWord') { $v = [int64]$v; if ($v -gt [int32]::MaxValue) { $v = [int32]($v - 4294967296) } }
                 New-ItemProperty -Path $e.Path -Name $e.Name -PropertyType $e.Type -Value $v -Force | Out-Null
             } elseif (Test-Path $e.Path) {
-                Remove-ItemProperty -Path $e.Path -Name $e.Name -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $e.Path -Name $e.Name -ErrorAction Stop
             }
         } catch {
-            Write-Skip "Couldn't restore $($e.Path)\$($e.Name): $($_.Exception.Message)"
+            if ($e.Existed -or $_.Exception.Message -notmatch 'does not exist|not exist at path|Property .* does not exist') { Write-Fail "Couldn't restore $($e.Path)\$($e.Name): $($_.Exception.Message)" }
         }
     }
 }
 
-# ---------------------------------------------------------------------
-#  Live-apply mouse/keyboard settings without signing out
-# ---------------------------------------------------------------------
 function Initialize-Native {
     if (-not ('Lio.Native' -as [type])) {
         Add-Type -Namespace Lio -Name Native -MemberDefinition @'
@@ -142,142 +246,39 @@ function Update-KeyboardLive {
     } catch { Write-Info 'Keyboard change will finish after you sign out or restart.' }
 }
 
-# ---------------------------------------------------------------------
-#  Power plan helpers
-# ---------------------------------------------------------------------
 $GuidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
-function Get-ActiveScheme { $o = (powercfg /getactivescheme) -join ' '; if ($o -match $GuidPattern) { return $Matches[0] } return $null }
-function Test-Scheme($guid) { if (-not $guid) { return $false }; return (((powercfg /list) -join ' ') -match [regex]::Escape($guid)) }
+function Get-ActiveScheme { $o = (powercfg /getactivescheme) -join ' '; if ($o -match $GuidPattern) { return $Matches[0].ToLowerInvariant() } return $null }
+function Get-SchemeLine($guid) { return (@(powercfg /list) | Where-Object { $_ -match [regex]::Escape($guid) } | Select-Object -First 1) }
+function Test-Scheme($guid) { if (-not $guid) { return $false }; return [bool](Get-SchemeLine $guid) }
 
 $UsbSub = '2a737441-1930-4402-8d77-b2bebba308a3'
 $UsbSet = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'
 function Get-UsbSuspend($scheme) {
     $out = (powercfg /query $scheme $UsbSub $UsbSet 2>$null) -join "`n"
     $hex = @([regex]::Matches($out, ':\s*0x([0-9a-fA-F]{8})') | ForEach-Object { [Convert]::ToInt32($_.Groups[1].Value, 16) })
-    if ($hex.Count -ge 2) { return @{ scheme = $scheme; ac = $hex[$hex.Count - 2]; dc = $hex[$hex.Count - 1] } }
-    return @{ scheme = $scheme; ac = 1; dc = 1 }      # Windows default: enabled
-}
-
-# ---------------------------------------------------------------------
-#  Ping test (shows before/after numbers honestly)
-# ---------------------------------------------------------------------
-function Measure-Ping($target = '1.1.1.1', $count = 10) {
-    $times = @()
-    for ($i = 0; $i -lt $count; $i++) {
-        try {
-            $r = Test-Connection -ComputerName $target -Count 1 -ErrorAction Stop
-            $t = if ($r.PSObject.Properties['ResponseTime']) { $r.ResponseTime } else { $r.Latency }
-            $times += [int]$t
-        } catch { }
-    }
-    $lost = $count - $times.Count
-    $avg = if ($times.Count) { [math]::Round(($times | Measure-Object -Average).Average) } else { $null }
-    return @{ avg = $avg; lost = $lost; count = $count }
-}
-function Show-Ping($label, $p) {
-    if ($null -eq $p.avg) { Write-Info "$label ping: no reply (check your internet connection)"; return }
-    Write-Info ("{0} ping to 1.1.1.1: {1} ms average, {2} of {3} packets lost" -f $label, $p.avg, $p.lost, $p.count)
-}
-
-# =====================================================================
-#  FPS BOOST PACK
-# =====================================================================
-function Invoke-FpsApply($B) {
-    # Game Mode on
-    Set-Reg $B 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled' 'DWord' 1
-    Set-Reg $B 'HKCU:\Software\Microsoft\GameBar' 'AllowAutoGameMode' 'DWord' 1
-    Write-Ok 'Game Mode turned on'
-
-    # Background game recording off (Xbox Game Bar capture)
-    Set-Reg $B 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' 'DWord' 0
-    Set-Reg $B 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' 'AppCaptureEnabled' 'DWord' 0
-    Write-Ok 'Background game recording (Game DVR) turned off'
-
-    # Hardware-accelerated GPU scheduling (used only if your graphics card supports it)
-    Set-Reg $B 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 'DWord' 2
-    $script:NeedsRestart = $true
-    Write-Ok 'Hardware-accelerated GPU scheduling turned on (supported graphics cards, after restart)'
-
-    # Window transparency off (lighter desktop effects)
-    Set-Reg $B 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency' 'DWord' 0
-    Write-Ok 'Window transparency effects turned off'
-
-    # High-performance power plan
-    $current = Get-ActiveScheme
-    if (-not $B.powerPrevious) { $B.powerPrevious = $current }
-    if ($B.powerCreated -and (Test-Scheme $B.powerCreated)) {
-        powercfg /setactive $B.powerCreated | Out-Null
-        Write-Ok 'Lio Tweaks performance power plan is active'
-    } else {
-        $created = $null
-        foreach ($base in @('e9a42b02-d5df-448d-aa00-03f14749eb61', '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c')) {   # Ultimate, then High performance
-            $out = (powercfg -duplicatescheme $base 2>$null) -join ' '
-            if ($out -match $GuidPattern) { $created = $Matches[0]; break }
-        }
-        if ($created) {
-            powercfg /changename $created 'Lio Tweaks Performance' 'Created by Lio Tweaks. Undo removes it.' | Out-Null
-            powercfg /setactive $created | Out-Null
-            $B.powerCreated = $created
-            Write-Ok "'Lio Tweaks Performance' power plan created and turned on"
-        } else {
-            Write-Skip 'Your PC does not offer a high-performance power plan (common on newer laptops). Set Windows power mode to Best performance in Settings > System > Power instead.'
-        }
-    }
-    if (Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue) {
-        Write-Info 'Laptop detected: the performance plan uses more battery. Keep the charger plugged in while gaming.'
-    }
-
-    # (Temporary-file cleanup removed: Lio Tweaks never deletes files it did not create.)
+    if ($hex.Count -ge 2) { return @{ ac = $hex[$hex.Count - 2]; dc = $hex[$hex.Count - 1] } }
+    return $null
 }
 
 function Invoke-FpsUndo($B) {
     Restore-Registry $B
     Write-Ok 'Game Mode, Game DVR, GPU scheduling and transparency settings restored'
     $script:NeedsRestart = $true
-    if ($B.powerPrevious -and (Test-Scheme $B.powerPrevious)) {
-        powercfg /setactive $B.powerPrevious | Out-Null
-        Write-Ok 'Your previous power plan is active again'
+    $prev = $B.powerPrevious; $created = $B.powerCreated
+    if ($prev -and (Test-Scheme $prev) -and (Get-ActiveScheme) -ne $prev.ToLowerInvariant()) {
+        powercfg /setactive $prev | Out-Null
+        if ((Get-ActiveScheme) -eq $prev.ToLowerInvariant()) { Write-Ok 'Your previous power plan is active again' } else { Write-Fail 'Windows did not switch back to your previous power plan.' }
     }
-    if ($B.powerCreated -and (Test-Scheme $B.powerCreated)) {
-        powercfg /delete $B.powerCreated | Out-Null
-        Write-Ok "'Lio Tweaks Performance' power plan removed"
-    }
-    Write-Info 'Deleted temporary files are not restored (Windows recreates what it needs).'
-}
-
-# =====================================================================
-#  INPUT DELAY PACK
-# =====================================================================
-function Invoke-InputApply($B) {
-    # Mouse acceleration ("Enhance pointer precision") off
-    Set-Reg $B 'HKCU:\Control Panel\Mouse' 'MouseSpeed' 'String' '0'
-    Set-Reg $B 'HKCU:\Control Panel\Mouse' 'MouseThreshold1' 'String' '0'
-    Set-Reg $B 'HKCU:\Control Panel\Mouse' 'MouseThreshold2' 'String' '0'
-    Update-MouseLive
-    Write-Ok 'Mouse acceleration (Enhance pointer precision) turned off'
-
-    # Fastest keyboard repeat
-    Set-Reg $B 'HKCU:\Control Panel\Keyboard' 'KeyboardDelay' 'String' '0'
-    Set-Reg $B 'HKCU:\Control Panel\Keyboard' 'KeyboardSpeed' 'String' '31'
-    Update-KeyboardLive
-    Write-Ok 'Keyboard repeat delay set to shortest and repeat rate to fastest'
-
-    # Stop accessibility pop-ups from interrupting games (features stay available)
-    Set-Reg $B 'HKCU:\Control Panel\Accessibility\StickyKeys' 'Flags' 'String' '506'
-    Set-Reg $B 'HKCU:\Control Panel\Accessibility\Keyboard Response' 'Flags' 'String' '122'
-    Set-Reg $B 'HKCU:\Control Panel\Accessibility\ToggleKeys' 'Flags' 'String' '58'
-    Write-Ok 'Sticky Keys / Filter Keys / Toggle Keys shortcut pop-ups turned off'
-
-    # USB selective suspend off on the active power plan (stops USB devices sleeping)
-    $scheme = Get-ActiveScheme
-    if ($scheme) {
-        if (-not $B.usbSuspend) { $B.usbSuspend = Get-UsbSuspend $scheme }
-        powercfg /setacvalueindex $scheme $UsbSub $UsbSet 0 | Out-Null
-        powercfg /setdcvalueindex $scheme $UsbSub $UsbSet 0 | Out-Null
-        powercfg /setactive $scheme | Out-Null
-        Write-Ok 'USB selective suspend turned off (mice, keyboards and controllers stay awake)'
-    } else {
-        Write-Skip 'Could not read the active power plan, so USB power settings were not changed.'
+    if ($created -and (Test-Scheme $created)) {
+        $line = [string](Get-SchemeLine $created)
+        if ($line -notmatch [regex]::Escape("($LioPlanName)")) {
+            Write-Fail "The power plan $created is no longer named '$LioPlanName', so it was not deleted (it may be yours now). Delete it yourself in Control Panel > Power Options if you do not need it."
+        } elseif ((Get-ActiveScheme) -eq $created.ToLowerInvariant()) {
+            Write-Fail "'$LioPlanName' is still the active power plan (your previous plan is no longer on this PC), so it was not deleted. Choose another plan in Control Panel > Power Options, then run Undo again."
+        } else {
+            powercfg /delete $created | Out-Null
+            if (Test-Scheme $created) { Write-Fail "Windows did not delete the '$LioPlanName' power plan." } else { Write-Ok "'$LioPlanName' power plan removed" }
+        }
     }
 }
 
@@ -286,62 +287,14 @@ function Invoke-InputUndo($B) {
     Update-MouseLive
     Update-KeyboardLive
     Write-Ok 'Mouse, keyboard and accessibility settings restored'
-    if ($B.usbSuspend -and (Test-Scheme $B.usbSuspend.scheme)) {
-        powercfg /setacvalueindex $B.usbSuspend.scheme $UsbSub $UsbSet ([int]$B.usbSuspend.ac) | Out-Null
-        powercfg /setdcvalueindex $B.usbSuspend.scheme $UsbSub $UsbSet ([int]$B.usbSuspend.dc) | Out-Null
-        if ((Get-ActiveScheme) -eq $B.usbSuspend.scheme) { powercfg /setactive $B.usbSuspend.scheme | Out-Null }
-        Write-Ok 'USB selective suspend restored'
+    $u = $B.usbSuspend
+    if ($u -and (Test-Scheme $u.scheme)) {
+        powercfg /setacvalueindex $u.scheme $UsbSub $UsbSet ([int]$u.ac) | Out-Null
+        powercfg /setdcvalueindex $u.scheme $UsbSub $UsbSet ([int]$u.dc) | Out-Null
+        if ((Get-ActiveScheme) -eq ([string]$u.scheme).ToLowerInvariant()) { powercfg /setactive $u.scheme | Out-Null }
+        $now = Get-UsbSuspend $u.scheme
+        if ($now -and $now.ac -eq [int]$u.ac -and $now.dc -eq [int]$u.dc) { Write-Ok 'USB selective suspend restored' } else { Write-Fail 'Windows did not put the USB power setting back.' }
     }
-}
-
-# =====================================================================
-#  NETWORK & PING PACK
-# =====================================================================
-function Get-GamingAdapters {
-    Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' }
-}
-
-function Invoke-NetworkApply($B) {
-    Write-Info 'Measuring your connection first...'
-    $pre = Measure-Ping
-    Show-Ping 'Before' $pre
-
-    ipconfig /flushdns | Out-Null
-    Write-Ok 'DNS cache flushed'
-
-    # Stop Windows throttling network traffic while games/media run
-    Set-Reg $B 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'NetworkThrottlingIndex' 'DWord' 0xffffffff
-    Write-Ok 'Windows network throttling for multimedia turned off'
-    $script:NeedsRestart = $true
-
-    # Stop Windows Update sharing (uploading) updates to other PCs in the background
-    Set-Reg $B 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' 'DODownloadMode' 'DWord' 0
-    Write-Ok 'Windows Update peer-to-peer uploading turned off (frees upload bandwidth)'
-
-    # Fast public DNS (Cloudflare) on connected adapters; previous settings are saved
-    $adapters = @(Get-GamingAdapters)
-    if (-not $adapters.Count) {
-        Write-Skip 'No connected network adapter found, so DNS was not changed.'
-    } else {
-        foreach ($a in $adapters) {
-            $already = $B.dns | Where-Object { $_.guid -eq $a.InterfaceGuid }
-            if (-not $already) {
-                $regPath = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$($a.InterfaceGuid)"
-                $static = ''
-                try { $static = (Get-ItemProperty -Path $regPath -Name NameServer -ErrorAction Stop).NameServer } catch { }
-                $B.dns += , ([ordered]@{ guid = $a.InterfaceGuid; index = $a.ifIndex; name = $a.Name; staticServers = $static })
-            }
-            Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses @('1.1.1.1', '1.0.0.1')
-            Write-Ok "DNS on '$($a.Name)' set to Cloudflare (1.1.1.1 / 1.0.0.1)"
-        }
-        ipconfig /flushdns | Out-Null
-    }
-
-    Start-Sleep -Seconds 2
-    $post = Measure-Ping
-    Show-Ping 'After ' $post
-    Write-Info 'Note: these changes reduce background traffic and speed up lookups. In-game ping mostly depends on your'
-    Write-Info 'internet provider, Wi-Fi vs cable, and distance to the game server - a wired connection helps most.'
 }
 
 function Invoke-NetworkUndo($B) {
@@ -350,78 +303,98 @@ function Invoke-NetworkUndo($B) {
     foreach ($d in @($B.dns)) {
         try {
             $a = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceGuid -eq $d.guid } | Select-Object -First 1
-            if (-not $a) { continue }
+            if (-not $a) { Write-Skip "Network adapter '$($d.name)' is no longer on this PC, so its DNS was not changed."; continue }
             if ([string]::IsNullOrWhiteSpace($d.staticServers)) {
                 Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ResetServerAddresses
                 Write-Ok "DNS on '$($a.Name)' set back to automatic"
             } else {
-                $servers = $d.staticServers -split '[,\s]+' | Where-Object { $_ }
+                $servers = @($d.staticServers -split '[,\s]+' | Where-Object { $_ })
                 Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses $servers
                 Write-Ok "DNS on '$($a.Name)' set back to $($servers -join ', ')"
             }
-        } catch { Write-Skip "Couldn't restore DNS on $($d.name): $($_.Exception.Message)" }
+        } catch { Write-Fail "Couldn't restore DNS on $($d.name): $($_.Exception.Message)" }
     }
     ipconfig /flushdns | Out-Null
     $script:NeedsRestart = $true
 }
 
 # =====================================================================
-#  MAIN
+#  MAIN (skipped when the file is dot-sourced, e.g. by tests)
 # =====================================================================
-Write-Title "LIO TWEAKS  -  $(if ($Pack -eq 'all') { 'Ultimate Bundle' } else { $PackNames[$Pack] })  -  $Mode"
-
-if ($env:OS -ne 'Windows_NT') { Write-Host '  This pack only runs on Windows.' -ForegroundColor Red; exit 1 }
-if (-not (Test-Admin)) {
-    Write-Host '  Please run the .bat file instead (it asks Windows for permission).' -ForegroundColor Red
-    exit 1
-}
-if ($Mode -eq 'Apply') {
-    Write-Host '  This old version (v1) can only UNDO its earlier changes. To optimize, open "Lio Tweaks Optimizer.bat".' -ForegroundColor Yellow
-    exit 1
-}
-
-if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
-$logFile = Join-Path $BackupDir ("log-{0}-{1}-{2}.txt" -f $Pack, $Mode.ToLower(), (Get-Date -Format 'yyyyMMdd-HHmmss'))
-try { Start-Transcript -Path $logFile -Force | Out-Null } catch { }
-
-$packs = if ($Pack -eq 'all') { @('fps', 'input', 'network') } else { @($Pack) }
-
-if ($Mode -eq 'Apply') {
-    try {
-        $rpWarn = $null
-        Checkpoint-Computer -Description "Before Lio Tweaks ($Pack)" -RestorePointType 'MODIFY_SETTINGS' -WarningAction SilentlyContinue -WarningVariable rpWarn
-        if ($rpWarn) { throw 'skipped' }
-        Write-Ok 'Windows restore point created (extra safety net)'
-    } catch {
-        Write-Skip 'Restore point not created (System Protection is off, or Windows already made one today). Your settings are still backed up for Undo.'
+if ($MyInvocation.InvocationName -ne '.') {
+    Write-Title "LIO TWEAKS v1  -  $(if ($Pack -eq 'all') { 'Ultimate Bundle' } else { $PackNames[$Pack] })  -  $Mode"
+    if ($env:OS -ne 'Windows_NT') { Write-Host '  This pack only runs on Windows.' -ForegroundColor Red; exit 1 }
+    if ($Mode -eq 'Apply') {
+        Write-Host '  This old version (v1) can only UNDO its earlier changes. To optimize, open the Void Gaming Tweaks Optimizer.' -ForegroundColor Yellow
+        exit 1
     }
-}
+    if ($BackupPath) {
+        if ($Mode -ne 'Validate') { Write-Host '  -BackupPath can only be used with -Mode Validate.' -ForegroundColor Red; exit 1 }
+        $vp = if ($Pack -eq 'all') { ([IO.Path]::GetFileNameWithoutExtension($BackupPath) -replace '^backup-', '' -replace '\..*$', '') } else { $Pack }
+        if ($vp -notin @('fps', 'input', 'network')) { Write-Host '  Name the pack with -Pack fps, input or network.' -ForegroundColor Red; exit 1 }
+        $c = Test-V1Backup $vp $BackupPath
+        $verdict = [ordered]@{ file = $BackupPath; pack = $vp; state = $c.State; problem = $c.Problem; settings = @(@($c.Data.registry) | Where-Object { $_ } | ForEach-Object { "$($_.Path)\$($_.Name)" }) }
+        [Console]::Out.WriteLine(($verdict | ConvertTo-Json -Compress))
+        if ($c.State -eq 'Invalid') { exit 2 }
+        exit 0
+    }
+    if ($Mode -eq 'Undo' -and -not (Test-Admin)) {
+        Write-Host '  Please run the .bat file instead (it asks Windows for permission).' -ForegroundColor Red
+        exit 1
+    }
+    if ($Mode -eq 'Undo' -and -not (Test-V1SameAccount)) {
+        Write-Host '  Windows is running this Undo as a different account from the one signed in at this PC (an administrator approved it).' -ForegroundColor Red
+        Write-Host '  Version 1 kept its backups in the folder of the account that ran it, so this would restore that account''s settings, not yours.' -ForegroundColor Red
+        Write-Host '  Nothing was changed. Sign in to Windows as the account that ran Lio Tweaks version 1 (an administrator) and run Undo there.' -ForegroundColor Yellow
+        exit 2
+    }
+    $packs = if ($Pack -eq 'all') { @('fps', 'input', 'network') } else { @($Pack) }
 
-foreach ($p in $packs) {
-    Write-Host ''
-    Write-Host ("  --- {0} ---" -f $PackNames[$p]) -ForegroundColor Magenta
-    $B = Read-Backup $p
-    try {
-        switch ("$p-$Mode") {
-            'fps-Apply'     { Invoke-FpsApply $B; Save-Backup $p $B }
-            'input-Apply'   { Invoke-InputApply $B; Save-Backup $p $B }
-            'network-Apply' { Invoke-NetworkApply $B; Save-Backup $p $B }
-            'fps-Undo'      { if (Test-Path (Get-BackupPath $p)) { Invoke-FpsUndo $B; Remove-Item (Get-BackupPath $p) } else { Write-Skip 'Nothing to undo - this pack has not been applied on this PC.' } }
-            'input-Undo'    { if (Test-Path (Get-BackupPath $p)) { Invoke-InputUndo $B; Remove-Item (Get-BackupPath $p) } else { Write-Skip 'Nothing to undo - this pack has not been applied on this PC.' } }
-            'network-Undo'  { if (Test-Path (Get-BackupPath $p)) { Invoke-NetworkUndo $B; Remove-Item (Get-BackupPath $p) } else { Write-Skip 'Nothing to undo - this pack has not been applied on this PC.' } }
+    # 1. Check every backup first. If any is unexpected, nothing at all is changed.
+    $checked = @{}; $bad = @()
+    foreach ($p in $packs) {
+        $c = Test-V1Backup $p; $checked[$p] = $c
+        if ($c.State -eq 'Invalid') { $bad += $p; Write-Host ("  [STOPPED] {0}: {1}. The backup was kept exactly as it is." -f $PackNames[$p], $c.Problem) -ForegroundColor Red }
+        elseif ($c.State -eq 'Missing') { Write-Skip "$($PackNames[$p]): nothing to undo - this pack has not been applied on this account." }
+        else { Write-Info "$($PackNames[$p]): backup checked - $(@($c.Data.registry).Count) setting(s) can be restored." }
+    }
+    if ($bad.Count) {
+        Write-Title 'NOTHING WAS CHANGED'
+        Write-Host '  A backup did not pass the safety check, so no setting was changed and every backup was kept.' -ForegroundColor Red
+        Write-Info 'Need help? Contact Void Gaming Tweaks support and include this window.'
+        exit 2
+    }
+    if ($Mode -eq 'Validate') {
+        Write-Title 'CHECK FINISHED'
+        Write-Host '  Every backup passed the safety check. Nothing was changed.' -ForegroundColor White
+        exit 0
+    }
+
+    # 2. Restore. A backup is deleted only when every setting in it was restored.
+    $logFile = Join-Path $BackupDir ("log-{0}-undo-{1}.txt" -f $Pack, (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    if (Test-Path -LiteralPath $BackupDir) { try { Start-Transcript -Path $logFile -Force | Out-Null } catch { } }
+    $kept = @()
+    foreach ($p in $packs) {
+        $c = $checked[$p]; if ($c.State -ne 'Ok') { continue }
+        Write-Host ''
+        Write-Host ("  --- {0} ---" -f $PackNames[$p]) -ForegroundColor Magenta
+        $script:Failed = $false
+        try {
+            switch ($p) { 'fps' { Invoke-FpsUndo $c.Data } 'input' { Invoke-InputUndo $c.Data } 'network' { Invoke-NetworkUndo $c.Data } }
+        } catch { Write-Fail "Unexpected error: $($_.Exception.Message)" }
+        if ($script:Failed) { $kept += $p; Write-Info 'Not everything was restored, so this backup was kept. Run Undo again after fixing the problem shown above.' }
+        else {
+            try { Remove-Item -LiteralPath (Get-BackupPath $p) -Force; Write-Info 'Everything was restored, so this backup was removed.' }
+            catch { $kept += $p; Write-Info "Everything was restored, but the backup could not be removed ($($_.Exception.Message))." }
         }
-    } catch {
-        # Save whatever was recorded so Undo can still reverse partial changes
-        if ($Mode -eq 'Apply') { Save-Backup $p $B }
-        Write-Host "  [ERROR] $($_.Exception.Message)" -ForegroundColor Red
-        Write-Info 'Anything changed before this error was backed up and can be reversed with the Undo file.'
     }
-}
 
-Write-Title 'FINISHED'
-Write-Host ("  {0} change(s) completed, {1} skipped." -f $script:Done.Count, $script:Skipped.Count) -ForegroundColor White
-if ($script:NeedsRestart) { Write-Host '  Restart your PC to finish applying everything.' -ForegroundColor Magenta }
-if ($Mode -eq 'Apply') { Write-Info 'Changed your mind? Run the Undo file in this folder to put everything back.' }
-Write-Info "Backup and log folder: $BackupDir"
-Write-Info 'Need help? Join the Lio Tweaks Discord: https://discord.gg/meK8HTgKV'
-try { Stop-Transcript | Out-Null } catch { }
+    Write-Title 'FINISHED'
+    Write-Host ("  {0} change(s) restored, {1} skipped." -f $script:Done.Count, $script:Skipped.Count) -ForegroundColor White
+    if ($kept.Count) { Write-Host "  Kept for another Undo: $(($kept | ForEach-Object { $PackNames[$_] }) -join ', ')." -ForegroundColor Yellow }
+    if ($script:NeedsRestart) { Write-Host '  Restart your PC to finish undoing everything.' -ForegroundColor Magenta }
+    Write-Info "Backup and log folder: $BackupDir"
+    try { Stop-Transcript | Out-Null } catch { }
+    if ($kept.Count) { exit 2 }
+    exit 0
+}

@@ -63,10 +63,18 @@ try {
 
     Initialize-LioContext
     if (-not $script:IsAdmin) {
-        # Without admin rights Windows only lets Void Gaming Tweaks change the account it runs as, so that is the account it uses
+        # Without admin rights Windows only lets Void Gaming Tweaks change the account it runs as, so that is the account it uses.
+        # This copy (tray mode) never changes settings, so it does not take the account's lock or read the backup.
         $me = [Security.Principal.WindowsIdentity]::GetCurrent()
         $script:Ctx.Sid = $me.User.Value; $script:Ctx.UserName = $me.Name; $script:Ctx.ProfilePath = $env:USERPROFILE; $script:Ctx.SameUser = $true
-        $script:BackupFile = Join-Path $script:LioRoot "backup-$($script:Ctx.Sid).json"; Read-LioBackup
+        $script:BackupFile = Join-Path $script:LioRoot "backup-$($script:Ctx.Sid).json"
+    } else {
+        # One copy per Windows account: this window keeps the account's lock until it closes (released on this same thread)
+        $script:Session = Open-LioSession
+        if ($script:Session.State -eq 'Locked') {
+            Show-Fatal "Void Gaming Tweaks is already open for this Windows account.`n`nSwitch to the window that is already open (it may be hidden in the system tray). Two copies at once could lose the record of your original settings, so this copy will close without changing anything."
+            exit 3
+        }
     }
     # Administrators log to C:\ProgramData\LioTweaks\logs (protected). Without admin rights (tray mode) logs go to the user's own folder.
     $logDir = if ($script:IsAdmin) { Join-Path $script:LioRoot 'logs' } else { Join-Path $env:LOCALAPPDATA 'LioTweaks\logs' }
@@ -76,6 +84,10 @@ try {
     Write-Log "Void Gaming Tweaks $script:LioVersion - $($packInfo.title)"
     Write-Log "Optimizing account: $($script:Ctx.UserName) ($($script:Ctx.Sid)); approved by: $([Security.Principal.WindowsIdentity]::GetCurrent().Name); same account: $($script:Ctx.SameUser)"
     Write-Log "Backup of original settings: $script:BackupState$(if ($script:BackupProblem) { " - $script:BackupProblem" })$(if ($script:BackupCopy) { "; support copy: $script:BackupCopy" })$(if ($script:BackupLegacy) { ' (older format, upgraded on the next save)' })"
+    if ($script:IsAdmin) {
+        Write-Log "Shared settings backup: $(Get-LioStoreState 'Machine')$(if ($p = Get-LioStoreValue 'Machine' 'BackupProblem') { " - $p" }); account lock held: $(Test-LioBackupLockHeld)"
+        foreach ($n in @($script:SessionNotes)) { if ($n) { Write-Log "NOTE: $n" } }
+    }
     try {
         $os = Get-CimInstance Win32_OperatingSystem; $cs = Get-CimInstance Win32_ComputerSystem
         $gpu = (@(Get-CimInstance Win32_VideoController | ForEach-Object { "$($_.Name) (driver $($_.DriverVersion))" }) -join '; ')
@@ -272,7 +284,8 @@ function Get-StatusText($t, $phase) {
         'Failed'   { return @("$CROSS Failed", $C.Bad) }
         'Skipped'  { return @("$DASH Skipped", $C.Warn) }
         'Restored' { return @("$UNDO Restored", $C.Lilac) }
-        'Manual'   { return @('! Needs you', $C.Warn) }   # Void Gaming Tweaks no longer undoes it itself: the user follows the steps, then confirms
+        'Manual'   { return @('! Needs you', $C.Warn) }
+        'Shared'   { return @("$UNDO Kept (other accounts)", $C.Lilac) }   # shared setting: other Windows accounts still rely on it   # Void Gaming Tweaks no longer undoes it itself: the user follows the steps, then confirms
     }
     if ($t.CheckOnly) {   # never changed by Void Gaming Tweaks: only what was found
         if ($t.State -eq 'Optimal') { return @("$CHECK Check only - OK", $C.Ok) }
@@ -341,9 +354,10 @@ function Show-TextWindow($caption, $text) {
 # is a support task. Returns $true while changes must stay blocked.
 function Show-LioBackupBlocked {
     if (-not (Test-LioBackupBlocked)) { return $false }
-    Write-Log "BLOCKED: backup unreadable ($script:BackupProblem). Nothing was changed."
-    [void](Show-Ask (Get-LioBackupBlockedText) 'Void Gaming Tweaks - backup could not be read' 'OK' 'Warning')
-    if ($summary) { $summary.Text = 'Changes are paused: the backup of your original settings could not be read. Nothing was changed.'; $summary.ForeColor = $C.Warn }
+    $text = Get-LioBackupBlockedText
+    Write-Log "BLOCKED ($(Get-LioBlockReason)): $text"
+    [void](Show-Ask $text 'Void Gaming Tweaks - changes are paused' 'OK' 'Warning')
+    if ($summary) { $summary.Text = 'Changes are paused: the backup of your original settings could not be used safely. Nothing was changed.'; $summary.ForeColor = $C.Warn }
     return $true
 }
 
@@ -427,7 +441,7 @@ function Invoke-UndoAll([switch]$NoConfirm) {
     Invoke-LioScan $tweaks
     foreach ($t in $tweaks) {
         $u = $all | Where-Object { $_.Id -eq $t.Id } | Select-Object -First 1
-        if ($u -and $u.Result -in @('Restored', 'Failed', 'Manual')) { $t.Result = $u.Result; $t.Detail = $u.Detail }
+        if ($u -and $u.Result -in @('Restored', 'Failed', 'Manual', 'Shared')) { $t.Result = $u.Result; $t.Detail = $u.Detail }
         Update-Row $t 'done'
     }
     Set-Busy $false
@@ -435,8 +449,25 @@ function Invoke-UndoAll([switch]$NoConfirm) {
     if ($sum.RecordNotUpdated) { $summary.Text += " For $($sum.RecordNotUpdated) of the restored group(s) the backup record could not be updated, so their backup entries were kept - running Undo again is safe." }
     if ($sum.SaveError -and -not $sum.RecordNotUpdated) { $summary.Text += " The backup file could not be updated at the end ($($sum.SaveError)); it was left exactly as it was." }
     if ($sum.Manual) { $summary.Text += " $($sum.Manual) setting(s) need you: Void Gaming Tweaks no longer changes them back itself - follow the steps shown." }
-    if ($sum.Restored -eq 0 -and $sum.Failed -eq 0 -and -not $sum.Manual) { $summary.Text = 'Nothing to undo - Void Gaming Tweaks has not changed anything for this Windows account.' }
+    if ($sum.Shared) { $summary.Text += " $($sum.Shared) setting(s) shared by the whole PC were left on because other Windows accounts still rely on them." }
+    if ($sum.Restored -eq 0 -and $sum.Failed -eq 0 -and -not $sum.Manual -and -not $sum.Shared) { $summary.Text = 'Nothing to undo - Void Gaming Tweaks has not changed anything for this Windows account.' }
     Write-Log "UNDO RESULT: $($summary.Text)"
+    $kept = @($all | Where-Object { $_.Result -eq 'Shared' })
+    if ($kept.Count -and -not $NoConfirm) {
+        # Recovery for shared settings: only on an explicit Yes, because it also takes these optimizations away from the other accounts
+        $names = ($kept | ForEach-Object { $_.Name }) -join "`n - "
+        $ans = Show-Ask "These settings belong to the whole PC, and other Windows accounts on this PC still rely on them, so they were left on:`n - $names`n`nPut them back to their original values for EVERY account now? The other accounts lose these optimizations too.`n`nChoose No to leave them on (recommended). They go back automatically when the last account undoes them." 'Void Gaming Tweaks - shared settings' 'YesNo' 'Question' 'No'
+        Write-Log "UNDO SHARED FOR EVERY ACCOUNT: user answered $ans"
+        if ($ans -eq 'Yes') {
+            Set-Busy $true
+            $s2 = Invoke-LioUndo $kept { param($t, $phase) if ($phase -eq 'done') { Write-Log ("UNDO FOR EVERY ACCOUNT {0}: {1} - {2}" -f $t.Result.ToUpper(), $t.Name, $t.Detail) } } -ForAllAccounts
+            Invoke-LioScan $tweaks
+            foreach ($k in $kept) { $row = $tweaks | Where-Object { $_.Id -eq $k.Id } | Select-Object -First 1; if ($row) { $row.Result = $k.Result; $row.Detail = $k.Detail; Update-Row $row 'done' } }
+            Set-Busy $false
+            $summary.Text += " Shared settings restored for every account: $($s2.Restored)$(if ($s2.Failed) { ", $($s2.Failed) could NOT be restored" })."
+            if ($s2.Restart) { $sum.Restart = $true }
+        }
+    }
     foreach ($m in @($all | Where-Object { $_.Result -eq 'Manual' })) {
         $row = $tweaks | Where-Object { $_.Id -eq $m.Id } | Select-Object -First 1
         if ((Show-LioManualSteps $m) -and $row) { $row.Result = ''; $row.Detail = $m.Detail; Update-Row $row 'done' }
@@ -601,7 +632,7 @@ function Invoke-LioUndoOne($lv, $statusLabel) {
     if (Show-LioBackupBlocked) { $statusLabel.Text = 'Nothing was changed: the backup of your original settings could not be read.'; return }
     $t = Get-LioSelectedChange $lv
     if (-not $t) { [void](Show-Ask 'Click a change in the list first.' 'Void Gaming Tweaks'); return }
-    if (-not (Get-LioBackupEntry $t.Id)) { [void](Show-Ask "Void Gaming Tweaks hasn't changed '$($t.Name)' on this account, so there is nothing to undo." 'Void Gaming Tweaks'); return }
+    if (-not (Test-LioHasUndoRecord $t)) { [void](Show-Ask "Void Gaming Tweaks hasn't changed '$($t.Name)' on this account, so there is nothing to undo." 'Void Gaming Tweaks'); return }
     $ans = Show-Ask "Put '$($t.Name)' back to how it was before Void Gaming Tweaks changed it?" 'Void Gaming Tweaks - Undo' 'YesNo' 'Question' 'Yes'
     if ($ans -ne 'Yes') { return }
     Set-Busy $true
@@ -962,6 +993,9 @@ if ($script:HasCC) {
 }
 Select-LioTab $(if ($Tray -and $script:HasCC) { 'cc' } else { 'opt' })
 
+# The account's lock is released when the window really closes (not when it hides in the tray), on the window's thread
+$form.Add_FormClosed({ try { Close-LioSession } catch { Write-Log "Could not release the account lock: $($_.Exception.Message)" } })
+
 $form.Add_Shown({ Invoke-Safely 'the first scan' {
     if ($Tray -and $script:HasCC -and -not $SelfTest) { Send-LioToTray; return }   # started with Windows: straight to the tray
     if ($script:IsAdmin) {
@@ -1007,6 +1041,7 @@ $form.Add_Shown({ Invoke-Safely 'the first scan' {
 } })
 
 # Application.Run (not ShowDialog) so the window can hide in the tray and keep running
-[System.Windows.Forms.Application]::Run($form)
+try { [System.Windows.Forms.Application]::Run($form) }
+finally { try { Close-LioSession } catch { } }   # same thread that took the lock; does nothing if FormClosed already released it
 if ($script:HasCC) { Stop-LioControlCenter }
 exit 0

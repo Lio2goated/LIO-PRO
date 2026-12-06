@@ -19,6 +19,23 @@ another program creates in the meantime keeps its values) and part I (power-plan
 new plan) fail on commit 53ba081. Part J (Undo never leaves power mode changed after a stale plan record)
 fails on commit 2eb34ae. Part K (the refresh rate is never changed; old refresh entries are guidance-only until
 the user confirms) fails on commit 9c4edb3.
+    pwsh -File packs-src/tests/test-safety.ps1               # add -Engine <file> to run it against another engine
+2026-12-06 safety remediation (needs no Windows; uses real child processes and real named locks). L: one copy per
+Windows account (a second copy is refused; a race of 8 processes loses nothing; a crashed copy frees the lock; a
+backup changed on disk is never overwritten; nothing is saved, applied or undone without the lock; the lock is only
+released on the thread that took it). S: settings shared by every account (power plan, USB power, GPU scheduling,
+adapter power, Windows Update uploading, network throttling, DNS) keep their TRUE original, with owners, deleted
+accounts, "restore for every account", migration of older per-account records and a damaged shared backup. M: the
+backup folder is protected AND verified (icacls failures, every write/delete/permission/owner right, owners, links,
+files planted by a standard account before protection, re-check before every save). N: the restore-point frequency
+setting is never written. Run against d8cd118 it fails for each of these bugs (see the review package).
+    pwsh -File packs-src/tests/test-v1-restore.ps1           # add -Script <file> to test another copy
+The version 1 Undo script: every genuine old backup (fixtures/v1/genuine, made by the original v1 code; plus any
+real-Windows captures in fixtures/v1/windows) restores completely; tampered, malformed, oversized, linked, planted
+or foreign backups change nothing and are kept; partial failures keep the backup; the allowlist equals the original
+apply code. Real-Windows fixtures: run fixtures/v1/capture-on-windows.ps1 in Windows Sandbox.
+    pwsh -File packs-src/tests/tools/test-snapshot.ps1
+The checklist's read-only snapshot command (tools/Save-VoidSnapshot.ps1) against stand-in Windows readers.
 See also `optimize/README.md` for the website tests.
     python3 hub/tests/e2e/e2e_rebuild_refresh_rate.py        # needs Playwright and Chrome
 Lio Hub's current shell (`rebuild.js`) in Chrome with a fake Windows backend: opens all 14 pages, clicks every
