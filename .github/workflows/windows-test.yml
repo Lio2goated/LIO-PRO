@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }   # the read-only token is not left on the test machine
       - name: Verify and unpack the four Void packages (exactly the built zips, never the archive)
         shell: powershell
         run: |

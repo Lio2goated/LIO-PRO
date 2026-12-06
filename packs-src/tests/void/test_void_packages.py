@@ -118,6 +118,8 @@ check("windows-test.yml uses the four Void zip names", all(n in wf for n in EXPE
 check("windows-test.yml has no old Lio package, installer or launcher names", not re.search(r"Lio-Ultimate-Tweaks|Lio-FPS-Boost|Input-Delay-Pack|Lio-Ping-Reducer|Lio Tweaks Optimizer\.bat|Uninstall\.exe|liotweaks://|\.exe /S", wf))
 check("windows-test.yml is read-only (contents: read, no write permission, never pushes)", re.search(r"(?m)^permissions:\n  contents: read$", wf) is not None and "write" not in wf.split("jobs:")[0] and not re.search(r"git (push|commit)", wf))
 check("windows-test.yml checks package fingerprints against void-packages.json and SHA256SUMS.txt", "void-packages.json" in wf and "packs-src/dist/SHA256SUMS.txt" in wf)
+check("windows-test.yml uses no secrets or tokens, has no deploy/publish/release steps, no extra triggers", not re.search(r"(?i)secrets\.|github\.token|GITHUB_TOKEN|pull_request|schedule:|workflow_run|environment:|netlify deploy|gh release|gh api|softprops|deploy|Invoke-WebRequest|curl |wget ", wf) and re.search(r"(?m)^on:\n  workflow_dispatch:\n  push:\n    branches: \[void-rebuild\]$", wf) is not None)
+check("windows-test.yml checkout does not keep the token on the test machine", "persist-credentials: false" in wf)
 check("windows-test.yml refuses to run if downloads are not paused", "downloads-data.mjs is not in the paused state" in wf)
 
 print(f"\n{len(fails)} failed"); sys.exit(1 if fails else 0)
