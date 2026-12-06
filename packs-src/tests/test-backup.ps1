@@ -77,7 +77,7 @@ $script:BackupFile = Join-Path $script:LioRoot "backup-$($script:Ctx.Sid).json"
 $lockSrc = @'
 function Get-LioAclInfo([string]$Path) { @{ OwnerSid = 'S-1-5-32-544'; Protected = $true; Rules = @(); IsLink = $false } }
 function Invoke-LioNativeChecked($Exe, [object[]]$ArgList) { @{ Output = @(); ExitCode = 0 } }
-function Test-LioAccountExists([string]$Sid) { $true }
+function Get-LioAccountStatus([string]$Sid) { 'Exists' }
 if (Get-Command Enter-LioBackupLock -ErrorAction SilentlyContinue) { function Test-LioAdmin { $true }; if (-not (Enter-LioBackupLock 30)) { throw 'could not take the account lock' } }
 '@
 . ([scriptblock]::Create($lockSrc))

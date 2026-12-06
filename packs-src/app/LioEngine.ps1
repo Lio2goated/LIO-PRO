@@ -493,7 +493,7 @@ function Read-LioBackupFile($Path, [switch]$StructureOnly) {
                 if (@($p.Value | Where-Object { $_ -isnot [string] }).Count) { $r.Problem = 'the list of created registry folders is not valid'; return $r }
             } elseif (-not (Test-LioJsonObject $p.Value) -or [string]::IsNullOrWhiteSpace([string]$p.Value.Type)) {
                 $r.Problem = "the saved entry '$($p.Name)' is not valid"; return $r
-            } elseif ($script:StoreName -eq 'Machine' -and -not $StructureOnly -and -not (Test-LioOwnerList $p.Value.Owners)) {
+            } elseif ($script:StoreName -eq 'Machine' -and -not $StructureOnly -and -not (Test-LioOwnerList $p.Value)) {
                 $r.Problem = "the shared entry '$($p.Name)' has no valid list of Windows accounts"; return $r
             } elseif ($r.Legacy -and -not $StructureOnly) {
                 # Old files have no checksum: check every entry the way Undo would before trusting the file
@@ -795,16 +795,45 @@ function Remove-LioBackupEntry($Id) {
 
 # ---- shared machine settings: who relies on each record ----
 function Test-LioMachineTweak($T) { return ([string]$T.Id -in $script:MachineIds) }
-function Test-LioOwnerList($Owners) {
-    $o = @($Owners)
-    if (-not $o.Count) { return $false }
-    foreach ($x in $o) { if ($x -isnot [string] -or $x -notmatch '^S-1-[0-9]+(-[0-9]+)+$') { return $false } }
+# A shared entry must have an Owners list (written with every entry). Each owner must be a SID. An EMPTY list is an
+# orphaned record (every account that relied on it was deleted from Windows): it stays readable, so it never blocks
+# anyone; any account may undo it (restoring the true original), and the next account that applies it adopts it.
+function Test-LioOwnerList($Entry) {
+    $prop = $Entry.PSObject.Properties['Owners']
+    if ($Entry -is [hashtable]) { if (-not $Entry.ContainsKey('Owners')) { return $false }; $v = $Entry['Owners'] }
+    elseif (-not $prop) { return $false } else { $v = $prop.Value }
+    if ($null -eq $v) { return $true }
+    if ($v -isnot [array]) { return $false }
+    foreach ($x in $v) { if ($x -isnot [string] -or $x -notmatch '^S-1-[0-9]+(-[0-9]+)+$') { return $false } }
     return $true
 }
-# A Windows account exists while Windows keeps a profile for it
-function Test-LioAccountExists([string]$Sid) {
-    if ($Sid -notmatch '^S-1-[0-9]+(-[0-9]+)+$') { return $false }
-    return (Test-Path -LiteralPath "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$Sid")
+# Is this Windows account still on the PC? Returns 'Exists', 'Deleted' or 'Unknown'.
+# 'Deleted' only when BOTH are confirmed: Windows' profile list was read and has no entry for the SID, AND Windows says
+# the SID belongs to no account. Any lookup error, a malformed SID, or an account without a profile is never 'Deleted',
+# so an owner is never taken off a shared record because a lookup failed (a domain controller out of reach, say).
+function Get-LioProfileListState([string]$Sid) {
+    try {
+        $k = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList')
+        if (-not $k) { return 'Error' }
+        try { $s = $k.OpenSubKey($Sid); if ($s) { $s.Close(); return 'Present' }; return 'Absent' } finally { $k.Close() }
+    } catch { return 'Error' }
+}
+function Resolve-LioSidName([string]$Sid) {
+    try { [void](New-Object Security.Principal.SecurityIdentifier($Sid)).Translate([Security.Principal.NTAccount]); return 'Mapped' }
+    catch {
+        for ($e = $_.Exception; $e; $e = $e.InnerException) { if ($e -is [Security.Principal.IdentityNotMappedException]) { return 'NotMapped' } }
+        return 'Error'
+    }
+}
+function Get-LioAccountStatus([string]$Sid) {
+    if ($Sid -notmatch '^S-1-[0-9]+(-[0-9]+)+$') { return 'Unknown' }
+    $p = Get-LioProfileListState $Sid
+    if ($p -eq 'Present') { return 'Exists' }
+    if ($p -ne 'Absent') { return 'Unknown' }
+    $n = Resolve-LioSidName $Sid
+    if ($n -eq 'Mapped') { return 'Exists' }     # the account is still there (its profile was removed)
+    if ($n -eq 'NotMapped') { return 'Deleted' }
+    return 'Unknown'
 }
 function Get-LioEntryOwners($e) { return @(@($e.Owners) | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
 function Set-LioEntryOwners($e, $Owners) {
@@ -818,11 +847,22 @@ function Update-LioEntryOwners($Id, [scriptblock]$Change) {
     $old = Get-LioEntryOwners $e
     $new = @(& $Change $old)
     if (($new -join ',') -eq ($old -join ',')) { return $false }
+    if (-not $new.Count) { throw "Void Gaming Tweaks would have left the shared record '$Id' without any Windows account, so it was not changed." }   # never written: an empty list is only ever read, never made
     Set-LioEntryOwners $e $new
     try { Save-LioBackup } catch { Set-LioEntryOwners $e $old; throw }
     return $true
 }
-function Remove-LioGoneOwners($Id) { $me = $script:Ctx.Sid; return (Update-LioEntryOwners $Id { param($o) @($o | Where-Object { $_ -eq $me -or (Test-LioAccountExists $_) }) }) }
+# Takes owners off a record only when Windows confirms their account was deleted. If that leaves nobody (an orphaned
+# record), this account adopts it instead of saving an empty list: it is the account now acting on the record.
+function Remove-LioGoneOwners($Id) {
+    $me = $script:Ctx.Sid
+    return (Update-LioEntryOwners $Id {
+        param($o)
+        $keep = @($o | Where-Object { $_ -eq $me -or (Get-LioAccountStatus $_) -ne 'Deleted' })
+        if (-not $keep.Count) { $keep = @($me) }
+        $keep
+    })
+}
 function Add-LioSharedOwner($Id) { $me = $script:Ctx.Sid; return (Update-LioEntryOwners $Id { param($o) if ($o -contains $me) { $o } else { @($o) + $me } }) }
 function Remove-LioSharedOwner($Id) { $me = $script:Ctx.Sid; return (Update-LioEntryOwners $Id { param($o) @($o | Where-Object { $_ -ne $me }) }) }
 function ConvertTo-LioHashtable($e) {

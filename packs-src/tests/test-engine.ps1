@@ -106,7 +106,7 @@ $script:Ctx.Sid = 'S-1-5-21-111-1001'; $script:Ctx.UserName = 'PC\gamer'; $scrip
 # Folder permissions, locks and accounts are covered by test-safety.ps1; here the folder is simply protected
 function Get-LioAclInfo([string]$Path) { @{ OwnerSid = 'S-1-5-32-544'; Protected = $true; Rules = @(); IsLink = $false } }
 function Invoke-LioNativeChecked($Exe, [object[]]$ArgList) { @{ Output = @(); ExitCode = 0 } }
-function Test-LioAccountExists([string]$Sid) { $true }
+function Get-LioAccountStatus([string]$Sid) { 'Exists' }
 function Test-LioAdmin { $true }
 $session = Open-LioSession
 Check ($session.Ok) "session opened (account lock taken, folder checked): $($session.State) $($session.Problem)"

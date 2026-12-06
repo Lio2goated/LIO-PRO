@@ -35,7 +35,7 @@ function Reset-Lab {
     if (Test-Path -LiteralPath $script:LioRoot) { $it = Get-Item -LiteralPath $script:LioRoot -Force; if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { $it.Delete() } else { Remove-Item -LiteralPath $script:LioRoot -Recurse -Force } }
     New-Item -ItemType Directory $script:LioRoot -Force | Out-Null
     Get-ChildItem $script:Sig -File | Remove-Item -Force
-    $script:REG = @{}; $script:RegLog.Clear(); $script:Acl = @{}; $script:IcaclsExit = 0; $script:IcaclsFailAt = 0; $script:IcaclsCalls.Clear(); $script:GoneAccounts = @(); $script:RP = 'ok'; $script:RPMade = 0
+    $script:REG = @{}; $script:RegLog.Clear(); $script:Acl = @{}; $script:IcaclsExit = 0; $script:IcaclsFailAt = 0; $script:IcaclsCalls.Clear(); $script:GoneAccounts = @(); $script:LookupErrors = @(); $script:NameErrors = @(); $script:ProfileGone = @(); $script:RP = 'ok'; $script:RPMade = 0
     $script:PC.Plans = [ordered]@{ '381b4222-f694-41f0-9685-ff5bb260df2e' = 'Balanced'; '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' = 'High performance' }; $script:PC.Active = '381b4222-f694-41f0-9685-ff5bb260df2e'; $script:PC.Usb = @{}
     if (Get-Command Reset-LioStores -ErrorAction SilentlyContinue) { Reset-LioStores }
     Use-FakeAccount $A
@@ -324,6 +324,61 @@ $s = Switch-Account $A
 Send-Signal 'S11-release'; [void](Wait-Child $h); $script:MachineLockWait = $oldWait
 $u = Undo-One 'network-throttling'
 Check ((Get-NT) -eq 10 -and $u.T.Result -eq 'Restored') "S11 shared lock busy at start: the older record is moved when needed and Undo restores the original 10 (got $(Get-NT), $($u.T.Result))"
+
+# ---- 2026-12-06 review, issue 3: owners are only removed when Windows confirms the account was deleted ----
+$mf = Join-Path $script:LioRoot 'backup-machine.json'
+function Get-MachineOwners($Id) { $r = Read-LioBackupFile $mf; if ($r.State -ne 'Ok' -or -not $r.Entries.ContainsKey($Id)) { return "<$($r.State)>" }; return (@($r.Entries[$Id].Owners) -join ',') }
+function Test-MachineFileReadable { $ok = $false; if (Get-Command Use-LioStore -ErrorAction SilentlyContinue) { $ok = (Use-LioStore 'Machine' { (Read-LioBackupFile $mf).State }) -eq 'Ok' } else { $ok = (Read-LioBackupFile $mf).State -eq 'Ok' }; return $ok }
+# S12: the other owner's account cannot be looked up (three kinds of lookup trouble): it is NOT treated as deleted
+foreach ($kind in @('LookupErrors', 'NameErrors', 'ProfileGone')) {
+    Reset-Lab; Set-NT 10
+    $s = Switch-Account $A; [void](Invoke-LioApply @(Get-T 'network-throttling') $null)
+    $s = Switch-Account $B; [void](Invoke-LioApply @(Get-T 'network-throttling') $null)
+    Set-Variable -Scope Script -Name $kind -Value @($B)
+    $s = Switch-Account $A; $u = Undo-One 'network-throttling'
+    $what = @{ LookupErrors = 'the profile list cannot be read'; NameErrors = 'no profile and the account lookup fails'; ProfileGone = 'no profile but the account still exists' }[$kind]
+    Check ((Get-NT) -eq -1 -and $u.T.Result -eq 'Shared' -and (Use-LioStore 'Machine' { (Get-LioEntryOwners (Get-LioBackupEntry 'network-throttling')) -join ',' }) -eq $B) "S12 $what for the other account: it is kept as an owner and the setting stays (value $(Get-NT), result $($u.T.Result))"
+    Set-Variable -Scope Script -Name $kind -Value @()
+    $s = Switch-Account $B; [void](Undo-One 'network-throttling')
+    Check ((Get-NT) -eq 10) "S12 $what - the other account's own Undo later restores the original (got $(Get-NT))"
+}
+# S13: the account-status rules themselves
+$cases = @(@('S-1-5-21-9-1', 'Exists', 'profile present'), @('S-1-5-21-9-2', 'Deleted', 'no profile and the SID maps to no account'), @('S-1-5-21-9-3', 'Unknown', 'profile list unreadable'),
+           @('S-1-5-21-9-4', 'Unknown', 'no profile, account lookup fails'), @('S-1-5-21-9-5', 'Exists', 'no profile, account still exists'), @('not-a-sid', 'Unknown', 'malformed SID'))
+$script:GoneAccounts = @('S-1-5-21-9-2'); $script:LookupErrors = @('S-1-5-21-9-3'); $script:NameErrors = @('S-1-5-21-9-4'); $script:ProfileGone = @('S-1-5-21-9-5')
+foreach ($c in $cases) { $got = if (Get-Command Get-LioAccountStatus -ErrorAction SilentlyContinue) { Get-LioAccountStatus $c[0] } else { '<no status function>' }; Check ($got -eq $c[1]) "S13 $($c[2]) -> $($c[1]) (got $got)" }
+$script:GoneAccounts = @(); $script:LookupErrors = @(); $script:NameErrors = @(); $script:ProfileGone = @()
+# S14: every owner was deleted and another account undoes: no empty list is saved; that account adopts and restores
+Reset-Lab; Set-NT 10
+$s = Switch-Account $A; [void](Invoke-LioApply @(Get-T 'network-throttling') $null)
+$script:GoneAccounts = @($A)
+$s = Switch-Account $B; $u = Undo-One 'network-throttling'
+Check ((Get-NT) -eq 10 -and $u.T.Result -eq 'Restored') "S14 all owners deleted: the next account's Undo restores the true original (got $(Get-NT), $($u.T.Result))"
+$s = Switch-Account $B
+Check ((Test-MachineFileReadable) -and $s.Ok) "S14 the shared backup still reads correctly afterwards (session $($s.State))"
+# S15: same, but the next account APPLIES: it adopts the record (no empty list), the true original is kept
+Reset-Lab; Set-NT 10
+$s = Switch-Account $A; [void](Invoke-LioApply @(Get-T 'network-throttling') $null)
+$script:GoneAccounts = @($A)
+$s = Switch-Account $B; [void](Invoke-LioApply @(Get-T 'network-throttling') $null)
+$own = Get-MachineOwners 'network-throttling'
+$s = Switch-Account $B
+Check ($own -eq $B -and $s.Ok) "S15 all owners deleted, another account applies: it adopts the record, file stays readable (owners '$own', session $($s.State))"
+[void](Undo-One 'network-throttling'); Check ((Get-NT) -eq 10) "S15 its Undo restores the true original (got $(Get-NT))"
+# S16: an orphaned record on disk (empty Owners) never blocks anyone; a broken Owners list still does
+function Write-MachineFile($EntryJson) {
+    $doc = [ordered]@{ _format = 2; sha256 = (Get-LioTextHash $EntryJson); entries = $EntryJson; saved = '2026-12-06T00:00:00Z' }
+    [IO.File]::WriteAllText($mf, (ConvertTo-Json $doc -Compress), (New-Object Text.UTF8Encoding($false)))
+}
+$ntJson = '{"Type":"reg","Values":[{"Scope":"Machine","Sub":"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile","Name":"NetworkThrottlingIndex","Existed":true,"Kind":"DWord","Value":10}]'
+Reset-Lab; Set-NT -1; Write-MachineFile ('{"network-throttling":' + $ntJson + ',"Owners":[]}}')
+$s = Switch-Account $B; $u = Undo-One 'network-throttling'
+Check ($s.Ok -and (Get-NT) -eq 10 -and $u.T.Result -eq 'Restored' -and (Test-MachineFileReadable)) "S16 orphaned record on disk: the app opens normally and any account's Undo restores the original (session $($s.State), got $(Get-NT))"
+foreach ($bad in @(@(',"Owners":["not a sid"]', 'an owner that is not a SID'), @('', 'no Owners list at all'), @(',"Owners":"S-1-5-21-1-1"', 'Owners that is not a list'))) {
+    Reset-Lab; Set-NT -1; Write-MachineFile ('{"network-throttling":' + $ntJson + $bad[0] + '}}'); $h0 = Get-Bytes $mf
+    $s = Switch-Account $B; $sum = Invoke-LioApply @(Get-T 'network-throttling') $null
+    Check (-not $s.Ok -and $sum.Blocked -and (Get-NT) -eq -1 -and (Get-Bytes $mf) -eq $h0) "S16 $($bad[1]): still refused as unreadable, nothing changed, file kept (session $($s.State))"
+}
 
 # S9: per-account settings stay per account
 Reset-Lab

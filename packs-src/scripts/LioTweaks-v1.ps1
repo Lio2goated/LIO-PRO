@@ -147,6 +147,12 @@ function Test-V1Backup([string]$p, [string]$Path) {
     $fields = @($raw.PSObject.Properties.Name)
     $extra = @($fields | Where-Object { $_ -notin @('created', 'registry', 'powerPrevious', 'powerCreated', 'usbSuspend', 'dns') })
     if ($extra.Count) { $r.Problem = "the file has fields version 1 never wrote ($($extra -join ', '))"; return $r }
+    # Version 1 always wrote all six fields (Read-Backup creates them all, Save-Backup writes the whole record), with
+    # registry and dns as lists. A file without them is not a version 1 backup.
+    $missing = @(@('created', 'registry', 'powerPrevious', 'powerCreated', 'usbSuspend', 'dns') | Where-Object { $_ -notin $fields })
+    if ($missing.Count) { $r.Problem = "the file is missing fields every version 1 backup has ($($missing -join ', '))"; return $r }
+    if ($raw.registry -isnot [array]) { $r.Problem = "the registry list is not a list"; return $r }
+    if ($raw.dns -isnot [array]) { $r.Problem = "the DNS list is not a list"; return $r }
     if ($null -ne $raw.created -and ($raw.created -isnot [string] -and $raw.created -isnot [datetime])) { $r.Problem = 'the creation date is not valid'; return $r }
 
     $reg = @(); $seen = @{}
@@ -194,6 +200,11 @@ function Test-V1Backup([string]$p, [string]$Path) {
         if ($null -ne $d.staticServers -and ($d.staticServers -isnot [string] -or -not (Test-IpList $d.staticServers))) { $r.Problem = 'saved DNS servers are not valid IP addresses (at most 4)'; return $r }
         $dns += $d
     }
+    # It must hold something this pack can restore. Version 1 recorded the original value BEFORE each change, so even an
+    # interrupted apply saved at least one item; a backup with nothing in it cannot be one this pack wrote.
+    $useful = $reg.Count
+    switch ($p) { 'fps' { if ($prev) { $useful++ }; if ($created) { $useful++ } } 'input' { if ($usb) { $useful++ } } 'network' { $useful += $dns.Count } }
+    if (-not $useful) { $r.Problem = 'the backup holds no saved settings for this pack'; return $r }
     $r.State = 'Ok'
     $r.Data = @{ registry = $reg; powerPrevious = $prev; powerCreated = $created; usbSuspend = $usb; dns = $dns }
     return $r
@@ -203,6 +214,7 @@ function Test-V1Backup([string]$p, [string]$Path) {
 #  Restore (only ever called with a backup that passed Test-V1Backup)
 # ---------------------------------------------------------------------
 function Restore-Registry($B) {
+    $failedBefore = $script:Failed; $script:Failed = $false
     foreach ($e in @($B.registry)) {
         try {
             if ($e.Existed) {
@@ -217,6 +229,9 @@ function Restore-Registry($B) {
             if ($e.Existed -or $_.Exception.Message -notmatch 'does not exist|not exist at path|Property .* does not exist') { Write-Fail "Couldn't restore $($e.Path)\$($e.Name): $($_.Exception.Message)" }
         }
     }
+    $ok = -not $script:Failed
+    $script:Failed = $failedBefore -or $script:Failed
+    return $ok
 }
 
 function Initialize-Native {
@@ -261,13 +276,16 @@ function Get-UsbSuspend($scheme) {
 }
 
 function Invoke-FpsUndo($B) {
-    Restore-Registry $B
-    Write-Ok 'Game Mode, Game DVR, GPU scheduling and transparency settings restored'
+    if ((Restore-Registry $B) -and @($B.registry).Count) { Write-Ok 'Game Mode, Game DVR, GPU scheduling and transparency settings restored' }
     $script:NeedsRestart = $true
     $prev = $B.powerPrevious; $created = $B.powerCreated
-    if ($prev -and (Test-Scheme $prev) -and (Get-ActiveScheme) -ne $prev.ToLowerInvariant()) {
-        powercfg /setactive $prev | Out-Null
-        if ((Get-ActiveScheme) -eq $prev.ToLowerInvariant()) { Write-Ok 'Your previous power plan is active again' } else { Write-Fail 'Windows did not switch back to your previous power plan.' }
+    if ($prev) {
+        if (-not (Test-Scheme $prev)) {
+            Write-Fail "The power plan you used before ($prev) is no longer on this PC, so it could not be switched back. Choose a power plan in Control Panel > Power Options; this backup is kept."
+        } elseif ((Get-ActiveScheme) -ne $prev.ToLowerInvariant()) {
+            powercfg /setactive $prev | Out-Null
+            if ((Get-ActiveScheme) -eq $prev.ToLowerInvariant()) { Write-Ok 'Your previous power plan is active again' } else { Write-Fail 'Windows did not switch back to your previous power plan.' }
+        }
     }
     if ($created -and (Test-Scheme $created)) {
         $line = [string](Get-SchemeLine $created)
@@ -283,12 +301,14 @@ function Invoke-FpsUndo($B) {
 }
 
 function Invoke-InputUndo($B) {
-    Restore-Registry $B
+    $regOk = Restore-Registry $B
     Update-MouseLive
     Update-KeyboardLive
-    Write-Ok 'Mouse, keyboard and accessibility settings restored'
+    if ($regOk -and @($B.registry).Count) { Write-Ok 'Mouse, keyboard and accessibility settings restored' }
     $u = $B.usbSuspend
-    if ($u -and (Test-Scheme $u.scheme)) {
+    if ($u -and -not (Test-Scheme $u.scheme)) {
+        Write-Fail "The power plan the USB power setting was saved for ($($u.scheme)) is no longer on this PC, so the setting could not be put back. This backup is kept."
+    } elseif ($u) {
         powercfg /setacvalueindex $u.scheme $UsbSub $UsbSet ([int]$u.ac) | Out-Null
         powercfg /setdcvalueindex $u.scheme $UsbSub $UsbSet ([int]$u.dc) | Out-Null
         if ((Get-ActiveScheme) -eq ([string]$u.scheme).ToLowerInvariant()) { powercfg /setactive $u.scheme | Out-Null }
@@ -298,12 +318,11 @@ function Invoke-InputUndo($B) {
 }
 
 function Invoke-NetworkUndo($B) {
-    Restore-Registry $B
-    Write-Ok 'Network throttling and Windows Update sharing settings restored'
+    if ((Restore-Registry $B) -and @($B.registry).Count) { Write-Ok 'Network throttling and Windows Update sharing settings restored' }
     foreach ($d in @($B.dns)) {
         try {
             $a = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceGuid -eq $d.guid } | Select-Object -First 1
-            if (-not $a) { Write-Skip "Network adapter '$($d.name)' is no longer on this PC, so its DNS was not changed."; continue }
+            if (-not $a) { Write-Fail "Network adapter '$($d.name)' ($($d.guid)) is not on this PC now, so its saved DNS could not be put back. This backup is kept; run Undo again when the adapter is connected."; continue }
             if ([string]::IsNullOrWhiteSpace($d.staticServers)) {
                 Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ResetServerAddresses
                 Write-Ok "DNS on '$($a.Name)' set back to automatic"
@@ -348,7 +367,8 @@ if ($MyInvocation.InvocationName -ne '.') {
         Write-Host '  Nothing was changed. Sign in to Windows as the account that ran Lio Tweaks version 1 (an administrator) and run Undo there.' -ForegroundColor Yellow
         exit 2
     }
-    $packs = if ($Pack -eq 'all') { @('fps', 'input', 'network') } else { @($Pack) }
+    # Input first: its USB setting may belong to the 'Lio Tweaks Performance' plan, which the FPS Undo removes
+    $packs = if ($Pack -eq 'all') { @('input', 'network', 'fps') } else { @($Pack) }
 
     # 1. Check every backup first. If any is unexpected, nothing at all is changed.
     $checked = @{}; $bad = @()

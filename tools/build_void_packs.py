@@ -120,7 +120,9 @@ OLD_UNDO = "\r\n".join([
     ")",
     "echo Only needed if you used the OLD Lio Tweaks packs (the 1-Apply... files) before.",
     "echo This only UNDOES their changes, from their backups in %LOCALAPPDATA%\\LioTweaks.",
-    "for %%P in (fps input network) do powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0LioTweaks-v1.ps1\" -Pack %%P -Mode Undo",
+    # One call for every pack: the script checks all backups before changing anything, and undoes input before FPS
+    # (the USB setting may belong to the plan the FPS Undo removes). Takes effect at the next approved rebuild.
+    "powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0LioTweaks-v1.ps1\" -Pack all -Mode Undo",
     "echo.",
     f"echo Done. Now open '{BRAND}.bat' in the main folder.",
     "pause",

@@ -289,6 +289,25 @@ foreach ($case in @(@{ F = 'backup-network.json'; Want = 'Ok'; Exit = 0 }, @{ F 
     Check ($v -and $v.state -eq $case.Want -and $vr.exit -eq $case.Exit -and (Get-Changes $vr).Count -eq 0) "X Validate -BackupPath on $($case.F): JSON verdict '$($v.state)' $(if ($v.problem) { "($($v.problem)) " })exit $($vr.exit), nothing changed"
 }
 
+# 2026-12-06 review, issue 1: empty and incomplete backups are refused
+[void](Test-Refused 'an empty JSON object {}' 'fps' '{}')
+foreach ($pk in 'fps', 'input', 'network') {
+    [void](Test-Refused "a complete but empty $pk backup (every field present, nothing saved)" $pk '{"dns":[],"created":"2026-01-01T00:00:00","usbSuspend":null,"powerPrevious":null,"powerCreated":null,"registry":[]}')
+}
+$b = Read-Fixture 'fps'; $b.Remove('dns'); $b.Remove('usbSuspend')
+[void](Test-Refused 'a backup missing fields every v1 backup has (dns, usbSuspend)' 'fps' $b)
+[void](Test-Refused 'a backup with only a registry list' 'input' (@{ registry = (Read-Fixture 'input').registry } | ConvertTo-Json -Depth 8))
+$b = Read-Fixture 'network'; $b.registry = $null
+[void](Test-Refused "a registry field that is not a list (null)" 'network' $b)
+$b = Read-Fixture 'network'; $b.dns = 'none'
+[void](Test-Refused "a DNS field that is not a list" 'network' $b)
+$b = Read-Fixture 'fps'; $b.registry = @(); $b.powerPrevious = $null; $b.powerCreated = $null
+[void](Test-Refused 'an FPS backup whose only content is a creation date' 'fps' $b)
+$b = Read-Fixture 'input'; $b.registry = @(); $b.usbSuspend = $null
+[void](Test-Refused 'an input backup with an empty registry list and no USB record' 'input' $b)
+$b = Read-Fixture 'network'; $b.registry = @(); $b.dns = @()
+[void](Test-Refused 'a network backup with an empty registry list and no DNS records' 'network' $b)
+
 # Planted LOCALAPPDATA: the folder named by the environment variable is not the account's real folder
 $lab = New-Lab; $evil = Join-Path $lab.Dir 'planted'; New-Item -ItemType Directory (Join-Path $evil 'LioTweaks') -Force | Out-Null
 $b = Read-Fixture 'fps'; $b.registry += @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'; Name = 'Updater'; Existed = $true; Type = 'String'; Value = 'C:\evil.exe' }
@@ -326,6 +345,32 @@ $lab = New-Lab; $dest = Join-Path $lab.Backup 'backup-fps.json'; Copy-Item -Lite
 $st = @{} + $freshState; $st.plans = @($freshState.plans | Where-Object { $_.guid -ne $b.powerPrevious })
 $r = Invoke-V1 $lab $st 'fps' 'Undo'
 Check ($r.plans -contains $b.powerCreated -and $r.active -eq $b.powerCreated -and (Get-Hash $dest) -eq $h) "P the previous plan is gone, so the active Lio plan is not deleted and the backup is kept (active $($r.active))"
+
+# 2026-12-06 review, issue 2: a saved setting that cannot be restored is a failure, and the backup is kept
+function Test-KeptAfter($Label, $Pack, $FixtureDir, $State, [scriptblock]$Extra) {
+    $lab = New-Lab; $dest = Join-Path $lab.Backup "backup-$Pack.json"; Copy-Item -LiteralPath (Join-Path $FixtureDir "backup-$Pack.json") $dest; $h = Get-Hash $dest
+    $r = Invoke-V1 $lab $State $Pack 'Undo'
+    $say = Get-Say $r
+    Check ($r.exit -eq 2 -and (Get-Hash $dest) -eq $h -and $say -match 'NOT RESTORED' -and $say -notmatch 'this backup was removed') "P $Label - reported as not restored, exit 2, backup kept unchanged (exit $($r.exit))"
+    if ($Extra) { & $Extra $r }
+    Check ((Get-Outside $r).Count -eq 0) "P $Label - nothing outside the 16 v1 settings was written"
+}
+$inB = Read-Fixture 'input'
+$st = @{} + $freshState; $st.plans = @($freshState.plans | Where-Object { $_.guid -ne $inB.usbSuspend.scheme }); $st.active = '381b4222-f694-41f0-9685-ff5bb260df2e'
+Test-KeptAfter "the USB setting's power plan is missing" 'input' $fresh $st { param($r) Check ((Norm 'String' $r.reg['HKCU:\Control Panel\Mouse|MouseSpeed'].Value) -eq '1' -and -not @($r.log | Where-Object { $_ -match '^PWR usb' }).Count) 'P missing USB plan - the other settings were restored, no USB value was written to any other plan' }
+$sd = Join-Path $fx 'genuine/static-dns-two-adapters'; $sdState = Get-ScenarioState $sd
+$st = @{} + $sdState; $st.adapters = @($sdState.adapters | Where-Object { $_.Name -ne 'Wi-Fi' })
+Test-KeptAfter 'a saved network adapter is missing' 'network' $sd $st { param($r) Check ($r.log -contains 'DNS 7 192.168.1.10,8.8.8.8') 'P missing adapter - the adapter that is there still got its DNS back' }
+$fpB = Read-Fixture 'fps'
+$st = @{} + $freshState; $st.plans = @($freshState.plans | Where-Object { $_.guid -ne $fpB.powerPrevious }); $st.active = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
+Test-KeptAfter 'the previous power plan is missing while another plan is active' 'fps' $fresh $st { param($r) Check ($r.active -eq '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' -and $r.plans -notcontains $fpB.powerCreated) "P missing previous plan - the other active plan was left alone, the inactive Lio plan was removed (active $($r.active))" }
+
+# -Pack all on a PC where the USB setting is on the Lio plan: input is undone before FPS removes that plan
+$lab = New-Lab; foreach ($pk in 'fps', 'input', 'network') { Copy-Item -LiteralPath (Join-Path $fresh "backup-$pk.json") (Join-Path $lab.Backup "backup-$pk.json") }
+$st = @{} + $freshState; $st.usb = @{ $inB.usbSuspend.scheme = @(0, 0) }
+$r = Invoke-V1 $lab $st 'all' 'Undo'
+$bad = @(); foreach ($pk in 'fps', 'input', 'network') { $bad += Test-Restored $pk (Read-Fixture $pk) $freshState $r }
+Check ($r.exit -eq 0 -and $bad.Count -eq 0 -and @(Get-ChildItem $lab.Backup -Filter 'backup-*.json').Count -eq 0) "P -Pack all: every pack restored (USB before its plan is removed), all three backups removed ($($bad -join '; '); exit $($r.exit))"
 
 # ---------------- summary ----------------
 Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
