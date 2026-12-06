@@ -75,7 +75,15 @@ old_p, new_p = json.loads(base), json.loads((PUB / "products.json").read_text())
 keys = ("id", "name", "price", "status", "paymentLink", "previousPaymentLinks", "grants", "downloads", "includes", "route")
 check("products.json: same products, prices, payment links, grants and downloads as before", [p["id"] for p in old_p] == [p["id"] for p in new_p] and all(o.get(k) == n.get(k) for o, n in zip(old_p, new_p) for k in keys))
 check("products.json: the only change is the refresh-rate wording (checks, never changes)", [(o["id"], k) for o, n in zip(old_p, new_p) for k in set(o) | set(n) if o.get(k) != n.get(k)] == [("fps", "features")] and not re.search(r"(?i)monitor set to its highest", json.dumps(new_p)) and "never changed automatically" in json.dumps(new_p))
-check("old store, login, access rules, webhook and database code unchanged", all(subprocess.run(["git", "-C", str(REPO), "diff", "--quiet", "6e82bd6", "--", f]).returncode == 0 for f in ["public/assets/js/store.js", "public/assets/js/auth.js", "public/assets/js/config.js", "netlify/lib/entitlements.mjs", "netlify/lib/server.mjs", "netlify/functions/stripe-webhook.mjs", "netlify/functions/create-checkout.mjs", "netlify/functions/billing-portal.mjs", "supabase"]))
+def _store_js_only_names_changed():
+    # store.js may differ from 6e82bd6 ONLY in the two approved Void display-name strings (pack names, download toast)
+    orig = subprocess.run(["git", "-C", str(REPO), "show", "6e82bd6:public/assets/js/store.js"], capture_output=True, text=True).stdout
+    now = (REPO / "public/assets/js/store.js").read_text()
+    back = now.replace('const PACK_NAME = { fps: "Void FPS Boost", input: "Void Zero Delay", network: "Void Ping Reducer", ultimate: "Void Optimizer (all packs in one app)" };',
+                       'const PACK_NAME = { fps: "Lio FPS Boost", input: "Input Delay Pack", network: "Lio Ping Reducer", ultimate: "Lio Ultimate Tweaks (all packs in one app)" };'
+                       ).replace("Extract the zip, then open Void Gaming Tweaks.bat.", "Extract the zip, then open Lio Tweaks Optimizer.")
+    return bool(orig) and back == orig
+check("old store (only 2 display names rebranded), login, access rules, webhook and database code unchanged", _store_js_only_names_changed() and all(subprocess.run(["git", "-C", str(REPO), "diff", "--quiet", "6e82bd6", "--", f]).returncode == 0 for f in ["public/assets/js/auth.js", "public/assets/js/config.js", "netlify/lib/entitlements.mjs", "netlify/lib/server.mjs", "netlify/functions/stripe-webhook.mjs", "netlify/functions/create-checkout.mjs", "netlify/functions/billing-portal.mjs", "supabase"]))
 dl = (REPO / "netlify/functions/download.mjs").read_text()
 check("download function still checks access before the 'being rebuilt' answer", dl.index("getEntitlements(db, user.id)") < dl.index("if (paused)") and dl.index("getUserFromRequest(req)") < dl.index("if (paused)"))
 

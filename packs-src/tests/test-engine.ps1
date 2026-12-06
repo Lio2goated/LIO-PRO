@@ -155,7 +155,7 @@ $dx = & $u 'Software\Microsoft\DirectX\UserGpuPreferences' 'DirectXUserGlobalSet
 Check ($dx -match 'VRROptimizeEnable=0' -and $dx -match 'SwapEffectUpgradeEnable=1') "windowed opt merged ($dx)"
 Check ((& $u 'Software\Microsoft\DirectX\UserGpuPreferences' $exe) -eq 'GpuPreference=2;') 'Fortnite GPU pref'
 Check ($script:DISP[0].CurrentHz -eq 60 -and $script:DispSets -eq 0 -and -not $script:Backup.ContainsKey('refresh-rate')) "refresh rate NOT changed by Optimize (still $($script:DISP[0].CurrentHz) Hz, $script:DispSets display change(s), no backup entry)"
-Check ($script:PC.Active -ne '381b4222-f694-41f0-9685-ff5bb260df2e' -and $script:PC.Plans[$script:PC.Active] -eq 'Lio Tweaks Performance') 'power plan active'
+Check ($script:PC.Active -ne '381b4222-f694-41f0-9685-ff5bb260df2e' -and $script:PC.Plans[$script:PC.Active] -eq 'Void Gaming Tweaks Performance') 'power plan active'
 Check ($script:PC.Usb[$script:PC.Active].Ac -eq 0) 'usb suspend off on active plan'
 Check ((Get-LioReg $script:NicKey 'PnPCapabilities').Value -eq 24) 'nic power saving off (PnPCapabilities=24)'
 Check (($script:DNS -join ',') -eq '1.1.1.1,1.0.0.1') 'dns cloudflare'
@@ -269,7 +269,7 @@ function Set-LioPowerOverlay($g) { return $true }
 $script:PC.Plans['8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'] = 'High performance'
 $t11 = Get-LioTweaks @('fps'); Invoke-LioScan $t11; [void](Invoke-LioApply $t11 $null)
 $p11 = $t11 | Where-Object Id -eq 'power-plan'
-Check ($p11.Result -eq 'Applied' -and $script:PC.Plans[$script:PC.Active] -eq 'Lio Tweaks Performance') "power mode refused -> performance plan instead ($($p11.Detail))"
+Check ($p11.Result -eq 'Applied' -and $script:PC.Plans[$script:PC.Active] -eq 'Void Gaming Tweaks Performance') "power mode refused -> performance plan instead ($($p11.Detail))"
 $t11b = Get-LioTweaks @('fps'); Invoke-LioScan $t11b
 Check (($t11b | Where-Object Id -eq 'power-plan').State -eq 'Optimal') 'plan fallback shows Already optimal on rescan'
 [void](Invoke-LioUndo $t11 $null)

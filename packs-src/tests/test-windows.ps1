@@ -68,7 +68,7 @@ function Compare-Snapshot($a, $b, $label) {
 function Test-ReallyApplied($t, $Sid, $Profile, $FnExe) {
     switch ($t.Id) {
         'refresh-rate' { return $false }   # check only: Lio never applies it, so an 'Applied' result here is a defect
-        'power-plan' { $act = Get-RealActivePlan; $name = (powercfg /getactivescheme) -join ' '; return ($name -match 'Lio Tweaks Performance' -or $act -in '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', 'e9a42b02-d5df-448d-aa00-03f14749eb61' -or ([LioNative]::GetOverlay() -eq 'ded574b5-45a0-4f42-8737-46345c09c238')) }
+        'power-plan' { $act = Get-RealActivePlan; $name = (powercfg /getactivescheme) -join ' '; return ($name -match 'Void Gaming Tweaks Performance' -or $act -in '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', 'e9a42b02-d5df-448d-aa00-03f14749eb61' -or ([LioNative]::GetOverlay() -eq 'ded574b5-45a0-4f42-8737-46345c09c238')) }
         'usb-suspend' { return ((Get-RealUsb (Get-RealActivePlan)) -eq '00000000/00000000') }
         'windowed-opt' { return ((Read-Real 'User' $Sid 'Software\Microsoft\DirectX\UserGpuPreferences' 'DirectXUserGlobalSettings') -match 'SwapEffectUpgradeEnable=1') }
         'fortnite-gpu' { return ((Read-Real 'User' $Sid 'Software\Microsoft\DirectX\UserGpuPreferences' $FnExe) -match 'GpuPreference=2;') }

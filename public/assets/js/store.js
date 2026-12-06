@@ -134,7 +134,7 @@
   }
 
   const PACK_FILE = { fps: "Lio-FPS-Boost.zip", input: "Lio-Tweaks-Input-Delay-Pack.zip", network: "Lio-Ping-Reducer.zip", ultimate: "Lio-Ultimate-Tweaks.zip" };
-  const PACK_NAME = { fps: "Lio FPS Boost", input: "Input Delay Pack", network: "Lio Ping Reducer", ultimate: "Lio Ultimate Tweaks (all packs in one app)" };
+  const PACK_NAME = { fps: "Void FPS Boost", input: "Void Zero Delay", network: "Void Ping Reducer", ultimate: "Void Optimizer (all packs in one app)" };
   S.PACK_NAME = PACK_NAME;
   // `key` = download zip id (fps, input, network, ultimate)
   S.download = async (key, btn) => {
@@ -154,7 +154,7 @@
       a.download = PACK_FILE[key] || `Lio-Tweaks-${key}.zip`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      LT.toast(`Downloading ${PACK_NAME[key] || key}. Extract the zip, then open Lio Tweaks Optimizer.`);
+      LT.toast(`Downloading ${PACK_NAME[key] || key}. Extract the zip, then open Void Gaming Tweaks.bat.`);
     } catch (e) { LT.toast(e.message, "err"); }
     LT.busy(btn, false);
   };

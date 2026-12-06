@@ -1,6 +1,6 @@
 <#
   =====================================================================
-   LIO TWEAKS OPTIMIZER - engine
+   VOID GAMING TWEAKS OPTIMIZER - engine
    Created by slpet lio  -  https://liostweaks.netlify.app
 
    How every optimization works:
@@ -63,7 +63,7 @@ function Set-LioReg($Path, $Name, $Kind, $Value) {
         if ($null -eq $script:Backup) { throw "The registry folder '$Path' does not exist and the backup is not loaded, so it was not created." }
         $missing = @(Get-LioMissingRegKeys $Path)
         $notAllowed = @($missing | Where-Object { -not (Test-LioSafeCreatedKey $_) })
-        if ($notAllowed.Count) { throw "The registry folder '$($notAllowed[0])' does not exist and is not one Lio Tweaks could remove again, so it was not created." }
+        if ($notAllowed.Count) { throw "The registry folder '$($notAllowed[0])' does not exist and is not one Void Gaming Tweaks could remove again, so it was not created." }
         $hadList = $script:Backup.ContainsKey('_createdKeys'); $oldList = $script:Backup['_createdKeys']
         $list = @(@($oldList) | Where-Object { $_ })
         $add = @($missing | Where-Object { $list -notcontains $_ })
@@ -85,7 +85,7 @@ function Set-LioReg($Path, $Name, $Kind, $Value) {
             if (-not @($script:Backup['_createdKeys']).Count) { [void]$script:Backup.Remove('_createdKeys') }
             try { Save-LioBackup } catch {
                 $script:Backup['_createdKeys'] = $before   # memory matches the file again
-                throw "Another program created the registry folder '$($foreign[0])' at the same moment, and the backup could not be updated to say it is not Lio's ($($_.Exception.Message)). Its contents were not touched and nothing was written."
+                throw "Another program created the registry folder '$($foreign[0])' at the same moment, and the backup could not be updated to say it is not the app's ($($_.Exception.Message)). Its contents were not touched and nothing was written."
             }
         }
     }
@@ -114,7 +114,7 @@ public static class LioRegCreate {
 }
 '@
 function New-LioRegKey($Path) {
-    if ([string]$Path -notmatch '^Registry::(HKEY_USERS|HKEY_LOCAL_MACHINE)\\(.+)$') { throw "Lio Tweaks does not create registry folders here: $Path" }
+    if ([string]$Path -notmatch '^Registry::(HKEY_USERS|HKEY_LOCAL_MACHINE)\\(.+)$') { throw "Void Gaming Tweaks does not create registry folders here: $Path" }
     $machine = ($Matches[1] -eq 'HKEY_LOCAL_MACHINE'); $sub = $Matches[2]
     if (-not ('LioRegCreate' -as [type])) { Add-Type -TypeDefinition $script:RegCreateSource -Language CSharp }
     $d = [LioRegCreate]::Create($machine, $sub)
@@ -137,7 +137,7 @@ function Remove-LioReg($Path, $Name) {
 }
 
 # =====================================================================
-#  Native helpers: display refresh rate (read only - Lio Tweaks never changes a display mode), power mode, live mouse/keyboard
+#  Native helpers: display refresh rate (read only - Void Gaming Tweaks never changes a display mode), power mode, live mouse/keyboard
 # =====================================================================
 $script:NativeSource = @'
 using System;
@@ -456,9 +456,9 @@ function Read-LioBackup {
 
 function Test-LioBackupBlocked { return ($script:BackupState -eq 'Unreadable') }
 function Get-LioBackupBlockedText {
-    $t = "Lio Tweaks could not read the file that holds your original Windows settings ($($script:BackupProblem)), so nothing was changed and the file was left exactly as it is."
+    $t = "Void Gaming Tweaks could not read the file that holds your original Windows settings ($($script:BackupProblem)), so nothing was changed and the file was left exactly as it is."
     if ($script:BackupCopy) { $t += " A copy was kept at $($script:BackupCopy)." }
-    return $t + ' Click Save report and send it to Lio Tweaks support.'
+    return $t + ' Click Save report and send it to Void Gaming Tweaks support.'
 }
 # Called by every registry write and delete
 function Assert-LioRegistryWritable { if (Test-LioBackupBlocked) { throw (Get-LioBackupBlockedText) } }
@@ -596,7 +596,7 @@ function Remove-LioNewPlan($Id, $PlansBefore) {
     $id = ([string]$Id).ToLower()
     if ($id -notmatch $script:GuidOnly) { return @{ Gone = $false; Keep = $true; Reason = 'it is not a valid plan ID' } }
     if ($id -in $script:BuiltInPlans) { return @{ Gone = $false; Keep = $true; Reason = 'it is a Windows built-in plan' } }
-    if ($id -in @($PlansBefore)) { return @{ Gone = $false; Keep = $true; Reason = 'it existed before Lio Tweaks ran' } }
+    if ($id -in @($PlansBefore)) { return @{ Gone = $false; Keep = $true; Reason = 'it existed before Void Gaming Tweaks ran' } }
     if (-not (Test-LioPlanExists $id)) { return @{ Gone = $true; Keep = $false; Reason = 'no plan with this ID exists' } }
     if ($id -eq (Get-LioActivePlan)) { return @{ Gone = $false; Keep = $false; Reason = 'it is the active plan' } }
     [void](Invoke-Powercfg /delete $id)
@@ -628,14 +628,14 @@ function Undo-LioPlanRecord($b, $OldCreated, $NewId) {
 function Clear-LioStalePlanRecord {
     $e = Get-LioBackupEntry 'power-plan'
     if (-not $e) { return $null }
-    if ($e.Type -ne 'plan') { return 'An earlier Lio Tweaks power record is in the backup, so power mode was not changed. Run Undo, then Optimize again. Nothing was changed.' }
-    if ($e.Created -and (Test-LioPlanExists $e.Created)) { return 'The Lio Tweaks power plan from an earlier run still exists, so power mode was not changed. Run Undo, then Optimize again. Nothing was changed.' }
+    if ($e.Type -ne 'plan') { return 'An earlier Void Gaming Tweaks power record is in the backup, so power mode was not changed. Run Undo, then Optimize again. Nothing was changed.' }
+    if ($e.Created -and (Test-LioPlanExists $e.Created)) { return 'The Void Gaming Tweaks power plan from an earlier run still exists, so power mode was not changed. Run Undo, then Optimize again. Nothing was changed.' }
     $p = ([string]$e.Previous).ToLower()
     if ($p -match $script:GuidOnly -and $p -ne (Get-LioActivePlan) -and (Test-LioPlanExists $p)) {
-        return "An earlier Lio Tweaks record still holds the power plan you used before ($p), so power mode was not changed: the record is kept so Undo can switch you back to it. Run Undo, then Optimize again. Nothing was changed."
+        return "An earlier Void Gaming Tweaks record still holds the power plan you used before ($p), so power mode was not changed: the record is kept so Undo can switch you back to it. Run Undo, then Optimize again. Nothing was changed."
     }
     try { Remove-LioBackupEntry 'power-plan' } catch {   # the record is put back in memory and the file is unchanged
-        return "An earlier Lio Tweaks power-plan record could not be cleared from the backup ($($_.Exception.Message)), so power mode was not changed. It is kept. Nothing was changed."
+        return "An earlier Void Gaming Tweaks power-plan record could not be cleared from the backup ($($_.Exception.Message)), so power mode was not changed. It is kept. Nothing was changed."
     }
     return $null
 }
@@ -645,7 +645,7 @@ function Clear-LioStalePlanRecord {
 function Clear-LioPlanRecord($b, $OldCreated, $NewId, $PlansBefore) {
     if (Test-LioPlanExists $NewId) {
         $r = Remove-LioNewPlan $NewId $PlansBefore
-        if (-not $r.Gone) { return "Windows reported an error, but a power plan with the ID Lio Tweaks chose ($NewId) exists and could not be removed ($($r.Reason)). It stays recorded in the backup, so Undo will remove it." }
+        if (-not $r.Gone) { return "Windows reported an error, but a power plan with the ID Void Gaming Tweaks chose ($NewId) exists and could not be removed ($($r.Reason)). It stays recorded in the backup, so Undo will remove it." }
     }
     try { Undo-LioPlanRecord $b $OldCreated $NewId } catch { return "The backup could not be updated ($($_.Exception.Message)); the recorded plan ID ($NewId) was kept, which is harmless because no plan exists under it." }
     return $null
@@ -702,7 +702,7 @@ $script:PowerTweak = @{
             }
             if ($target -and $target -ne $newId) {
                 # Windows answered with another ID: that plan is not in the backup, so it is removed again if it is new
-                $m = Remove-LioUnrecordedPlan $target $plansBefore "Windows answered with a different power plan ID than Lio Tweaks asked for ($target instead of $newId), so it was not used."
+                $m = Remove-LioUnrecordedPlan $target $plansBefore "Windows answered with a different power plan ID than Void Gaming Tweaks asked for ($target instead of $newId), so it was not used."
                 $problem = Clear-LioPlanRecord $b $oldCreated $newId $plansBefore
                 if ($problem) { $m.Detail += " $problem" }
                 return $m
@@ -728,11 +728,11 @@ $script:PowerTweak = @{
                 if ($o.Ok) { return $o }
                 return @{ Ok = $false; Detail = 'This PC has no high-performance power plan, and ' + $o.Detail }
             }
-            [void](Invoke-Powercfg /changename $target 'Lio Tweaks Performance' 'Created by Lio Tweaks. Undo removes it.')
+            [void](Invoke-Powercfg /changename $target 'Void Gaming Tweaks Performance' 'Created by Void Gaming Tweaks. Undo removes it.')
         }
         [void](Invoke-Powercfg /setactive $target)
         if ((Get-LioActivePlan) -eq $target.ToLower()) {
-            $msg = "'Lio Tweaks Performance' power plan is active (checked; keeps the CPU at full speed)."
+            $msg = "'Void Gaming Tweaks Performance' power plan is active (checked; keeps the CPU at full speed)."
             if (Test-LioOnBattery) { $msg += ' Plug in your charger while gaming.' }
             return @{ Ok = $true; Detail = $msg }
         }
@@ -754,10 +754,10 @@ $script:PowerTweak = @{
         elseif ($planThere -and (Get-LioActivePlan) -eq ([string]$E.Created).ToLower()) { [void](Invoke-Powercfg /setactive '381b4222-f694-41f0-9685-ff5bb260df2e') }  # original gone: fall back to Balanced
         if ($planThere) { [void](Invoke-Powercfg /delete $E.Created) }
         $active = Get-LioActivePlan
-        if ($planThere -and (Test-LioPlanExists $E.Created)) { return @{ Ok = $false; Detail = 'The Lio Tweaks power plan could not be removed.' } }
+        if ($planThere -and (Test-LioPlanExists $E.Created)) { return @{ Ok = $false; Detail = 'The Void Gaming Tweaks power plan could not be removed.' } }
         if ($E.Previous -and $active -ne ([string]$E.Previous).ToLower() -and (Test-LioPlanExists $E.Previous)) { return @{ Ok = $false; Detail = 'Windows did not switch back to your previous power plan.' } }
-        if (-not $planThere) { return @{ Ok = $true; Detail = 'Previous power plan restored (checked). The Lio Tweaks plan was not on this PC, so there was nothing to remove.' } }
-        return @{ Ok = $true; Detail = 'Previous power plan restored and the Lio Tweaks plan removed (checked).' }
+        if (-not $planThere) { return @{ Ok = $true; Detail = 'Previous power plan restored (checked). The Void Gaming Tweaks plan was not on this PC, so there was nothing to remove.' } }
+        return @{ Ok = $true; Detail = 'Previous power plan restored and the Void Gaming Tweaks plan removed (checked).' }
     }
 }
 
@@ -767,7 +767,7 @@ function Invoke-LioOverlayApply {
     if (-not $prev -and -not $prevUser) { return @{ Ok = $false; Detail = 'this version of Windows does not let apps change power mode. Set it yourself in Settings > System > Power > Power mode > Best performance.' } }
     $existing = Get-LioBackupEntry 'power-plan'
     # Never change power mode without its own record: an entry of another kind would keep this change from being undone
-    if ($existing -and $existing.Type -ne 'overlay') { return @{ Ok = $false; Detail = 'an earlier Lio Tweaks power-plan record is still in the backup, so power mode was not changed (Undo could not put it back). Run Undo, then Optimize again.' } }
+    if ($existing -and $existing.Type -ne 'overlay') { return @{ Ok = $false; Detail = 'an earlier Void Gaming Tweaks power-plan record is still in the backup, so power mode was not changed (Undo could not put it back). Run Undo, then Optimize again.' } }
     $hadEntry = [bool]$existing
     Set-LioBackupEntry 'power-plan' @{ Type = 'overlay'; Previous = $prev; PreviousUser = $prevUser }
     if ($prevUser) { [void](Set-LioUserPowerMode $script:OverlayBest) }   # what Settings shows (Windows 11)
@@ -823,17 +823,17 @@ $script:UsbTweak = @{
             if ($v.Ac -ne [int]$E.Ac -or $v.Dc -ne [int]$E.Dc) { return @{ Ok = $false; Detail = 'Windows did not put the USB power setting back.' } }
             return @{ Ok = $true; Detail = 'USB power setting restored (checked).' }
         }
-        return @{ Ok = $true; Detail = 'USB setting was on the Lio Tweaks power plan, which Undo removed.' }
+        return @{ Ok = $true; Detail = 'USB setting was on the Void Gaming Tweaks power plan, which Undo removed.' }
     }
 }
 
 # =====================================================================
 #  Display refresh rate (the most common real problem: 144Hz monitor at 60Hz)
 # =====================================================================
-# Lio Tweaks never changes a display mode (not even to undo). The item only checks, and tells the user where Windows
+# Void Gaming Tweaks never changes a display mode (not even to undo). The item only checks, and tells the user where Windows
 # lets them change it. Entries written by older versions (which did change it) are handled as guidance only: Undo
 # shows the saved rate and the steps, and the entry is kept until the user confirms they set it back.
-$script:RefreshSteps = "To change it: Settings > System > Display > Advanced display, choose the display, then pick the rate under 'Choose a refresh rate'. Windows asks you to keep or revert the change. Lio Tweaks never changes it for you."
+$script:RefreshSteps = "To change it: Settings > System > Display > Advanced display, choose the display, then pick the rate under 'Choose a refresh rate'. Windows asks you to keep or revert the change. Void Gaming Tweaks never changes it for you."
 function Get-LioDisplayLabel($Device) { if ([string]$Device -match 'DISPLAY(\d+)$') { return "Display $($Matches[1]) ($Device)" }; return [string]$Device }
 $script:RefreshTweak = @{
     Detect = {
@@ -846,16 +846,16 @@ $script:RefreshTweak = @{
         }
         return @{ State = 'Optimal'; Detail = 'Every display already runs at its highest refresh rate (' + (($d | ForEach-Object { "$($_.CurrentHz) Hz" }) -join ', ') + ').' }
     }
-    Apply = { return @{ Ok = $false; Skip = $true; Detail = "Not changed - Lio Tweaks only checks the refresh rate. $script:RefreshSteps" } }   # never called for a check-only item; kept as a second guard
+    Apply = { return @{ Ok = $false; Skip = $true; Detail = "Not changed - Void Gaming Tweaks only checks the refresh rate. $script:RefreshSteps" } }   # never called for a check-only item; kept as a second guard
     Undo = {
         param($E)
         $cur = @(); try { $cur = @(Get-LioDisplays) } catch { }
         $lines = foreach ($p in @($E.Displays)) {
             $now = $cur | Where-Object { $_.Device -eq $p.Device } | Select-Object -First 1
             $state = if (-not $now) { 'it is not connected now' } elseif ([int]$now.CurrentHz -eq [int]$p.Hz) { "it already runs at $($p.Hz) Hz again" } else { "it runs at $($now.CurrentHz) Hz now" }
-            "$(Get-LioDisplayLabel $p.Device) ran at $($p.Hz) Hz before Lio Tweaks changed it; $state."
+            "$(Get-LioDisplayLabel $p.Device) ran at $($p.Hz) Hz before Void Gaming Tweaks changed it; $state."
         }
-        return @{ Ok = $false; Manual = $true; Detail = (@($lines) -join ' ') + " Lio Tweaks no longer changes display settings, so it will not change this back for you. To set it back: Settings > System > Display > Advanced display, choose the display, then pick the saved rate under 'Choose a refresh rate' (Windows asks you to keep or revert the change). When you are done, confirm that you set it back so Lio Tweaks can clear this record; until then it is kept." }
+        return @{ Ok = $false; Manual = $true; Detail = (@($lines) -join ' ') + " Void Gaming Tweaks no longer changes display settings, so it will not change this back for you. To set it back: Settings > System > Display > Advanced display, choose the display, then pick the saved rate under 'Choose a refresh rate' (Windows asks you to keep or revert the change). When you are done, confirm that you set it back so Void Gaming Tweaks can clear this record; until then it is kept." }
     }
 }
 
@@ -964,7 +964,7 @@ function Get-LioFortniteTargets {
         'bMotionBlur'   = 'False'
     }
     # Frame cap: only ever RAISED to the monitor's refresh rate. An unlimited cap (0) or a higher cap is left alone,
-    # so Lio Tweaks can never lower anyone's FPS limit.
+    # so Void Gaming Tweaks can never lower anyone's FPS limit.
     $cur = $null
     try {
         $cfg = Get-LioFortniteConfig
@@ -999,7 +999,7 @@ function Set-LioIniValues($Lines, $Targets) {
 $script:FortniteSettingsTweak = @{
     Detect = {
         $cfg = Get-LioFortniteConfig
-        if (-not (Test-Path $cfg)) { return @{ State = 'Unsupported'; Detail = 'Fortnite settings file not found - launch Fortnite once, then run Lio Tweaks again.' } }
+        if (-not (Test-Path $cfg)) { return @{ State = 'Unsupported'; Detail = 'Fortnite settings file not found - launch Fortnite once, then run Void Gaming Tweaks again.' } }
         $t = Get-LioFortniteTargets
         $have = Read-LioIniValues (Get-Content -Path $cfg) @($t.Keys)
         $diff = @($t.Keys | Where-Object { $have.ContainsKey($_) -and $have[$_] -ne $t[$_] })
@@ -1174,9 +1174,9 @@ $script:DnsTweak = @{
 # =====================================================================
 #  Cleanup actions (no undo needed - nothing important is removed)
 # =====================================================================
-# Lio Tweaks' own leftovers ONLY. Nothing outside Lio Tweaks' two folders is ever looked at.
+# Void Gaming Tweaks' own leftovers ONLY. Nothing outside Void Gaming Tweaks' two folders is ever looked at.
 #   C:\ProgramData\LioTweaks\logs      lio-YYYYMMDD-HHMMSS.txt older than 30 days (the newest 10 are always kept),
-#                                      selftest*.json (left by Lio Tweaks' automated tests)
+#                                      selftest*.json (left by Void Gaming Tweaks' automated tests)
 #   C:\ProgramData\LioTweaks           Fortnite-GameUserSettings-<account>.backup.ini that no backup needs any more
 #   %LOCALAPPDATA%\LioTweaks           old v1 log files log-*-*-*.txt older than 30 days (v1 backups are kept)
 # Only files directly in those folders, whose names match exactly, are deleted. No subfolders, no shortcuts/links.
@@ -1205,8 +1205,8 @@ function Get-LioCleanupFiles {
 $script:TempTweak = @{
     Detect = {
         $f = @(Get-LioCleanupFiles)
-        if (-not $f.Count) { return @{ State = 'Optimal'; Detail = 'Nothing to clean. Lio Tweaks only ever removes its own old log files and never deletes a backup.' } }
-        return @{ State = 'NotApplied'; Detail = "$($f.Count) old Lio Tweaks file(s): logs older than 30 days or test leftovers. Never touches your other files or any backup." }
+        if (-not $f.Count) { return @{ State = 'Optimal'; Detail = 'Nothing to clean. Void Gaming Tweaks only ever removes its own old log files and never deletes a backup.' } }
+        return @{ State = 'NotApplied'; Detail = "$($f.Count) old Void Gaming Tweaks file(s): logs older than 30 days or test leftovers. Never touches your other files or any backup." }
     }
     Apply = {
         $removed = 0; $kept = 0; $bytes = 0
@@ -1214,7 +1214,7 @@ $script:TempTweak = @{
             try { $len = $x.File.Length; Remove-Item -LiteralPath $x.File.FullName -Force -ErrorAction Stop; $removed++; $bytes += $len; Write-Verbose "removed $($x.File.FullName) ($($x.Why))" }
             catch { $kept++ }
         }
-        $msg = "Removed $removed old Lio Tweaks file(s) ($('{0:N1}' -f ($bytes / 1KB)) KB) - only Lio Tweaks' own old logs; backups are always kept"
+        $msg = "Removed $removed old Void Gaming Tweaks file(s) ($('{0:N1}' -f ($bytes / 1KB)) KB) - only Void Gaming Tweaks' own old logs; backups are always kept"
         if ($kept) { $msg += "; $kept in use were left alone" }
         $msg += '. To clear Windows temporary files, use Settings > System > Storage > Temporary files.'
         return @{ Ok = $true; NoUndo = $true; Detail = $msg }
@@ -1270,12 +1270,12 @@ $script:AccessTweak = @{
 
 # =====================================================================
 #  THE OPTIMIZATION LIST
-#  Packs: fps, input, network (Lio Ultimate Tweaks includes all of them)
+#  Packs: fps, input, network (Void Optimizer includes all of them)
 # =====================================================================
 function Get-LioCatalog {
     return @(
         @{ Id = 'refresh-rate'; Name = 'Monitor refresh rate (check only)'; Packs = 'fps', 'input'; Recommended = $false; CheckOnly = $true; GuidanceUndo = $true; Restart = $false
-           Why = 'Many 120/144/165 Hz monitors are left at 60 Hz. Lio Tweaks checks it and shows where to change it in Windows; it never changes it.'; Custom = $script:RefreshTweak }
+           Why = 'Many 120/144/165 Hz monitors are left at 60 Hz. Void Gaming Tweaks checks it and shows where to change it in Windows; it never changes it.'; Custom = $script:RefreshTweak }
         @{ Id = 'power-plan'; Name = 'High-performance power mode'; Packs = 'fps'; Recommended = $true; Restart = $false; Custom = $script:PowerTweak }
         @{ Id = 'fortnite-gpu'; Name = 'Fortnite uses your strongest graphics card'; Packs = 'fps'; Recommended = $true; Restart = $false; Custom = $script:FortniteGpuTweak }
         @{ Id = 'fortnite-settings'; Name = 'Fortnite performance settings'; Packs = 'fps'; Recommended = $true; Restart = $false; Custom = $script:FortniteSettingsTweak }
@@ -1301,7 +1301,7 @@ function Get-LioCatalog {
                    @('User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SystemPaneSuggestionsEnabled', 'DWord', 0),
                    @('User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SoftLandingEnabled', 'DWord', 0),
                    @('User', 'Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement', 'ScoobeSystemSettingEnabled', 'DWord', 0)) }
-        @{ Id = 'temp-clean'; Name = 'Lio Tweaks cleanup (own old files only)'; Packs = 'fps'; Recommended = $true; Restart = $false; Custom = $script:TempTweak }
+        @{ Id = 'temp-clean'; Name = 'Void Gaming Tweaks cleanup (own old files only)'; Packs = 'fps'; Recommended = $true; Restart = $false; Custom = $script:TempTweak }
         @{ Id = 'usb-suspend'; Name = 'USB devices stay awake'; Packs = 'input'; Recommended = $true; Restart = $false; Custom = $script:UsbTweak }
         @{ Id = 'mouse-accel'; Name = 'Mouse acceleration off (desktop)'; Packs = 'input'; Recommended = $true; Restart = $false
            Why = 'Makes cursor movement consistent. Most shooters already use raw mouse input.'; Done = 'Enhance pointer precision turned off.'
@@ -1362,9 +1362,9 @@ function New-LioRestorePoint {
     try {
         Set-LioReg $key 'SystemRestorePointCreationFrequency' 'DWord' 0    # allow a restore point even if Windows made one today
         $warn = $null
-        Checkpoint-Computer -Description 'Before Lio Tweaks' -RestorePointType 'MODIFY_SETTINGS' -WarningAction SilentlyContinue -WarningVariable warn -ErrorAction Stop
+        Checkpoint-Computer -Description 'Before Void Gaming Tweaks' -RestorePointType 'MODIFY_SETTINGS' -WarningAction SilentlyContinue -WarningVariable warn -ErrorAction Stop
         # Verify: the restore point must really exist
-        $rp = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Where-Object { $_.Description -eq 'Before Lio Tweaks' -and $_.ConvertToDateTime($_.CreationTime) -ge $started.AddMinutes(-2) })
+        $rp = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Where-Object { $_.Description -eq 'Before Void Gaming Tweaks' -and $_.ConvertToDateTime($_.CreationTime) -ge $started.AddMinutes(-2) })
         if ($rp.Count) { return @{ Ok = $true; Detail = 'Windows restore point created (checked).' } }
         $why = if ($warn) { [string]$warn[0] } else { 'Windows did not create it' }
         return @{ Ok = $false; Detail = "Restore point not created ($why). Your settings are still backed up for Undo." }
@@ -1388,7 +1388,7 @@ function Invoke-LioApply($Tweaks, [scriptblock]$OnProgress) {
                 $s = $null; try { $s = & $t.Custom.Detect } catch { }
                 $found = if ($s -and $s.Detail) { [string]$s.Detail } else { '' }
                 $t.Result = 'Skipped'; $sum.Skipped++
-                $t.Detail = "Not changed - Lio Tweaks only checks this. $found"
+                $t.Detail = "Not changed - Void Gaming Tweaks only checks this. $found"
                 if ($t.Detail -notmatch 'Advanced display') { $t.Detail += " $script:RefreshSteps" }
                 if ($OnProgress) { & $OnProgress $t 'done' }
                 continue
@@ -1426,7 +1426,7 @@ function Invoke-LioApply($Tweaks, [scriptblock]$OnProgress) {
 $script:GuidOnly = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 # Checks a backup entry before Undo uses it, so a damaged or edited backup can never make
 # Undo (which runs as administrator) change anything outside what the tweak itself changes.
-# The user confirms they restored a setting Lio Tweaks no longer undoes itself (refresh rate). Only then is its backup
+# The user confirms they restored a setting Void Gaming Tweaks no longer undoes itself (refresh rate). Only then is its backup
 # entry cleared, through the guarded save. Refused (entry kept) if the backup is unreadable, the item is not one of
 # these, the entry fails validation, or the save fails.
 function Confirm-LioManualUndo([string]$Id) {
@@ -1438,14 +1438,14 @@ function Confirm-LioManualUndo([string]$Id) {
     $why = Test-LioSafeUndo ([pscustomobject]$c) $e
     if ($why) { return @{ Ok = $false; Detail = "The saved record is not valid ($why), so it was kept. Nothing was changed." } }
     try { Remove-LioBackupEntry $Id } catch { return @{ Ok = $false; Detail = "The backup could not be updated ($($_.Exception.Message)), so the record was kept. Nothing was changed." } }
-    return @{ Ok = $true; Detail = 'Record cleared. Lio Tweaks will not show these steps again.' }
+    return @{ Ok = $true; Detail = 'Record cleared. Void Gaming Tweaks will not show these steps again.' }
 }
 function Test-LioSafeUndo($T, $E) {
     $g = { param($x) ([string]::IsNullOrEmpty([string]$x)) -or ([string]$x -match $script:GuidOnly) }
     switch ($T.Id) {
         'power-plan' {
             if (-not ((& $g $E.Previous) -and (& $g $E.Created) -and (& $g $E.PreviousUser))) { return 'power plan IDs are not valid' }
-            if ($E.Created -and ([string]$E.Created).ToLower() -in $script:BuiltInPlans) { return 'the recorded plan is a Windows built-in plan, which Lio Tweaks never removes' }
+            if ($E.Created -and ([string]$E.Created).ToLower() -in $script:BuiltInPlans) { return 'the recorded plan is a Windows built-in plan, which Void Gaming Tweaks never removes' }
         }
         'usb-suspend' { if (-not ((& $g $E.Plan) -and [int]$E.Ac -in 0..3 -and [int]$E.Dc -in 0..3)) { return 'USB setting values are not valid' } }
         'refresh-rate' { foreach ($d in @($E.Displays)) { if ([string]$d.Device -notmatch '^\\\\\.\\DISPLAY\d+$' -or [int]$d.Hz -lt 23 -or [int]$d.Hz -gt 1000) { return 'display values are not valid' } } }
@@ -1462,7 +1462,7 @@ function Test-LioSafeUndo($T, $E) {
     return $null
 }
 function Test-LioSafeCreatedKey($k) {
-    # Folders Lio Tweaks writes to, plus their parents at least three levels deep (a missing parent is created with
+    # Folders Void Gaming Tweaks writes to, plus their parents at least three levels deep (a missing parent is created with
     # them). Removal also requires the folder to be empty, and only folders recorded as missing beforehand are listed.
     $subs = @(foreach ($t in Get-LioCatalog) { foreach ($r in @($t.Reg)) { if ($r) { $r[1] } } }) + @($script:DxSub) + @($script:AccessKeys | ForEach-Object { $_.Sub }) + @('SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore')
     $all = @(foreach ($sub in $subs) { $parts = @($sub -split '\\'); for ($n = [math]::Min(3, $parts.Count); $n -le $parts.Count; $n++) { $parts[0..($n - 1)] -join '\' } })
@@ -1501,11 +1501,11 @@ function Invoke-LioUndo($Tweaks, [scriptblock]$OnProgress) {
         if ($OnProgress) { & $OnProgress $t 'done' }
     }
     if ($sum.Restart) { Add-LioRestartReasons @('Undoing earlier changes') }
-    # Remove registry folders that Lio Tweaks created, if they are empty again
+    # Remove registry folders that Void Gaming Tweaks created, if they are empty again
     $keys = @($script:Backup['_createdKeys']) | Where-Object { $_ }
     $left = @()
     foreach ($k in ($keys | Sort-Object Length -Descending)) {
-        if (-not (Test-LioSafeCreatedKey $k)) { continue }   # only folders Lio Tweaks itself creates
+        if (-not (Test-LioSafeCreatedKey $k)) { continue }   # only folders Void Gaming Tweaks itself creates
         try {
             if (Test-Path -LiteralPath $k) {
                 $item = Get-Item -LiteralPath $k
@@ -1538,7 +1538,7 @@ function Get-LioRestartPending {
         return @($s.RestartFor)
     } catch { return $null }
 }
-function Restart-LioComputer { [void](Invoke-LioNative 'shutdown.exe' @('/r', '/t', '15', '/c', 'Lio Tweaks: restarting to finish optimizing your PC. Save your work.')) }
+function Restart-LioComputer { [void](Invoke-LioNative 'shutdown.exe' @('/r', '/t', '15', '/c', 'Void Gaming Tweaks: restarting to finish optimizing your PC. Save your work.')) }
 
 # =====================================================================
 #  PC Check - things worth fixing that can't (or shouldn't) be automated
@@ -1628,17 +1628,17 @@ function Get-LioFpsCheck([switch]$NoLive) {
         $keys = 'FrameRateLimit', 'bUseVSync', 'PreferredRHI', 'sg.ResolutionQuality', 'sg.ViewDistanceQuality', 'sg.AntiAliasingQuality', 'sg.ShadowQuality', 'sg.GlobalIlluminationQuality', 'sg.ReflectionQuality', 'sg.PostProcessQuality', 'sg.TextureQuality', 'sg.EffectsQuality', 'sg.FoliageQuality', 'sg.ShadingQuality'
         $v = Read-LioIniValues (Get-Content -Path $cfg) $keys
         $cap = 0; if ($v['FrameRateLimit']) { $cap = [int][double]$v['FrameRateLimit'] }
-        if ($cap -gt 0) { $r.Add((New-LioFpsItem 'warn' 'Fortnite frame cap' "$cap FPS." "Fortnite will never go above $cap FPS. If your FPS counter sits at exactly $cap, this cap is the limit - not your PC, and no Windows setting can raise it." "Fortnite > Settings > Video > Frame Rate Limit (set it to your screen's rate or Unlimited). Lio Tweaks never lowers this cap.")) }
+        if ($cap -gt 0) { $r.Add((New-LioFpsItem 'warn' 'Fortnite frame cap' "$cap FPS." "Fortnite will never go above $cap FPS. If your FPS counter sits at exactly $cap, this cap is the limit - not your PC, and no Windows setting can raise it." "Fortnite > Settings > Video > Frame Rate Limit (set it to your screen's rate or Unlimited). Void Gaming Tweaks never lowers this cap.")) }
         else { $r.Add((New-LioFpsItem 'ok' 'Fortnite frame cap' 'Unlimited.' 'Fortnite itself is not capping FPS.' $null)) }
         $vsync = ($v['bUseVSync'] -eq 'True')
-        if ($vsync) { $r.Add((New-LioFpsItem 'warn' 'Fortnite V-Sync' 'On.' "FPS cannot go above your screen's refresh rate ($curHz Hz)." 'Fortnite > Settings > Video > V-Sync Off (Lio Tweaks Optimize also turns it off).')) }
+        if ($vsync) { $r.Add((New-LioFpsItem 'warn' 'Fortnite V-Sync' 'On.' "FPS cannot go above your screen's refresh rate ($curHz Hz)." 'Fortnite > Settings > Video > V-Sync Off (Void Gaming Tweaks Optimize also turns it off).')) }
         else { $r.Add((New-LioFpsItem 'ok' 'Fortnite V-Sync' 'Off.' $null $null)) }
         $heavy = @($keys | Where-Object { $_ -like 'sg.*' -and $_ -notin 'sg.ResolutionQuality', 'sg.TextureQuality' -and $v[$_] -in '2', '3' } | ForEach-Object { $_ -replace '^sg\.|Quality$', '' })
-        if ($heavy.Count) { $r.Add((New-LioFpsItem 'warn' 'Fortnite graphics' "$($heavy.Count) heavy setting(s) on High or Epic: $($heavy -join ', ')." 'These cost the most FPS when the graphics card is the limit.' "Choose the Smooth or Max FPS preset in Lio Tweaks and click Optimize, or lower them in Fortnite.")) }
+        if ($heavy.Count) { $r.Add((New-LioFpsItem 'warn' 'Fortnite graphics' "$($heavy.Count) heavy setting(s) on High or Epic: $($heavy -join ', ')." 'These cost the most FPS when the graphics card is the limit.' "Choose the Smooth or Max FPS preset in Void Gaming Tweaks and click Optimize, or lower them in Fortnite.")) }
         else { $r.Add((New-LioFpsItem 'ok' 'Fortnite graphics' 'No heavy settings on High or Epic.' 'Lowering graphics further will change little.' $null)) }
         if ($v['sg.ResolutionQuality'] -and [double]$v['sg.ResolutionQuality'] -lt 100) { $r.Add((New-LioFpsItem 'info' 'Fortnite 3D resolution' "$([int][double]$v['sg.ResolutionQuality'])%." 'The game is already rendered below your screen resolution.' $null)) }
-        $r.Add((New-LioFpsItem 'info' 'Fortnite rendering mode' "$(if ($v['PreferredRHI']) { $v['PreferredRHI'] } else { 'not set' })." "Fortnite's own 'Performance' rendering mode usually changes FPS the most on laptops that struggle, but it lowers visuals." 'Your choice: Fortnite > Settings > Video > Rendering Mode. Lio Tweaks never changes it.'))
-        $r.Add((New-LioFpsItem 'check' 'Ray tracing / Nanite' 'Lio Tweaks cannot read these.' 'Hardware Ray Tracing and Nanite are among the heaviest settings.' 'Check they are Off in Fortnite > Settings > Video.'))
+        $r.Add((New-LioFpsItem 'info' 'Fortnite rendering mode' "$(if ($v['PreferredRHI']) { $v['PreferredRHI'] } else { 'not set' })." "Fortnite's own 'Performance' rendering mode usually changes FPS the most on laptops that struggle, but it lowers visuals." 'Your choice: Fortnite > Settings > Video > Rendering Mode. Void Gaming Tweaks never changes it.'))
+        $r.Add((New-LioFpsItem 'check' 'Ray tracing / Nanite' 'Void Gaming Tweaks cannot read these.' 'Hardware Ray Tracing and Nanite are among the heaviest settings.' 'Check they are Off in Fortnite > Settings > Video.'))
     } else { $r.Add((New-LioFpsItem 'info' 'Fortnite settings' 'Settings file not found.' 'Fortnite has not been started on this Windows account yet.' 'Launch Fortnite once, then run PC Check again.')) }
 
     # 2. Which graphics chip Fortnite uses
@@ -1648,7 +1648,7 @@ function Get-LioFpsCheck([switch]$NoLive) {
             $exe = Get-LioFortniteExe
             $pref = if ($exe) { (ConvertFrom-LioDxString (Get-LioReg (Get-LioUserPath $script:DxSub) $exe).Value)['GpuPreference'] } else { $null }
             $onIgpu = ($pref -ne '2')
-            if ($onIgpu) { $r.Add((New-LioFpsItem 'warn' 'Graphics chip' "Two chips ($(($gpus | ForEach-Object Name) -join ' + ')); Fortnite is NOT set to the high-performance one." 'Fortnite may run on the much weaker built-in chip.' 'Click Optimize (Lio FPS Boost or Lio Ultimate Tweaks), or Settings > System > Display > Graphics > Fortnite > High performance.')) }
+            if ($onIgpu) { $r.Add((New-LioFpsItem 'warn' 'Graphics chip' "Two chips ($(($gpus | ForEach-Object Name) -join ' + ')); Fortnite is NOT set to the high-performance one." 'Fortnite may run on the much weaker built-in chip.' 'Click Optimize (Void FPS Boost or Void Optimizer), or Settings > System > Display > Graphics > Fortnite > High performance.')) }
             else { $r.Add((New-LioFpsItem 'ok' 'Graphics chip' "Two chips ($(($gpus | ForEach-Object Name) -join ' + ')); Windows runs Fortnite on the high-performance one." $null 'Confirm while playing: Task Manager > Performance - the NVIDIA/AMD GPU should be busy.')) }
         } elseif ($gpus.Count -eq 1) { $r.Add((New-LioFpsItem 'info' 'Graphics chip' "$($gpus[0].Name)." "Only one chip is active, so there's nothing to switch (laptops in 'dGPU only'/MUX mode show just the NVIDIA/AMD card)." $null)) }
     } catch { }
@@ -1665,15 +1665,15 @@ function Get-LioFpsCheck([switch]$NoLive) {
         }
         $maker = try { (Get-CimInstance Win32_ComputerSystem).Manufacturer } catch { '' }
         $tool = switch -Regex ($maker) { 'ASUS' { 'Armoury Crate (Turbo/Performance, GPU mode Ultimate/Standard)' } 'LENOVO' { 'Legion Space / Lenovo Vantage (Performance, Fn+Q)' } 'HP' { 'OMEN Gaming Hub (Performance)' } 'Micro-Star|MSI' { 'MSI Center (Extreme Performance)' } 'Dell|Alienware' { 'Alienware Command Center (Performance)' } 'Acer' { 'PredatorSense / NitroSense (Turbo)' } 'Razer' { 'Razer Synapse (Performance)' } 'GIGABYTE|AORUS' { 'Gigabyte Control Center (Turbo)' } default { "the laptop maker's control app" } }
-        $r.Add((New-LioFpsItem 'check' 'Laptop performance mode' 'Lio Tweaks cannot read or change this.' "Gaming laptops have their own fan/power mode that Windows can't override - in Silent or Balanced it caps performance." "Set $tool while plugged in."))
-        $r.Add((New-LioFpsItem 'check' 'NVIDIA Battery Boost / Max Frame Rate' 'Lio Tweaks cannot read these.' 'Either one caps FPS at a fixed number.' 'NVIDIA App > Graphics > Max Frame Rate: Off; NVIDIA App > System > Battery Boost: Off (if you test on battery).'))
+        $r.Add((New-LioFpsItem 'check' 'Laptop performance mode' 'Void Gaming Tweaks cannot read or change this.' "Gaming laptops have their own fan/power mode that Windows can't override - in Silent or Balanced it caps performance." "Set $tool while plugged in."))
+        $r.Add((New-LioFpsItem 'check' 'NVIDIA Battery Boost / Max Frame Rate' 'Void Gaming Tweaks cannot read these.' 'Either one caps FPS at a fixed number.' 'NVIDIA App > Graphics > Max Frame Rate: Off; NVIDIA App > System > Battery Boost: Off (if you test on battery).'))
     } else {
-        $r.Add((New-LioFpsItem 'check' 'NVIDIA / AMD frame limit' 'Lio Tweaks cannot read these.' 'A Max Frame Rate (NVIDIA) or Frame Rate Target Control (AMD) caps FPS at a fixed number.' 'Check NVIDIA App > Graphics or AMD Software > Gaming > Graphics.'))
+        $r.Add((New-LioFpsItem 'check' 'NVIDIA / AMD frame limit' 'Void Gaming Tweaks cannot read these.' 'A Max Frame Rate (NVIDIA) or Frame Rate Target Control (AMD) caps FPS at a fixed number.' 'Check NVIDIA App > Graphics or AMD Software > Gaming > Graphics.'))
     }
 
     # 4. Screen
     if ($maxHz) {
-        if ($curHz -lt $maxHz) { $r.Add((New-LioFpsItem 'warn' 'Screen' "$curHz Hz, but it supports $maxHz Hz." 'With V-Sync or a matching frame cap, FPS is held at this number.' 'Change it in Settings > System > Display > Advanced display (Lio Tweaks never changes it).')) }
+        if ($curHz -lt $maxHz) { $r.Add((New-LioFpsItem 'warn' 'Screen' "$curHz Hz, but it supports $maxHz Hz." 'With V-Sync or a matching frame cap, FPS is held at this number.' 'Change it in Settings > System > Display > Advanced display (Void Gaming Tweaks never changes it).')) }
         else { $r.Add((New-LioFpsItem 'ok' 'Screen' "$curHz Hz (its maximum)." "You only SEE up to $curHz frames per second; more FPS mainly lowers input delay." $null)) }
     }
 
@@ -1709,7 +1709,7 @@ function Protect-LioReportText([string]$text) {
 }
 function New-LioSupportReport($LogDir, $Packs, $Folder) {
     $l = New-Object System.Collections.Generic.List[string]
-    $l.Add("LIO TWEAKS SUPPORT REPORT - version $script:LioVersion - $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
+    $l.Add("VOID GAMING TWEAKS SUPPORT REPORT - version $script:LioVersion - $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
     $l.Add('Your Windows account name, account ID, PC name and profile folder were removed from this file.')
     $l.Add('')
     $l.Add('=== BACKUP OF ORIGINAL SETTINGS')
@@ -1728,7 +1728,7 @@ function New-LioSupportReport($LogDir, $Packs, $Folder) {
     }
     $text = Protect-LioReportText ($l -join "`r`n")
     if (-not (Test-Path -LiteralPath $Folder)) { $Folder = $LogDir }
-    $file = Join-Path $Folder ("Lio Tweaks report {0}.txt" -f (Get-Date -Format 'yyyy-MM-dd HHmm'))
+    $file = Join-Path $Folder ("Void Gaming Tweaks report {0}.txt" -f (Get-Date -Format 'yyyy-MM-dd HHmm'))
     [System.IO.File]::WriteAllText($file, $text, (New-Object System.Text.UTF8Encoding($true)))
     return $file
 }
@@ -1761,7 +1761,7 @@ function Measure-LioConnection($Target = '1.1.1.1', $Count = 20) {
 
 # Plain-language explanation of every optimization, shown before it is applied
 $script:LioExplain = @{
-    'refresh-rate'          = @{ What = 'Nothing. Lio Tweaks only checks whether each monitor runs at the highest refresh rate it supports, and never changes it.'; Where = 'You change it yourself in Settings > System > Display > Advanced display.'; Risk = 'None from Lio Tweaks. When you change it in Windows, Windows shows a keep-or-revert prompt.' }
+    'refresh-rate'          = @{ What = 'Nothing. Void Gaming Tweaks only checks whether each monitor runs at the highest refresh rate it supports, and never changes it.'; Where = 'You change it yourself in Settings > System > Display > Advanced display.'; Risk = 'None from Void Gaming Tweaks. When you change it in Windows, Windows shows a keep-or-revert prompt.' }
     'power-plan'            = @{ What = 'Switches Windows to a high-performance power plan or the Best performance power mode.'; Where = 'Windows power settings.'; Risk = 'Low. Uses more power and on laptops more heat and fan noise. Battery life is shorter while it is on.' }
     'fortnite-gpu'          = @{ What = 'Tells Windows to run Fortnite on your strongest graphics card (matters on PCs with two graphics chips).'; Where = 'Settings > System > Display > Graphics, for Fortnite only.'; Risk = 'Very low. Uses more power on laptops.' }
     'fortnite-settings'     = @{ What = "Changes Fortnite's own video settings (V-Sync off, motion blur off, frame cap to your screen's rate, and lower heavy effects depending on the preset). Never lowers your frame cap."; Where = "Fortnite's settings file (the same settings as its menu), only while Fortnite is closed. A copy of the file is kept."; Risk = 'Low. The game may look less detailed with the Smooth or Max FPS presets.' }
@@ -1771,7 +1771,7 @@ $script:LioExplain = @{
     'gpu-scheduling'        = @{ What = 'Turns on hardware-accelerated GPU scheduling (supported graphics cards, Windows 10 2004 or newer).'; Where = 'Windows graphics settings. Needs a restart.'; Risk = 'Low. On a few older drivers it can cause stutter; Undo turns it off again.' }
     'visual-effects'        = @{ What = 'Reduces window animations and transparency so Windows feels snappier.'; Where = 'Windows appearance settings (your account).'; Risk = 'Very low. Windows looks a little plainer.' }
     'windows-tips'          = @{ What = 'Turns off Windows tips, suggestions and "finish setting up" pop-ups.'; Where = 'Windows notification settings (your account).'; Risk = 'None for performance or security.' }
-    'temp-clean'            = @{ What = "Deletes Lio Tweaks' own old log files. Never touches your files, Windows Temp folders or any backup."; Where = 'C:\ProgramData\LioTweaks only.'; Risk = 'None. (Cannot be undone, but only Lio Tweaks files are removed.)' }
+    'temp-clean'            = @{ What = "Deletes Void Gaming Tweaks' own old log files. Never touches your files, Windows Temp folders or any backup."; Where = 'C:\ProgramData\LioTweaks only.'; Risk = 'None. (Cannot be undone, but only Void Gaming Tweaks files are removed.)' }
     'usb-suspend'           = @{ What = 'Stops Windows putting USB devices (mouse, keyboard, controller) to sleep to save power.'; Where = 'Power plan setting.'; Risk = 'Very low. Slightly more power use.' }
     'mouse-accel'           = @{ What = "Turns off 'Enhance pointer precision' so the cursor moves the same distance for the same hand movement."; Where = 'Settings > Bluetooth & devices > Mouse (your account).'; Risk = 'None. The desktop cursor may feel different for a day.' }
     'keyboard-repeat'       = @{ What = 'Sets the shortest delay and fastest speed for held keys.'; Where = 'Control Panel > Keyboard (your account).'; Risk = 'None. Held keys repeat sooner when typing.' }
@@ -1789,7 +1789,7 @@ function Get-LioExplanation($T) {
     if ($T.Why) { $l += "Why: $($T.Why)" }
     $l += "Risk: $($e.Risk)"
     $l += $(if ($T.Restart) { 'Restart: needed before it takes full effect.' } else { 'Restart: not needed.' })
-    $l += $(if ($T.Id -eq 'temp-clean') { 'Undo: not needed (only Lio Tweaks files are removed).' } else { 'Undo: Lio Tweaks saves the current value first. Click Undo on this item (or Undo All) to put it back.' })
+    $l += $(if ($T.Id -eq 'temp-clean') { 'Undo: not needed (only Void Gaming Tweaks files are removed).' } else { 'Undo: Void Gaming Tweaks saves the current value first. Click Undo on this item (or Undo All) to put it back.' })
     $l += 'Never touched: antivirus, Windows Defender, firewall, Windows Update security, UAC, anti-cheat or game files.'
     return ($l -join "`r`n")
 }
@@ -1901,7 +1901,7 @@ function Get-LioHealth([int]$Samples = 3) {
     try {
         $s = @(Get-LioCim 'Win32_StartupCommand' | Where-Object { $_.Name } | Sort-Object Name -Unique)
         $names = @($s | ForEach-Object { [string]$_.Name })
-        $r.Add((New-LioReading 'startup' 'Startup apps' $(if ($names.Count) { "$($names.Count): $(($names | Select-Object -First 12) -join ', ')$(if ($names.Count -gt 12) { ', ...' })" } else { 'None found' }) $(if ($names.Count -gt 10) { 'warn' } else { 'ok' }) 'Apps that start with Windows keep using memory and processor. Turn off the ones you do not need in Task Manager > Startup apps (Lio Tweaks only shows them; it does not turn them off).'))
+        $r.Add((New-LioReading 'startup' 'Startup apps' $(if ($names.Count) { "$($names.Count): $(($names | Select-Object -First 12) -join ', ')$(if ($names.Count -gt 12) { ', ...' })" } else { 'None found' }) $(if ($names.Count -gt 10) { 'warn' } else { 'ok' }) 'Apps that start with Windows keep using memory and processor. Turn off the ones you do not need in Task Manager > Startup apps (Void Gaming Tweaks only shows them; it does not turn them off).'))
     } catch { $r.Add((New-LioReading 'startup' 'Startup apps' $script:NotReadable 'unavailable' $null)) }
 
     # Background processes (top by memory and by processor time)
@@ -1909,7 +1909,7 @@ function Get-LioHealth([int]$Samples = 3) {
         $sys = '^(System|Idle|Memory Compression|Registry|svchost|csrss|wininit|services|lsass|smss|winlogon|fontdrvhost|dwm|MsMpEng|NisSrv|SecurityHealthService)$'
         $ps = @(Get-LioProcessList | Where-Object { $_.ProcessName -notmatch $sys })
         $mem = @($ps | Sort-Object WorkingSet64 -Descending | Select-Object -First 6 | ForEach-Object { "$($_.ProcessName) ($([math]::Round($_.WorkingSet64 / 1MB)) MB)" })
-        $r.Add((New-LioReading 'processes' 'Background processes' "$(@(Get-LioProcessList).Count) running. Most memory: $($mem -join ', ')" 'info' 'Close apps you are not using before playing (Task Manager > Processes). Lio Tweaks never closes apps for you.'))
+        $r.Add((New-LioReading 'processes' 'Background processes' "$(@(Get-LioProcessList).Count) running. Most memory: $($mem -join ', ')" 'info' 'Close apps you are not using before playing (Task Manager > Processes). Void Gaming Tweaks never closes apps for you.'))
     } catch { $r.Add((New-LioReading 'processes' 'Background processes' $script:NotReadable 'unavailable' $null)) }
 
     # Laptop on battery
@@ -1959,7 +1959,7 @@ function Get-LioNetworkDiagnosis($Info, $Internet, $Router) {
     $p = @(); $fix = @()
     if (-not $Internet.Ok) {
         $p += 'No reply from the internet test server (1.1.1.1). You may be offline, or your network blocks ping.'
-        $fix += 'Check that websites load. If they do, your network blocks ping tests; use the Lio Tweaks website Connection Test instead.'
+        $fix += 'Check that websites load. If they do, your network blocks ping tests; use the Void Gaming Tweaks website Connection Test instead.'
     } else {
         if ($Internet.Avg -ge 80) { $p += "High ping to the internet: $($Internet.Avg) ms."; $fix += 'High ping usually comes from distance to the server or a busy connection: pick the closest game server region, pause downloads and streaming on other devices, and use Ethernet.' }
         if ($Internet.Jitter -ge 15) { $p += "Unstable ping (jitter $($Internet.Jitter) ms)."; $fix += 'Jitter is usually Wi-Fi interference or other devices using the connection. Use Ethernet, or move closer to the router.' }
@@ -1983,7 +1983,7 @@ function Get-LioNetworkDiagnosis($Info, $Internet, $Router) {
 
 # =====================================================================
 #  UPDATES - only when the user clicks "Check for Updates". Reads one small public
-#  file from the Lio Tweaks website. Never downloads or installs anything.
+#  file from the Void Gaming Tweaks website. Never downloads or installs anything.
 # =====================================================================
 $script:UpdateUrl = 'https://liostweaks.netlify.app/app-version.json'
 $script:SiteRoot = 'https://liostweaks.netlify.app/'
@@ -1997,7 +1997,7 @@ function Get-LioUpdateInfo([string]$Url = $script:UpdateUrl) {
     $r = [ordered]@{ Ok = $false; Current = $cur; Latest = $null; Newer = $false; WhatsNew = @(); Released = $null; Page = ($script:SiteRoot + '#/download'); Error = $null }
     try { $j = Get-LioWebJson $Url } catch {
         $code = 0; try { $code = [int]$_.Exception.Response.StatusCode } catch { }
-        $r.Error = if ($code -ge 400) { "The Lio Tweaks website answered, but the update information isn't available there yet (error $code). Try again later." } else { "Couldn't reach the Lio Tweaks website to check for updates. Check your internet connection and try again." }
+        $r.Error = if ($code -ge 400) { "The Void Gaming Tweaks website answered, but the update information isn't available there yet (error $code). Try again later." } else { "Couldn't reach the Void Gaming Tweaks website to check for updates. Check your internet connection and try again." }
         return [pscustomobject]$r
     }
     if (-not $j -or $j.app -ne 'Lio Tweaks Optimizer' -or -not $j.latest -or -not (Test-LioVersionText $j.latest.version)) { $r.Error = 'The update information from the website was not in the expected format.'; return [pscustomobject]$r }
@@ -2007,7 +2007,7 @@ function Get-LioUpdateInfo([string]$Url = $script:UpdateUrl) {
     $r.Newer = ([version]$r.Latest -gt [version]$cur)
     $r.WhatsNew = @(@($j.latest.whatsNew) | Where-Object { $_ } | Select-Object -First 20 | ForEach-Object { $t = [string]$_; if ($t.Length -gt 300) { $t.Substring(0, 300) } else { $t } })
     if ($j.latest.released -and [string]$j.latest.released -match '^\d{4}-\d{2}-\d{2}$') { $r.Released = [string]$j.latest.released }
-    # Only ever open a page on the Lio Tweaks website
+    # Only ever open a page on the Void Gaming Tweaks website
     if ($j.downloadPage -and ([string]$j.downloadPage).StartsWith($script:SiteRoot)) { $r.Page = [string]$j.downloadPage }
     return [pscustomobject]$r
 }

@@ -1,16 +1,16 @@
 <#
-  LIO TWEAKS OPTIMIZER - app window
+  VOID GAMING TWEAKS OPTIMIZER - app window
   Open it, click the big button, restart when asked. That's it.
 #>
 param([switch]$NoElevate, [switch]$SelfTest, [switch]$Tray)
-# -Tray: started by 'Start with Windows' (Lio Ultimate Tweaks). Opens Lio Control Center in the tray without admin rights.
+# -Tray: started by 'Start with Windows' (Void Optimizer). Opens Lio Control Center in the tray without admin rights.
 
 $ErrorActionPreference = 'Stop'
 # Any error while the window is being built is written to the log (and shown) instead of the app silently closing
 trap {
-    $msg = "Lio Tweaks could not start: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage -replace "`r?`n", ' ')"
+    $msg = "Void Gaming Tweaks could not start: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage -replace "`r?`n", ' ')"
     try { if (Get-Command Write-Log -ErrorAction SilentlyContinue) { Write-Log "STARTUP ERROR: $msg" } } catch { }
-    if ($SelfTest) { Write-Output "FATAL: $msg" } else { try { [void][System.Windows.Forms.MessageBox]::Show("$msg`n`nPlease send the newest log file to Lio Tweaks support.", 'Lio Tweaks', 'OK', 'Error') } catch { } }
+    if ($SelfTest) { Write-Output "FATAL: $msg" } else { try { [void][System.Windows.Forms.MessageBox]::Show("$msg`n`nPlease send the newest log file to Void Gaming Tweaks support.", 'Void Gaming Tweaks', 'OK', 'Error') } catch { } }
     exit 3
 }
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -23,12 +23,12 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $script:SelfTestErrors += "unexpected: $($e.Exception.Message)"
 })
 
-# Lio Tweaks never hides its windows: the launcher's console stays visible while the app runs.
+# Void Gaming Tweaks never hides its windows: the launcher's console stays visible while the app runs.
 
 $script:SelfTestAnswers = @()
 function Show-Fatal($msg) {
     if ($SelfTest) { Write-Output "FATAL: $msg"; return }
-    [void][System.Windows.Forms.MessageBox]::Show($msg, 'Lio Tweaks', 'OK', 'Error')
+    [void][System.Windows.Forms.MessageBox]::Show($msg, 'Void Gaming Tweaks', 'OK', 'Error')
 }
 # All pop-ups go through here so they are logged (and answered automatically in self-test mode)
 function Show-Ask($text, $caption, $buttons = 'OK', $icon = 'Information', $selfTestAnswer = 'OK') {
@@ -49,21 +49,21 @@ try {
             try {
                 Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', "`"$($MyInvocation.MyCommand.Path)`"") -ErrorAction Stop
             } catch {
-                Show-Fatal "Lio Tweaks needs administrator permission to change Windows settings.`n`nRun it again and click Yes when Windows asks. On a family or school PC, ask the person with the administrator password to type it in - Lio Tweaks will still optimize YOUR account."
+                Show-Fatal "Void Gaming Tweaks needs administrator permission to change Windows settings.`n`nRun it again and click Yes when Windows asks. On a family or school PC, ask the person with the administrator password to type it in - Void Gaming Tweaks will still optimize YOUR account."
             }
             return
         }
-        Show-Fatal 'Lio Tweaks needs administrator permission to optimize Windows. Please click Yes when Windows asks.'
+        Show-Fatal 'Void Gaming Tweaks needs administrator permission to optimize Windows. Please click Yes when Windows asks.'
         exit 2
     }
 
-    $packInfo = @{ pack = 'ultimate'; title = 'Lio Ultimate Tweaks'; packs = @('fps', 'input', 'network') }
+    $packInfo = @{ pack = 'ultimate'; title = 'Void Optimizer'; packs = @('fps', 'input', 'network') }
     $pj = Join-Path $here 'pack.json'
     if (Test-Path $pj) { $j = Get-Content $pj -Raw | ConvertFrom-Json; $packInfo = @{ pack = $j.pack; title = $j.title; packs = @($j.packs) } }
 
     Initialize-LioContext
     if (-not $script:IsAdmin) {
-        # Without admin rights Windows only lets Lio Tweaks change the account it runs as, so that is the account it uses
+        # Without admin rights Windows only lets Void Gaming Tweaks change the account it runs as, so that is the account it uses
         $me = [Security.Principal.WindowsIdentity]::GetCurrent()
         $script:Ctx.Sid = $me.User.Value; $script:Ctx.UserName = $me.Name; $script:Ctx.ProfilePath = $env:USERPROFILE; $script:Ctx.SameUser = $true
         $script:BackupFile = Join-Path $script:LioRoot "backup-$($script:Ctx.Sid).json"; Read-LioBackup
@@ -73,7 +73,7 @@ try {
     if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
     $logFile = Join-Path $logDir ("lio-{0}.txt" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
     function Write-Log($t) { try { Add-Content -Path $logFile -Encoding UTF8 -Value ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $t) } catch { } }
-    Write-Log "Lio Tweaks $script:LioVersion - $($packInfo.title)"
+    Write-Log "Void Gaming Tweaks $script:LioVersion - $($packInfo.title)"
     Write-Log "Optimizing account: $($script:Ctx.UserName) ($($script:Ctx.Sid)); approved by: $([Security.Principal.WindowsIdentity]::GetCurrent().Name); same account: $($script:Ctx.SameUser)"
     Write-Log "Backup of original settings: $script:BackupState$(if ($script:BackupProblem) { " - $script:BackupProblem" })$(if ($script:BackupCopy) { "; support copy: $script:BackupCopy" })$(if ($script:BackupLegacy) { ' (older format, upgraded on the next save)' })"
     try {
@@ -88,7 +88,7 @@ try {
 
     $tweaks = Get-LioTweaks $packInfo.packs
 } catch {
-    Show-Fatal "Lio Tweaks could not start:`n$($_.Exception.Message)"
+    Show-Fatal "Void Gaming Tweaks could not start:`n$($_.Exception.Message)"
     exit 1
 }
 
@@ -98,7 +98,7 @@ function Invoke-Safely([string]$what, [scriptblock]$work) {
     catch {
         Write-Log "ERROR during ${what}: $($_.Exception.Message) at $($_.InvocationInfo.PositionMessage -replace "`r?`n", ' ')"
         try { Set-Busy $false } catch { }
-        [void](Show-Ask "Something went wrong during $what`:`n$($_.Exception.Message)`n`nClick Open Log and send the newest file to Lio Tweaks support." 'Lio Tweaks - error' 'OK' 'Error')
+        [void](Show-Ask "Something went wrong during $what`:`n$($_.Exception.Message)`n`nClick Open Log and send the newest file to Void Gaming Tweaks support." 'Void Gaming Tweaks - error' 'OK' 'Error')
         if ($SelfTest) { $script:SelfTestErrors += "${what}: $($_.Exception.Message)" }
     }
 }
@@ -109,8 +109,8 @@ $script:SelfTestErrors = @()
 # ---------------------------------------------------------------------
 $C = @{
     # Red and black
-    Bg = [System.Drawing.Color]::FromArgb(10, 10, 12); Panel = [System.Drawing.Color]::FromArgb(26, 26, 30)
-    Red = [System.Drawing.Color]::FromArgb(226, 32, 52); Purple = [System.Drawing.Color]::FromArgb(226, 32, 52); Lilac = [System.Drawing.Color]::FromArgb(255, 92, 104)
+    Bg = [System.Drawing.Color]::FromArgb(7, 5, 13); Panel = [System.Drawing.Color]::FromArgb(22, 15, 36)
+    Red = [System.Drawing.Color]::FromArgb(168, 85, 247); Purple = [System.Drawing.Color]::FromArgb(168, 85, 247); Lilac = [System.Drawing.Color]::FromArgb(233, 181, 255)
     Text = [System.Drawing.Color]::FromArgb(240, 240, 242); Muted = [System.Drawing.Color]::FromArgb(158, 158, 166)
     Ok = [System.Drawing.Color]::FromArgb(61, 220, 132); Bad = [System.Drawing.Color]::FromArgb(255, 99, 99); Warn = [System.Drawing.Color]::FromArgb(255, 200, 80)
 }
@@ -130,19 +130,19 @@ function New-Btn($text, $x, $y, $w, $h, $primary) {
 }
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "Lio Tweaks Optimizer - $($packInfo.title)"
+$form.Text = "Void Gaming Tweaks - $($packInfo.title)"
 $form.Size = New-Object System.Drawing.Size(980, 800)
 $form.MinimumSize = New-Object System.Drawing.Size(920, 720)
 $form.StartPosition = 'CenterScreen'
 $form.BackColor = $C.Bg; $form.ForeColor = $C.Text; $form.Font = New-Font 9.5 $false
 
 $title = New-Object System.Windows.Forms.Label
-$title.Text = "$BOLT LIO TWEAKS"; $title.Font = New-Font 22 $true; $title.ForeColor = $C.Lilac
+$title.Text = "$BOLT VOID GAMING TWEAKS"; $title.Font = New-Font 22 $true; $title.ForeColor = $C.Lilac
 $title.Location = New-Object System.Drawing.Point(24, 16); $title.AutoSize = $true
 $form.Controls.Add($title)
 
 $sub = New-Object System.Windows.Forms.Label
-$sub.Text = "$($packInfo.title)  |  Optimize Your PC. Elevate Your Game.  |  Created by slpet lio"
+$sub.Text = "$($packInfo.title)  |  Real, reversible Windows optimizations"
 $sub.ForeColor = $C.Muted; $sub.Location = New-Object System.Drawing.Point(28, 60); $sub.AutoSize = $true; $sub.UseMnemonic = $false
 $form.Controls.Add($sub)
 
@@ -255,8 +255,8 @@ $btnUndo = New-Btn "$UNDO  Undo All" 324 562 130 36 $false;    $btnUndo.Anchor =
 $btnLog = New-Btn 'Open Log' 464 562 110 36 $false;            $btnLog.Anchor = 'Bottom, Left'
 $btnReport = New-Btn 'Save report' 584 562 130 36 $false;      $btnReport.Anchor = 'Bottom, Left'
 $tip = New-Object System.Windows.Forms.ToolTip
-$tip.SetToolTip($btnLog, 'Opens the folder with Lio Tweaks log files')
-$tip.SetToolTip($btnReport, 'Saves one file on your Desktop to send to Lio Tweaks support (your account and PC name are removed)')
+$tip.SetToolTip($btnLog, 'Opens the folder with Void Gaming Tweaks log files')
+$tip.SetToolTip($btnReport, 'Saves one file on your Desktop to send to Void Gaming Tweaks support (your account and PC name are removed)')
 $btnRestart = New-Btn 'Restart Now' 789 562 150 36 $false;     $btnRestart.Anchor = 'Bottom, Right'; $btnRestart.Enabled = $false
 $script:OptPanel.Controls.AddRange(@($btnCheck, $btnNet, $btnUndo, $btnLog, $btnReport, $btnRestart))
 
@@ -272,9 +272,9 @@ function Get-StatusText($t, $phase) {
         'Failed'   { return @("$CROSS Failed", $C.Bad) }
         'Skipped'  { return @("$DASH Skipped", $C.Warn) }
         'Restored' { return @("$UNDO Restored", $C.Lilac) }
-        'Manual'   { return @('! Needs you', $C.Warn) }   # Lio Tweaks no longer undoes it itself: the user follows the steps, then confirms
+        'Manual'   { return @('! Needs you', $C.Warn) }   # Void Gaming Tweaks no longer undoes it itself: the user follows the steps, then confirms
     }
-    if ($t.CheckOnly) {   # never changed by Lio Tweaks: only what was found
+    if ($t.CheckOnly) {   # never changed by Void Gaming Tweaks: only what was found
         if ($t.State -eq 'Optimal') { return @("$CHECK Check only - OK", $C.Ok) }
         if ($t.State -eq 'NotApplied') { return @('Check only - see steps', $C.Warn) }
     }
@@ -296,7 +296,7 @@ function Update-Row($t, $phase) {
     $row.ForeColor = $(if ($t.State -eq 'Unsupported' -and -not $t.Result) { $C.Muted } else { $C.Text })
     [System.Windows.Forms.Application]::DoEvents()
 }
-# A check-only item (refresh rate) can never be ticked: Lio Tweaks only checks it
+# A check-only item (refresh rate) can never be ticked: Void Gaming Tweaks only checks it
 $list.Add_ItemCheck({ param($sender, $e) $id = [string]$sender.Items[$e.Index].Tag; if (@($tweaks | Where-Object { $_.Id -eq $id -and $_.CheckOnly }).Count) { $e.NewValue = 'Unchecked' } })
 function Build-List {
     $list.Items.Clear(); $rows.Clear()
@@ -342,7 +342,7 @@ function Show-TextWindow($caption, $text) {
 function Show-LioBackupBlocked {
     if (-not (Test-LioBackupBlocked)) { return $false }
     Write-Log "BLOCKED: backup unreadable ($script:BackupProblem). Nothing was changed."
-    [void](Show-Ask (Get-LioBackupBlockedText) 'Lio Tweaks - backup could not be read' 'OK' 'Warning')
+    [void](Show-Ask (Get-LioBackupBlockedText) 'Void Gaming Tweaks - backup could not be read' 'OK' 'Warning')
     if ($summary) { $summary.Text = 'Changes are paused: the backup of your original settings could not be read. Nothing was changed.'; $summary.ForeColor = $C.Warn }
     return $true
 }
@@ -353,9 +353,9 @@ function Invoke-Optimize {
     if ($fnCombo) { $script:Ctx.Options.FortnitePreset = @('smooth', 'maxfps', 'keep')[$fnCombo.SelectedIndex] }
     if ($dnsBox) { ($tweaks | Where-Object { $_.Id -eq 'dns-cloudflare' }) | ForEach-Object { $_.Selected = $dnsBox.Checked } }
     $chosen = @($tweaks | Where-Object { $_.Selected })
-    if (-not $chosen.Count) { [void](Show-Ask 'Tick at least one optimization first.' 'Lio Tweaks'); return }
+    if (-not $chosen.Count) { [void](Show-Ask 'Tick at least one optimization first.' 'Void Gaming Tweaks'); return }
     if ((Test-LioFortniteRunning) -and @($chosen | Where-Object { $_.Id -eq 'fortnite-settings' }).Count) {
-        [void](Show-Ask "Fortnite is open, so its settings can't be changed right now.`n`nClose Fortnite first if you want them optimized - otherwise everything else will still be applied and Fortnite settings will show as Skipped." 'Lio Tweaks' 'OK' 'Information')
+        [void](Show-Ask "Fortnite is open, so its settings can't be changed right now.`n`nClose Fortnite first if you want them optimized - otherwise everything else will still be applied and Fortnite settings will show as Skipped." 'Void Gaming Tweaks' 'OK' 'Information')
     }
     Set-Busy $true
     Write-Log "OPTIMIZE: $($chosen.Count) selected; Fortnite preset: $($script:Ctx.Options.FortnitePreset)"
@@ -385,24 +385,24 @@ function Invoke-Optimize {
     if ($sum.Restart -or (Get-LioRestartPending)) {
         $reasons = @(Get-LioRestartPending); if (-not $reasons.Count) { $reasons = @($sum.RestartFor) }
         Show-RestartBanner $reasons
-        $ans = Show-Ask "Optimization complete!$failNote`n`nRestart your PC now to finish applying:`n - $($reasons -join "`n - ")`n`nSave any open work first." 'Lio Tweaks - restart required' 'YesNo' 'Information' 'No'
+        $ans = Show-Ask "Optimization complete!$failNote`n`nRestart your PC now to finish applying:`n - $($reasons -join "`n - ")`n`nSave any open work first." 'Void Gaming Tweaks - restart required' 'YesNo' 'Information' 'No'
         if ($ans -eq 'Yes') { Write-Log 'User chose Restart now'; Restart-LioComputer; Close-LioApp }
     } else {
-        [void](Show-Ask "Optimization complete! $($sum.Applied) applied, $($sum.Optimal) already optimal.$failNote`n`nNo restart needed - start your game." 'Lio Tweaks' 'OK' 'Information')
+        [void](Show-Ask "Optimization complete! $($sum.Applied) applied, $($sum.Optimal) already optimal.$failNote`n`nNo restart needed - start your game." 'Void Gaming Tweaks' 'OK' 'Information')
     }
 }
 
-# Lio Tweaks no longer undoes this setting itself (refresh rate): show the saved value and the Windows steps, then ask
+# Void Gaming Tweaks no longer undoes this setting itself (refresh rate): show the saved value and the Windows steps, then ask
 # whether the user has set it back. Only an explicit Yes clears the record (Confirm-LioManualUndo, guarded save).
 function Show-LioManualSteps($t) {
-    $open = Show-Ask "$($t.Name)`n`n$($t.Detail)`n`nOpen Windows display settings now?" 'Lio Tweaks - set it back yourself' 'YesNo' 'Information' 'No'
+    $open = Show-Ask "$($t.Name)`n`n$($t.Detail)`n`nOpen Windows display settings now?" 'Void Gaming Tweaks - set it back yourself' 'YesNo' 'Information' 'No'
     if ($open -eq 'Yes') { try { Start-Process 'ms-settings:display-advanced' } catch { Write-Log "Could not open display settings: $($_.Exception.Message)" } }
-    $done = Show-Ask "Have you set '$($t.Name)' back to the saved value in Windows Settings?`n`nChoose Yes only when it is done: Lio Tweaks then clears its saved record and will not show these steps again.`nChoose No to keep the record - Undo will show these steps again." 'Lio Tweaks - confirm' 'YesNo' 'Question' 'No'
+    $done = Show-Ask "Have you set '$($t.Name)' back to the saved value in Windows Settings?`n`nChoose Yes only when it is done: Void Gaming Tweaks then clears its saved record and will not show these steps again.`nChoose No to keep the record - Undo will show these steps again." 'Void Gaming Tweaks - confirm' 'YesNo' 'Question' 'No'
     Write-Log "MANUAL UNDO $($t.Id): user answered $done"
     if ($done -ne 'Yes') { return $false }
     $r = Confirm-LioManualUndo $t.Id
     Write-Log "MANUAL UNDO $($t.Id): cleared=$($r.Ok) - $($r.Detail)"
-    [void](Show-Ask $r.Detail 'Lio Tweaks' 'OK' $(if ($r.Ok) { 'Information' } else { 'Warning' }))
+    [void](Show-Ask $r.Detail 'Void Gaming Tweaks' 'OK' $(if ($r.Ok) { 'Information' } else { 'Warning' }))
     if ($r.Ok) { $t.Result = ''; $t.Detail = $r.Detail }
     return [bool]$r.Ok
 }
@@ -410,7 +410,7 @@ function Show-LioManualSteps($t) {
 function Invoke-UndoAll([switch]$NoConfirm) {
     if (Show-LioBackupBlocked) { return }
     if (-not $NoConfirm) {
-        $ans = Show-Ask 'Put every setting Lio Tweaks changed back to how it was?' 'Lio Tweaks - Undo All' 'YesNo' 'Question' 'Yes'
+        $ans = Show-Ask 'Put every setting Void Gaming Tweaks changed back to how it was?' 'Void Gaming Tweaks - Undo All' 'YesNo' 'Question' 'Yes'
         if ($ans -ne 'Yes') { return }
     }
     Set-Busy $true
@@ -434,8 +434,8 @@ function Invoke-UndoAll([switch]$NoConfirm) {
     $summary.Text = "$UNDO Undo complete: $($sum.Restored) setting group(s) restored" + $(if ($sum.Failed) { ", $($sum.Failed) could NOT be restored (see the list)" } else { '' }) + '.'
     if ($sum.RecordNotUpdated) { $summary.Text += " For $($sum.RecordNotUpdated) of the restored group(s) the backup record could not be updated, so their backup entries were kept - running Undo again is safe." }
     if ($sum.SaveError -and -not $sum.RecordNotUpdated) { $summary.Text += " The backup file could not be updated at the end ($($sum.SaveError)); it was left exactly as it was." }
-    if ($sum.Manual) { $summary.Text += " $($sum.Manual) setting(s) need you: Lio Tweaks no longer changes them back itself - follow the steps shown." }
-    if ($sum.Restored -eq 0 -and $sum.Failed -eq 0 -and -not $sum.Manual) { $summary.Text = 'Nothing to undo - Lio Tweaks has not changed anything for this Windows account.' }
+    if ($sum.Manual) { $summary.Text += " $($sum.Manual) setting(s) need you: Void Gaming Tweaks no longer changes them back itself - follow the steps shown." }
+    if ($sum.Restored -eq 0 -and $sum.Failed -eq 0 -and -not $sum.Manual) { $summary.Text = 'Nothing to undo - Void Gaming Tweaks has not changed anything for this Windows account.' }
     Write-Log "UNDO RESULT: $($summary.Text)"
     foreach ($m in @($all | Where-Object { $_.Result -eq 'Manual' })) {
         $row = $tweaks | Where-Object { $_.Id -eq $m.Id } | Select-Object -First 1
@@ -443,7 +443,7 @@ function Invoke-UndoAll([switch]$NoConfirm) {
     }
     if ($sum.Restart) {
         Show-RestartBanner @(Get-LioRestartPending)
-        $a2 = Show-Ask 'Restart now to finish undoing?' 'Lio Tweaks' 'YesNo' 'Question' 'No'
+        $a2 = Show-Ask 'Restart now to finish undoing?' 'Void Gaming Tweaks' 'YesNo' 'Question' 'No'
         if ($a2 -eq 'Yes') { Restart-LioComputer; Close-LioApp }
     }
 }
@@ -458,18 +458,18 @@ $btnCheck.Add_Click({ Invoke-Safely 'PC Check' {
     $fps = @(); if ($packInfo.packs -contains 'fps') { $fps = @(Get-LioFpsCheck) }
     Set-Busy $false; $summary.Text = 'PC Check finished. It only reads settings - nothing was changed.'
     $mark = { param($lvl) switch ($lvl) { 'ok' { "[$CHECK] " } 'warn' { '[!] ' } 'check' { '[?] ' } default { '[i] ' } } }
-    $txt = "LIO TWEAKS - PC CHECK`r`nThis check only reads your settings. It does not change anything.`r`n`r`n"
+    $txt = "VOID GAMING TWEAKS - PC CHECK`r`nThis check only reads your settings. It does not change anything.`r`n`r`n"
     if ($fps.Count) {
         $txt += "=== WHAT LIMITS FORTNITE FPS ON THIS PC ===`r`n`r`n"
         foreach ($i in $fps) { $txt += "$(& $mark $i.Level)$($i.Text)`r`n`r`n" }
-        $txt += "[!] = likely holding FPS back   [?] = check yourself (Lio Tweaks can't read it)   [$CHECK] = fine`r`n`r`n"
+        $txt += "[!] = likely holding FPS back   [?] = check yourself (Void Gaming Tweaks can't read it)   [$CHECK] = fine`r`n`r`n"
     }
     $txt += "=== GENERAL PC CHECK ===`r`n`r`n"
     foreach ($i in $items) { $txt += "$(& $mark $i.Level)$($i.Text)`r`n`r`n" }
-    $txt += "=== LOGS ===`r`nLog files are in: $logDir`r`nClick 'Save report' to put one file on your Desktop that you can send to Lio Tweaks support.`r`n"
+    $txt += "=== LOGS ===`r`nLog files are in: $logDir`r`nClick 'Save report' to put one file on your Desktop that you can send to Void Gaming Tweaks support.`r`n"
     Write-Log "PC CHECK: $(($items | ForEach-Object { $_.Text }) -join ' | ')"
     foreach ($i in $fps) { Write-Log "FPS CHECK [$($i.Level)]: $($i.Text)" }
-    if (-not $SelfTest) { Show-TextWindow 'Lio Tweaks - PC Check' $txt }
+    if (-not $SelfTest) { Show-TextWindow 'Void Gaming Tweaks - PC Check' $txt }
 } })
 
 $btnNet.Add_Click({ Invoke-Safely 'connection test' {
@@ -481,17 +481,17 @@ $btnNet.Add_Click({ Invoke-Safely 'connection test' {
 
 $btnLog.Add_Click({ Invoke-Safely 'opening the log folder' { Start-Process explorer.exe "`"$logDir`"" } })
 $btnReport.Add_Click({ Invoke-Safely 'saving the report' {
-    Set-Busy $true; $summary.Text = 'Saving a report for Lio Tweaks support...'; [System.Windows.Forms.Application]::DoEvents()
+    Set-Busy $true; $summary.Text = 'Saving a report for Void Gaming Tweaks support...'; [System.Windows.Forms.Application]::DoEvents()
     $desk = if ($script:Ctx.SameUser) { [Environment]::GetFolderPath('Desktop') } else { Join-Path $script:Ctx.ProfilePath 'Desktop' }
     $file = New-LioSupportReport $logDir $packInfo.packs $desk
     Set-Busy $false; $summary.Text = "Report saved: $file"
     Write-Log "Support report saved: $file"
     $script:LastReport = $file
     if (-not $SelfTest) { try { Start-Process explorer.exe "/select,`"$file`"" } catch { } }
-    [void](Show-Ask "Report saved:`n$file`n`nSend this file to Lio Tweaks support (Discord: https://discord.gg/meK8HTgKV). Your Windows account name, account ID and PC name were removed from it." 'Lio Tweaks' 'OK' 'Information')
+    [void](Show-Ask "Report saved:`n$file`n`nSend this file to Void Gaming Tweaks support (Discord: https://discord.gg/meK8HTgKV). Your Windows account name, account ID and PC name were removed from it." 'Void Gaming Tweaks' 'OK' 'Information')
 } })
 $btnRestart.Add_Click({
-    $ans = Show-Ask 'Restart your PC now? Save any open work first.' 'Lio Tweaks' 'YesNo' 'Question' 'No'
+    $ans = Show-Ask 'Restart your PC now? Save any open work first.' 'Void Gaming Tweaks' 'YesNo' 'Question' 'No'
     if ($ans -eq 'Yes') { Restart-LioComputer; Close-LioApp }
 })
 
@@ -580,16 +580,16 @@ function Invoke-LioConfirmedApply($items, $statusLabel) {
 function Invoke-LioApplyOne($lv, $statusLabel) {
     if (Show-LioBackupBlocked) { $statusLabel.Text = 'Nothing was changed: the backup of your original settings could not be read.'; return }
     $t = Get-LioSelectedChange $lv
-    if (-not $t) { [void](Show-Ask 'Click a change in the list first.' 'Lio Tweaks'); return }
-    if ($t.State -eq 'Unsupported') { [void](Show-Ask "$($t.Name) isn't available on this PC:`n$($t.Detail)" 'Lio Tweaks'); return }
-    if ($t.State -eq 'Optimal' -and $t.Id -ne 'flush-dns') { [void](Show-Ask "$($t.Name) is already set. Nothing to change." 'Lio Tweaks'); return }
-    if ($t.Id -eq 'fortnite-settings' -and (Test-LioFortniteRunning)) { [void](Show-Ask 'Close Fortnite first - its settings can only be changed while it is closed.' 'Lio Tweaks'); return }
+    if (-not $t) { [void](Show-Ask 'Click a change in the list first.' 'Void Gaming Tweaks'); return }
+    if ($t.State -eq 'Unsupported') { [void](Show-Ask "$($t.Name) isn't available on this PC:`n$($t.Detail)" 'Void Gaming Tweaks'); return }
+    if ($t.State -eq 'Optimal' -and $t.Id -ne 'flush-dns') { [void](Show-Ask "$($t.Name) is already set. Nothing to change." 'Void Gaming Tweaks'); return }
+    if ($t.Id -eq 'fortnite-settings' -and (Test-LioFortniteRunning)) { [void](Show-Ask 'Close Fortnite first - its settings can only be changed while it is closed.' 'Void Gaming Tweaks'); return }
     $extra = ''
     if ($t.Id -eq 'fortnite-settings') {
         if ($fnCombo) { $script:Ctx.Options.FortnitePreset = @('smooth', 'maxfps', 'keep')[$fnCombo.SelectedIndex] }
         $extra = "`n`nFortnite graphics choice: $(@{ smooth = 'Smooth'; maxfps = 'Max FPS'; keep = 'Keep my graphics' }[$script:Ctx.Options.FortnitePreset]) (change it on the Optimize tab)."
     }
-    $ans = Show-Ask "$(Get-LioExplanation $t)$extra`n`nMake this change now?" 'Lio Tweaks - explain before applying' 'YesNo' 'Question' 'Yes'
+    $ans = Show-Ask "$(Get-LioExplanation $t)$extra`n`nMake this change now?" 'Void Gaming Tweaks - explain before applying' 'YesNo' 'Question' 'Yes'
     Write-Log "CONFIRM $($t.Id): $ans"
     if ($ans -ne 'Yes') { $statusLabel.Text = 'Nothing was changed.'; return }
     Set-Busy $true
@@ -600,9 +600,9 @@ function Invoke-LioApplyOne($lv, $statusLabel) {
 function Invoke-LioUndoOne($lv, $statusLabel) {
     if (Show-LioBackupBlocked) { $statusLabel.Text = 'Nothing was changed: the backup of your original settings could not be read.'; return }
     $t = Get-LioSelectedChange $lv
-    if (-not $t) { [void](Show-Ask 'Click a change in the list first.' 'Lio Tweaks'); return }
-    if (-not (Get-LioBackupEntry $t.Id)) { [void](Show-Ask "Lio Tweaks hasn't changed '$($t.Name)' on this account, so there is nothing to undo." 'Lio Tweaks'); return }
-    $ans = Show-Ask "Put '$($t.Name)' back to how it was before Lio Tweaks changed it?" 'Lio Tweaks - Undo' 'YesNo' 'Question' 'Yes'
+    if (-not $t) { [void](Show-Ask 'Click a change in the list first.' 'Void Gaming Tweaks'); return }
+    if (-not (Get-LioBackupEntry $t.Id)) { [void](Show-Ask "Void Gaming Tweaks hasn't changed '$($t.Name)' on this account, so there is nothing to undo." 'Void Gaming Tweaks'); return }
+    $ans = Show-Ask "Put '$($t.Name)' back to how it was before Void Gaming Tweaks changed it?" 'Void Gaming Tweaks - Undo' 'YesNo' 'Question' 'Yes'
     if ($ans -ne 'Yes') { return }
     Set-Busy $true
     try {
@@ -625,7 +625,7 @@ function Add-LioNeedsAdmin($panel) {
 $P = $script:CenterPanels['fps']
 $script:FpsItems = @($tweaks | Where-Object { @($_.Packs) -contains 'fps' -or @($_.Packs) -contains 'input' })
 $btnFps = New-Btn "$BOLT  IMPROVE MY FPS" 24 10 360 56 $true; $P.Controls.Add($btnFps)
-[void](New-LioLabel $P 'Scans your hardware, Windows version, CPU/GPU/RAM use, storage and background apps, and shows what may be holding FPS back. The scan changes nothing. Lio Tweaks cannot promise a specific FPS gain - results depend on your PC and game.' 400 10 540 60 $null $null $false)
+[void](New-LioLabel $P 'Scans your hardware, Windows version, CPU/GPU/RAM use, storage and background apps, and shows what may be holding FPS back. The scan changes nothing. Void Gaming Tweaks cannot promise a specific FPS gain - results depend on your PC and game.' 400 10 540 60 $null $null $false)
 [void](New-LioLabel $P 'Preset:' 24 82 60 24 $C.Text 10 $true)
 $script:PresetBtns = @{}; $px = 84
 foreach ($k in (Get-LioPresets).Keys) {
@@ -645,7 +645,7 @@ $P.Controls.AddRange(@($fpsApply, $fpsUndo, $fpsUndoAll))
 if (-not $script:FpsItems.Count) {
     foreach ($ctl in @($fpsApply, $fpsUndo, $btnPresetApply)) { $ctl.Enabled = $false }
     $script:FpsList.Visible = $false
-    [void](New-LioLabel $P "FPS and input changes are in Lio FPS Boost and Lio Ultimate Tweaks. The FPS scan and PC Health Check work in every pack." 484 150 455 60 $C.Warn 9.5 $false)
+    [void](New-LioLabel $P "FPS and input changes are in Void FPS Boost and Void Optimizer. The FPS scan and PC Health Check work in every pack." 484 150 455 60 $C.Warn 9.5 $false)
 }
 $fpsStatus = New-LioLabel $P 'Ready.' 24 530 915 40 $C.Text 10 $true
 $fpsBox.Anchor = 'Top, Bottom, Left'; $script:FpsList.Anchor = 'Top, Bottom, Left, Right'
@@ -669,7 +669,7 @@ function Invoke-LioFpsScan {
         if ($bott.Count) { foreach ($b in $bott) { $L.Add("[!] $b"); $L.Add('') } } else { $L.Add('Nothing obvious found. Scan again while your game is open for a live reading.'); $L.Add('') }
         $L.Add('=== RECOMMENDED SAFE CHANGES')
         if ($todo.Count) { foreach ($t in $todo) { $L.Add("- $($t.Name): $($t.Detail)") } } else { $L.Add('Every change in your pack is already set.') }
-        $L.Add(''); $L.Add('These may improve smoothness or input delay. How much depends on your PC and game; Lio Tweaks does not promise a number.')
+        $L.Add(''); $L.Add('These may improve smoothness or input delay. How much depends on your PC and game; Void Gaming Tweaks does not promise a number.')
         if ($fps.Count) { $L.Add(''); $L.Add('=== WHAT LIMITS FORTNITE FPS'); foreach ($i in $fps) { $L.Add("- $($i.Text)") } }
         $fpsBox.Text = $L -join "`r`n"
         Sync-LioAllLists
@@ -695,12 +695,12 @@ function Invoke-LioPresetApply {
     $p = Select-LioPreset $tweaks $k
     $items = @($tweaks | Where-Object { $_.Selected -and ($_.State -ne 'Optimal' -or $_.Id -eq 'flush-dns') })
     foreach ($t in $tweaks) { $t.Selected = [bool]$rows[$t.Id].Checked }
-    if (-not $items.Count) { [void](Show-Ask "Everything in $($p.Name) is already set on this PC." 'Lio Tweaks'); return }
+    if (-not $items.Count) { [void](Show-Ask "Everything in $($p.Name) is already set on this PC." 'Void Gaming Tweaks'); return }
     $fnName = @{ keep = 'Keep my graphics (only frame cap, V-Sync, blur)'; smooth = 'Smooth (lower heavy effects)'; maxfps = 'Max FPS (lowest graphics)' }[$p.Fortnite]
     $txt = "$($p.Name) will make these $($items.Count) change(s):`n`n" + (($items | ForEach-Object { " - $($_.Name)$(if ($_.Restart) { ' (restart)' })" }) -join "`n")
     if ($items.Id -contains 'fortnite-settings') { $txt += "`n`nFortnite graphics: $fnName." }
     $txt += "`n`nEach setting is backed up first and can be undone one by one or with Undo All. Click a change in the list to read the full explanation of any item.`nAntivirus, Windows Defender, firewall and Windows Update security are never touched.`n`nApply $($p.Name) now?"
-    $ans = Show-Ask $txt "Lio Tweaks - $($p.Name)" 'YesNo' 'Question' 'Yes'
+    $ans = Show-Ask $txt "Void Gaming Tweaks - $($p.Name)" 'YesNo' 'Question' 'Yes'
     Write-Log "CONFIRM preset ${k}: $ans"
     if ($ans -ne 'Yes') { $fpsStatus.Text = 'Nothing was changed.'; return }
     $script:Ctx.Options.FortnitePreset = $p.Fortnite
@@ -715,13 +715,13 @@ $btnPresetApply.Add_Click({ Invoke-Safely 'applying the preset' { Invoke-LioPres
 $fpsApply.Add_Click({ Invoke-Safely 'applying the change' { Invoke-LioApplyOne $script:FpsList $fpsStatus } })
 $fpsUndo.Add_Click({ Invoke-Safely 'undoing the change' { Invoke-LioUndoOne $script:FpsList $fpsStatus } })
 $fpsUndoAll.Add_Click({ Invoke-Safely 'Undo All' { Invoke-UndoAll; Sync-LioAllLists; $fpsStatus.Text = $summary.Text } })
-$script:FpsList.Add_DoubleClick({ Invoke-Safely 'explaining the change' { $t = Get-LioSelectedChange $script:FpsList; if ($t) { Show-TextWindow "Lio Tweaks - $($t.Name)" (Get-LioExplanation $t) } } })
+$script:FpsList.Add_DoubleClick({ Invoke-Safely 'explaining the change' { $t = Get-LioSelectedChange $script:FpsList; if ($t) { Show-TextWindow "Void Gaming Tweaks - $($t.Name)" (Get-LioExplanation $t) } } })
 
 # ---------------- Network Boost ----------------
 $P = $script:CenterPanels['net']
 $script:NetItems = @($tweaks | Where-Object { @($_.Packs) -contains 'network' })
 $btnNetFix = New-Btn "$BOLT  FIX MY NETWORK" 24 10 360 56 $true; $P.Controls.Add($btnNetFix)
-[void](New-LioLabel $P 'Tests your connection (ping, jitter, packet loss to the internet and to your router), checks Wi-Fi or Ethernet, and explains what to fix. The test changes nothing. Lio Tweaks never turns off your firewall, antivirus or any security protection.' 400 10 540 60 $null $null $false)
+[void](New-LioLabel $P 'Tests your connection (ping, jitter, packet loss to the internet and to your router), checks Wi-Fi or Ethernet, and explains what to fix. The test changes nothing. Void Gaming Tweaks never turns off your firewall, antivirus or any security protection.' 400 10 540 60 $null $null $false)
 $helpTopics = [ordered]@{ test = 'Connection Test'; ping = 'High Ping Help'; loss = 'Packet Loss Help'; wifi = 'Wi-Fi Optimization'; eth = 'Ethernet Optimization' }
 $hx = 24
 foreach ($k in $helpTopics.Keys) {
@@ -737,7 +737,7 @@ if ($script:NetItems.Count) {
     $netUndo = New-Btn "$UNDO  Undo selected" 682 488 140 34 $false
     $P.Controls.AddRange(@($netApply, $netUndo)); foreach ($ctl in @($netApply, $netUndo)) { $ctl.Anchor = 'Bottom, Right' }
 } else {
-    [void](New-LioLabel $P 'Network changes are in Lio Ping Reducer and Lio Ultimate Tweaks. The tests and help work in every pack.' 24 488 915 34 $C.Warn 9.5 $false)
+    [void](New-LioLabel $P 'Network changes are in Void Ping Reducer and Void Optimizer. The tests and help work in every pack.' 24 488 915 34 $C.Warn 9.5 $false)
 }
 $netBox.Anchor = 'Top, Bottom, Left'
 $netStatus = New-LioLabel $P 'Ready.' 24 530 915 40 $C.Text 10 $true; $netStatus.Anchor = 'Bottom, Left, Right'
@@ -780,10 +780,10 @@ function Invoke-LioNetScan([switch]$TestOnly) {
 function Show-LioNetHelp($k) {
     if ($k -eq 'test') { Invoke-LioNetScan -TestOnly; return }
     $text = switch ($k) {
-        'ping' { "HIGH PING HELP`r`n`r`nPing is the time for data to reach the game server and come back. Most of it comes from distance, so:`r`n`r`n- Choose the game server region closest to you (Fortnite: Settings > Game > Matchmaking Region).`r`n- Pause downloads, updates, cloud backups and video streaming on every device while you play.`r`n- Use Ethernet instead of Wi-Fi.`r`n- Restart your router if ping is suddenly higher than usual.`r`n- DNS changes do NOT lower in-game ping; be careful of tools that promise they do.`r`n`r`nWindows settings that can help (Lio Ping Reducer or Lio Ultimate Tweaks): network adapter power saving off, multimedia network throttling off, Windows Update background uploading off. Read each one on the right before applying." }
+        'ping' { "HIGH PING HELP`r`n`r`nPing is the time for data to reach the game server and come back. Most of it comes from distance, so:`r`n`r`n- Choose the game server region closest to you (Fortnite: Settings > Game > Matchmaking Region).`r`n- Pause downloads, updates, cloud backups and video streaming on every device while you play.`r`n- Use Ethernet instead of Wi-Fi.`r`n- Restart your router if ping is suddenly higher than usual.`r`n- DNS changes do NOT lower in-game ping; be careful of tools that promise they do.`r`n`r`nWindows settings that can help (Void Ping Reducer or Void Optimizer): network adapter power saving off, multimedia network throttling off, Windows Update background uploading off. Read each one on the right before applying." }
         'loss' { "PACKET LOSS HELP`r`n`r`nPacket loss means some data never arrives, which causes rubber-banding and delayed hits.`r`n`r`n1. Run FIX MY NETWORK. If the router test also shows loss, the problem is inside your home (usually Wi-Fi).`r`n2. Use Ethernet, or move closer to the router.`r`n3. Restart the router and modem (unplug for 30 seconds).`r`n4. Check cables: replace damaged Ethernet cables and make sure the modem cable is tight.`r`n5. If loss happens even on Ethernet with a good router test, contact your internet provider and tell them the loss percentage and times." }
-        'wifi' { "WI-FI OPTIMIZATION`r`n`r`n- Connect to the 5 GHz (or 6 GHz) network if your router has one. 2.4 GHz reaches further but has more interference.`r`n- Keep the PC in the same room as the router if you can; walls, floors and metal block signal.`r`n- Aim for a signal above 70% (FIX MY NETWORK shows it).`r`n- Fewer devices streaming at the same time means less lag.`r`n- Update your Wi-Fi adapter driver from your PC maker's website.`r`n- Powerline adapters or a mesh system's Ethernet port are good options when a long cable isn't possible.`r`n`r`nLio Tweaks can turn off Wi-Fi adapter power saving (Lio Ping Reducer or Lio Ultimate Tweaks); read it on the right first." }
-        'eth' { "ETHERNET OPTIMIZATION`r`n`r`n- Use a Cat5e, Cat6 or newer cable. FIX MY NETWORK shows the link speed: it should say 1 Gbps (or 2.5 Gbps). 100 Mbps usually means a damaged cable or an old port.`r`n- Plug directly into the router, not through an old switch.`r`n- Update your network adapter driver from the motherboard or PC maker's website.`r`n- Unplug and re-plug the cable firmly at both ends.`r`n`r`nLio Tweaks can turn off network adapter power saving (Lio Ping Reducer or Lio Ultimate Tweaks); read it on the right first." }
+        'wifi' { "WI-FI OPTIMIZATION`r`n`r`n- Connect to the 5 GHz (or 6 GHz) network if your router has one. 2.4 GHz reaches further but has more interference.`r`n- Keep the PC in the same room as the router if you can; walls, floors and metal block signal.`r`n- Aim for a signal above 70% (FIX MY NETWORK shows it).`r`n- Fewer devices streaming at the same time means less lag.`r`n- Update your Wi-Fi adapter driver from your PC maker's website.`r`n- Powerline adapters or a mesh system's Ethernet port are good options when a long cable isn't possible.`r`n`r`nVoid Gaming Tweaks can turn off Wi-Fi adapter power saving (Void Ping Reducer or Void Optimizer); read it on the right first." }
+        'eth' { "ETHERNET OPTIMIZATION`r`n`r`n- Use a Cat5e, Cat6 or newer cable. FIX MY NETWORK shows the link speed: it should say 1 Gbps (or 2.5 Gbps). 100 Mbps usually means a damaged cable or an old port.`r`n- Plug directly into the router, not through an old switch.`r`n- Update your network adapter driver from the motherboard or PC maker's website.`r`n- Unplug and re-plug the cable firmly at both ends.`r`n`r`nVoid Gaming Tweaks can turn off network adapter power saving (Void Ping Reducer or Void Optimizer); read it on the right first." }
     }
     $netBox.Text = $text; $netStatus.Text = "$($helpTopics[$k]) - nothing was changed."
 }
@@ -791,7 +791,7 @@ $btnNetFix.Add_Click({ Invoke-Safely 'the network test' { Invoke-LioNetScan } })
 if ($script:NetList) {
     $netApply.Add_Click({ Invoke-Safely 'applying the change' { Invoke-LioApplyOne $script:NetList $netStatus } })
     $netUndo.Add_Click({ Invoke-Safely 'undoing the change' { Invoke-LioUndoOne $script:NetList $netStatus } })
-    $script:NetList.Add_DoubleClick({ Invoke-Safely 'explaining the change' { $t = Get-LioSelectedChange $script:NetList; if ($t) { Show-TextWindow "Lio Tweaks - $($t.Name)" (Get-LioExplanation $t) } } })
+    $script:NetList.Add_DoubleClick({ Invoke-Safely 'explaining the change' { $t = Get-LioSelectedChange $script:NetList; if ($t) { Show-TextWindow "Void Gaming Tweaks - $($t.Name)" (Get-LioExplanation $t) } } })
 }
 
 # ---------------- PC Health Check ----------------
@@ -810,7 +810,7 @@ $hTask = New-Btn 'Open Task Manager' 24 488 170 34 $false
 $hStartup = New-Btn 'Manage startup apps' 202 488 180 34 $false
 $hStorage = New-Btn 'Open Storage settings' 390 488 180 34 $false
 $P.Controls.AddRange(@($hTask, $hStartup, $hStorage)); foreach ($ctl in @($hTask, $hStartup, $hStorage)) { $ctl.Anchor = 'Bottom, Left' }
-$tip.SetToolTip($hTask, 'Opens Windows Task Manager so you can close apps yourself. Lio Tweaks never closes apps.')
+$tip.SetToolTip($hTask, 'Opens Windows Task Manager so you can close apps yourself. Void Gaming Tweaks never closes apps.')
 $tip.SetToolTip($hStartup, 'Opens Task Manager > Startup apps, where you can turn apps off (and back on) yourself.')
 $tip.SetToolTip($hStorage, 'Opens Settings > System > Storage to free up space.')
 $healthStatus = New-LioLabel $P 'Ready.' 24 530 915 40 $C.Text 10 $true; $healthStatus.Anchor = 'Bottom, Left, Right'
@@ -860,8 +860,8 @@ $btnUpdCheck = New-Btn "$BOLT  CHECK FOR UPDATES" 24 116 360 56 $true; $P.Contro
 $btnUpdGet = New-Btn 'Get the update...' 400 126 220 36 $false; $btnUpdGet.Enabled = $false; $P.Controls.Add($btnUpdGet)
 [void](New-LioLabel $P "What's new" 24 186 400 24 $C.Text 11 $true)
 $updNews = New-LioResultBox $P 24 212 915 190; $updNews.Anchor = 'Top, Bottom, Left, Right'
-$updNews.Text = 'Click Check for Updates. Lio Tweaks only reads a small file from liostweaks.netlify.app - nothing is downloaded or installed.'
-$updHow = New-LioLabel $P "How updating works: 1. Click Get the update (you'll be asked first). 2. Your browser opens the Lio Tweaks download page - log in and download the new version. 3. Run it. Your backups and Undo stay in C:\ProgramData\LioTweaks, so you can still undo earlier changes. Lio Tweaks never installs updates by itself." 24 410 915 60 $C.Muted 9.5 $false
+$updNews.Text = 'Click Check for Updates. Void Gaming Tweaks only reads a small file from liostweaks.netlify.app - nothing is downloaded or installed.'
+$updHow = New-LioLabel $P "How updating works: 1. Click Get the update (you'll be asked first). 2. Your browser opens the Void Gaming Tweaks download page - log in and download the new version. 3. Run it. Your backups and Undo stay in C:\ProgramData\LioTweaks, so you can still undo earlier changes. Void Gaming Tweaks never installs updates by itself." 24 410 915 60 $C.Muted 9.5 $false
 $updHow.Anchor = 'Bottom, Left, Right'
 $updStatus = New-LioLabel $P 'Ready.' 24 530 915 40 $C.Text 10 $true; $updStatus.Anchor = 'Bottom, Left, Right'
 $script:UpdInfo = $null
@@ -878,7 +878,7 @@ function Invoke-LioUpdateCheck {
 }
 function Invoke-LioGetUpdate {
     $u = $script:UpdInfo; if (-not $u -or -not $u.Newer) { return }
-    $ans = Show-Ask "Version $($u.Latest) is available (you have $($u.Current)).`n`nOpen the Lio Tweaks download page in your browser to download it?`n`nLio Tweaks never downloads or installs updates by itself. Your backups and Undo are kept." 'Lio Tweaks - update' 'YesNo' 'Question' 'No'
+    $ans = Show-Ask "Version $($u.Latest) is available (you have $($u.Current)).`n`nOpen the Void Gaming Tweaks download page in your browser to download it?`n`nVoid Gaming Tweaks never downloads or installs updates by itself. Your backups and Undo are kept." 'Void Gaming Tweaks - update' 'YesNo' 'Question' 'No'
     Write-Log "UPDATE: open download page? $ans"
     if ($ans -ne 'Yes') { $updStatus.Text = 'Nothing was opened.'; return }
     if (-not ([string]$u.Page).StartsWith($script:SiteRoot)) { return }
@@ -955,7 +955,7 @@ if ($script:HasCC) {
     } catch {
         Write-Log "Control Center could not start: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)"
         $script:SelfTestErrors += "Control Center start: $($_.Exception.Message)"
-        [void](Show-Ask "Lio Control Center could not start:`n$($_.Exception.Message)`n`nThe optimizer still works. Click Open Log and send the newest file to Lio Tweaks support." 'Lio Tweaks' 'OK' 'Warning')
+        [void](Show-Ask "Lio Control Center could not start:`n$($_.Exception.Message)`n`nThe optimizer still works. Click Open Log and send the newest file to Void Gaming Tweaks support." 'Void Gaming Tweaks' 'OK' 'Warning')
         $script:HasCC = $false
         if ($script:TabBtns['cc']) { $script:TabBtns['cc'].Visible = $false }
     }

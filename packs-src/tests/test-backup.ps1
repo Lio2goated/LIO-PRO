@@ -386,14 +386,14 @@ Check ([string]$script:Backup['power-plan'].Created -eq '99999999-8888-7777-6666
 New-PlanLab; $script:PlanDeleteWorks = $false
 $t = Get-Tweak 'power-plan'
 & { function Save-LioBackupSupportCopy { return $null }; [void](Invoke-LioApply @($t) $null) }
-Check ($t.Result -eq 'Failed' -and ($script:PC.Plans.Count -eq 3 -or ($t.Detail -match 'could not be removed' -and $t.Detail -match 'Lio Tweaks Performance'))) "E3 delete not possible: no plan is left behind, or the user is told exactly which one to remove ($($t.Detail))"
+Check ($t.Result -eq 'Failed' -and ($script:PC.Plans.Count -eq 3 -or ($t.Detail -match 'could not be removed' -and $t.Detail -match 'Void Gaming Tweaks Performance'))) "E3 delete not possible: no plan is left behind, or the user is told exactly which one to remove ($($t.Detail))"
 Check ($script:PC.Plans.Contains($balanced) -and $script:PC.Plans.Contains($highPerf) -and $script:PC.Plans.Contains($userPlan)) 'E3 every power plan that existed before is still there'
 
 # E4: normal case still works - plan created, recorded and active; Undo removes only that plan
 New-PlanLab; Remove-Item -LiteralPath $bak -Force   # healthy again
 $t = Get-Tweak 'power-plan'; [void](Invoke-LioApply @($t) $null); Read-LioBackup
 $created = [string](Get-LioBackupEntry 'power-plan').Created
-Check ($t.Result -eq 'Applied' -and $created -and $script:PC.Active -eq $created -and $script:PC.Plans[$created] -eq 'Lio Tweaks Performance') "E4 normal save: plan created, recorded and active ($($t.Result))"
+Check ($t.Result -eq 'Applied' -and $created -and $script:PC.Active -eq $created -and $script:PC.Plans[$created] -eq 'Void Gaming Tweaks Performance') "E4 normal save: plan created, recorded and active ($($t.Result))"
 [void](Invoke-LioUndo @(Get-Tweak 'power-plan') $null)
 Check ($script:PC.Active -eq $balanced -and -not $script:PC.Plans.Contains($created) -and $script:PC.Plans.Contains($userPlan) -and $script:PC.Plans.Contains($highPerf)) 'E4 Undo removes only the plan Lio created and switches back'
 
@@ -587,7 +587,7 @@ Check ($u.Out -match 'RESTORED=1' -and @(Get-NewPlans).Count -eq 0 -and (Test-St
 # G2: killed after the plan was renamed, before it was made active
 New-PlanCrashLab; $c = Invoke-LioChild $applyCode 'after:/changename'
 $new = @(Get-NewPlans); $e = Get-DiskPlanEntry
-Check ($c.Killed -and $new.Count -eq 1 -and (Get-FakePC).Plans[$new[0]] -eq 'Lio Tweaks Performance' -and $e -and [string]$e.Created -eq $new[0]) "G2 killed after the rename: 'Lio Tweaks Performance' is recorded under its exact ID (recorded '$($e.Created)')"
+Check ($c.Killed -and $new.Count -eq 1 -and (Get-FakePC).Plans[$new[0]] -eq 'Void Gaming Tweaks Performance' -and $e -and [string]$e.Created -eq $new[0]) "G2 killed after the rename: 'Void Gaming Tweaks Performance' is recorded under its exact ID (recorded '$($e.Created)')"
 $u = Invoke-LioChild $undoCode
 Check ($u.Out -match 'RESTORED=1' -and @(Get-NewPlans).Count -eq 0 -and (Test-StartPlansKept)) 'G2 Undo in a new session removes it and keeps every earlier plan'
 
@@ -1013,7 +1013,7 @@ Check ((Test-Path -LiteralPath (Join-Path $script:LioRoot 'Fortnite-GameUserSett
 Get-ChildItem -LiteralPath (Join-Path $script:LioRoot 'logs') -File -ErrorAction SilentlyContinue | Remove-Item -Force
 $tcState = Get-Tweak 'temp-clean'
 Check ($tcState.State -eq 'Optimal' -and $tcState.Detail -match 'never deletes a backup' -and $tcState.Detail -notmatch 'backup files') "B5 the 'nothing to clean' message no longer claims cleanup removes backup files ($($tcState.Detail))"
-$cleanupTexts = @([regex]::Matches($engineText, "Detail = [^\r\n]*(?:Nothing to clean|old Lio Tweaks file)[^\r\n]*") | ForEach-Object Value) + @($script:LioExplain['temp-clean'].What)
+$cleanupTexts = @([regex]::Matches($engineText, "Detail = [^\r\n]*(?:Nothing to clean|old Void Gaming Tweaks file)[^\r\n]*") | ForEach-Object Value) + @($script:LioExplain['temp-clean'].What)
 Check ($cleanupTexts.Count -ge 3 -and -not ($cleanupTexts | Where-Object { $_ -match '(?i)(removes|deletes)[^.]*backup (files|copies)' })) "B5 no cleanup text says it removes backup files ($($cleanupTexts.Count) texts checked)"
 
 # =====================================================================

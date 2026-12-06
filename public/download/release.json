@@ -1,18 +1,17 @@
 {
-  "app": "Lio Tweaks Optimizer",
+  "app": "Void Gaming Tweaks",
   "version": "2.1.0",
   "ciTested": false,
   "realPcTested": false,
-  "signed": false,
   "released": false,
   "testedOn": null,
   "installers": {},
   "names": {
-    "fps": "Lio FPS Boost",
-    "input": "Input Delay Pack",
-    "network": "Lio Ping Reducer",
-    "ultimate": "Lio Ultimate Tweaks"
+    "ultimate": "Void Optimizer",
+    "fps": "Void FPS Boost",
+    "input": "Void Zero Delay",
+    "network": "Void Ping Reducer"
   },
   "paused": true,
-  "pausedNote": "Packages are being rebuilt from the reviewed engine. The previous installers were removed because they could change the monitor refresh rate."
+  "pausedNote": "Void Gaming Tweaks packages are being tested. Downloads open only after they pass on real Windows 10 and 11 PCs."
 }

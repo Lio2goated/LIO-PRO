@@ -1,0 +1,36 @@
+{
+ "brand": "Void Gaming Tweaks",
+ "version": "2.1.0",
+ "status": "in-testing",
+ "realPcTested": false,
+ "packages": [
+  {
+   "name": "Void Optimizer",
+   "file": "Void-Optimizer.zip",
+   "downloadKey": "ultimate",
+   "bytes": 76753,
+   "sha256": "877df678531e6c0fbc5ad0b2a50523b4f9487583508e5746e269f16c4cb503e9"
+  },
+  {
+   "name": "Void FPS Boost",
+   "file": "Void-FPS-Boost.zip",
+   "downloadKey": "fps",
+   "bytes": 76339,
+   "sha256": "009ef6644ac75df8b260808222d744d78791e0e5832cf45e31d86edb4bdff6dc"
+  },
+  {
+   "name": "Void Zero Delay",
+   "file": "Void-Zero-Delay.zip",
+   "downloadKey": "input",
+   "bytes": 76183,
+   "sha256": "d09400e6f811f906c37059bbee8ae3f2763a6ced79f969a55785979e972b098b"
+  },
+  {
+   "name": "Void Ping Reducer",
+   "file": "Void-Ping-Reducer.zip",
+   "downloadKey": "network",
+   "bytes": 76198,
+   "sha256": "99ef1776f3f4d44d7cb6553456fc5137770069a92a22751f38d57f69c0131c68"
+  }
+ ]
+}

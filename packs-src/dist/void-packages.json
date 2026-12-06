@@ -1,0 +1,243 @@
+{
+ "brand": "Void Gaming Tweaks",
+ "version": "2.1.0",
+ "engine": "rebrand of reviewed commit 97c67f0",
+ "published": false,
+ "note": "Built for testing. Not served: downloads stay paused until real Windows testing passes.",
+ "packages": [
+  {
+   "file": "Void-Optimizer.zip",
+   "name": "Void Optimizer",
+   "packId": "ultimate",
+   "downloadKey": "ultimate",
+   "changeSets": [
+    "fps",
+    "input",
+    "network"
+   ],
+   "bytes": 76753,
+   "sha256": "877df678531e6c0fbc5ad0b2a50523b4f9487583508e5746e269f16c4cb503e9",
+   "contents": [
+    {
+     "path": "Void Optimizer/Extras/LioTweaks-v1.ps1",
+     "bytes": 22072,
+     "sha256": "bf72fc5ed0a491b5174f34284e4fd5085b916cc3f82cd9c1af2979fb2a5f5615"
+    },
+    {
+     "path": "Void Optimizer/Extras/Undo old Lio Tweaks version (v1).bat",
+     "bytes": 589,
+     "sha256": "c2b8765900ed523d25aa6b2c6a0a1bc9268799018f7534afe2470bd440082737"
+    },
+    {
+     "path": "Void Optimizer/READ ME FIRST.txt",
+     "bytes": 6125,
+     "sha256": "116d112189f7d54d85446ecbbd95a28c68f63b392bf6a23338e0acc8ca40286a"
+    },
+    {
+     "path": "Void Optimizer/SAFETY AND TRANSPARENCY.txt",
+     "bytes": 2355,
+     "sha256": "d93428852ca6e1fa6c67af4f0d6219c6dfacda97f557a5b1e5de8152b7dd99ab"
+    },
+    {
+     "path": "Void Optimizer/SHA256SUMS.txt",
+     "bytes": 720,
+     "sha256": "576d58319a1d64346ccf904817e9d7e2764a7cf9855ca4951f76f74bbb76db9f"
+    },
+    {
+     "path": "Void Optimizer/Void Gaming Tweaks.bat",
+     "bytes": 1406,
+     "sha256": "f3cd9aa1efde59e88694fe6fde2c25492d6debf498810bf66a4ed1f7efd89af3"
+    },
+    {
+     "path": "Void Optimizer/app/LioApp.ps1",
+     "bytes": 75302,
+     "sha256": "d992b7e56854ea3844e7354e2ac58dd01149a6838f2c3041cf181c5b011a6570"
+    },
+    {
+     "path": "Void Optimizer/app/LioEngine.ps1",
+     "bytes": 155183,
+     "sha256": "624c17704cdd86aed1d68f288d5dadfa4d72f8aae79facc2df450ce368376f06"
+    },
+    {
+     "path": "Void Optimizer/app/pack.json",
+     "bytes": 164,
+     "sha256": "1dfb6546b230a8f54fee20a8b7317d02fa3d2dd6e708d649a5e7c37f1cf30de8"
+    }
+   ]
+  },
+  {
+   "file": "Void-FPS-Boost.zip",
+   "name": "Void FPS Boost",
+   "packId": "fps",
+   "downloadKey": "fps",
+   "changeSets": [
+    "fps"
+   ],
+   "bytes": 76339,
+   "sha256": "009ef6644ac75df8b260808222d744d78791e0e5832cf45e31d86edb4bdff6dc",
+   "contents": [
+    {
+     "path": "Void FPS Boost/Extras/LioTweaks-v1.ps1",
+     "bytes": 22072,
+     "sha256": "bf72fc5ed0a491b5174f34284e4fd5085b916cc3f82cd9c1af2979fb2a5f5615"
+    },
+    {
+     "path": "Void FPS Boost/Extras/Undo old Lio Tweaks version (v1).bat",
+     "bytes": 589,
+     "sha256": "c2b8765900ed523d25aa6b2c6a0a1bc9268799018f7534afe2470bd440082737"
+    },
+    {
+     "path": "Void FPS Boost/READ ME FIRST.txt",
+     "bytes": 5022,
+     "sha256": "1b0639dd30172702ef3aa56c745a7406d8665a08646328f6343d2c550ea4a306"
+    },
+    {
+     "path": "Void FPS Boost/SAFETY AND TRANSPARENCY.txt",
+     "bytes": 2355,
+     "sha256": "d93428852ca6e1fa6c67af4f0d6219c6dfacda97f557a5b1e5de8152b7dd99ab"
+    },
+    {
+     "path": "Void FPS Boost/SHA256SUMS.txt",
+     "bytes": 720,
+     "sha256": "7217c1ee40f3283a2f5ee12a21c6a697d8740c3d9c00783bcc54a992f22c62c7"
+    },
+    {
+     "path": "Void FPS Boost/Void Gaming Tweaks.bat",
+     "bytes": 1406,
+     "sha256": "f3cd9aa1efde59e88694fe6fde2c25492d6debf498810bf66a4ed1f7efd89af3"
+    },
+    {
+     "path": "Void FPS Boost/app/LioApp.ps1",
+     "bytes": 75302,
+     "sha256": "d992b7e56854ea3844e7354e2ac58dd01149a6838f2c3041cf181c5b011a6570"
+    },
+    {
+     "path": "Void FPS Boost/app/LioEngine.ps1",
+     "bytes": 155183,
+     "sha256": "624c17704cdd86aed1d68f288d5dadfa4d72f8aae79facc2df450ce368376f06"
+    },
+    {
+     "path": "Void FPS Boost/app/pack.json",
+     "bytes": 131,
+     "sha256": "e4e9ac6df95b42a8c770537cd2f32f63edacda03d2b3e38fe7f6f23cdec3aeda"
+    }
+   ]
+  },
+  {
+   "file": "Void-Zero-Delay.zip",
+   "name": "Void Zero Delay",
+   "packId": "input",
+   "downloadKey": "input",
+   "changeSets": [
+    "input"
+   ],
+   "bytes": 76183,
+   "sha256": "d09400e6f811f906c37059bbee8ae3f2763a6ced79f969a55785979e972b098b",
+   "contents": [
+    {
+     "path": "Void Zero Delay/Extras/LioTweaks-v1.ps1",
+     "bytes": 22072,
+     "sha256": "bf72fc5ed0a491b5174f34284e4fd5085b916cc3f82cd9c1af2979fb2a5f5615"
+    },
+    {
+     "path": "Void Zero Delay/Extras/Undo old Lio Tweaks version (v1).bat",
+     "bytes": 589,
+     "sha256": "c2b8765900ed523d25aa6b2c6a0a1bc9268799018f7534afe2470bd440082737"
+    },
+    {
+     "path": "Void Zero Delay/READ ME FIRST.txt",
+     "bytes": 4605,
+     "sha256": "4e5f0e685e07643f70d225cd7df74847407c73000c5fc2ea348807528aadede2"
+    },
+    {
+     "path": "Void Zero Delay/SAFETY AND TRANSPARENCY.txt",
+     "bytes": 2355,
+     "sha256": "d93428852ca6e1fa6c67af4f0d6219c6dfacda97f557a5b1e5de8152b7dd99ab"
+    },
+    {
+     "path": "Void Zero Delay/SHA256SUMS.txt",
+     "bytes": 720,
+     "sha256": "43be2b970ede30b515743c0581b6106544c28a9aa330293697f7625c0dc23660"
+    },
+    {
+     "path": "Void Zero Delay/Void Gaming Tweaks.bat",
+     "bytes": 1406,
+     "sha256": "f3cd9aa1efde59e88694fe6fde2c25492d6debf498810bf66a4ed1f7efd89af3"
+    },
+    {
+     "path": "Void Zero Delay/app/LioApp.ps1",
+     "bytes": 75302,
+     "sha256": "d992b7e56854ea3844e7354e2ac58dd01149a6838f2c3041cf181c5b011a6570"
+    },
+    {
+     "path": "Void Zero Delay/app/LioEngine.ps1",
+     "bytes": 155183,
+     "sha256": "624c17704cdd86aed1d68f288d5dadfa4d72f8aae79facc2df450ce368376f06"
+    },
+    {
+     "path": "Void Zero Delay/app/pack.json",
+     "bytes": 136,
+     "sha256": "1be5db4233f82d4e5e61a81b9e1a58e232d378c9cdd0d30770bd293a0eb9a2f6"
+    }
+   ]
+  },
+  {
+   "file": "Void-Ping-Reducer.zip",
+   "name": "Void Ping Reducer",
+   "packId": "network",
+   "downloadKey": "network",
+   "changeSets": [
+    "network"
+   ],
+   "bytes": 76198,
+   "sha256": "99ef1776f3f4d44d7cb6553456fc5137770069a92a22751f38d57f69c0131c68",
+   "contents": [
+    {
+     "path": "Void Ping Reducer/Extras/LioTweaks-v1.ps1",
+     "bytes": 22072,
+     "sha256": "bf72fc5ed0a491b5174f34284e4fd5085b916cc3f82cd9c1af2979fb2a5f5615"
+    },
+    {
+     "path": "Void Ping Reducer/Extras/Undo old Lio Tweaks version (v1).bat",
+     "bytes": 589,
+     "sha256": "c2b8765900ed523d25aa6b2c6a0a1bc9268799018f7534afe2470bd440082737"
+    },
+    {
+     "path": "Void Ping Reducer/READ ME FIRST.txt",
+     "bytes": 4539,
+     "sha256": "75ec55941331601d9727fb6e7648c8b932f08c9419e524ae5e51cd088561137c"
+    },
+    {
+     "path": "Void Ping Reducer/SAFETY AND TRANSPARENCY.txt",
+     "bytes": 2355,
+     "sha256": "d93428852ca6e1fa6c67af4f0d6219c6dfacda97f557a5b1e5de8152b7dd99ab"
+    },
+    {
+     "path": "Void Ping Reducer/SHA256SUMS.txt",
+     "bytes": 720,
+     "sha256": "5669be071aedcbdefd75d469b1a0b3f2345b5c4d504356e0cf96a80a79ac7936"
+    },
+    {
+     "path": "Void Ping Reducer/Void Gaming Tweaks.bat",
+     "bytes": 1406,
+     "sha256": "f3cd9aa1efde59e88694fe6fde2c25492d6debf498810bf66a4ed1f7efd89af3"
+    },
+    {
+     "path": "Void Ping Reducer/app/LioApp.ps1",
+     "bytes": 75302,
+     "sha256": "d992b7e56854ea3844e7354e2ac58dd01149a6838f2c3041cf181c5b011a6570"
+    },
+    {
+     "path": "Void Ping Reducer/app/LioEngine.ps1",
+     "bytes": 155183,
+     "sha256": "624c17704cdd86aed1d68f288d5dadfa4d72f8aae79facc2df450ce368376f06"
+    },
+    {
+     "path": "Void Ping Reducer/app/pack.json",
+     "bytes": 142,
+     "sha256": "6856d119662d5dd77b9e1e9755899defa05cb9be02c326f66ae3165211b8bcfb"
+    }
+   ]
+  }
+ ]
+}
