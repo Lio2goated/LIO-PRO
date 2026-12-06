@@ -17,7 +17,7 @@
    "priceStatus": "verified",
    "priceType": "one-time",
    "tagline": "Every Void PC pack released when you buy, in one purchase.",
-   "summary": "The Ultimate Bundle gives you each released Void PC product as its own download: Void Optimizer, FPS Boost, Zero Delay and Ping Reducer. You can run them one at a time, and every change keeps a backup and can be undone. It includes the packs that are released on the day you buy. Packs released later are not added automatically; Void Pro includes every product while you are a member.",
+   "summary": "The Ultimate Bundle gives you each released Void PC product as its own download: Void Optimizer, FPS Boost, Zero Delay and Ping Reducer. You can run them one at a time, and every change keeps a backup and can be undone. It includes the products that are released and listed here on the day you buy. Products released later are not added to the bundle automatically; Void Pro includes every product while you are a member.",
    "includes": [
     "void-optimizer",
     "fps-boost",
@@ -191,8 +191,7 @@
     }
    ],
    "extra": [
-    "Everything in Void Optimizer, including the read-only PC check and presets",
-    "Priority setup help on Discord"
+    "Everything in Void Optimizer, including the read-only PC check and presets"
    ],
    "compatibility": [
     "Windows 10 or Windows 11 PC (uses Windows PowerShell 5.1, which is built in)",

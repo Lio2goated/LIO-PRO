@@ -45,6 +45,11 @@ check("catalog has exactly the approved 10 PC products", sorted(p["slug"] for p 
 check("verified prices match the reference prices exactly", all(p["priceStatus"] == "verified" and p["price"] == VERIFIED[p["slug"]] for p in PRODUCTS if p["slug"] in VERIFIED))
 check("unverified prices are pending with no number", all(p["priceStatus"] == "pending" and p["price"] is None for p in PRODUCTS if p["slug"] in PENDING))
 check("no BIOS, custom OS, Wayz or console product in the store", not [p["name"] for p in PRODUCTS if NOT_SOLD.search(p["name"] + " " + p["slug"])])
+B = next(p for p in PRODUCTS if p["slug"] == "ultimate-bundle")
+check("bundle includes exactly Void Optimizer, FPS Boost, Zero Delay and Ping Reducer", sorted(B["includes"]) == sorted(["void-optimizer", "fps-boost", "zero-delay", "ping-reducer"]), B["includes"])
+check("bundle says later products are not added automatically", "not added to the bundle automatically" in B["summary"])
+check("no priority support promised anywhere (catalog or homepage)", not re.search(r"priority (setup )?(help|support)", json.dumps(CAT) + (PUB / "index.html").read_text(), re.I))
+check("checkout disabled: no product has a payment link or purchase id yet", not re.search(r"buy\.stripe\.com|paymentLink|purchaseId", json.dumps(CAT)))
 check("Void Pro stays $15/month", CAT["pro"]["price"] == 15 and CAT["pro"]["priceType"] == "monthly")
 for p in PRODUCTS:
     need = ["summary", "compatibility", "install", "backups", "undo", "neverTouched", "files"] + (["changes"] if p["status"] == "in-testing" else ["planned", "plannedNote"])
