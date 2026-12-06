@@ -1,0 +1,264 @@
+<#
+  Functions for Test-VoidWindowsCompat.ps1. Kept in their own file so test-harness-safety.ps1 can run the whole
+  compatibility run on any OS with the Windows commands replaced, and check the account handling, cleanup and report.
+  Load ORDER: the engine (LioEngine.ps1) first, with $env:ProgramData already pointing at the temporary folder, then this file.
+#>
+
+# ---------------- report ----------------
+$script:VoidCompatResults = New-Object System.Collections.Generic.List[object]
+function Add-VoidResult($Ok, [string]$Name, $Detail) {
+    $script:VoidCompatResults.Add([ordered]@{ Ok = $Ok; Check = $Name; Detail = [string]$Detail })
+    $tag = if ($null -eq $Ok) { 'NOTE' } elseif ($Ok) { 'PASS' } else { 'FAIL' }
+    Write-Host ("{0}  {1}  {2}" -f $tag, $Name, $Detail)
+}
+function Check($ok, $name, $detail) { Add-VoidResult ([bool]$ok) $name $detail }
+function Note($name, $detail) { Add-VoidResult $null $name $detail }
+# A section that throws is reported as a failure; the run carries on with the next section
+function Invoke-VoidSection([string]$Name, [scriptblock]$Body) {
+    try { & $Body } catch { Add-VoidResult $false "$Name stopped" "$($_.Exception.GetType().FullName): $($_.Exception.Message)" }
+}
+
+# ---------------- Windows Sandbox ----------------
+# Evidence comes from the process TOKEN (who Windows says is running), never from environment variables alone:
+#   - the token's account name is <computer>\WDAGUtilityAccount, the account Windows Sandbox signs in, AND
+#   - the token's SID is a local account with RID 504, the fixed RID Windows gives WDAGUtilityAccount.
+# On an everyday PC that account exists but is disabled and never runs programs, so both together are strong evidence.
+# USERNAME is recorded only to show whether it agrees.
+function Get-VoidSandboxEvidence($Identity, [string]$EnvUserName) {
+    $name = [string]$Identity.Name; $sid = [string]$Identity.User.Value
+    $byName = ($name -match '\\WDAGUtilityAccount$')
+    $byRid = ($sid -match '^S-1-5-21-\d+-\d+-\d+-504$')
+    return [ordered]@{ IsSandbox = ($byName -and $byRid); TokenName = $name; TokenSid = $sid; NameIsWdag = $byName; RidIs504 = $byRid; EnvUserName = $EnvUserName }
+}
+
+# ---------------- the temporary local account ----------------
+# Returns @{ Created; Name; Sid; Problem }. Created is $true ONLY when this call created the account and Windows
+# returned its SID. An existing account with that name, a failed creation, or a creation without a SID is never
+# 'created by this run', so it is never removed by this run.
+function New-VoidTempUser([string]$Name) {
+    $r = [ordered]@{ Created = $false; Name = $Name; Sid = $null; Problem = $null }
+    # Only "no such user" lets the run go ahead; any other answer (an existing account, an error) means: create nothing
+    try { [void](Get-LocalUser -Name $Name -ErrorAction Stop); $r.Problem = "an account named $Name already exists; it was not touched"; return $r }
+    catch { if ([string]$_.FullyQualifiedErrorId -notlike 'UserNotFound*') { $r.Problem = "could not check whether $Name exists ($($_.Exception.Message)); no account created"; return $r } }
+    try { $u = New-LocalUser -Name $Name -NoPassword -Disabled -Description 'Void Gaming Tweaks compatibility test (temporary)' -ErrorAction Stop }
+    catch { $r.Problem = "creating $Name failed ($($_.Exception.Message)); nothing will be removed"; return $r }
+    $sid = $null; try { $sid = [string]$u.SID.Value } catch { }
+    if ($sid -notmatch '^S-1-5-21-\d+-\d+-\d+-\d+$') { $r.Problem = "Windows did not return the SID of $Name; it is not removed automatically - check Computer Management > Local Users"; return $r }
+    $r.Created = $true; $r.Sid = $sid
+    return $r
+}
+# Removes the account recorded by New-VoidTempUser, matching ONLY by its SID. Returns @{ Removed; Skipped; Problem }.
+function Remove-VoidTempUser($Rec) {
+    $r = [ordered]@{ Removed = $false; Skipped = $false; Problem = $null }
+    if (-not $Rec -or -not $Rec.Created -or -not $Rec.Sid) { $r.Skipped = $true; return $r }
+    try { Remove-LocalUser -SID $Rec.Sid -ErrorAction Stop }
+    catch { $r.Problem = "removing $($Rec.Name) ($($Rec.Sid)) failed: $($_.Exception.Message)"; return $r }
+    $still = $true
+    try { $still = [bool]@(Get-LocalUser -SID $Rec.Sid -ErrorAction Stop).Count } catch { $still = $false }
+    if ($still) { $r.Problem = "$($Rec.Name) ($($Rec.Sid)) still exists after removal" ; return $r }
+    $r.Removed = $true
+    return $r
+}
+
+# ---------------- version 1 script runner (replaced in tests) ----------------
+function Invoke-VoidV1Validate([string]$V1, [string]$Pack, [string]$Path) {
+    $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $V1 -Pack $Pack -Mode Validate -BackupPath $Path 2>&1 | Out-String
+    return @{ Exit = $LASTEXITCODE; Out = $out }
+}
+function Test-VoidIsWindows { return ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) }
+
+# ---------------- the whole run ----------------
+# $Tmp is the temporary folder $env:ProgramData pointed at when the engine was loaded. Everything that writes goes there.
+function Invoke-VoidCompat([string]$Repo, [string]$Tmp, [string]$OutDir, [switch]$NoTempUser, $Identity, [string]$EnvUserName, [scriptblock]$Ask) {
+    $script:VoidCompatResults.Clear()
+    $state = @{ TempUser = $null; Removed = $false }   # shared with the sections below (they run in child scopes)
+    $outFiles = @()
+    try { & {   # a block of its own, so 'return' below ends the checks but never skips the cleanup and the report
+        # Safety: the engine must be pointed at the temporary folder, or nothing is run at all
+        $root = [IO.Path]::GetFullPath($script:LioRoot); $tmpFull = [IO.Path]::GetFullPath($Tmp)
+        if (-not $root.StartsWith($tmpFull.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+            Check $false 'SAFETY the engine works only in the temporary folder' "backup folder is $root, not inside $tmpFull - stopped before any check"
+            return
+        }
+        Note 'safety' "engine backup folder: $root (temporary); real C:\ProgramData\LioTweaks and %LOCALAPPDATA%\LioTweaks are never used"
+        # Test-only lock names, so a real Void Gaming Tweaks window on this PC is never blocked or confused
+        $script:MachineLockName = 'Global\VoidGamingTweaks-CompatTest-' + [guid]::NewGuid().ToString('N')
+
+        $sb = Get-VoidSandboxEvidence $Identity $EnvUserName
+        Note 'sandbox evidence' "token $($sb.TokenName) ($($sb.TokenSid)); name WDAGUtilityAccount: $($sb.NameIsWdag); RID 504: $($sb.RidIs504); USERNAME variable: $($sb.EnvUserName); treated as Sandbox: $($sb.IsSandbox)"
+        $allowUser = -not $NoTempUser
+        if ($allowUser -and -not $sb.IsSandbox) {
+            $a = if ($Ask) { & $Ask } else { '' }
+            if ($a -ne 'SANDBOX') { $allowUser = $false; Note 'temporary account' 'not in Windows Sandbox and SANDBOX was not typed: no account will be created (B6-B9 skipped)' }
+        }
+
+        Invoke-VoidSection 'A' {
+            $ms = Get-LioMachineSid
+            $users = @(Get-LocalUser)
+            Note 'local accounts' (($users | ForEach-Object { "$($_.Name)=$($_.SID.Value) [$($_.PrincipalSource)] enabled=$($_.Enabled)" }) -join '; ')
+            $wmi = @(Get-CimInstance Win32_UserAccount -Filter 'LocalAccount=True' | Where-Object { $_.SID -match '-500$' } | ForEach-Object { $_.SID -replace '-500$', '' })
+            $sam = $null; try { $sam = (New-Object Security.Principal.NTAccount("$env:COMPUTERNAME\$((@($users | Where-Object { $_.SID.Value -match '-500$' }))[0].Name)")).Translate([Security.Principal.SecurityIdentifier]).AccountDomainSid.Value } catch { }
+            Check ($ms -match '^S-1-5-21-\d+-\d+-\d+$') 'A1 Get-LioMachineSid returns an account-domain SID' $ms
+            Check ($wmi.Count -eq 1 -and $wmi[0] -eq $ms) 'A2 same as WMI Win32_UserAccount (LocalAccount, RID 500)' ($wmi -join ',')
+            Check ($sam -eq $ms) 'A3 same as resolving the built-in Administrator by name' $sam
+        }
+
+        Invoke-VoidSection 'B' {
+            $ms = Get-LioMachineSid
+            $ghost = "$ms-987654"
+            $raw = Get-VoidRawLookup $ghost
+            Check ($raw -match "^error id 'UserNotFound,Microsoft\.PowerShell\.Commands\.GetLocalUserCommand' exception Microsoft\.PowerShell\.Commands\.UserNotFoundException:") 'B1 absent local RID: exactly UserNotFoundException with id UserNotFound,...GetLocalUserCommand' $raw
+            Check ((Get-LioLocalUserState $ghost) -eq 'Absent') 'B2 ... Get-LioLocalUserState says Absent' (Get-LioLocalUserState $ghost)
+            Check ((Get-LioAccountStatus $ghost) -eq 'Deleted') 'B3 ... Get-LioAccountStatus says Deleted' (Get-LioAccountStatus $ghost)
+            foreach ($c in @(@('S-1-5-21-1111111111-2222222222-3333333333-1105', 'a SID from another account domain'), @('S-1-12-1-111-222-333-444', 'a Microsoft Entra ID SID'), @('S-1-5-18', 'the SYSTEM SID'))) {
+                Note "B4 raw Get-LocalUser for $($c[1])" (Get-VoidRawLookup $c[0])
+                $st = Get-LioAccountStatus $c[0]; Check ($st -ne 'Deleted') "B4 $($c[1]) is never Deleted" $st
+            }
+            $meSid = [string]$Identity.User.Value
+            Check ((Get-LioAccountStatus $meSid) -ne 'Deleted') 'B5 the account running this test is not Deleted' (Get-LioAccountStatus $meSid)
+            if ($allowUser) {
+                $name = 'voidtest' + (Get-Random -Minimum 10000 -Maximum 99999)
+                $tempUser = New-VoidTempUser $name
+                $state.TempUser = $tempUser   # the outer finally must see it
+                if (-not $tempUser.Created) { Check $false 'B6 temporary account created (disabled)' $tempUser.Problem; return }
+                Note 'temporary account' "created $name ($($tempUser.Sid)), disabled, no password, no groups added by this script"
+                Check ((Get-LioLocalUserState $tempUser.Sid) -eq 'Present') 'B6 a real local user that exists: Present' "$name $($tempUser.Sid)"
+                Check ((Get-LioAccountStatus $tempUser.Sid) -eq 'Exists') 'B7 ... Exists (no profile yet)' (Get-LioAccountStatus $tempUser.Sid)
+                $rm = Remove-VoidTempUser $tempUser
+                $state.Removed = [bool]$rm.Removed
+                if (-not $rm.Removed) { Check $false 'B8 temporary account removed by its SID' $rm.Problem; return }
+                Check ((Get-LioLocalUserState $tempUser.Sid) -eq 'Absent') 'B8 the same user after removal: Absent' (Get-VoidRawLookup $tempUser.Sid)
+                Check ((Get-LioAccountStatus $tempUser.Sid) -eq 'Deleted') 'B9 ... Deleted' (Get-LioAccountStatus $tempUser.Sid)
+            } else { Note 'B6-B9' 'skipped (no temporary account in this run)' }
+        }
+
+        Invoke-VoidSection 'C' {
+            foreach ($j in @(@('{"Owners":[]}', 0), @('{"Owners":["S-1-5-21-1-2-3-1001"]}', 1), @('{"Owners":["S-1-5-21-1-2-3-1001","S-1-5-21-1-2-3-1002"]}', 2))) {
+                $o = $j[0] | ConvertFrom-Json; $v = $o.Owners
+                $type = if ($null -eq $v) { 'null' } else { $v.GetType().FullName }
+                Check ((Test-LioOwnerList $o) -and $null -ne $v -and @($v).Count -eq $j[1]) "C1 $($j[0]) reads as a valid list of $($j[1])" "type $type, count $(@($v).Count)"
+            }
+            Check (-not (Test-LioOwnerList ('{"Owners":null}' | ConvertFrom-Json))) 'C2 {"Owners":null} is rejected' ''
+            $one = ConvertTo-Json -InputObject @{ 'power-plan' = @{ Type = 'plan'; Owners = @('S-1-5-21-1-2-3-1001') } } -Depth 8 -Compress
+            Check ($one -match '"Owners":\["S-1-5-21-1-2-3-1001"\]') 'C3 a one-owner list in a new record is written as a JSON array' $one
+            $zero = ConvertTo-Json -InputObject @{ 'power-plan' = @{ Type = 'plan'; Owners = @() } } -Depth 8 -Compress
+            Check ($zero -match '"Owners":\[\]') 'C4 an empty list is written as []' $zero
+            # C5: the Add-Member path the engine uses on a record READ FROM DISK (Set-LioEntryOwners on a PSCustomObject)
+            foreach ($n in 1, 2) {
+                $rec = '{"compat":{"Type":"reg","Values":[],"Owners":["S-1-5-21-1-2-3-1001"]}}' | ConvertFrom-Json
+                $owners = @('S-1-5-21-1-2-3-1001', 'S-1-5-21-1-2-3-1002')[0..($n - 1)]
+                Set-LioEntryOwners $rec.compat $owners
+                $h = @{}; $h['compat'] = $rec.compat
+                $js = ConvertTo-Json -InputObject $h -Depth 8 -Compress
+                $back = ($js | ConvertFrom-Json).compat
+                Check (($js -match '"Owners":\[') -and (Test-LioOwnerList $back) -and @($back.Owners).Count -eq $n) "C5 Add-Member Owners update on a record read from disk ($n owner(s)) writes and reads back a list" $js
+            }
+        }
+
+        Invoke-VoidSection 'D' { Invoke-VoidSaveChecks -Tmp $Tmp }
+
+        Invoke-VoidSection 'E' {
+            $v1 = Join-Path $Repo 'packs-src\scripts\LioTweaks-v1.ps1'
+            $fixtures = @(Get-ChildItem (Join-Path $Repo 'packs-src\tests\fixtures\v1') -Recurse -Filter 'backup-*.json')
+            if (-not $fixtures.Count) { Check $false 'E1 genuine v1 fixtures found' 'none found under packs-src\tests\fixtures\v1' }
+            foreach ($fx in $fixtures) {
+                $pack = ($fx.Name -replace '^backup-(\w+).*$', '$1'); $h = (Get-FileHash $fx.FullName).Hash
+                $res = Invoke-VoidV1Validate $v1 $pack $fx.FullName
+                $verdict = ($res.Out -split "`r?`n" | Where-Object { $_ -match '^\{"file"' } | Select-Object -First 1)
+                Check ($res.Exit -eq 0 -and $verdict -match '"state":"Ok"' -and (Get-FileHash $fx.FullName).Hash -eq $h) "E1 v1 Validate accepts $($fx.Directory.Name)\$($fx.Name) (file unchanged)" "exit $($res.Exit) $verdict"
+            }
+            Note 'E2 real-Windows v1 fixtures' $(if (Test-Path (Join-Path $Repo 'packs-src\tests\fixtures\v1\windows')) { 'present and included above' } else { 'none yet - capture them with fixtures\v1\capture-on-windows.ps1 in Windows Sandbox' })
+        }
+    } } finally {
+        # Cleanup always runs, and every problem is reported as a FAIL line
+        try { Close-LioSession } catch { Add-VoidResult $false 'CLEANUP locks' $_.Exception.Message }
+        $tempUser = $state.TempUser
+        if ($tempUser -and $tempUser.Created -and -not $state.Removed) {
+            $rm = Remove-VoidTempUser $tempUser
+            if ($rm.Removed) { Note 'CLEANUP temporary account' "removed $($tempUser.Name) ($($tempUser.Sid)) by its SID" }
+            else { Add-VoidResult $false 'CLEANUP temporary account' "$($rm.Problem) - remove it by hand: Remove-LocalUser -SID $($tempUser.Sid)" }
+        } elseif ($tempUser -and -not $tempUser.Created) { Note 'CLEANUP temporary account' "nothing removed: this run did not create an account ($($tempUser.Problem))" }
+        try {
+            if (Test-Path -LiteralPath $Tmp) { Remove-Item -LiteralPath $Tmp -Recurse -Force -ErrorAction Stop }
+            if (Test-Path -LiteralPath $Tmp) { Add-VoidResult $false 'CLEANUP temporary folder' "$Tmp is still there" } else { Note 'CLEANUP temporary folder' "removed $Tmp" }
+        } catch { Add-VoidResult $false 'CLEANUP temporary folder' "$Tmp could not be removed: $($_.Exception.Message)" }
+        $outFiles = Write-VoidReport $OutDir
+    }
+    return $outFiles
+}
+function Get-VoidRawLookup([string]$Sid) {
+    try { $u = @(Get-LocalUser -SID $Sid -ErrorAction Stop); return "returned $($u.Count): $(($u | ForEach-Object { "$($_.Name)=$($_.SID.Value)" }) -join ',')" }
+    catch { return "error id '$($_.FullyQualifiedErrorId)' exception $($_.Exception.GetType().FullName): $($_.Exception.Message)" }
+}
+# Writes the report to $OutDir, or to the system temporary folder if that fails. Returns the files written.
+function Write-VoidReport([string]$OutDir) {
+    $base = "windows-compat-$env:COMPUTERNAME-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+    foreach ($dir in @($OutDir, [IO.Path]::GetTempPath())) {
+        if (-not $dir) { continue }
+        try {
+            $json = Join-Path $dir "$base.json"; $txt = Join-Path $dir "$base.txt"
+            $fails = @($script:VoidCompatResults | Where-Object { $_.Ok -eq $false }).Count
+            $passes = @($script:VoidCompatResults | Where-Object { $_.Ok -eq $true }).Count
+            $lines = @($script:VoidCompatResults | ForEach-Object { "{0}  {1}  {2}" -f $(if ($null -eq $_.Ok) { 'NOTE' } elseif ($_.Ok) { 'PASS' } else { 'FAIL' }), $_.Check, $_.Detail }) + @('', "$passes passed, $fails failed")
+            ConvertTo-Json -InputObject $script:VoidCompatResults.ToArray() -Depth 4 | Set-Content -LiteralPath $json -Encoding UTF8 -ErrorAction Stop
+            $lines | Set-Content -LiteralPath $txt -Encoding UTF8 -ErrorAction Stop
+            Write-Host "Results: $txt ($passes passed, $fails failed)"
+            return @($json, $txt)
+        } catch { Write-Host "Could not write the report to ${dir}: $($_.Exception.Message)" }
+    }
+    return @()
+}
+
+# ---------------- D: real Save-LioBackup round trips, only inside the temporary folder ----------------
+function Invoke-VoidSaveChecks([string]$Tmp) {
+    $s1 = 'S-1-5-21-1000000001-1000000002-1000000003-1991'; $s2 = 'S-1-5-21-1000000001-1000000002-1000000003-1992'   # test SIDs, never real accounts
+    $script:Ctx.Sid = $s1
+    $open = Open-LioSession
+    Check ($open.Ok) 'D1 a session opens on the temporary folder (folder protected, test lock taken)' "$($open.State) $($open.Problem)"
+    if (-not $open.Ok) { return }
+    $mf = Get-LioMachineFile
+    if (-not ([IO.Path]::GetFullPath($mf)).StartsWith([IO.Path]::GetFullPath($Tmp), [StringComparison]::OrdinalIgnoreCase)) { Check $false 'D SAFETY shared backup is in the temporary folder' $mf; return }
+    $read = { (Get-Content -LiteralPath $mf -Raw | ConvertFrom-Json).entries | ConvertFrom-Json }
+    # D2: a new record (hashtable) saved by the real Save-LioBackup, with its read-back check
+    if (-not (Enter-LioMachineLock 5)) { Check $false 'D2 test shared lock' 'could not be taken'; return }
+    try {
+        Use-LioStore 'Machine' { Read-LioBackupStore; Set-LioBackupEntry 'compat-test' @{ Type = 'reg'; Values = @() } }
+        $e = (& $read).'compat-test'
+        Check ((Test-LioOwnerList $e) -and (@($e.Owners) -join ',') -eq $s1 -and ((Get-Content -LiteralPath $mf -Raw) -match '\\"Owners\\":\[\\"')) 'D2 Save-LioBackup writes a one-owner list as a JSON array and it reads back' (@($e.Owners) -join ',')
+        # D3: the record read back from disk (PSCustomObject) -> Add-Member path with two owners, then one owner
+        Use-LioStore 'Machine' { Read-LioBackupStore }
+        $type = (Use-LioStore 'Machine' { Get-LioBackupEntry 'compat-test' }).GetType().Name
+        $script:Ctx.Sid = $s2
+        if (-not (Enter-LioBackupLock 5)) { Check $false 'D3 second test account lock' 'could not be taken'; return }
+        Use-LioStore 'Machine' { [void](Add-LioSharedOwner 'compat-test') }
+        $e = (& $read).'compat-test'
+        Check ($type -eq 'PSCustomObject' -and (Test-LioOwnerList $e) -and (@($e.Owners) -join ',') -eq "$s1,$s2") 'D3 Add-Member update of a record read from disk (two owners) saves and reads back' "record type $type; owners $(@($e.Owners) -join ',')"
+        Exit-LioLock (Get-LioBackupLockName) -All
+        $script:Ctx.Sid = $s1
+        Use-LioStore 'Machine' { [void](Remove-LioSharedOwner 'compat-test') }
+        $e = (& $read).'compat-test'
+        Check ((Test-LioOwnerList $e) -and (@($e.Owners) -join ',') -eq $s2) 'D4 Add-Member update down to ONE owner saves as a list and reads back' (@($e.Owners) -join ',')
+        # D5: the read-back check fails (an Owners value that is not a list) -> nothing on disk changes
+        $hMain = (Get-FileHash -LiteralPath $mf).Hash; $hBak = if (Test-Path -LiteralPath "$mf.bak") { (Get-FileHash -LiteralPath "$mf.bak").Hash } else { '<none>' }
+        $err = @{ Message = $null }
+        Use-LioStore 'Machine' {
+            $x = Get-LioBackupEntry 'compat-test'; $x | Add-Member -NotePropertyName Owners -NotePropertyValue $s2 -Force   # a plain string
+            try { Save-LioBackup } catch { $err.Message = $_.Exception.Message }
+        }
+        $threw = $err.Message
+        $hBak2 = if (Test-Path -LiteralPath "$mf.bak") { (Get-FileHash -LiteralPath "$mf.bak").Hash } else { '<none>' }
+        Check ($threw -and (Get-FileHash -LiteralPath $mf).Hash -eq $hMain -and $hBak2 -eq $hBak -and -not (Test-Path -LiteralPath "$mf.tmp")) 'D5 read-back validation fails: save refused, shared backup and .bak unchanged, no .tmp left' "$threw"
+        Use-LioStore 'Machine' { Read-LioBackupStore }   # memory matches the file again
+        # D6: the save itself fails (the file is held open by another program) -> nothing on disk changes (Windows file locking)
+        if (Test-VoidIsWindows) {
+            $hMain = (Get-FileHash -LiteralPath $mf).Hash; $err = @{ Message = $null }
+            $fs = [IO.File]::Open($mf, 'Open', 'Read', 'Read')   # others may read it, nobody may replace or delete it
+            try {
+                Use-LioStore 'Machine' { try { Set-LioBackupEntry 'compat-test-2' @{ Type = 'reg'; Values = @() } } catch { $err.Message = $_.Exception.Message } }
+            } finally { $fs.Dispose() }
+            $threw = $err.Message
+            Check ($threw -and (Get-FileHash -LiteralPath $mf).Hash -eq $hMain -and -not (Test-Path -LiteralPath "$mf.tmp") -and -not ((& $read).PSObject.Properties.Name -contains 'compat-test-2')) 'D6 saving fails (file held open): refused, shared backup unchanged, no .tmp left' "$threw"
+            Use-LioStore 'Machine' { Read-LioBackupStore }
+        } else { Note 'D6' 'skipped: holding a file open blocks replacing it only on Windows' }
+    } finally { try { Exit-LioMachineLock } catch { } }
+}

@@ -38,9 +38,16 @@ apply code. Real-Windows fixtures: run fixtures/v1/capture-on-windows.ps1 in Win
 The real account-status and Owners-list functions with Get-LocalUser replaced by a stand-in that throws exactly what
 Windows PowerShell 5.1 throws: machine SID from the built-in Administrator (RID 500) with a consistency check, 'Deleted'
 only for UserNotFoundException + error ID UserNotFound,...GetLocalUserCommand, everything ambiguous 'Unknown'.
+    pwsh -File packs-src/tests/test-harness-safety.ps1
+Tests the test tools: test-v1-restore.ps1 refuses to run on Windows before touching any file (it cannot redirect
+the real %LOCALAPPDATA% there); the compatibility script creates its temporary account disabled, removes only an account
+it created and only by SID, always cleans up and always writes its report (cleanup failures included).
     windows-compat/Test-VoidWindowsCompat.ps1   (real Windows 10/11, Windows PowerShell 5.1, Windows Sandbox)
 Asks real Windows the same questions: machine SID against two other sources, the exact Get-LocalUser errors, a real
-temporary local user created and deleted, Owners lists read/written by 5.1, and v1 Validate on every genuine fixture.
+temporary DISABLED local user created and removed by SID, Owners lists read/written by 5.1 (including the Add-Member
+update), real Save-LioBackup round trips and failed saves in its temporary folder, and v1 Validate on every genuine
+fixture. NOT run yet. Functions are in windows-compat/VoidCompat.Helpers.ps1.
+test-v1-restore.ps1 is Linux/macOS only and refuses to start on Windows.
     pwsh -File packs-src/tests/tools/test-snapshot.ps1
 The checklist's read-only snapshot command (tools/Save-VoidSnapshot.ps1) against stand-in Windows readers.
 See also `optimize/README.md` for the website tests.

@@ -9,8 +9,18 @@
   Every case also checks that nothing outside the 16 settings v1 ever changed was written.
   Each run is a separate PowerShell process. The script is copied with Test-Admin (and, if present,
   Get-V1FileOwnerSid) replaced, because those ask real Windows; everything else runs unchanged.
+  LINUX/macOS ONLY. The v1 script finds its backup folder with [Environment]::GetFolderPath('LocalApplicationData').
+  Outside Windows the test redirects that to a temporary folder; ON WINDOWS NOTHING CAN REDIRECT IT, so the runs below
+  would read - and after a "successful" Undo delete - the real %LOCALAPPDATA%\LioTweaks backups of whoever runs it.
+  The script therefore refuses to run on Windows before it touches any file. (-AssumeWindows exists only so
+  test-harness-safety.ps1 can prove that refusal on any OS.)
 #>
-param([string]$Script = (Join-Path $PSScriptRoot '../scripts/LioTweaks-v1.ps1'))
+param([string]$Script = (Join-Path $PSScriptRoot '../scripts/LioTweaks-v1.ps1'), [switch]$AssumeWindows)
+# Refusal first: no file, folder, process or environment access happens above this line
+if ($AssumeWindows -or [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+    [Console]::Error.WriteLine('REFUSED: test-v1-restore.ps1 must not run on Windows - it would use the real %LOCALAPPDATA%\LioTweaks backups. Nothing was read, changed or deleted.')
+    exit 3
+}
 $ErrorActionPreference = 'Stop'
 $Script = (Resolve-Path $Script).Path
 $Pwsh = (Get-Process -Id $PID).Path
