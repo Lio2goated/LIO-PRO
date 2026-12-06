@@ -1,0 +1,125 @@
+VOID GAMING TWEAKS - WINDOWS 10 AND WINDOWS 11 TEST PLAN
+Packages: version 2.1.0, built 2026-12-06 from commit d8cd118 (branch void-rebuild, not pushed)
+Status of every item below: NOT TESTED. Mark an item PASS only after it has actually been done on a real PC.
+
+=====================================================================
+0. WHAT YOU NEED
+=====================================================================
+- Two real consumer PCs (not virtual machines, not Windows Server):
+    PC A: Windows 10 22H2, 64-bit
+    PC B: Windows 11 23H2 or 24H2, 64-bit
+  At least one should have a gaming monitor (120 Hz or higher). A laptop is a useful third PC (battery and power plans).
+- An administrator account on each PC.
+- The four zips: Void-Optimizer.zip, Void-FPS-Boost.zip, Void-Zero-Delay.zip, Void-Ping-Reducer.zip
+- The tester-only display check from the earlier Windows test kit: check\lio-display-snapshot.ps1
+  (this is NOT part of the customer packages).
+- A notebook or a text file for the results. Take a screenshot of every error message.
+- Before you start: create a Windows System Restore point (Start > "Create a restore point" > Create).
+
+Rule for the whole plan: write down the monitor's refresh rate BEFORE and AFTER every action
+(Settings > System > Display > Advanced display > "Choose a refresh rate", and lio-display-snapshot.ps1).
+It must never change. Void Gaming Tweaks must never change the display mode by itself.
+
+=====================================================================
+1. DOWNLOAD AND FINGERPRINT CHECK (each zip, each PC)
+=====================================================================
+1.1  Open PowerShell (not as administrator) and run:
+       Get-FileHash "$env:USERPROFILE\Downloads\Void-Optimizer.zip"
+     Expected: matches the SHA-256 listed for that zip. Repeat for all four zips.
+1.2  Right-click the zip > Extract All > Extract.
+     Expected: a folder with exactly 9 files (see the package list).
+1.3  In the extracted folder, open PowerShell and run:
+       Get-ChildItem -Recurse -File | Get-FileHash | Format-Table Hash, Path
+     Expected: every hash matches SHA256SUMS.txt inside the folder.
+1.4  Note any SmartScreen, "Windows protected your PC" or antivirus warning with exact text.
+     Expected: possibly a SmartScreen warning because the files are not code-signed. Do not turn antivirus off.
+     Record the result. Any antivirus detection = STOP and report.
+
+=====================================================================
+2. FIRST RUN (each PC, start with Void Optimizer)
+=====================================================================
+2.1  Run lio-display-snapshot.ps1 -> save as "before-firstrun". Write down the refresh rate.
+2.2  Double-click "Void Gaming Tweaks.bat". Click Yes on the permission prompt.
+     Expected: the app opens, black and purple, titled Void Gaming Tweaks / Void Optimizer.
+     It runs on Windows PowerShell 5.1 (built in). No red error text.
+2.3  Click No on the permission prompt (second attempt).
+     Expected: a clear message, nothing changed.
+2.4  Let the scan finish. Expected: each setting shows its current value and a "what it does" explanation.
+     Refresh rate is shown as check-only: it explains how to change it in Windows Settings and has no Apply button.
+2.5  Run lio-display-snapshot.ps1 -> "after-firstrun". Expected: identical refresh rate and resolution.
+
+=====================================================================
+3. APPLY, VERIFY, UNDO (each package, each PC)
+=====================================================================
+For EACH of: Void Optimizer, Void FPS Boost, Void Zero Delay, Void Ping Reducer
+3.1  Snapshot "before-<package>" (display + note the active power plan: powercfg /getactivescheme).
+3.2  Apply ONE change. Expected: the app reports it applied and verified it.
+     Close and reopen the app. Expected: the change still shows as applied.
+3.3  Snapshot "after-one". Refresh rate unchanged.
+3.4  Click Undo for that one change. Expected: the original value is back (check in the app AND in Windows,
+     e.g. powercfg /list, the setting in Windows Settings).
+3.5  Click Apply All. Expected: every change in this package applies and verifies, or explains why it skipped.
+3.6  Restart the PC if asked. Reopen the app. Expected: changes still applied, backups listed.
+3.7  Snapshot "after-apply-all". Refresh rate unchanged.
+3.8  Click Undo All. Restart if asked. Expected: every setting back to the "before" value,
+     the power plan returned to the one that was active in 3.1,
+     "Void Gaming Tweaks Performance" plan removed (powercfg /list).
+3.9  Snapshot "after-undo-all". Refresh rate unchanged.
+
+Void Optimizer only:
+3.10 Expected: it covers the FPS, input and network changes in one app (pack.json lists fps, input, network).
+
+=====================================================================
+4. BACKUP SAFETY (each PC)
+=====================================================================
+4.1  After Apply All, look in C:\ProgramData\LioTweaks. Expected: backup files exist and open in Notepad.
+4.2  Close the app, copy the backup folder somewhere safe, then make one backup file unreadable
+     (rename it to .bad). Open the app and click Undo All.
+     Expected: the app STOPS and explains; it never replaces the backup with an empty one; nothing is deleted.
+4.3  Put the file back. Undo All. Expected: works normally.
+4.4  Logs: C:\ProgramData\LioTweaks\logs has a log for each run, with no secrets or personal data.
+
+=====================================================================
+5. EXISTING CUSTOMERS (version 1 and the old Lio app)
+=====================================================================
+5.1  On a PC (or restore point) where the OLD Lio Tweaks version 1 packs were applied:
+     run Extras\Undo old Lio Tweaks version (v1).bat.
+     Expected: the version 1 changes are undone using the backups in %LOCALAPPDATA%\LioTweaks.
+5.2  On a PC where the previous Lio Tweaks Optimizer (2.x) applied changes:
+     open Void Gaming Tweaks and click Undo All.
+     Expected: it finds the existing backups in C:\ProgramData\LioTweaks and restores them.
+     If an old "Lio Tweaks Performance" plan exists, Undo removes it by its GUID.
+     A plan the USER created themselves with that name is left alone.
+5.3  Updates tab > Check for Updates. Expected: it compares against the website's version file and does not
+     install anything by itself.
+
+=====================================================================
+6. EDGE CASES
+=====================================================================
+6.1  Standard (non-admin) user account: expected the permission prompt asks for an admin password.
+6.2  Running the .bat from inside the zip without extracting: record exactly what happens.
+     Required: no partial changes. (A clear message is the goal; if there isn't one, report it.)
+6.3  Folder path with spaces and non-English characters (e.g. Desktop\Tëst Void): expected it works.
+6.4  Laptop on battery: power-plan change applies and Undo restores the original plan.
+6.5  No internet: app works, network test explains it can't run.
+6.6  Windows 11 with Smart App Control on: record what Windows shows (files are not signed).
+6.7  Open the app twice at once and apply in both: record what happens. Required: backups stay readable
+     and Undo All still restores everything.
+
+=====================================================================
+7. RESULT SHEET (fill in, one per PC)
+=====================================================================
+PC: ________  Windows version (winver): ________  Monitor Hz: ____  GPU: ________
+Section 1 fingerprints ......... NOT TESTED
+Section 2 first run ............ NOT TESTED
+Section 3 Void Optimizer ....... NOT TESTED
+Section 3 Void FPS Boost ....... NOT TESTED
+Section 3 Void Zero Delay ...... NOT TESTED
+Section 3 Void Ping Reducer .... NOT TESTED
+Section 4 backup safety ........ NOT TESTED
+Section 5 existing customers ... NOT TESTED
+Section 6 edge cases ........... NOT TESTED
+Refresh rate ever changed? ..... NOT TESTED  (any "yes" = STOP, downloads stay paused)
+
+Downloads may only be considered for re-opening after BOTH PCs pass every section, and only after a
+separate approval. Passing this plan does not by itself make the packages ready to sell.
