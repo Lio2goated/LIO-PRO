@@ -3,142 +3,305 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lio Tweaks | Optimize Your PC. Elevate Your Game.</title>
-<meta name="description" content="Lio Tweaks — gaming performance tools, settings recommendations, guides and Pro membership. Created by slpet lio.">
-<meta name="theme-color" content="#0a0612">
+<title>Void Gaming Tweaks | Real, reversible PC optimization</title>
+<meta name="description" content="Void Gaming Tweaks: real, reversible Windows optimizations for smoother gaming, plus free tools and guides.">
+<meta name="theme-color" content="#05030a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/styles.css">
+<link rel="stylesheet" href="assets/css/void.css">
 </head>
 <body>
 
 <!-- =================== HEADER =================== -->
-<header class="site-header">
+<header class="site-header v-header">
   <div class="header-inner">
-    <a class="logo" href="#/"><span class="bolt">⚡</span>LIO <span>TWEAKS</span></a>
-    <button class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false">☰</button>
-    <nav class="nav" id="mainNav">
+    <a class="v-logo" href="#/" aria-label="Void Gaming Tweaks home">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <defs><linearGradient id="vLogoG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".5" stop-color="#a855f7"/><stop offset="1" stop-color="#d946ef"/></linearGradient></defs>
+        <circle cx="20" cy="20" r="16" fill="none" stroke="url(#vLogoG)" stroke-width="3.2"/>
+        <path d="M11 13l9 15 9-15" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="20" cy="20" r="2.4" fill="#d946ef"/>
+      </svg>
+      <span class="word"><b>VOID</b><small>GAMING TWEAKS</small></span>
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false">&#9776;</button>
+    <nav class="nav" id="mainNav" aria-label="Main">
       <a href="#/" data-route="home">Home</a>
-      <a href="#/tools" data-route="tools">Gaming Tools</a>
-      <a href="#/fortnite" data-route="fortnite">Fortnite</a>
-      <a href="#/controller" data-route="controller">Controller Lab</a>
-      <a href="#/kbm" data-route="kbm">Keyboard &amp; Mouse</a>
-      <a href="#/guides" data-route="guides">Guides</a>
       <a href="#/store" data-route="store">Store</a>
-      <a href="#/download" data-route="download">Download</a>
-      <a href="#/dashboard" data-route="dashboard">Dashboard</a>
-      <a href="#/pro" data-route="pro" class="nav-pro">Lio Tweaks Pro</a>
-      <a href="#/community" data-route="community">Discord</a>
-      <a href="#/account" data-route="account">Account</a>
+      <a href="#/tools" data-route="tools">Free Tools</a>
+      <a href="#/guides" data-route="guides">Guides</a>
+      <a href="#/download" data-route="download">Downloads</a>
+      <a href="#/pro" data-route="pro" class="nav-pro">Pro</a>
+      <a href="#/dashboard" data-route="dashboard" class="nav-mobile-only">Dashboard</a>
+      <a href="#/community" data-route="community" class="nav-mobile-only">Discord</a>
+      <a href="#/account" data-route="account" class="nav-mobile-only">Account</a>
       <a href="#/admin" data-route="admin" id="navAdmin" class="hidden">Admin</a>
     </nav>
-    <div class="account-chip" id="accountChip">Not logged in</div>
+    <div class="v-actions">
+      <a class="account-chip" id="accountChip" href="#/account">Not logged in</a>
+      <a class="v-btn sm" href="#/store">Shop now <span class="arr">&rarr;</span></a>
+    </div>
   </div>
 </header>
 
 <main>
 
 <!-- =================== HOME =================== -->
-<div class="view" data-view="home">
-  <div class="hero">
-    <span class="eyebrow">Gaming Performance Platform</span>
-    <h1>OPTIMIZE YOUR PC.<br><span class="r">ELEVATE</span> YOUR <span class="y">GAME.</span></h1>
-    <p class="lead">Lio Tweaks brings performance recommendations, personalized settings, controller and mouse labs, and easy-to-follow guides together in one place. Built for beginners, casual players, competitive players and creators.</p>
-    <div class="btn-row">
-      <a class="btn big" href="#/tools">Explore Gaming Tools</a>
-      <a class="btn big ghost" href="#/pro">See Lio Tweaks Pro</a>
-    </div>
-    <div class="stat-row">
-      <div><b>8</b>Free tools</div>
-      <div><b>4</b>Download packs</div>
-      <div><b>6</b>Supported games</div>
-      <div><b>25+</b>Step-by-step guides</div>
-    </div>
-  </div>
+<div class="view v-home" data-view="home">
 
-  <section class="block">
+  <!-- Hero -->
+  <section class="v-hero">
+    <div class="v-hero-bg" aria-hidden="true"><div class="v-stars"></div><div class="v-orb"></div><div class="v-grid-floor"></div></div>
     <div class="wrap">
-      <div class="section-title">
-        <span class="eyebrow">Free for everyone</span>
-        <h2>FREE <span class="y">TOOLS</span></h2>
-        <p>Enter your setup, get clear starting recommendations, and save what works to your account.</p>
-      </div>
-      <div class="grid">
-        <a class="card" href="#/optimize"><span class="icon">⚡</span><h3>Optimization Center</h3><p>FPS Boost, Network Boost and PC Health Check: scan, read every fix, then decide.</p></a>
-        <a class="card" href="#/pc"><span class="icon">🖥️</span><h3>PC Analyzer</h3><p>Enter your specs for a personalized summary, likely limits and recommended settings.</p></a>
-        <a class="card" href="#/fortnite"><span class="icon">🎮</span><h3>Fortnite Optimizer</h3><p>Graphics, display, rendering and input settings for PC and console.</p></a>
-        <a class="card" href="#/controller"><span class="icon">🕹️</span><h3>Controller Lab</h3><p>Sensitivity, deadzones and layouts tuned to how you play.</p></a>
-        <a class="card" href="#/kbm"><span class="icon">⌨️</span><h3>Keyboard &amp; Mouse Lab</h3><p>DPI, sensitivity, polling rate and keybind suggestions.</p></a>
-        <a class="card" href="#/ps5"><span class="icon">🎯</span><h3>Lio PS5 Optimizer</h3><p>Controller drift test, home network lag check, 120Hz/VRR setup and a PS5 settings checklist — free preview.</p></a>
-      </div>
-      <div class="btn-row" style="justify-content:center"><a class="btn ghost" href="#/tools">View all tools</a></div>
-    </div>
-  </section>
-
-  <section class="block alt">
-    <div class="wrap">
-      <div class="section-title">
-        <span class="eyebrow">Lio Tweaks Store</span>
-        <h2>PREMIUM <span class="y">TOOLS</span></h2>
-        <p>PC optimization, controller tools, macros and console setup. Every product lists its real compatibility and testing status.</p>
-      </div>
-      <div class="store-grid2" id="homePacks"></div>
-      <div class="btn-row" style="justify-content:center"><a class="btn" href="#/store">Visit the Store</a></div>
-    </div>
-  </section>
-
-  <section class="block alt">
-    <div class="wrap">
-      <div class="grid two" style="align-items:center">
-        <div>
-          <span class="eyebrow">Premium</span>
-          <h2 style="font-size:clamp(26px,4vw,38px)">LIO TWEAKS <span class="y">PRO</span></h2>
-          <p class="muted">Advanced PC recommendations, premium Fortnite guides, ready-made controller presets, extra mouse and keyboard tuning, and exclusive tutorials — for $15/month.</p>
-          <div class="btn-row"><a class="btn yellow" href="#/pro">Compare Free vs Pro</a></div>
+      <div>
+        <span class="v-eyebrow"><span class="dot"></span>Windows 10 &amp; 11 optimization</span>
+        <h1>Less lag.<br><span class="v-shine">Every change undoable.</span></h1>
+        <p class="lead">Void Gaming Tweaks applies <b>real, documented Windows settings</b> for smoother play, checks that each one worked, and keeps a backup so you can <b>undo any change in one click</b>.</p>
+        <div class="ctas">
+          <a class="v-btn lg" href="#/store">Shop PC tweaks <span class="arr">&rarr;</span></a>
+          <a class="v-btn lg ghost" href="#/tools">Try the free tools</a>
         </div>
-        <div class="card pro">
-          <h3>What Pro adds</h3>
-          <ul class="muted" style="padding-left:18px;margin:0">
-            <li>Advanced PC performance playbooks</li>
-            <li>Premium Fortnite optimization guides</li>
-            <li>Advanced controller presets you can apply in one click</li>
-            <li>Extra keyboard &amp; mouse tuning guides</li>
-            <li>Every download pack included</li>
-            <li>Up to 100 saved profiles (Free: 10)</li>
-          </ul>
+        <ul class="v-trust">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Undo All, any time</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Backed up and verified</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Secure checkout by Stripe</li>
+        </ul>
+      </div>
+
+      <div class="v-app" aria-label="Illustration of the Void Optimizer app">
+        <div class="v-app-inner">
+          <div class="v-app-bar"><i></i><i></i><i></i><span>Void Optimizer</span></div>
+          <div class="v-app-body">
+            <div>
+              <div class="v-app-title">Recommended for this PC</div>
+              <ul class="v-checks">
+                <li><span class="tick">&#10003;</span>Game Mode on<span class="state">Applied</span></li>
+                <li><span class="tick">&#10003;</span>Background recording off<span class="state">Applied</span></li>
+                <li><span class="tick">&#10003;</span>Mouse acceleration off<span class="state">Applied</span></li>
+                <li><span class="tick">&#10003;</span>Network adapter power saving off<span class="state">Applied</span></li>
+                <li><span class="tick" style="background:rgba(255,255,255,.06);color:var(--ink-3)">i</span>Monitor refresh rate<span class="state guide">Check only</span></li>
+              </ul>
+            </div>
+            <div class="v-app-side">
+              <div class="v-meter">
+                <svg class="v-ring" viewBox="0 0 84 84" aria-hidden="true">
+                  <defs><linearGradient id="vGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#d946ef"/></linearGradient></defs>
+                  <circle class="track" cx="42" cy="42" r="36" fill="none" stroke-width="7"/>
+                  <circle class="bar" cx="42" cy="42" r="36" fill="none" stroke-width="7" stroke-linecap="round" transform="rotate(-90 42 42)"/>
+                </svg>
+                <b>4 / 4</b><small>verified</small>
+              </div>
+              <span class="v-undo">&#8634; Undo All</span>
+            </div>
+          </div>
+          <div class="v-app-foot"><span>Backup saved &middot; restore point created</span><span class="go">Optimize</span></div>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="block">
+  <!-- Featured -->
+  <section class="v-section">
     <div class="wrap">
-      <div class="section-title">
-        <span class="eyebrow">Learn</span>
-        <h2>FEATURED <span class="y">GUIDES</span></h2>
+      <div class="v-head reveal">
+        <span class="v-eyebrow"><span class="dot"></span>Start here</span>
+        <h2>Pick your <span class="grad-text">setup</span></h2>
+        <p>One-time purchases for Windows PCs, or Pro for everything. Each product lists exactly what it changes and how to undo it.</p>
+      </div>
+      <div class="v-cards">
+        <article class="v-card reveal">
+          <div class="v-card-inner">
+            <div class="v-card-art"><div class="v-badges"><span class="v-badge quiet">All-in-one</span><span class="v-badge test">In testing</span></div>
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="48" height="34" rx="5"/><path d="M22 54h20M32 46v8"/><path d="M18 34l8-8 6 6 12-12"/></svg></div>
+            <h3>Void <span class="grad-text">Optimizer</span></h3>
+            <p class="desc">The whole PC optimized from one app: scan, apply and verify.</p>
+            <ul class="v-feat">
+              <li>Scans your PC and recommends changes</li>
+              <li>One-click apply, each change verified</li>
+              <li>Ready-made presets you can review first</li>
+              <li>Undo All and a restore point</li>
+            </ul>
+            <div class="v-best">Best for</div>
+            <div class="v-tags"><span>One-app setup</span><span>Beginners</span></div>
+            <div class="v-price-row"><div class="v-price"><small>One-time</small><b>$49.99</b></div><a class="v-btn sm" href="#/store">View <span class="arr">&rarr;</span></a></div>
+          </div>
+        </article>
+
+        <article class="v-card feature reveal">
+          <div class="v-card-inner">
+            <div class="v-card-art"><div class="v-badges"><span class="v-badge">Best value</span><span class="v-badge test">In testing</span></div>
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6l22 12v28L32 58 10 46V18z"/><path d="M10 18l22 12 22-12M32 30v28"/></svg></div>
+            <h3>Ultimate <span class="grad-text">Bundle</span></h3>
+            <p class="desc">Every released Void PC pack in one purchase, each as its own download.</p>
+            <ul class="v-feat">
+              <li>FPS Boost, Zero Delay and Ping Reducer</li>
+              <li>More packs added as each one passes testing</li>
+              <li>Every change backed up and undoable</li>
+              <li>Priority support on Discord</li>
+            </ul>
+            <div class="v-best">Best for</div>
+            <div class="v-tags"><span>Everything at once</span><span>Best savings</span></div>
+            <div class="v-price-row"><div class="v-price"><small>One-time</small><b>$79.99</b></div><a class="v-btn sm" href="#/store">View <span class="arr">&rarr;</span></a></div>
+          </div>
+        </article>
+
+        <article class="v-card reveal">
+          <div class="v-card-inner">
+            <div class="v-card-art"><div class="v-badges"><span class="v-badge quiet">Membership</span></div>
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 22l11 9 11-17 11 17 11-9-5 26H15z"/><path d="M15 54h34"/></svg></div>
+            <h3>Void <span class="grad-text">Pro</span></h3>
+            <p class="desc">Every product included while you're a member. Cancel any time.</p>
+            <ul class="v-feat">
+              <li>Every released download pack</li>
+              <li>Premium guides and presets</li>
+              <li>Up to 100 saved profiles (Free: 10)</li>
+              <li>Manage or cancel from your account</li>
+            </ul>
+            <div class="v-best">Best for</div>
+            <div class="v-tags"><span>Always up to date</span><span>Every product</span></div>
+            <div class="v-price-row"><div class="v-price"><small>Monthly</small><b>$15<span>/mo</span></b></div><a class="v-btn sm" href="#/pro">View <span class="arr">&rarr;</span></a></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <div class="v-divider"></div>
+
+  <!-- Categories -->
+  <section class="v-section">
+    <div class="wrap">
+      <div class="v-head reveal">
+        <span class="v-eyebrow"><span class="dot"></span>Browse</span>
+        <h2>Everything <span class="grad-text">Void</span></h2>
+        <p>Paid PC packs, the all-in-one app, and free tools and guides for every player.</p>
+      </div>
+      <div class="v-tiles">
+        <a class="v-tile t-packs reveal" href="#/store">
+          <svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M32 6l22 12v28L32 58 10 46V18z"/><path d="M10 18l22 12 22-12M32 30v28"/></svg>
+          <span class="k">PC tweak packs</span><h3>FPS, delay &amp; ping</h3><span class="pill">View packs <span class="arr">&rarr;</span></span></a>
+        <a class="v-tile t-app reveal" href="#/store">
+          <svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="12" width="48" height="34" rx="5"/><path d="M18 34l8-8 6 6 12-12"/></svg>
+          <span class="k">All-in-one app</span><h3>Void Optimizer</h3><span class="pill">Explore the app <span class="arr">&rarr;</span></span></a>
+        <a class="v-tile t-tools reveal" href="#/tools">
+          <span class="count">Free</span>
+          <svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="32" cy="32" r="22"/><path d="M32 18v14l9 6"/></svg>
+          <span class="k">Free tools</span><h3>Test &amp; tune</h3><span class="pill">Open tools <span class="arr">&rarr;</span></span></a>
+        <a class="v-tile t-guides reveal" href="#/guides">
+          <span class="count">Free</span>
+          <svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 10h28l12 12v32H12z"/><path d="M40 10v12h12M20 32h24M20 40h24M20 48h14"/></svg>
+          <span class="k">Guides</span><h3>Step-by-step setup</h3><span class="pill">Read guides <span class="arr">&rarr;</span></span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Free tools -->
+  <section class="v-section tight">
+    <div class="wrap">
+      <div class="v-head reveal">
+        <span class="v-eyebrow"><span class="dot"></span>Free for everyone</span>
+        <h2>Free <span class="grad-text">tools</span></h2>
+        <p>Check your PC and connection before you buy anything. Nothing here changes your settings.</p>
+      </div>
+      <div class="grid v-free">
+        <a class="card reveal" href="#/optimize"><h3>Optimization Center</h3><p>FPS Boost, Network Boost and PC Health Check: scan, read every fix, then decide.</p></a>
+        <a class="card reveal" href="#/pc"><h3>PC Analyzer</h3><p>Enter your specs for likely limits and recommended settings.</p></a>
+        <a class="card reveal" href="#/fortnite"><h3>Fortnite Optimizer</h3><p>Graphics, display and input settings for PC and console.</p></a>
+        <a class="card reveal" href="#/controller"><h3>Controller Lab</h3><p>Sensitivity, deadzones and layouts tuned to how you play.</p></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="v-section tight">
+    <div class="wrap">
+      <div class="v-head reveal">
+        <span class="v-eyebrow"><span class="dot"></span>How it works</span>
+        <h2>Four steps. <span class="grad-text">No guesswork.</span></h2>
+      </div>
+      <div class="v-steps">
+        <div class="v-step reveal"><h3>Buy and sign in</h3><p>Pay securely with Stripe. Your purchase is saved to your Void account.</p></div>
+        <div class="v-step reveal"><h3>Download</h3><p>Grab your pack from Downloads. Each file shows its version and fingerprint.</p></div>
+        <div class="v-step reveal"><h3>Review and apply</h3><p>Read what each change does, then apply. Every change is checked after.</p></div>
+        <div class="v-step reveal"><h3>Undo any time</h3><p>Changed your mind? Undo one setting or everything, even months later.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Safety -->
+  <section class="v-section">
+    <div class="wrap v-safety">
+      <div class="reveal">
+        <span class="v-eyebrow"><span class="dot"></span>Safety first</span>
+        <h2>Built to be <span class="grad-text">reversible</span></h2>
+        <p class="lead">No hidden changes and no placebo tweaks. Each download only changes the settings its product page lists, and keeps a backup of every original value.</p>
+        <div class="ctas" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:22px"><a class="v-btn ghost" href="#/guides">How undo works</a></div>
+      </div>
+      <div class="v-safe-grid">
+        <div class="v-safe reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><h3>Backup before every change</h3><p>Original values are saved first. If the backup can't be saved, nothing changes.</p></div>
+        <div class="v-safe reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg><h3>Verified after applying</h3><p>Each setting is read back. Anything that didn't apply is reported, never hidden.</p></div>
+        <div class="v-safe reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><h3>Display stays yours</h3><p>Void never changes your resolution or refresh rate. It only shows you how.</p></div>
+        <div class="v-safe reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><h3>Readable files</h3><p>Downloads are plain scripts you can open and read. No BIOS or game files touched.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="v-divider"></div>
+
+  <!-- Reviews: verified customers only -->
+  <section class="v-section tight">
+    <div class="wrap">
+      <div class="v-head reveal">
+        <span class="v-eyebrow"><span class="dot"></span>Reviews</span>
+        <h2>From <span class="grad-text">verified buyers</span></h2>
+        <p>Only customers who bought a product can review it. Every review shown here is real.</p>
+      </div>
+      <div class="v-review-empty reveal">
+        <div class="stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+        <h3>Reviews open at launch</h3>
+        <p>Once the first packs are released, verified buyers can leave a review from their dashboard.</p>
+        <a class="v-btn ghost sm" href="https://discord.gg/meK8HTgKV" target="_blank" rel="noopener">Follow the launch on Discord</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Guides + games (existing content, restyled) -->
+  <section class="v-section tight">
+    <div class="wrap">
+      <div class="v-head reveal">
+        <span class="v-eyebrow"><span class="dot"></span>Free guides</span>
+        <h2>Learn the <span class="grad-text">settings</span></h2>
       </div>
       <div class="grid" id="featuredGuides"></div>
-    </div>
-  </section>
-
-  <section class="block alt">
-    <div class="wrap">
-      <div class="section-title">
-        <h2>SUPPORTED <span class="y">GAMES</span></h2>
-        <p>Each game has its own guides. More games are on the way.</p>
-      </div>
+      <div class="v-head" style="margin:56px auto 24px"><h2 style="font-size:clamp(24px,3vw,32px)">Supported games</h2></div>
       <div class="grid" id="gamesGrid"></div>
     </div>
   </section>
 
-  <section class="block">
+  <!-- FAQ -->
+  <section class="v-section tight">
     <div class="wrap">
-      <div class="discord-band">
-        <span class="eyebrow">Community</span>
-        <h2>JOIN THE <span class="y">LIO TWEAKS</span> DISCORD</h2>
-        <p class="muted" style="max-width:560px;margin:0 auto 22px">Connect with other gamers, share your settings, get help with your setup and hear about new Lio Tweaks features first.</p>
-        <a class="btn big" href="https://discord.gg/meK8HTgKV" target="_blank" rel="noopener">Join Discord</a>
+      <div class="v-head reveal"><span class="v-eyebrow"><span class="dot"></span>FAQ</span><h2>Questions</h2></div>
+      <div class="v-faq">
+        <details><summary>Is it safe for my PC?</summary><p>Each pack only changes standard Windows settings listed on its product page. Original values are backed up first, every change is checked, and you can undo it at any time.</p></details>
+        <details><summary>Is this a cheat? Can it get me banned?</summary><p>No. Void doesn't touch game files, game memory or anti-cheat. It changes Windows settings that you could change yourself in Settings.</p></details>
+        <details><summary>Will I get more FPS?</summary><p>Results depend on your PC. Void fixes common Windows settings that hold games back and shows you exactly what it changed. We don't promise a specific FPS number.</p></details>
+        <details><summary>What do I need?</summary><p>A Windows 10 or 11 PC and an administrator account (or someone who can approve the permission prompt).</p></details>
+        <details><summary>How do I get my download?</summary><p>Sign in with the account you bought with and open Downloads. Your purchases stay on your account.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="v-section tight">
+    <div class="wrap">
+      <div class="v-cta reveal">
+        <span class="v-eyebrow"><span class="dot"></span>Community</span>
+        <h2>Join the <span class="grad-text">Void</span></h2>
+        <p>Get setup help, share your settings and hear about new packs first on our Discord.</p>
+        <div class="ctas"><a class="v-btn lg" href="https://discord.gg/meK8HTgKV" target="_blank" rel="noopener">Join Discord <span class="arr">&rarr;</span></a><a class="v-btn lg ghost" href="#/store">Browse the store</a></div>
       </div>
     </div>
   </section>
@@ -938,31 +1101,31 @@
 </main>
 
 <!-- =================== FOOTER =================== -->
-<footer class="site-footer">
+<footer class="site-footer v-footer">
   <div class="footer-grid">
     <div>
-      <a class="logo" href="#/" style="margin:0"><span class="bolt">⚡</span>LIO <span>TWEAKS</span></a>
-      <p class="muted small" style="margin-top:10px">Gaming performance tools, personalized settings and guides.</p>
-      <p class="small">Created and owned by <strong class="y">slpet lio</strong></p>
+      <a class="v-logo" href="#/" aria-label="Void Gaming Tweaks home">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="url(#vLogoG)" stroke-width="3.2"/><path d="M11 13l9 15 9-15" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="20" r="2.4" fill="#d946ef"/></svg>
+        <span class="word"><b>VOID</b><small>GAMING TWEAKS</small></span>
+      </a>
+      <p class="small" style="margin-top:14px;color:var(--ink-3)">Real, reversible Windows optimizations for smoother play.</p>
     </div>
     <div>
-      <h4>Tools</h4>
-      <a href="#/optimize">Optimization Center</a><a href="#/pc">PC Analyzer</a><a href="#/fortnite">Fortnite Optimizer</a>
-      <a href="#/controller">Controller Lab</a><a href="#/kbm">Keyboard &amp; Mouse</a><a href="#/ps5">PS5 Optimizer</a><a href="#/studio">Controller Studio</a><a href="#/aim">Aim Optimizer</a><a href="#/controller-optimizer">Controller Optimizer</a><a href="#/macros">Macro Studio</a>
+      <h4>Shop</h4>
+      <a href="#/store">Store</a><a href="#/pro">Void Pro</a><a href="#/download">Downloads</a><a href="#/dashboard">Dashboard</a>
     </div>
     <div>
-      <h4>Learn</h4>
-      <a href="#/download">Download Lio Tweaks</a><a href="#/store">Store</a><a href="#/guides">All Guides</a><a href="#/system">System Information</a><a href="#/pro">Lio Tweaks Pro</a>
+      <h4>Free</h4>
+      <a href="#/tools">Free tools</a><a href="#/optimize">Optimization Center</a><a href="#/guides">Guides</a><a href="#/system">System information</a>
     </div>
     <div>
-      <h4>Community</h4>
-      <a href="https://discord.gg/meK8HTgKV" target="_blank" rel="noopener">Discord</a>
-      <a href="#/account">Account</a><a href="#/dashboard">Dashboard</a>
+      <h4>Help</h4>
+      <a href="https://discord.gg/meK8HTgKV" target="_blank" rel="noopener">Discord support</a><a href="#/account">Account</a>
     </div>
   </div>
   <div class="footer-bottom">
-    <span><strong>LIO TWEAKS</strong> — Optimize Your PC. Elevate Your Game.</span>
-    <span>© <span id="year">2026</span> Lio Tweaks. Created by slpet lio. All rights reserved.</span>
+    <span><strong>VOID GAMING TWEAKS</strong></span>
+    <span>&copy; <span id="year">2026</span> Void Gaming Tweaks. All rights reserved.</span>
   </div>
 </footer>
 
@@ -999,5 +1162,6 @@
 <script src="assets/js/download.js"></script>
 <script src="assets/js/admin.js"></script>
 <script src="assets/js/app.js"></script>
+<script src="assets/js/void-home.js"></script>
 </body>
 </html>
