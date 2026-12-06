@@ -167,7 +167,7 @@
  {
   "name": "network test measured 30 requests",
   "ok": true,
-  "detail": "{'target': 'Cloudflare (nearby server)', 'rtts': [23.899999999965075, 24.600000000034925, 26.100000000034925, 27, 28.199999999953434, 27.5, 26.20000000001164, 26.100000000034925, 24.599999999976717, 31.79999999998836, 28.099999999976717, 25.29999999998836, 25.900000000023283, 25.899999999965075, 25."
+  "detail": "{'target': 'Cloudflare (nearby server)', 'rtts': [27.79999999998836, 28.79999999998836, 25.300000000046566, 25.599999999976717, 30.800000000046566, 29.5, 28, 29.300000000046566, 31.100000000034925, 26.70000000001164, 25.600000000034925, 27.5, 26.5, 26.5, 52.199999999953434, 24.199999999953434, 25.70"
  },
  {
   "name": "good connection: no invented problems",
@@ -182,7 +182,7 @@
  {
   "name": "bad connection: high delay, jitter, lost requests and Wi-Fi all reported",
   "ok": true,
-  "detail": "High delay (156 ms) | Unstable connection (jitter 31.8 ms) | 5 of 30 requests lost (16.7%) | You're on Wi-Fi"
+  "detail": "High delay (155 ms) | Unstable connection (jitter 32.8 ms) | 5 of 30 requests lost (16.7%) | You're on Wi-Fi"
  },
  {
   "name": "Packet Loss Help opens with explained steps",

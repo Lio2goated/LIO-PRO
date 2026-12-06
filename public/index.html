@@ -116,12 +116,12 @@
           <div class="v-spot-copy">
             <div class="v-badges"><span class="v-badge">Best value</span><span class="v-badge quiet">One-time purchase</span><span class="v-badge test">In testing</span></div>
             <h3 id="spotTitle">Ultimate <span class="grad-text">Bundle</span></h3>
-            <p class="desc">FPS, input delay and ping, covered in one purchase. Each pack is its own download, so you can apply and undo them one at a time.</p>
+            <p class="desc">Every Void PC pack released when you buy, in one purchase. Each one is its own download, so you can apply and undo them one at a time.</p>
             <ul class="v-feat two">
+              <li>Void Optimizer app</li>
               <li>Void FPS Boost</li>
               <li>Void Zero Delay</li>
               <li>Void Ping Reducer</li>
-              <li>More packs added as each one passes testing</li>
               <li>Every change backed up and undoable</li>
               <li>Priority support on Discord</li>
             </ul>
@@ -1099,6 +1099,25 @@
   </div>
 </div>
 
+<!-- =================== VOID STORE (new, preview; the old store stays at #/store) =================== -->
+<div class="view vs" data-view="shop">
+  <div class="vs-preview" role="note">Store preview. Products open for purchase after real-PC testing. The current store is still at <a href="#/store">#/store</a>.</div>
+  <div id="vsListWrap">
+    <section class="vs-head">
+      <div class="wrap">
+        <span class="v-eyebrow"><span class="dot"></span>Void store</span>
+        <h1>Real tweaks. <span class="v-shine">Real undo.</span></h1>
+        <p>Every product lists exactly what its download changes, where in Windows, and how to put it back.</p>
+        <div class="vs-filters" id="vsFilters" role="group" aria-label="Filter products"></div>
+      </div>
+    </section>
+    <div class="wrap"><div class="vs-list" id="vsList"></div>
+      <p class="vs-foot">Prices shown are one-time unless marked monthly. "Price pending" means the price is still being confirmed, so none is shown yet.</p>
+    </div>
+  </div>
+  <div class="wrap hidden" id="vsDetail"></div>
+</div>
+
 <!-- =================== 404 =================== -->
 <div class="view" data-view="notfound">
   <div class="wrap page-head">
@@ -1172,5 +1191,6 @@
 <script src="assets/js/admin.js"></script>
 <script src="assets/js/app.js"></script>
 <script src="assets/js/void-home.js"></script>
+<script src="assets/js/void-store.js"></script>
 </body>
 </html>
