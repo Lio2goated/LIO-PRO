@@ -112,12 +112,22 @@
  {
   "name": "presets grow: Balanced < Performance < Competitive",
   "ok": true,
-  "detail": "{'balanced': 11, 'performance': 15, 'competitive': 22}"
+  "detail": "{'balanced': 10, 'performance': 14, 'competitive': 21}"
+ },
+ {
+  "name": "refresh rate is in no preset (check only, never changed)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "refresh-rate item says it is check only and is not an app change",
+  "ok": true,
+  "detail": "{'app': False, 'checkOnly': True, 'what': \"Nothing is changed for you. Check whether your screen runs at its highest refresh rate, for example 144Hz instead of 60Hz, and change it yourself in Windows if it doesn't.\", 'title': \"Check your monitor's refresh rate (you change it yourself)\"}"
  },
  {
   "name": "website presets are exactly the Windows app's presets",
   "ok": true,
-  "detail": "{'engine': {'balanced': ['game-mode', 'game-dvr', 'windowed-opt', 'refresh-rate', 'fortnite-gpu', 'fortnite-settings', 'windows-tips', 'temp-clean'], 'performance': ['game-mode', 'game-dvr', 'windowed-opt', 'refresh-rate', 'fortnite-gpu', 'fortnite-settings', 'windows-tips', 'temp-clean', 'power-pla"
+  "detail": "{'engine': {'balanced': ['game-mode', 'game-dvr', 'windowed-opt', 'fortnite-gpu', 'fortnite-settings', 'windows-tips', 'temp-clean'], 'performance': ['game-mode', 'game-dvr', 'windowed-opt', 'fortnite-gpu', 'fortnite-settings', 'windows-tips', 'temp-clean', 'power-plan', 'gpu-scheduling', 'visual-ef"
  },
  {
   "name": "every Windows app change is explained on the website",
@@ -167,7 +177,7 @@
  {
   "name": "network test measured 30 requests",
   "ok": true,
-  "detail": "{'target': 'Cloudflare (nearby server)', 'rtts': [23.39999999999418, 27.19999999999709, 25.40000000000873, 28, 29.90000000000873, 28.30000000000291, 27, 26.30000000000291, 30.59999999999127, 25.5, 27.5, 25.19999999999709, 27.5, 28.30000000000291, 31.80000000000291, 45.39999999999418, 25.599999999991"
+  "detail": "{'target': 'Cloudflare (nearby server)', 'rtts': [26.399999999906868, 30.800000000046566, 26.600000000093132, 27.0999999998603, 25.199999999953434, 26.800000000046566, 27.0999999998603, 28, 30, 30.300000000046566, 27.600000000093132, 29.699999999953434, 30, 28.199999999953434, 26.300000000046566, 24"
  },
  {
   "name": "good connection: no invented problems",
@@ -182,7 +192,7 @@
  {
   "name": "bad connection: high delay, jitter, lost requests and Wi-Fi all reported",
   "ok": true,
-  "detail": "High delay (156 ms) | Unstable connection (jitter 32 ms) | 5 of 30 requests lost (16.7%) | You're on Wi-Fi"
+  "detail": "High delay (156 ms) | Unstable connection (jitter 31.6 ms) | 5 of 30 requests lost (16.7%) | You're on Wi-Fi"
  },
  {
   "name": "Packet Loss Help opens with explained steps",

@@ -52,9 +52,32 @@ for block in ("DOWNLOADS", "INSTALLERS"):
         report(f"server {block.lower()}[{key}]", v["filename"], base64.b64decode(v["base64"]))
 for f in sorted((REPO / "packs-src/dist").glob("*")):
     if f.suffix in (".zip", ".exe"): report("packs-src/dist", f.name, f.read_bytes())
+# any zip or installer anywhere the site publishes (public/) or bundles into server code (netlify/)
+for top in ("public", "netlify"):
+    for f in sorted((REPO / top).rglob("*")):
+        if f.is_file() and f.suffix.lower() in (".zip", ".exe", ".msi"): report(top + "/", str(f.relative_to(REPO)), f.read_bytes())
+# extra paths given on the command line (e.g. a built test copy of the site)
+for extra in sys.argv[1:]:
+    for f in sorted(pathlib.Path(extra).rglob("*")):
+        if f.is_file() and f.suffix.lower() in (".zip", ".exe", ".msi"): report(extra, str(f), f.read_bytes())
+        if f.is_file() and f.name == "downloads-data.mjs":
+            t = f.read_text()
+            for block in ("DOWNLOADS", "INSTALLERS"):
+                m = re.search(r"export const %s = (\{.*?\n\});" % block, t, re.S)
+                if m:
+                    for key, v in json.loads(m.group(1)).items(): report(f"{extra} {block.lower()}[{key}]", v["filename"], base64.b64decode(v["base64"]))
 
+# the archive of removed packages must never sit where the site serves or bundles files
+arch = [d for d in REPO.rglob("*UNSAFE*DO-NOT-SERVE*") if d.is_dir()]
+for d in arch:
+    rel = d.relative_to(REPO).parts[0]
+    ok = rel not in ("public", "netlify")
+    print(f"  {'ok' if ok else 'FAIL':13} archive {d.relative_to(REPO)} is outside public/ and netlify/")
+    if not ok: bad += 1
+served = re.search(r"export const DOWNLOADS = \{\s*\};", src) and re.search(r"export const INSTALLERS = \{\s*\};", src)
+if served: print("  note          the server's download list is empty: downloads are paused on this branch (PAUSED = " + (re.search(r"export const PAUSED = (\[[^\]]*\])", src) or [None, "none"])[1] + ")")
 w = max(len(r[0]) for r in rows) if rows else 10
 for r in rows:
     print(f"  {r[3]:13} {r[0]:<{w}}  {r[1]}  ({r[2]} files inside){'  -> ' + r[4] if r[4] else ''}")
-print(f"\n{len(rows)} packages scanned, {bad} unsafe or not inspected")
+print(f"\n{len(rows)} downloadable packages found and scanned, {bad} problems (unsafe, not inspected, or archive in the wrong place)")
 sys.exit(1 if bad else 0)

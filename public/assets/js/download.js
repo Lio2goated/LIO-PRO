@@ -67,10 +67,12 @@
   function hero() {
     const r = D.release, plat = D.platform(), released = D.isReleased();
     const latest = D.version?.latest;
-    const facts = r ? `<div class="dl-facts"><span><b>Installer version</b> ${esc(r.version)}</span>${latest ? `<span><b>Latest tested release</b> ${esc(latest.version)}${latest.released ? ` (${esc(latest.released)})` : ""}</span>` : ""}<span><b>Size</b> about ${mb(Math.max(...Object.values(r.installers).map(x => x.bytes)))}</span><span><b>Windows</b> 10 or 11, 64-bit</span></div>` : "";
+    const facts = r ? `<div class="dl-facts"><span><b>Installer version</b> ${esc(r.version)}</span>${latest ? `<span><b>Latest tested release</b> ${esc(latest.version)}${latest.released ? ` (${esc(latest.released)})` : ""}</span>` : ""}${Object.keys(r.installers || {}).length ? `<span><b>Size</b> about ${mb(Math.max(...Object.values(r.installers).map(x => x.bytes)))}</span>` : ""}<span><b>Windows</b> 10 or 11, 64-bit</span></div>` : "";
     const gate = r ? `<ul class="dl-gate">${[["ciTested", "Installs, opens and uninstalls on Windows test machines"], ["realPcTested", "Tested on a real Windows 11 gaming PC"], ["signed", "Code-signed, so Windows trusts it"]].map(([k, t]) => `<li class="${r[k] ? "ok" : ""}"><span>${r[k] ? "✓" : "…"}</span>${esc(t)}</li>`).join("")}</ul>` : "";
     let action;
     if (!r) action = `<p class="msg err">Couldn't load the download information. Refresh the page.</p>`;
+    else if (r.paused) action = `<div class="dl-wait"><h3>Downloads are being rebuilt</h3><p>${esc(r.pausedNote || "The Windows packages are being rebuilt and tested.")} Nothing is offered until the new packages pass testing.</p>
+        <p class="small muted">Your purchases are safe and stay on your account.</p></div>`;
     else if (!released) action = `<div class="dl-wait"><h3>The Windows installer is being tested</h3><p>The Download button appears here as soon as all three checks are done. Nothing is offered before that.</p>${gate}
         <p class="small muted">Already a customer? Your current downloads (zip version, extract and double-click) are in your <a href="#/dashboard">Dashboard</a>.</p></div>`;
     else if (plat !== "windows") action = `<div class="dl-wait"><h3>Open this page on your Windows PC</h3><p>${plat === "chromebook" ? "Chromebooks can't run Windows apps." : plat === "mobile" ? "Phones and tablets can't run Windows apps." : plat === "mac" ? "Macs can't run this Windows app." : plat === "windows-arm" ? "Windows on ARM isn't tested yet." : "This device doesn't look like a Windows PC."} The browser tools (<a href="#/optimize">Optimization Center</a>, <a href="#/aim">Aim Optimizer</a>, <a href="#/macros">Macro Studio</a>) work here.</p></div>`;

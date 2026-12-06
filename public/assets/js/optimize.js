@@ -34,7 +34,7 @@
      ========================================================= */
   O.PRESETS = {
     balanced: { name: "Balanced Gaming", text: "Safe everyday changes. Keeps your Fortnite graphics; only fixes frame cap, V-Sync and blur. No power plan change.",
-      ids: ["game-mode", "game-dvr", "windowed-opt", "refresh-rate", "fortnite-gpu", "fortnite-settings", "windows-tips", "temp-clean"] },
+      ids: ["game-mode", "game-dvr", "windowed-opt", "fortnite-gpu", "fortnite-settings", "windows-tips", "temp-clean"] },
     performance: { name: "Performance Mode", text: "Balanced plus high-performance power, GPU scheduling, fewer animations and awake USB devices. Lowers heavy Fortnite effects, keeps textures.",
       ids: ["power-plan", "gpu-scheduling", "visual-effects", "usb-suspend"] },
     competitive: { name: "Competitive Gaming", text: "Performance plus input and network settings (mouse acceleration off, fast key repeat, network adapter awake). Lowest Fortnite graphics.",
@@ -64,8 +64,8 @@
       steps: "Settings > Gaming > Captures > 'Record what happened' > Off.", undo: "Turn 'Record what happened' back on.", app: true },
     { id: "windowed-opt", area: W, title: "Optimizations for windowed games", what: "Lets Windows present borderless and windowed games more efficiently.", why: "Can lower input delay in borderless/windowed mode (Windows 11).",
       steps: "Settings > System > Display > Graphics > Change default graphics settings (Advanced graphics settings) > Optimizations for windowed games > On.", undo: "Turn the same switch Off.", app: true },
-    { id: "refresh-rate", area: W, title: "Run your monitor at its highest refresh rate", what: "Sets the screen to e.g. 144Hz instead of 60Hz.", why: "Many high-refresh monitors are left at 60Hz, which caps what you see.",
-      steps: "Settings > System > Display > Advanced display > Choose a refresh rate > the highest number.", undo: "Choose the old number again.", app: true },
+    { id: "refresh-rate", area: W, title: "Check your monitor's refresh rate (you change it yourself)", what: "Nothing is changed for you. Check whether your screen runs at its highest refresh rate, for example 144Hz instead of 60Hz, and change it yourself in Windows if it doesn't.", why: "Many high-refresh monitors are left at 60Hz, which caps what you see.",
+      steps: "Settings > System > Display > Advanced display > Choose a refresh rate > the highest number. Windows asks you to keep or revert the change.", undo: "Choose the old number again in the same place.", app: false, checkOnly: true },
     { id: "fortnite-gpu", area: W, title: "Run Fortnite on your strongest graphics chip", what: "Tells Windows to use the dedicated graphics card for Fortnite.", why: "Laptops with two chips may run games on the weaker built-in one.",
       steps: "Settings > System > Display > Graphics > find Fortnite (or Add desktop app > FortniteClient-Win64-Shipping.exe) > Options > High performance.", undo: "Choose 'Let Windows decide'.", app: true },
     { id: "fortnite-settings", area: G, title: "Fortnite: frame cap, V-Sync and blur", what: "Fortnite's own video settings.", why: "A low frame cap or V-Sync holds FPS at a fixed number no matter how fast your PC is.",
@@ -156,7 +156,7 @@
     if (d.threads && d.threads <= 4) out.push({ lvl: "check", t: `${d.threads} processor threads`, d: "Modern games like 6 or more. Closing background apps matters more on this PC." });
     if (d.memory && d.memory < 8) out.push({ lvl: "check", t: `About ${d.memory} GB of memory reported`, d: "16 GB is recommended for modern games. Close browsers and launchers before playing." });
     if (d.battery && !d.battery.charging) out.push({ lvl: "bad", t: `Running on battery (${d.battery.level}%)`, d: "Laptops slow down on battery. Plug in the charger before gaming." });
-    if (d.hz && d.hz <= 61) out.push({ lvl: "check", t: `This screen is refreshing about ${d.hz} times per second`, d: "If your monitor is sold as 120/144Hz or higher, it's set to 60Hz — see 'Run your monitor at its highest refresh rate'. (Browsers can also be limited to 60 on battery or power-saving.)" });
+    if (d.hz && d.hz <= 61) out.push({ lvl: "check", t: `This screen is refreshing about ${d.hz} times per second`, d: "If your monitor is sold as 120/144Hz or higher, it's set to 60Hz — see 'Check your monitor's refresh rate'. (Browsers can also be limited to 60 on battery or power-saving.)" });
     return out;
   };
 
@@ -228,6 +228,7 @@
         <dt>How to do it</dt><dd>${esc(f.steps)}</dd>
         <dt>How to undo it</dt><dd>${esc(f.undo)}</dd>
         ${f.app ? "<dt>Lio Tweaks app</dt><dd>Can apply and undo this for you (one click each, after you confirm).</dd>" : ""}
+        ${f.checkOnly ? "<dt>Lio Tweaks app</dt><dd>Check only. The app shows you this setting and how to change it, but never changes your display, so Apply, Optimize and Undo can't change it.</dd>" : ""}
       </dl>
       <label class="oc-check"><input type="checkbox" data-done="${f.id}" ${done ? "checked" : ""}> I've done this (saved on this device)</label>
     </details>`;

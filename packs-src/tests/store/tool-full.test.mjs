@@ -37,14 +37,31 @@ test("full-version code is not in public/", () => {
 const { default: dl } = await import("../../../netlify/functions/download.mjs");
 const DD = await import("../../../netlify/lib/downloads-data.mjs");
 const get = (q, token) => dl(new Request(`http://x/api/download?${q}`, { headers: token ? { Authorization: "Bearer " + token } : {} }));
-test("download: previous Ultimate buyer still gets every zip (renamed files)", async () => {
-  for (const k of ["ultimate", "fps", "network", "input"]) { const r = await get(`product=${k}`, "tok-ult"); assert.equal(r.status, 200, k); assert.match(r.headers.get("content-disposition"), /Lio-(Ultimate-Tweaks|FPS-Boost|Ping-Reducer|Tweaks-Input-Delay-Pack)\.zip/); }
+// While downloads are paused (DD.PAUSED, see downloads-data.mjs) an owner gets 503 "being rebuilt" and a
+// non-owner still gets 403, so these tests still prove who has access. Once packages are rebuilt, owners get 200.
+const OWNED = DD.PAUSED ? 503 : 200;
+async function owned(r, k) {
+  assert.equal(r.status, OWNED, k);
+  if (DD.PAUSED) assert.match((await r.json()).error, /being rebuilt.*purchase is safe/s);
+  else assert.match(r.headers.get("content-disposition"), /Lio-(Ultimate-Tweaks|FPS-Boost|Ping-Reducer|Tweaks-Input-Delay-Pack)\.zip/);
+}
+test("download: previous Ultimate buyer still has access to every pack (fps, input, network, ultimate)", async () => {
+  for (const k of ["ultimate", "fps", "network", "input"]) await owned(await get(`product=${k}`, "tok-ult"), k);
 });
-test("download: FPS buyer gets only the FPS zip", async () => {
-  assert.equal((await get("product=fps", "tok-fps")).status, 200);
+test("download: FPS buyer has access to the FPS pack only", async () => {
+  await owned(await get("product=fps", "tok-fps"), "fps");
   for (const k of ["ultimate", "network", "input"]) assert.equal((await get(`product=${k}`, "tok-fps")).status, 403, k);
 });
-test("download: Lio Ultimate Tweaks buyer gets the all-in-one zip", async () => assert.equal((await get("product=ultimate", "tok-tweaks")).status, 200));
+test("download: Lio Ultimate Tweaks buyer has access to the all-in-one pack", async () => owned(await get("product=ultimate", "tok-tweaks"), "ultimate"));
+test("download: logged-out and free accounts are still refused while paused", async () => {
+  assert.equal((await get("product=fps")).status, 401);
+  assert.equal((await get("product=fps", "tok-free")).status, 403);
+});
+test("download: while paused, nothing is served and every owned pack id is covered", () => {
+  if (!DD.PAUSED) return;
+  assert.deepEqual(DD.DOWNLOADS, {}); assert.deepEqual(DD.INSTALLERS, {});
+  assert.deepEqual([...DD.PAUSED].sort(), ["fps", "input", "network", "ultimate"]);
+});
 test("download: the installer is refused until released (tested + signed)", async () => {
   assert.equal(DD.INSTALLER_RELEASED, false);
   const r = await get("product=ultimate&format=installer", "tok-pro");

@@ -177,7 +177,7 @@
     "tagline": "Finds and fixes Windows and Fortnite settings that can hold games back, and shows what limits your FPS. Results vary; no FPS gain is promised.",
     "description": "The Lio Tweaks Optimizer with the FPS pack. It scans your PC, shows likely bottlenecks, explains every change before it is applied and keeps a backup so each change can be undone.",
     "features": [
-      "Monitor set to its highest refresh rate",
+      "Checks your monitor's refresh rate and shows how to raise it in Windows Settings (never changed automatically)",
       "High-performance power mode",
       "Fortnite: strongest graphics card, V-Sync and motion blur off, frame cap raised to your screen (never lowered)",
       "Game Mode on, Game DVR off, GPU scheduling, fewer animations",

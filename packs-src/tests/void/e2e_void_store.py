@@ -70,8 +70,14 @@ for slug in ("void-optimizer", "ultimate-bundle"):
     check(f"{slug}: lists every engine change", listed == sorted(eng), sorted(set(listed) ^ set(eng)))
 check("engine never changes the display mode (no SetFrequency / ChangeDisplaySettings)", not re.search(r"SetFrequency|ChangeDisplaySettings|DM_DISPLAYFREQUENCY", ENGINE))
 base = subprocess.run(["git", "-C", str(REPO), "show", "6e82bd6:public/products.json"], capture_output=True, text=True).stdout
-check("products.json (used by Stripe and the webhook) is unchanged", base == (PUB / "products.json").read_text())
-check("old store code (store.js, download.js) is unchanged", all(subprocess.run(["git", "-C", str(REPO), "diff", "--quiet", "6e82bd6", "--", f]).returncode == 0 for f in ["public/assets/js/store.js", "public/assets/js/download.js", "public/assets/js/auth.js", "public/assets/js/config.js", "netlify", "supabase"]))
+# products.json: only the approved refresh-rate wording (fps features) may differ; ids, prices, links, grants and downloads never
+old_p, new_p = json.loads(base), json.loads((PUB / "products.json").read_text())
+keys = ("id", "name", "price", "status", "paymentLink", "previousPaymentLinks", "grants", "downloads", "includes", "route")
+check("products.json: same products, prices, payment links, grants and downloads as before", [p["id"] for p in old_p] == [p["id"] for p in new_p] and all(o.get(k) == n.get(k) for o, n in zip(old_p, new_p) for k in keys))
+check("products.json: the only change is the refresh-rate wording (checks, never changes)", [(o["id"], k) for o, n in zip(old_p, new_p) for k in set(o) | set(n) if o.get(k) != n.get(k)] == [("fps", "features")] and not re.search(r"(?i)monitor set to its highest", json.dumps(new_p)) and "never changed automatically" in json.dumps(new_p))
+check("old store, login, access rules, webhook and database code unchanged", all(subprocess.run(["git", "-C", str(REPO), "diff", "--quiet", "6e82bd6", "--", f]).returncode == 0 for f in ["public/assets/js/store.js", "public/assets/js/auth.js", "public/assets/js/config.js", "netlify/lib/entitlements.mjs", "netlify/lib/server.mjs", "netlify/functions/stripe-webhook.mjs", "netlify/functions/create-checkout.mjs", "netlify/functions/billing-portal.mjs", "supabase"]))
+dl = (REPO / "netlify/functions/download.mjs").read_text()
+check("download function still checks access before the 'being rebuilt' answer", dl.index("getEntitlements(db, user.id)") < dl.index("if (paused)") and dl.index("getUserFromRequest(req)") < dl.index("if (paused)"))
 
 FORBIDDEN_MKT = re.compile(r"sale ends|\bsold\b|% off|limited time|hurry|only \d+ left|someone in .* purchased", re.I)
 with sync_playwright() as p:

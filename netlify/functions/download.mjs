@@ -3,7 +3,9 @@
 // (see netlify/lib/entitlements.mjs), or who are Pro members. The zips are
 // stored inside this server code, so they can't be downloaded from the public website.
 import { supabaseAdmin, json, getUserFromRequest, missingEnv } from "../lib/server.mjs";
-import { DOWNLOADS, INSTALLERS, INSTALLER_RELEASED } from "../lib/downloads-data.mjs";
+import * as DD from "../lib/downloads-data.mjs";
+const { DOWNLOADS, INSTALLERS, INSTALLER_RELEASED } = DD;
+const PAUSED = DD.PAUSED || [];   // only present while downloads are being rebuilt (see downloads-data.mjs)
 import { getEntitlements } from "../lib/entitlements.mjs";
 
 export default async (req) => {
@@ -21,7 +23,8 @@ export default async (req) => {
   // The Windows installer is only handed out once it's tested on Windows AND signed (packs-src/release.json)
   if (installer && !INSTALLER_RELEASED) return json(404, { error: "The Windows installer isn't released yet. Download the zip version from your Dashboard." });
   const file = Object.hasOwn(installer ? INSTALLERS : DOWNLOADS, product) ? (installer ? INSTALLERS : DOWNLOADS)[product] : null;
-  if (!file) return json(404, { error: "That download doesn't exist." });
+  const paused = !file && !installer && PAUSED.includes(product);   // owned download that is being rebuilt
+  if (!file && !paused) return json(404, { error: "That download doesn't exist." });
 
   const user = await getUserFromRequest(req);
   if (!user) return json(401, { error: "Please log in to download your packs." });
@@ -31,6 +34,8 @@ export default async (req) => {
     const ent = await getEntitlements(db, user.id);
     const allowed = ent.keys.has(`pack:${product}`);
     if (!allowed) return json(403, { error: "You haven't bought this pack yet." });
+    // Access is checked first, so owners see this message and everyone else still gets 403.
+    if (paused) return json(503, { error: "This download is being rebuilt and isn't available right now. Your purchase is safe and stays on your account." });
 
     console.log(`Download ${product} by ${user.id}`);
     return new Response(Buffer.from(file.base64, "base64"), {

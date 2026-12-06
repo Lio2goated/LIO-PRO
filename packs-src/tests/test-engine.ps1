@@ -393,10 +393,30 @@ $script:DISP[0].CurrentHz = 60; $scr = @(Get-LioFpsCheck -NoLive | Where-Object 
 Check ($scr.Count -eq 1 -and ($scr[0].Text -notmatch 'Click Optimize') -and $scr[0].Text -match 'Advanced display' -and $script:DispSets -eq 0) "PC Check screen tip points to Windows Settings, not to Optimize ($($scr[0].Text))"
 # No code anywhere that can change a display mode
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$scanFiles = @('packs-src/app/LioEngine.ps1', 'packs-src/app/LioApp.ps1', 'packs-src/app/LioControlCenter.ps1', 'hub/src-tauri/engine/lio-engine-bridge.ps1') + @(Get-ChildItem (Join-Path $repoRoot 'hub/src-tauri/src') -Filter *.rs | ForEach-Object { 'hub/src-tauri/src/' + $_.Name }) + @(Get-ChildItem (Join-Path $repoRoot 'hub/ui/js') -Recurse -Filter *.js | ForEach-Object { $_.FullName.Substring($repoRoot.Length + 1) -replace '\\', '/' })
+# The Windows app files must always be present and scanned: a missing one is a FAIL, never a silent skip.
+$coreFiles = @('packs-src/app/LioEngine.ps1', 'packs-src/app/LioApp.ps1', 'packs-src/app/LioControlCenter.ps1')
+$missingCore = @($coreFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $repoRoot $_)) })
+Check ($missingCore.Count -eq 0) "Windows app files present for the display-mode scan (missing: $($missingCore -join ', '))"
+$scanFiles = @($coreFiles | Where-Object { Test-Path -LiteralPath (Join-Path $repoRoot $_) })
+# Lio Hub lives in hub/ on lio-hub-rebuild. If this checkout has hub/, every Hub part must be there and is scanned
+# (a missing part is a FAIL). If hub/ is absent as a whole (e.g. the void-rebuild website branch), that is
+# reported as a note and the Hub scan runs on the Hub branch instead.
+if (Test-Path -LiteralPath (Join-Path $repoRoot 'hub')) {
+    $bridge = 'hub/src-tauri/engine/lio-engine-bridge.ps1'
+    $rs = @(Get-ChildItem (Join-Path $repoRoot 'hub/src-tauri/src') -Filter *.rs -ErrorAction SilentlyContinue | ForEach-Object { 'hub/src-tauri/src/' + $_.Name })
+    $hubJs = @(Get-ChildItem (Join-Path $repoRoot 'hub/ui/js') -Recurse -Filter *.js -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($repoRoot.Length + 1) -replace '\\', '/' })
+    Check ((Test-Path -LiteralPath (Join-Path $repoRoot $bridge)) -and $rs.Count -gt 0 -and $hubJs.Count -gt 0) "Lio Hub parts present for the scan (bridge: $(Test-Path -LiteralPath (Join-Path $repoRoot $bridge)), Rust files: $($rs.Count), UI files: $($hubJs.Count))"
+    $scanFiles += @($bridge | Where-Object { Test-Path -LiteralPath (Join-Path $repoRoot $_) }) + $rs + $hubJs
+} else {
+    Write-Host "  NOTE: no hub/ folder in this checkout, so Lio Hub files are not scanned here (they are scanned on lio-hub-rebuild)."
+}
+# Website scripts (when this checkout has the website) are scanned too.
+$webJs = @(Get-ChildItem (Join-Path $repoRoot 'public/assets/js') -Filter *.js -ErrorAction SilentlyContinue | ForEach-Object { 'public/assets/js/' + $_.Name })
+$scanFiles += $webJs
 $hits = @(foreach ($f in $scanFiles) { Select-String -LiteralPath (Join-Path $repoRoot $f) -Pattern 'ChangeDisplaySettings|SetFrequency|Set-LioDisplayHz|CDS_UPDATEREGISTRY|DM_DISPLAYFREQUENCY' | ForEach-Object { "$f`:$($_.LineNumber)" } })
-Check ($hits.Count -eq 0) "no code that can change a display mode ($($scanFiles.Count) files scanned; found: $($hits -join ', '))"
-$copyHits = @(foreach ($f in 'tools/build_packs.py', 'public/products.json') { Select-String -LiteralPath (Join-Path $repoRoot $f) -Pattern '(?i)sets your monitor to its highest|monitor set to its highest' | ForEach-Object { "$f`:$($_.LineNumber)" } })
+Check ($scanFiles.Count -ge $coreFiles.Count -and $hits.Count -eq 0) "no code that can change a display mode ($($scanFiles.Count) files scanned: $($coreFiles.Count) Windows app, $($webJs.Count) website, $($scanFiles.Count - $coreFiles.Count - $webJs.Count) Lio Hub; found: $($hits -join ', '))"
+$copyFiles = @('tools/build_packs.py', 'public/products.json', 'public/void-products.json', 'public/assets/js/optimize.js') | Where-Object { Test-Path -LiteralPath (Join-Path $repoRoot $_) }
+$copyHits = @(foreach ($f in $copyFiles) { Select-String -LiteralPath (Join-Path $repoRoot $f) -Pattern '(?i)sets your monitor to its highest|monitor set to its highest|sets the screen to' | ForEach-Object { "$f`:$($_.LineNumber)" } })
 Check ($copyHits.Count -eq 0) "no pack text or product page claims Lio Tweaks sets the refresh rate (found: $($copyHits -join ', '))"
 
 Write-Host ""

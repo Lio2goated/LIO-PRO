@@ -1,0 +1,37 @@
+{
+  "app": "Lio Tweaks Optimizer",
+  "version": "2.1.0",
+  "ciTested": true,
+  "realPcTested": false,
+  "signed": false,
+  "released": false,
+  "testedOn": null,
+  "installers": {
+    "fps": {
+      "filename": "Lio-FPS-Boost-Setup.exe",
+      "bytes": 198922,
+      "sha256": "33e286076a11dee583d0987f540a751be051261ba29e783d7ca564f17fb99619"
+    },
+    "input": {
+      "filename": "Lio-Tweaks-Input-Delay-Pack-Setup.exe",
+      "bytes": 198755,
+      "sha256": "ea95af826b4abd89d8d4517a8b4c1e529d61c3aeb787c6255572ab8ea574fc04"
+    },
+    "network": {
+      "filename": "Lio-Ping-Reducer-Setup.exe",
+      "bytes": 198757,
+      "sha256": "677d6a352a749c2b9d2b5e1e05f8b4d1a62f6bbba36285facf26a7023839bbcc"
+    },
+    "ultimate": {
+      "filename": "Lio-Ultimate-Tweaks-Setup.exe",
+      "bytes": 215253,
+      "sha256": "aaa2d39baa8859c843d7b3c3f4148371e48c0c0bbc0f0d7871d76b5ca0e77483"
+    }
+  },
+  "names": {
+    "fps": "Lio FPS Boost",
+    "input": "Input Delay Pack",
+    "network": "Lio Ping Reducer",
+    "ultimate": "Lio Ultimate Tweaks"
+  }
+}

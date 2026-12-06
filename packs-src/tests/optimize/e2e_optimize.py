@@ -129,7 +129,11 @@ async def main():
             await p.click(f'[data-preset="{k}"]')
             counts[k] = await p.locator("#ocFixList .oc-fix").count()
             check(f"preset {k} selected (aria-checked)", await p.get_attribute(f'[data-preset="{k}"]', "aria-checked") == "true")
-        check("presets grow: Balanced < Performance < Competitive", counts["balanced"] == 11 and counts["performance"] == 15 and counts["competitive"] == 22, counts)
+        # refresh rate is check-only (never applied), so it is in no preset: 10 / 14 / 21 changes
+        check("presets grow: Balanced < Performance < Competitive", counts["balanced"] == 10 and counts["performance"] == 14 and counts["competitive"] == 21, counts)
+        check("refresh rate is in no preset (check only, never changed)", await p.evaluate("['balanced','performance','competitive'].every(k => !LT.optimize.presetIds(k).includes('refresh-rate'))") and await p.locator('#ocFixList .oc-fix[data-fix="refresh-rate"]').count() == 0)
+        rr = await p.evaluate("(() => { const f = (LT.optimize.FIXES || []).find(x => x.id === 'refresh-rate') || null; return f && { app: f.app, checkOnly: f.checkOnly, what: f.what, title: f.title }; })()")
+        check("refresh-rate item says it is check only and is not an app change", rr is None or (rr["app"] is False and rr["checkOnly"] is True and "Nothing is changed" in rr["what"] and "Sets the screen" not in rr["what"]), rr)
         ep = engine_presets()
         wp = await p.evaluate("({balanced: LT.optimize.presetIds('balanced'), performance: LT.optimize.presetIds('performance'), competitive: LT.optimize.presetIds('competitive')})")
         check("website presets are exactly the Windows app's presets", all(sorted(ep[k]) == sorted(wp[k]) for k in ep), {"engine": ep, "web": wp})

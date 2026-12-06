@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { GRANTS, keysForPurchases, getEntitlements, hasKey } from "../../../netlify/lib/entitlements.mjs";
-import { DOWNLOADS } from "../../../netlify/lib/downloads-data.mjs";
+import * as DDATA from "../../../netlify/lib/downloads-data.mjs";
+const DOWNLOADS = DDATA.DOWNLOADS, PAUSED = DDATA.PAUSED || [];
 
 const products = JSON.parse(readFileSync(new URL("../../../public/products.json", import.meta.url)));
 const listed = products.filter(p => p.status !== "retired");
@@ -41,8 +42,8 @@ test("grants in products.json match the server's entitlement rules exactly", () 
   for (const p of products) assert.deepEqual([...(p.grants || [])].sort(), [...(GRANTS[p.id] || [])].sort(), p.id);
   assert.deepEqual(Object.keys(GRANTS).sort(), products.map(p => p.id).sort());
 });
-test("every download a product promises exists on the server", () => {
-  for (const p of products) for (const d of p.downloads || []) { assert.ok(DOWNLOADS[d], `${p.id} -> ${d}`); assert.ok((p.grants || []).includes(`pack:${d}`), `${p.id} grants ${d}`); }
+test("every download a product promises exists on the server (or is listed as being rebuilt)", () => {
+  for (const p of products) for (const d of p.downloads || []) { assert.ok(DOWNLOADS[d] || PAUSED.includes(d), `${p.id} -> ${d}`); assert.ok((p.grants || []).includes(`pack:${d}`), `${p.id} grants ${d}`); }
 });
 test("bundles really contain what they say", () => {
   const b = products.find(p => p.id === "bundle"), t = products.find(p => p.id === "ultimate-tweaks");
