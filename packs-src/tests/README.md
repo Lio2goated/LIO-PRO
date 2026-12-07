@@ -49,11 +49,18 @@ after the same confirmation, with a description within New-LocalUser's 48-charac
 void-compat-<GUID> folder directly inside a safe system temp folder (not a drive root, profile, ProgramData, Windows or
 Program Files, or inside one; no network, extended-length or unexpanded short path), created with permissions for
 Administrators and SYSTEM only plus an inherited OWNER RIGHTS entry that leaves owners only read access (mode 700
-elsewhere), checked before any test and again before deleting. Its identity (volume + file ID, or device + inode) is
-recorded when it is created, and cleanup deletes nothing unless the folder still has that identity. Before creating
-anything the script saves its process's default owner and makes Administrators the default owner of everything the
-process creates (read back); the saved owner (and $env:ProgramData) is restored in a finally block at the end - also
-written into the report - and a failed restore is reported as FAIL. Only the process's own token changes. Cleanup is
+elsewhere), checked before any test and again before deleting. Right after it is created it is opened ONCE (never
+following a link; on Windows without FILE_SHARE_DELETE, so it cannot be moved while checked) and its real location,
+type, owner, access list (inheritance off, only Administrators/SYSTEM plus the read-only OWNER RIGHTS entry; Linux:
+mode 700, this account) and emptiness are checked, and its identity (volume + file ID, or device + inode) read, all
+through that one handle. If creation, any check or the identity read fails, NOTHING is deleted: whatever is at the path
+is left and its location reported. Cleanup deletes nothing unless the folder still has the recorded identity and, again
+through its handle, passes the same location, owner and permission rules. Before creating anything the script saves
+its process's default owner and makes Administrators the default owner of everything the process creates (read back);
+the saved owner (and $env:ProgramData) is restored in a finally block at the end - also written into the report. A
+failed restore gets one more attempt (two in total); it counts as restored only when a separate read returns the
+original value, and anything else - including an interrupted restore - is reported as FAIL. Only the process's own
+token changes. Cleanup is
 done by a native helper (C# 5, compiled by Add-Type): on Windows every item inside the tree is opened relative to its
 parent's open handle (NtCreateFile with RootDirectory) by the name the parent's listing returned, as itself, without
 FILE_SHARE_DELETE, and must have the file ID that listing gave; its owner and whole access list (DACL) are read through

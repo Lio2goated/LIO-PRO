@@ -49,7 +49,7 @@ if (-not (New-Object Security.Principal.WindowsPrincipal($me)).IsInRole([Securit
 # restorable, stop before anything is created.
 $owner = Enter-VoidAdminDefaultOwner
 if (-not $owner.Ok) {
-    Write-Host "Stopped before any check: $($owner.Problem). Nothing was changed or deleted."
+    Write-Host "Stopped before any check: $($owner.Problem). Nothing was created or deleted."
     if ($owner.RestoreProblem) { Write-Host "FAIL  CLEANUP default owner  $($owner.RestoreProblem)" }
     exit 1
 }
@@ -57,7 +57,7 @@ $savedProgramData = $env:ProgramData
 $code = 1
 try {
     $made = New-VoidTempFolder
-    if (-not $made.Ok) { Write-Host "Stopped before any check: $($made.Problem). Nothing was changed or deleted." }
+    if (-not $made.Ok) { Write-Host "Stopped before any check: $($made.Problem). Nothing was deleted.$(if ($made.LeftAt) { " Left in place: $($made.LeftAt)" })" }
     else {
         $tmp = $made.Path
         $env:ProgramData = $tmp
@@ -84,15 +84,17 @@ try {
             } -BeforeReport {
                 $env:ProgramData = $savedProgramData
                 $rp = Exit-VoidAdminDefaultOwner $owner
-                if ($rp) { Add-VoidResult $false 'CLEANUP default owner' $rp } else { Note 'CLEANUP default owner' "restored to $($owner.Original) (read back)" }
+                if ($rp -or -not $owner.Restored) { Add-VoidResult $false 'CLEANUP default owner' $(if ($rp) { $rp } else { $owner.RestoreProblem }) }
+                else { Note 'CLEANUP default owner' "restored to $($owner.Original) (read back as $($owner.ReadBack), attempt $($owner.RestoreAttempts) of $($owner.MaxRestoreAttempts))" }
             }
             $code = if (@($script:VoidCompatResults | Where-Object { $_.Ok -eq $false }).Count -or -not @($files).Count) { 1 } else { 0 }
         }
     }
 } finally {
-    # Always: put this process's environment and default owner back (only the first restore attempt acts)
+    # Always: put this process's environment and default owner back (a second attempt is made if the first failed; it counts
+    # as restored only when the original value is read back; once restored, further calls change nothing)
     $env:ProgramData = $savedProgramData
     $rp = Exit-VoidAdminDefaultOwner $owner
-    if ($rp) { Write-Host "FAIL  CLEANUP default owner  $rp"; $code = 1 }
+    if ($rp -or -not $owner.Restored) { Write-Host "FAIL  CLEANUP default owner  $(if ($rp) { $rp } else { $owner.RestoreProblem })"; $code = 1 }
 }
 exit $code
