@@ -49,14 +49,18 @@ after the same confirmation, with a description within New-LocalUser's 48-charac
 void-compat-<GUID> folder directly inside a safe system temp folder (not a drive root, profile, ProgramData, Windows or
 Program Files, or inside one; no network, extended-length or unexpanded short path), created with permissions for
 Administrators and SYSTEM only plus an inherited OWNER RIGHTS entry that leaves owners only read access (mode 700
-elsewhere), checked before any test and again before deleting. Before creating anything the script makes Administrators
-the default owner of everything its process creates (and stops if that cannot be set and confirmed). Cleanup is done by
-a native helper (C# 5, compiled by Add-Type): on Windows every folder and file is opened as itself (never following a
-link) without FILE_SHARE_DELETE, so it cannot be renamed or swapped while open; a folder is checked and then listed
-through that same handle, and a file is checked (not a link, one hard link, owner Administrators or SYSTEM, expected final
-path) and deleted through that same handle. On Linux every step is relative to an open folder descriptor and a name is
-removed only if it is still the object that was checked. Anything that cannot be opened or checked is left and reported;
-if the helper cannot be loaded, nothing is deleted. Link detection fails closed. The account is removed only if this run
+elsewhere), checked before any test and again before deleting. Its identity (volume + file ID, or device + inode) is
+recorded when it is created, and cleanup deletes nothing unless the folder still has that identity. Before creating
+anything the script saves its process's default owner and makes Administrators the default owner of everything the
+process creates (read back); the saved owner (and $env:ProgramData) is restored in a finally block at the end - also
+written into the report - and a failed restore is reported as FAIL. Only the process's own token changes. Cleanup is
+done by a native helper (C# 5, compiled by Add-Type): on Windows every item inside the tree is opened relative to its
+parent's open handle (NtCreateFile with RootDirectory) by the name the parent's listing returned, as itself, without
+FILE_SHARE_DELETE, and must have the file ID that listing gave; its owner and whole access list (DACL) are read through
+the handle and must leave everyone but Administrators and SYSTEM with read access only (this covers the engine's own
+LioTweaks tree, whose permissions the engine replaces); a folder is listed and a file deleted through that same handle.
+On Linux the same rules use openat/statx/unlinkat, inode numbers and mode bits. Anything that cannot be verified is left
+untouched (a folder with its contents) and reported; if the helper cannot be loaded, nothing is deleted. Link detection fails closed. The account is removed only if this run
 created it, only by SID, and counts as removed only when Windows answers exactly UserNotFound for that SID. The fake
 Get-LocalUser is a compiled cmdlet, so its errors behave as in 5.1 (H7). The GitHub Actions workflow passes the
 disposable-machine confirmation only after checking RUNNER_ENVIRONMENT=github-hosted, and every step that runs after a

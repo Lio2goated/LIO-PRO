@@ -88,7 +88,9 @@ function Invoke-VoidV1Validate([string]$V1, [string]$Pack, [string]$Path) {
 # B6-B9 (the temporary local account) run only when Confirm-VoidIsolated allows it: Windows Sandbox (token, computer
 # name and machine SID) after typing SANDBOX, or -ThrowawayMachine after typing THIS-PC-IS-DISPOSABLE. Case-sensitive.
 # $Ask is called as & $Ask <phrase>.
-function Invoke-VoidCompat([string]$Repo, [string]$Tmp, [string]$OutDir, [switch]$NoTempUser, [switch]$ThrowawayMachine, $Identity, [string]$EnvUserName, [scriptblock]$Ask, [string]$ComputerName = $env:COMPUTERNAME, [string]$MachineSid) {
+# $TmpIdentity: what New-VoidTempFolder recorded for $Tmp; without it the folder is never deleted.
+# $BeforeReport: called once at the very end, after cleanup and just before the report is written (it may add results).
+function Invoke-VoidCompat([string]$Repo, [string]$Tmp, [string]$TmpIdentity, [scriptblock]$BeforeReport, [string]$OutDir, [switch]$NoTempUser, [switch]$ThrowawayMachine, $Identity, [string]$EnvUserName, [scriptblock]$Ask, [string]$ComputerName = $env:COMPUTERNAME, [string]$MachineSid) {
     $script:VoidCompatResults.Clear()
     if (-not $PSBoundParameters.ContainsKey('MachineSid')) { $MachineSid = Get-VoidLocalMachineSid }
     $state = @{ TempUser = $null; Removed = $false; RemoveAttempted = $false; TmpTrusted = $false }   # shared with the sections below (child scopes)
@@ -220,12 +222,13 @@ function Invoke-VoidCompat([string]$Repo, [string]$Tmp, [string]$OutDir, [switch
             $v2 = Test-VoidTempFolder $Tmp -RequireProtected
             if (-not $v2.Ok) { Add-VoidResult $false 'CLEANUP temporary folder' "not deleted: $($v2.Problem)" }
             else {
-                $del = Remove-VoidTree $v2.Full
+                $del = if ($TmpIdentity) { Remove-VoidTree $v2.Full -ExpectedIdentity $TmpIdentity } else { @{ Ok = $false; Problems = @('the identity recorded when the folder was created was not given, so it is not deleted') } }
                 if ($del.Ok -and -not [IO.Directory]::Exists($v2.Full)) { Note 'CLEANUP temporary folder' "removed $($v2.Full)" }
                 else { Add-VoidResult $false 'CLEANUP temporary folder' "$($v2.Full) not fully removed: $(@($del.Problems) -join ' | ')" }
             }
         }
         } catch { Add-VoidResult $false 'CLEANUP temporary folder' "cleanup stopped: $($_.Exception.Message)" }
+        if ($BeforeReport) { try { & $BeforeReport } catch { Add-VoidResult $false 'CLEANUP final steps' "stopped: $($_.Exception.Message)" } }
         $outFiles = Write-VoidReport $OutDir
     }
     return $outFiles

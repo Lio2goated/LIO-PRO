@@ -57,12 +57,21 @@ T ($ctext -match '\$env:ProgramData = \$tmp' -and $ctext.IndexOf('$env:ProgramDa
 T ($ctext -match 'PSVersion\.Major -ne 5' -and $ctext -match 'IsInRole') 'H2 the main script still requires Windows PowerShell 5.1 and administrator'
 $cast = [System.Management.Automation.Language.Parser]::ParseFile($compat, [ref]$null, [ref]$null)
 $cst = @($cast.EndBlock.Statements | ForEach-Object { $_.Extent.Text })
-$iOwnerInit = [array]::FindIndex([string[]]$cst, [Predicate[string]] { param($x) $x -eq "`$ownerProblem = 'the default owner was not set'" })
-$iOwnerSet = [array]::FindIndex([string[]]$cst, [Predicate[string]] { param($x) $x -match '^try \{ \$ownerProblem = Set-VoidDefaultOwnerAdministrators \}' })
-$iOwnerStop = [array]::FindIndex([string[]]$cst, [Predicate[string]] { param($x) $x -match '^if \(\$ownerProblem\) \{.*exit 1 \}$' })
-$iFolder = [array]::FindIndex([string[]]$cst, [Predicate[string]] { param($x) $x -match '^\$made = New-VoidTempFolder' })
-T ($iOwnerInit -ge 0 -and $iOwnerSet -eq $iOwnerInit + 1 -and $iOwnerStop -eq $iOwnerSet + 1 -and $iFolder -eq $iOwnerStop + 1) "H2 the main script makes Administrators the default owner (starting as a refusal) and stops before creating anything if that fails (statements $iOwnerInit-$iOwnerStop, folder at $iFolder)"
+$iEnter = [array]::FindIndex([string[]]$cst, [Predicate[string]] { param($x) $x -ceq '$owner = Enter-VoidAdminDefaultOwner' })
+$iStop = [array]::FindIndex([string[]]$cst, [Predicate[string]] { param($x) $x -match '^if \(-not \$owner\.Ok\) \{' -and $x -match 'exit 1' })
+$iTry = [array]::FindIndex([string[]]$cst, [Predicate[string]] { param($x) $x -match '^try \{' -and $x -match 'New-VoidTempFolder' })
+$iExit = [array]::FindIndex([string[]]$cst, [Predicate[string]] { param($x) $x -ceq 'exit $code' })
+$tryAst = if ($iTry -ge 0) { $cast.EndBlock.Statements[$iTry] } else { $null }
+$tryBody = if ($tryAst) { $tryAst.Body.Extent.Text } else { '' }
+$finallyBody = if ($tryAst -and $tryAst.Finally) { $tryAst.Finally.Extent.Text } else { '' }
+$exitsInTry = if ($tryAst) { @($tryAst.Body.FindAll({ param($n) $n -is [System.Management.Automation.Language.ExitStatementAst] }, $true)).Count } else { -1 }
+$between = if ($iEnter -ge 0 -and $iTry -gt $iEnter) { @($cst[($iEnter + 1)..($iTry - 1)]) } else { @('missing') }
+T ($iEnter -ge 0 -and $iStop -eq $iEnter + 1 -and $iTry -gt $iStop -and $iExit -eq $cst.Count - 1 -and @($between | Where-Object { $_ -match 'New-VoidTempFolder|LioEngine|Invoke-VoidCompat|ProgramData = \$tmp|missing' }).Count -eq 0) "H2 the main script saves and changes the default owner first (Enter, statement $iEnter), stops if that fails, and does everything else inside one try block (statement $iTry); exit only at the very end"
+T ($tryBody -match 'New-VoidTempFolder' -and $tryBody -match "LioEngine\.ps1'\)" -and $tryBody -match 'Invoke-VoidCompat ' -and $tryBody -match '\$env:ProgramData = \$tmp' -and $exitsInTry -eq 0) "H2 ... the folder, the engine, the checks and every child process all run inside that try block, which contains no exit ($exitsInTry exit statements)"
+T ($finallyBody -match '\$rp = Exit-VoidAdminDefaultOwner \$owner' -and $finallyBody -match 'if \(\$rp\) \{ Write-Host "FAIL  CLEANUP default owner  \$rp"; \$code = 1 \}' -and $finallyBody -match '\$env:ProgramData = \$savedProgramData') 'H2 ... its finally block restores the default owner (a failure is printed as FAIL and the exit code becomes 1) and puts $env:ProgramData back'
+T ($tryBody -match '-BeforeReport \{' -and $tryBody -match 'Exit-VoidAdminDefaultOwner \$owner' -and $tryBody -match "Add-VoidResult \`$false 'CLEANUP default owner' \`$rp") 'H2 ... and the restore result is also written into the report (restored just before the report, after every section and its child processes)'
 $helpers = Join-Path $here 'windows-compat/VoidCompat.Helpers.ps1'
+$guardFilePath = Join-Path $here 'lib/IsolationGuard.ps1'
 $htext = Get-Content -LiteralPath $helpers -Raw
 T ($htext -match 'New-LocalUser -Name \$Name -NoPassword -Disabled') 'H2 the temporary account is created with -Disabled'
 T ($htext -notmatch 'Remove-LocalUser -Name') 'H2 no code removes a local account by name'
@@ -73,9 +82,55 @@ $env:ProgramData = $tmp0
 . (Join-Path $here '../app/LioEngine.ps1')
 . $helpers
 $ErrorActionPreference = 'Stop'
-T ((Set-VoidDefaultOwnerAdministrators) -eq 'only meaningful on Windows') 'H2 Set-VoidDefaultOwnerAdministrators refuses (returns a problem) outside Windows, so the main script would stop'
+# Enter-/Exit-VoidAdminDefaultOwner with this process's token replaced by a stand-in (Linux has no Windows token)
+$realGetOwner = ${function:Get-VoidDefaultOwner}; $realSetOwner = ${function:Set-VoidDefaultOwner}
+function Use-FakeToken([string]$Start, [string]$FailSetTo, [string]$IgnoreSetTo, [switch]$GetFails) {
+    $script:FakeOwner = $Start; $script:FakeSetCalls = New-Object System.Collections.Generic.List[string]
+    $script:FakeCfg = @{ FailSetTo = $FailSetTo; IgnoreSetTo = $IgnoreSetTo; GetFails = [bool]$GetFails }
+    Set-Item function:Get-VoidDefaultOwner { if ($script:FakeCfg.GetFails) { return $null }; return $script:FakeOwner }
+    Set-Item function:Set-VoidDefaultOwner { param([string]$Sid) $script:FakeSetCalls.Add($Sid)
+        if ($script:FakeCfg.FailSetTo -and $Sid -eq $script:FakeCfg.FailSetTo) { return 'Windows refused (simulated)' }
+        if ($script:FakeCfg.IgnoreSetTo -and $Sid -eq $script:FakeCfg.IgnoreSetTo) { return "the default owner is $($script:FakeOwner), not $Sid, after setting it" }
+        $script:FakeOwner = $Sid; return $null }
+}
+function Restore-RealToken { Set-Item function:Get-VoidDefaultOwner $realGetOwner; Set-Item function:Set-VoidDefaultOwner $realSetOwner }
+$userSid = "$M-1001"
+try {
+    Use-FakeToken $userSid
+    $st = Enter-VoidAdminDefaultOwner; $during = $script:FakeOwner; $rp = Exit-VoidAdminDefaultOwner $st; $rp2 = Exit-VoidAdminDefaultOwner $st
+    T ($st.Ok -and $st.Original -eq $userSid -and $during -eq 'S-1-5-32-544' -and $null -eq $rp -and $script:FakeOwner -eq $userSid -and ($script:FakeSetCalls -join ',') -eq "S-1-5-32-544,$userSid" -and $null -eq $rp2) "H2 default owner: the original ($userSid) is saved, Administrators set during the run, the original put back afterwards; a second restore call does nothing"
+    Use-FakeToken $userSid
+    $st = Enter-VoidAdminDefaultOwner
+    try { try { throw 'a check crashed (simulated)' } finally { $rp = Exit-VoidAdminDefaultOwner $st } } catch { }
+    T ($script:FakeOwner -eq $userSid -and $null -eq $rp) 'H2 default owner: restored when the work in between throws'
+    Use-FakeToken $userSid -FailSetTo 'S-1-5-32-544'
+    $st = Enter-VoidAdminDefaultOwner
+    T (-not $st.Ok -and $st.Problem -match 'could not be made the default owner' -and $script:FakeOwner -eq $userSid -and $st.RestoreAttempted -and ($script:FakeSetCalls -join ',') -eq "S-1-5-32-544,$userSid") 'H2 default owner: if Administrators cannot be set, the run stops and the original is written back at once'
+    Use-FakeToken $userSid -IgnoreSetTo 'S-1-5-32-544'
+    $st = Enter-VoidAdminDefaultOwner
+    T (-not $st.Ok -and $st.Problem -match 'not S-1-5-32-544' -and $script:FakeOwner -eq $userSid) 'H2 default owner: if the read-back value is not Administrators, the run stops (original kept)'
+    Use-FakeToken $userSid -GetFails
+    $st = Enter-VoidAdminDefaultOwner
+    T (-not $st.Ok -and $st.Problem -match 'could not be read' -and $script:FakeSetCalls.Count -eq 0 -and -not $st.Changed) 'H2 default owner: if the current owner cannot be read (so it could not be restored), nothing is changed and the run stops'
+    Use-FakeToken $userSid -FailSetTo $userSid
+    $st = Enter-VoidAdminDefaultOwner; $rp = Exit-VoidAdminDefaultOwner $st
+    T ($st.Ok -and $rp -match "could not be restored to $userSid" -and $rp -match 'close this PowerShell window' -and $script:FakeOwner -eq 'S-1-5-32-544') "H2 default owner: a failed restore is returned as a clear problem for the FAIL report ($rp)"
+} finally { Restore-RealToken }
+T ($null -eq (Get-VoidDefaultOwner) -and (Set-VoidDefaultOwner 'S-1-5-32-544') -eq 'only possible on Windows' -and -not (Enter-VoidAdminDefaultOwner).Ok) 'H2 outside Windows the real token functions refuse, so Enter-VoidAdminDefaultOwner stops the run'
+# Ctrl+C (the pipeline is stopped) while the checks run: the finally block still restores (separate process)
+$ccFile = Join-Path $work 'ctrlc-test.ps1'
+$ccLines = @(
+    ". '$guardFilePath'",
+    '$script:FakeOwner = "S-1-5-21-1-2-3-1001"',
+    'function Get-VoidDefaultOwner { $script:FakeOwner }',
+    'function Set-VoidDefaultOwner([string]$Sid) { $script:FakeOwner = $Sid; $null }',
+    '$owner = Enter-VoidAdminDefaultOwner',
+    'try { try { throw (New-Object System.Management.Automation.PipelineStoppedException) } finally { [void](Exit-VoidAdminDefaultOwner $owner); [Console]::Out.WriteLine("AFTER-STOP owner=" + $script:FakeOwner) } } catch { }')
+$ccLines | Set-Content -LiteralPath $ccFile
+$cc = & $Pwsh -NoProfile -File $ccFile 2>&1 | Out-String
+T ($cc -match 'AFTER-STOP owner=S-1-5-21-1-2-3-1001') "H2 default owner: restored even when the run is stopped like Ctrl+C ($($cc.Trim()))"
 $tok = $script:VoidNativeSource.Substring($script:VoidNativeSource.IndexOf('public static class VoidTokenOwner'))
-T ($tok -match 'SetTokenInformation\(tok, TokenOwner' -and $tok -match 'CreateWellKnownSid\(WinBuiltinAdministratorsSid' -and $tok -match 'return now == "S-1-5-32-544" \? null') 'H2 the default owner is set with SetTokenInformation(TokenOwner = Administrators) and read back before it counts'
+T ($tok -match 'OpenProcessToken\(GetCurrentProcess\(\), TOKEN_QUERY \| TOKEN_ADJUST_DEFAULT' -and $tok -match 'SetTokenInformation\(tok, TokenOwner, new IntPtr\[\] \{ sid \}' -and $tok -match 'string\.Equals\(now, sidText' -and $tok -notmatch 'Registry|nodefaultadminowner|LsaSet|SetSecurityInfo|SystemParametersInfo') 'H2 the native code changes only the current process token (TokenOwner via SetTokenInformation, read back); no registry, policy or machine setting'
 # The fake Get-LocalUser is a COMPILED cmdlet named exactly like the real one (Microsoft.PowerShell.Commands.
 # GetLocalUserCommand), so errors behave as in Windows PowerShell 5.1: written as non-terminating errors, turned into
 # terminating ones only by -ErrorAction Stop / $ErrorActionPreference, and PowerShell itself builds the error id
@@ -174,6 +229,10 @@ function Invoke-LioNativeChecked($Exe, [object[]]$ArgList) { @{ Output = @(); Ex
 function Test-LioAdmin { $true }
 function Invoke-VoidV1Validate([string]$V1, [string]$Pack, [string]$Path) {
     # PlantLink: while the run is going, a link to a folder OUTSIDE appears inside the temporary folder
+    # ReplaceRoot: while the run is going, the temporary folder is renamed away and a look-alike is put in its place
+    if ($script:Mode.ReplaceRoot -and -not $script:RootReplaced) { [IO.Directory]::Move($script:CurTmp, "$($script:CurTmp)-orig"); [void][IO.Directory]::CreateDirectory($script:CurTmp); [IO.File]::SetUnixFileMode($script:CurTmp, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute'); Set-Content -LiteralPath (Join-Path $script:CurTmp 'look-alike.txt') 'decoy'; $script:RootReplaced = $true }
+    # OpenPerms: while the run is going, a file the engine wrote in LioTweaks is made writable by other accounts
+    if ($script:Mode.OpenPerms -and -not $script:Opened) { $f = @(Get-ChildItem -LiteralPath (Join-Path $script:CurTmp 'LioTweaks') -File -Force | Select-Object -First 1)[0]; [IO.File]::SetUnixFileMode($f.FullName, [IO.UnixFileMode]0x1B6); $script:OpenedFile = $f.FullName; $script:Opened = $true }
     if ($script:Mode.PlantLink -and -not $script:Planted) { New-Item -ItemType SymbolicLink -Path (Join-Path $script:CurTmp 'LioTweaks/planted-link') -Target $script:Outside | Out-Null; $script:Planted = $true }
     @{ Exit = 0; Out = '{"file":"x","pack":"' + $Pack + '","state":"Ok"}' }
 }
@@ -181,9 +240,11 @@ $realGetLioLocalUserState = ${function:Get-LioLocalUserState}
 $sandboxId = [pscustomobject]@{ Name = 'SANDBOX-PC\WDAGUtilityAccount'; User = [pscustomobject]@{ Value = "$M-504" } }
 $normalId = [pscustomobject]@{ Name = 'MYPC\gamer'; User = [pscustomobject]@{ Value = "$M-1001" } }
 
-function Invoke-Run([hashtable]$Mode = @{}, $Identity = $sandboxId, [string]$EnvUser = 'WDAGUtilityAccount', [switch]$NoTempUser, [switch]$ThrowawayMachine, [string]$Answer = 'SANDBOX', [string]$OutDir, [switch]$LioRootOutside, [string]$Tmp, [string]$ComputerName = 'SANDBOX-PC', [string]$MachineSid = $M) {
-    Reset-FakeWin; $script:Mode = $Mode; $script:Planted = $false
+function Invoke-Run([hashtable]$Mode = @{}, $Identity = $sandboxId, [string]$EnvUser = 'WDAGUtilityAccount', [switch]$NoTempUser, [switch]$ThrowawayMachine, [string]$Answer = 'SANDBOX', [string]$OutDir, [switch]$LioRootOutside, [string]$Tmp, [string]$ComputerName = 'SANDBOX-PC', [string]$MachineSid = $M, [switch]$NoIdentity) {
+    Reset-FakeWin; $script:Mode = $Mode; $script:Planted = $false; $script:RootReplaced = $false; $script:Opened = $false
+    $made = $null
     if ($Tmp) { $t = $Tmp } else { $made = New-VoidTempFolder; if (-not $made.Ok) { throw "test setup: $($made.Problem)" }; $t = $made.Path }
+    $tid = if ($NoIdentity -or -not $made) { '' } else { $made.Identity }
     $script:CurTmp = $t
     $script:LioRoot = if ($LioRootOutside) { Join-Path $work 'elsewhere/LioTweaks' } else { Join-Path $t 'LioTweaks' }
     $script:BackupFile = Join-Path $script:LioRoot 'backup.json'
@@ -192,7 +253,7 @@ function Invoke-Run([hashtable]$Mode = @{}, $Identity = $sandboxId, [string]$Env
     elseif ($Mode.ThrowInB6) { Set-Item function:Get-LioLocalUserState { param($Sid) if ($Sid -like "$M-20*" -and $script:Users.Contains([string]$Sid)) { throw 'simulated crash in B6' }; & $realGetLioLocalUserState $Sid } }
     else { Set-Item function:Get-LioLocalUserState $realGetLioLocalUserState }
     $asked = @{ N = 0; Want = @() }
-    $files = Invoke-VoidCompat -Repo (Join-Path $here '../..') -Tmp $t -OutDir $OutDir -NoTempUser:$NoTempUser -ThrowawayMachine:$ThrowawayMachine -Identity $Identity -EnvUserName $EnvUser -ComputerName $ComputerName -MachineSid $MachineSid -Ask { param($want) $asked.N++; $asked.Want += $want; $Answer }
+    $files = Invoke-VoidCompat -Repo (Join-Path $here '../..') -Tmp $t -TmpIdentity $tid -OutDir $OutDir -NoTempUser:$NoTempUser -ThrowawayMachine:$ThrowawayMachine -Identity $Identity -EnvUserName $EnvUser -ComputerName $ComputerName -MachineSid $MachineSid -Ask { param($want) $asked.N++; $asked.Want += $want; $Answer }
     Set-Item function:Get-LioLocalUserState $realGetLioLocalUserState
     $res = $script:VoidCompatResults.ToArray()
     return @{ Files = @($files); Results = $res; Tmp = $t; Calls = @($script:Calls); Users = $script:Users; Asked = $asked.N; Want = $asked.Want; Descriptions = @($script:Descriptions)
@@ -200,6 +261,8 @@ function Invoke-Run([hashtable]$Mode = @{}, $Identity = $sandboxId, [string]$Env
 }
 function Get-R($run, $pat) { return ,@($run.Results | Where-Object { $_.Check -match $pat }) }   # always a list (one result would otherwise unroll into the dictionary itself)
 
+# Test cleanups: delete a folder made by New-VoidTempFolder, giving its identity as read now
+function Remove-TestTree([string]$P, [scriptblock]$TestHook) { $id = Get-VoidPathIdentity $P; return (Remove-VoidTree $P -ExpectedIdentity $id -TestHook $TestHook) }
 # Sandbox evidence: the token, THIS computer's name and THIS machine's SID decide; USERNAME alone never does
 function Get-Ev($Id, [string]$Cn = 'SANDBOX-PC', $Ms = $M) { try { return (Get-VoidSandboxEvidence $Id 'WDAGUtilityAccount' -ComputerName $Cn -MachineSid $Ms) } catch { return @{ IsSandbox = 'ERROR ' + $_.Exception.Message } } }
 function New-Id([string]$n, [string]$s) { [pscustomobject]@{ Name = $n; User = [pscustomobject]@{ Value = $s } } }
@@ -314,12 +377,25 @@ $cf = Get-R $r '^CLEANUP temporary folder'
 T ($script:Planted -and $cf.Count -and -not $cf[0].Ok -and $cf[0].Detail -match 'link' -and (Get-Content $r.Files[1] -Raw) -match 'FAIL  CLEANUP temporary folder') "H2 link planted inside: reported as a CLEANUP failure ($($cf[0].Detail))"
 T ((Test-Path (Join-Path $script:Outside 'precious.txt')) -and (Get-Content (Join-Path $script:Outside 'precious.txt')) -eq 'must survive') 'H2 link planted inside: the folder it points to and its file are untouched'
 T ((Test-Path -LiteralPath (Join-Path $r.Tmp 'LioTweaks/planted-link')) -and @(Get-ChildItem -LiteralPath (Join-Path $r.Tmp 'LioTweaks') -Force | Where-Object { $_.Name -ne 'planted-link' }).Count -eq 0) 'H2 link planted inside: the link (and the folders holding it) left in place, every other file deleted'
-[IO.File]::Delete((Join-Path $r.Tmp 'LioTweaks/planted-link')); [void](Remove-VoidTree $r.Tmp)
+[IO.File]::Delete((Join-Path $r.Tmp 'LioTweaks/planted-link')); [void](Remove-TestTree $r.Tmp)
+# 10b. The compatibility run deletes only the exact folder it created
+$r = Invoke-Run -NoIdentity
+$cf = Get-R $r '^CLEANUP temporary folder'
+T ($cf.Count -and -not $cf[0].Ok -and $cf[0].Detail -match 'identity recorded when the folder was created was not given' -and (Test-Path -LiteralPath $r.Tmp)) "H2 compatibility run without the folder's recorded identity: cleanup refused, folder kept ($($cf[0].Detail))"
+[void](Remove-TestTree $r.Tmp)
+$r = Invoke-Run @{ ReplaceRoot = $true }
+$cf = Get-R $r '^CLEANUP temporary folder'
+T ($script:RootReplaced -and $cf.Count -and -not $cf[0].Ok -and $cf[0].Detail -match 'not the folder this run created' -and (Test-Path -LiteralPath (Join-Path $r.Tmp 'look-alike.txt')) -and (Test-Path -LiteralPath "$($r.Tmp)-orig")) "H2 the temporary folder replaced by a look-alike during the run: cleanup refuses and deletes nothing ($($cf[0].Detail))"
+[void](Remove-TestTree $r.Tmp); [void](Remove-TestTree "$($r.Tmp)-orig")
+$r = Invoke-Run @{ OpenPerms = $true }
+$cf = Get-R $r '^CLEANUP temporary folder'
+T ($script:Opened -and (Test-Path -LiteralPath $script:OpenedFile) -and $cf.Count -and -not $cf[0].Ok -and $cf[0].Detail -match 'can be changed by other accounts') "H2 a file in the engine's LioTweaks tree that other accounts could change: the compatibility cleanup leaves it untouched and reports it ($($cf[0].Detail))"
+[IO.File]::SetUnixFileMode($script:OpenedFile, [IO.UnixFileMode]0x1A4); [void](Remove-TestTree $r.Tmp)
 # 10. The engine is not pointed at the temporary folder: stop before any check or account, delete nothing
 $r = Invoke-Run -LioRootOutside
 T ((Get-R $r '^SAFETY').Count -and -not (Get-R $r '^SAFETY')[0].Ok -and -not @($r.Calls | Where-Object { $_ -like 'New-LocalUser*' }).Count -and -not (Get-R $r '^A1').Count -and -not (Get-R $r '^D').Count) 'H2 engine not in the temporary folder: stopped before every check, no account, no save'
 T ($r.Files.Count -eq 2 -and -not (Test-Path (Join-Path $work 'elsewhere')) -and (Test-Path -LiteralPath $r.Tmp)) 'H2 engine not in the temporary folder: report written, nothing created outside, nothing deleted'
-[void](Remove-VoidTree $r.Tmp)
+[void](Remove-TestTree $r.Tmp)
 
 # =====================================================================
 $out.Add(''); $out.Add('== H3. The temporary folder: only a fresh void-compat-<GUID> folder directly in the system temp folder')
@@ -379,7 +455,7 @@ T (-not $madeU.Ok) "H3 the system temp folder is the user profile: refused ($($m
 T (-not @(Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('UserProfile')) -Filter 'void-compat-*' -Force).Count -and -not @(Get-ChildItem -LiteralPath '/' -Filter 'void-compat-*' -Force -ErrorAction SilentlyContinue).Count) 'H3 ... and no folder was left behind in those places'
 $good = New-VoidTempFolder
 T ($good.Ok -and (Test-VoidTempFolder $good.Path -RequireEmpty).Ok -and [IO.Path]::GetFileName($good.Path) -match '^void-compat-[0-9a-f-]{36}$') "H3 a fresh folder made by New-VoidTempFolder passes ($($good.Path))"
-[void](Remove-VoidTree $good.Path)
+[void](Remove-TestTree $good.Path)
 [IO.Directory]::Delete($linkDir); Remove-Item -LiteralPath $nonEmpty -Recurse -Force; Remove-Item -LiteralPath $fileNamed -Force; [IO.Directory]::Delete($linkTemp)
 # Remove-VoidTree on its own: nested folders and files go; links (to a folder and to a file) are left; targets untouched
 $tree = New-VoidTempFolder; $tp = $tree.Path
@@ -388,14 +464,14 @@ $ro = Join-Path $tp 'a/readonly.txt'; Set-Content $ro 'x'; (Get-Item $ro).Attrib
 $tgtFile = Join-Path $work 'target-file.txt'; Set-Content $tgtFile 'keep'
 New-Item -ItemType SymbolicLink -Path (Join-Path $tp 'a/dirlink') -Target $linkTarget | Out-Null
 New-Item -ItemType SymbolicLink -Path (Join-Path $tp 'filelink') -Target $tgtFile | Out-Null
-$del = Remove-VoidTree $tp
+$del = Remove-TestTree $tp
 T (-not $del.Ok -and @($del.Problems).Count -eq 2 -and (Test-Path -LiteralPath (Join-Path $tp 'a/dirlink')) -and (Test-Path -LiteralPath (Join-Path $tp 'filelink'))) "H3 Remove-VoidTree leaves both links in place and reports them ($(@($del.Problems).Count) problems)"
 T (-not (Test-Path (Join-Path $tp 'a/b')) -and -not (Test-Path (Join-Path $tp 'top.txt')) -and -not (Test-Path $ro)) 'H3 Remove-VoidTree deletes the ordinary files and folders (including a read-only file)'
 T ((Get-Content (Join-Path $linkTarget 'precious.txt')) -eq 'keep' -and (Get-Content $tgtFile) -eq 'keep') 'H3 Remove-VoidTree never touches what a link points to'
-[IO.Directory]::Delete((Join-Path $tp 'a/dirlink')); [IO.File]::Delete((Join-Path $tp 'filelink')); $del2 = Remove-VoidTree $tp
+[IO.Directory]::Delete((Join-Path $tp 'a/dirlink')); [IO.File]::Delete((Join-Path $tp 'filelink')); $del2 = Remove-TestTree $tp
 T ($del2.Ok -and -not (Test-Path $tp)) 'H3 with the links gone, Remove-VoidTree removes the whole folder'
 $topLink = Join-Path $work 'top-link'; New-Item -ItemType SymbolicLink -Path $topLink -Target $linkTarget | Out-Null
-$del3 = Remove-VoidTree $topLink
+$del3 = Remove-TestTree $topLink
 T (-not $del3.Ok -and (Test-Path (Join-Path $linkTarget 'precious.txt'))) 'H3 Remove-VoidTree given a link itself: refuses, nothing behind it deleted'
 T ((Get-Content -LiteralPath $helpers -Raw) -notmatch 'Remove-Item' -and (Get-Content -LiteralPath $compat -Raw) -notmatch 'Remove-Item') 'H3 the compatibility script and its helpers never call Remove-Item (no recursive delete that could follow links)'
 
@@ -423,7 +499,7 @@ try {
     $sib = Join-Path $work 'FakeWindowsTemp'; New-Item -ItemType Directory $sib -Force | Out-Null
     $env:TMPDIR = $sib + '/'; $sm = New-VoidTempFolder; $env:TMPDIR = $realTmpEnv
     T ($sm.Ok) "H3 a folder that only STARTS with the same letters (FakeWindowsTemp next to FakeWindows) is not mistaken for inside it ($($sm.Problem))"
-    if ($sm.Ok) { [void](Remove-VoidTree $sm.Path) }
+    if ($sm.Ok) { [void](Remove-TestTree $sm.Path) }
 } finally { Set-Item function:Get-VoidDangerRoots $realDanger }
 T ($gtext -match "'CommonApplicationData', 'Windows', 'System', 'SystemX86', 'ProgramFiles', 'ProgramFilesX86'" -and $gtext -match '\$env:SystemRoot, \$env:windir' -and $gtext -match 'Test-VoidPathInside \$tempRoot \$xf -AllowEqual') 'H3 on Windows the same rule covers ProgramData, Windows, System32, SysWOW64, Program Files (x86) and %SystemRoot% - the folder and everything inside'
 T ((Test-VoidPathInside '/a/void-compat-x-evil' '/a/void-compat-x') -eq $false -and (Test-VoidPathInside '/a/b/c' '/a/b') -and -not (Test-VoidPathInside '/a/b' '/a/b') -and (Test-VoidPathInside '/a/b' '/a/b' -AllowEqual)) 'H3 Test-VoidPathInside compares whole folder names, never a text prefix'
@@ -447,7 +523,7 @@ $pf = New-VoidTempFolder
 $mode = if ($pf.Ok) { (Get-Item -LiteralPath $pf.Path -Force).UnixStat.Mode -band 0x1FF } else { -1 }
 T ($pf.Ok -and $mode -eq 0x1C0) ("H3 New-VoidTempFolder creates the folder for this account only (mode {0}, expected 700)" -f [Convert]::ToString($mode, 8))
 T ($pf.Ok -and (Test-VoidTempFolder $pf.Path -RequireEmpty -RequireProtected).Ok) 'H3 ... and it passes the protection check'
-if ($pf.Ok) { [void](Remove-VoidTree $pf.Path) }
+if ($pf.Ok) { [void](Remove-TestTree $pf.Path) }
 foreach ($bad in 0x1FF, 0x1ED, 0x1C8) {
     $loose = Join-Path $tr (& $guidName); [void][IO.Directory]::CreateDirectory($loose); [IO.File]::SetUnixFileMode($loose, [IO.UnixFileMode]$bad)
     $v = Test-VoidTempFolder $loose -RequireEmpty -RequireProtected
@@ -479,16 +555,16 @@ T (-not $mk.Ok -and $mk.Problem -match 'could not be read' -and -not @($vcAfter 
 $ok1 = New-VoidTempFolder; $deny = $ok1.Path
 Set-Item function:Get-VoidAttributes { param([string]$Path) if ((Get-VoidTrimmedPath $Path) -eq $deny) { throw (New-Object System.IO.IOException('The device is not ready.')) }; & $realAttr $Path }
 try { $v = Test-VoidTempFolder $ok1.Path -RequireEmpty -RequireProtected; T (-not $v.Ok) "H3 the folder's own attributes cannot be read: refused ($($v.Problem))" } finally { Set-Item function:Get-VoidAttributes $realAttr }
-[void](Remove-VoidTree $ok1.Path)
+[void](Remove-TestTree $ok1.Path)
 
 # ---- H3e. Cleanup through ONE safe handle per item: swaps at every step are caught; nothing outside is touched ----
 $outside2 = Join-Path $work 'swap-target'; New-Item -ItemType Directory $outside2 -Force | Out-Null; Set-Content (Join-Path $outside2 'precious.txt') 'keep'
 function New-SwapTree { $t = (New-VoidTempFolder).Path; New-Item -ItemType Directory (Join-Path $t 'a/b') -Force | Out-Null; Set-Content (Join-Path $t 'a/b/inner.txt') 'x'; Set-Content (Join-Path $t 'a/other.txt') 'x'; return $t }
 function Test-OutsideIntact { return ((Test-Path (Join-Path $outside2 'precious.txt')) -and (Get-Content (Join-Path $outside2 'precious.txt')) -eq 'keep' -and @(Get-ChildItem $outside2).Count -eq 1) }
-function Clear-SwapTree([string]$t) { foreach ($l in @(Get-ChildItem -LiteralPath $t -Recurse -Force | Where-Object { $_.LinkType })) { [IO.File]::Delete($l.FullName) }; [void](Remove-VoidTree $t) }
+function Clear-SwapTree([string]$t) { foreach ($l in @(Get-ChildItem -LiteralPath $t -Recurse -Force | Where-Object { $_.LinkType })) { [IO.File]::Delete($l.FullName) }; [void](Remove-TestTree $t) }
 # (1) THE window from the review: the folder has been opened and checked, and is about to be listed
 $sp = New-SwapTree; $swapAt = Join-Path $sp 'a/b'; $sw = @{ Done = $false; Phases = @() }
-$del = Remove-VoidTree $sp -TestHook {
+$del = Remove-TestTree $sp -TestHook {
     param($Phase, $P)
     $sw.Phases += $Phase
     if (-not $sw.Done -and $Phase -eq 'after-check' -and $P -eq $swapAt) { [IO.Directory]::Move($swapAt, $swapAt + '-moved'); New-Item -ItemType SymbolicLink -Path $swapAt -Target $outside2 | Out-Null; $sw.Done = $true }
@@ -498,16 +574,60 @@ T (-not $del.Ok -and (@($del.Problems) -join ' ') -match 'was replaced after it 
 Clear-SwapTree $sp
 # (2) before a folder is opened
 $sp = New-SwapTree; $swapAt = Join-Path $sp 'a/b'; $sw = @{ Done = $false }
-$del = Remove-VoidTree $sp -TestHook { param($Phase, $P) if (-not $sw.Done -and $Phase -eq 'before-open' -and $P -eq $swapAt) { [IO.Directory]::Move($swapAt, $swapAt + '-moved'); New-Item -ItemType SymbolicLink -Path $swapAt -Target $outside2 | Out-Null; $sw.Done = $true } }
+$del = Remove-TestTree $sp -TestHook { param($Phase, $P) if (-not $sw.Done -and $Phase -eq 'before-open' -and $P -eq $swapAt) { [IO.Directory]::Move($swapAt, $swapAt + '-moved'); New-Item -ItemType SymbolicLink -Path $swapAt -Target $outside2 | Out-Null; $sw.Done = $true } }
 T ($sw.Done -and (Test-OutsideIntact) -and -not $del.Ok -and (@($del.Problems) -join ' ') -match 'could not be opened safely') "H3 a folder swapped for a link just before it is opened: the link is never opened or followed ($(@($del.Problems) -join ' | '))"
 Clear-SwapTree $sp
 # (3) a file swapped for a hard link to a file OUTSIDE between its check and its deletion
 $sp = New-SwapTree; $fileAt = Join-Path $sp 'a/other.txt'; $sw = @{ Done = $false }
 $outFile = Join-Path $outside2 'precious.txt'; $outMode = (Get-Item $outFile).UnixStat.Mode
-$del = Remove-VoidTree $sp -TestHook { param($Phase, $P) if (-not $sw.Done -and $Phase -eq 'before-delete' -and $P -eq $fileAt) { [IO.File]::Move($fileAt, $fileAt + '-moved'); New-Item -ItemType HardLink -Path $fileAt -Target $outFile | Out-Null; $sw.Done = $true } }
+$del = Remove-TestTree $sp -TestHook { param($Phase, $P) if (-not $sw.Done -and $Phase -eq 'before-delete' -and $P -eq $fileAt) { [IO.File]::Move($fileAt, $fileAt + '-moved'); New-Item -ItemType HardLink -Path $fileAt -Target $outFile | Out-Null; $sw.Done = $true } }
 T ($sw.Done -and (Test-Path -LiteralPath $fileAt) -and (Get-Item $outFile).UnixStat.HardlinkCount -eq 2 -and (Get-Item $outFile).UnixStat.Mode -eq $outMode -and (Get-Content $outFile) -eq 'keep' -and (@($del.Problems) -join ' ') -match 'was replaced after it was checked') "H3 a file swapped for a hard link to an outside file between check and delete: the new name is left, the outside file unchanged ($(@($del.Problems) -join ' | '))"
 [IO.File]::Delete($fileAt); Clear-SwapTree $sp
 T ($sw.Done -and @(Get-ChildItem $outside2).Count -eq 1) 'H3 ... (cleanup of that test touched nothing outside either)'
+
+# ---- H3i. Identity: the exact folder that was created, the exact child each listing named; permissions others can write ----
+# (1) The top folder is replaced (renamed away, a look-alike put in its place) after it was created
+$rf = New-VoidTempFolder; $rp0 = $rf.Path
+Set-Content (Join-Path $rp0 'original.txt') 'o'
+[IO.Directory]::Move($rp0, "$rp0-moved"); [void][IO.Directory]::CreateDirectory($rp0); [IO.File]::SetUnixFileMode($rp0, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute'); Set-Content (Join-Path $rp0 'look-alike.txt') 'decoy'
+$del = Remove-VoidTree $rp0 -ExpectedIdentity $rf.Identity
+T (-not $del.Ok -and (@($del.Problems) -join ' ') -match 'not the folder this run created' -and (Test-Path (Join-Path $rp0 'look-alike.txt')) -and (Test-Path "$rp0-moved/original.txt")) "H3 the top folder replaced by a look-alike after creation: NOTHING deleted (identity differs) ($(@($del.Problems) -join ' | '))"
+$del = Remove-VoidTree $rp0
+T (-not $del.Ok -and (@($del.Problems) -join ' ') -match 'identity recorded when it was created was not given' -and (Test-Path (Join-Path $rp0 'look-alike.txt'))) 'H3 without the recorded identity nothing is deleted at all'
+[void](Remove-TestTree $rp0); [void](Remove-TestTree "$rp0-moved")
+# (2) A file is substituted (the original moved aside, a different object put under its name) between listing and opening.
+#     (Linux identifies objects by inode number, which a just-deleted file can hand straight to a new one; the original is
+#     therefore kept alive by moving it, as a real substitution would. Windows file IDs include NTFS's sequence number.)
+$sb = (New-VoidTempFolder).Path; Set-Content (Join-Path $sb 'swap.txt') 'original'; Set-Content (Join-Path $sb 'keep-going.txt') 'x'
+$del = Remove-TestTree $sb -TestHook { param($Phase, $P) if ($Phase -eq 'before-open' -and $P -like '*/swap.txt') { [IO.File]::Move($P, "$P-moved"); Set-Content -LiteralPath $P 'substitute' } }
+T ((Test-Path (Join-Path $sb 'swap.txt')) -and (Get-Content (Join-Path $sb 'swap.txt')) -eq 'substitute' -and (@($del.Problems) -join ' ') -match 'swap\.txt is not the item its folder listed' -and -not (Test-Path (Join-Path $sb 'keep-going.txt'))) "H3 a file substituted between listing and opening: refused, the substitute untouched ($(@($del.Problems) -join ' | '))"
+[void](Remove-TestTree $sb)
+# (3) A folder is substituted between listing and opening
+$sb = (New-VoidTempFolder).Path; New-Item -ItemType Directory (Join-Path $sb 'd') | Out-Null; Set-Content (Join-Path $sb 'd/in-original.txt') 'x'
+$del = Remove-TestTree $sb -TestHook { param($Phase, $P) if ($Phase -eq 'before-open' -and $P -like '*/d') { [IO.Directory]::Move($P, "$P-old"); [void][IO.Directory]::CreateDirectory($P); Set-Content -LiteralPath (Join-Path $P 'in-substitute.txt') 'decoy' } }
+T ((Test-Path (Join-Path $sb 'd/in-substitute.txt')) -and (Test-Path (Join-Path $sb 'd-old/in-original.txt')) -and (@($del.Problems) -join ' ') -match '/d is not the item its folder listed') "H3 a folder substituted between listing and opening: refused, the substitute and its contents untouched ($(@($del.Problems) -join ' | '))"
+[void](Remove-TestTree $sb)
+# (4) A PARENT folder is replaced by a link to an outside folder with the same layout while its contents are being deleted
+$outside3 = Join-Path $work 'parent-swap-target'; New-Item -ItemType Directory (Join-Path $outside3 'b') -Force | Out-Null; Set-Content (Join-Path $outside3 'b/inner.txt') 'precious'
+$pp = (New-VoidTempFolder).Path; New-Item -ItemType Directory (Join-Path $pp 'a/b') -Force | Out-Null; Set-Content (Join-Path $pp 'a/b/inner.txt') 'ours'
+$aPath = Join-Path $pp 'a'; $sw = @{ Done = $false }
+$del = Remove-TestTree $pp -TestHook { param($Phase, $P) if (-not $sw.Done -and $Phase -eq 'before-open' -and $P -like '*/a/b/inner.txt') { [IO.Directory]::Move($aPath, "$aPath-moved"); New-Item -ItemType SymbolicLink -Path $aPath -Target $outside3 | Out-Null; $sw.Done = $true } }
+T ($sw.Done -and (Get-Content (Join-Path $outside3 'b/inner.txt')) -eq 'precious' -and @(Get-ChildItem -Recurse $outside3).Count -eq 2 -and -not (Test-Path "$aPath-moved/b/inner.txt") -and (@($del.Problems) -join ' ') -match 'was replaced after it was checked') "H3 a parent folder replaced by a link to an outside folder with the same names mid-cleanup: the outside file is untouched, our own file (now under the moved parent) is the one deleted ($(@($del.Problems) -join ' | '))"
+[IO.File]::Delete($aPath); [void](Remove-TestTree $pp)
+# (5) Permissions: anything another account could change is left untouched, with its contents
+$pm = (New-VoidTempFolder).Path; Set-Content (Join-Path $pm 'open-file.txt') 'x'; New-Item -ItemType Directory (Join-Path $pm 'open-dir') | Out-Null; Set-Content (Join-Path $pm 'open-dir/inside.txt') 'x'; Set-Content (Join-Path $pm 'normal.txt') 'x'
+[IO.File]::SetUnixFileMode((Join-Path $pm 'open-file.txt'), [IO.UnixFileMode]0x1B6); [IO.File]::SetUnixFileMode((Join-Path $pm 'open-dir'), [IO.UnixFileMode]0x1FF)
+$del = Remove-TestTree $pm
+T ((Test-Path (Join-Path $pm 'open-file.txt')) -and (Test-Path (Join-Path $pm 'open-dir/inside.txt')) -and -not (Test-Path (Join-Path $pm 'normal.txt')) -and @($del.Problems | Where-Object { $_ -match 'can be changed by other accounts' }).Count -eq 2) "H3 a file and a folder that other accounts may write to are left untouched (the folder with its contents) ($(@($del.Problems) -join ' | '))"
+[IO.File]::SetUnixFileMode((Join-Path $pm 'open-file.txt'), [IO.UnixFileMode]0x1A4); [IO.File]::SetUnixFileMode((Join-Path $pm 'open-dir'), [IO.UnixFileMode]0x1ED); [void](Remove-TestTree $pm)
+$pr2 = (New-VoidTempFolder); Set-Content (Join-Path $pr2.Path 'x.txt') 'x'; [IO.File]::SetUnixFileMode($pr2.Path, [IO.UnixFileMode]0x1C2)
+$del = Remove-VoidTree $pr2.Path -ExpectedIdentity $pr2.Identity
+T (-not $del.Ok -and (Test-Path (Join-Path $pr2.Path 'x.txt')) -and (@($del.Problems) -join ' ') -match 'can be changed by other accounts') 'H3 the top folder itself writable by others: nothing deleted'
+[IO.File]::SetUnixFileMode($pr2.Path, [IO.UnixFileMode]0x1C0); [void](Remove-TestTree $pr2.Path)
+# (6) New-VoidTempFolder records the identity; Get-VoidPathIdentity refuses a link
+$nv = New-VoidTempFolder
+T ($nv.Ok -and $nv.Identity -match '^\d+:\d+:\d+$' -and $nv.Identity -eq (Get-VoidPathIdentity $nv.Path) -and $null -eq (Get-VoidPathIdentity $slink)) "H3 New-VoidTempFolder records the folder's identity ($($nv.Identity)); a link has none"
+[void](Remove-TestTree $nv.Path)
 
 # ---- H3f. Hard links, untrusted owners, special files and anything that cannot be opened: left in place ----
 $hl = New-VoidTempFolder; $hp = $hl.Path
@@ -517,60 +637,109 @@ $roMode = (Get-Item $roTarget).UnixStat.Mode
 New-Item -ItemType HardLink -Path (Join-Path $hp 'ro-link.txt') -Target $roTarget | Out-Null
 New-Item -ItemType HardLink -Path (Join-Path $hp 'rw-link.txt') -Target $rwTarget | Out-Null
 Set-Content (Join-Path $hp 'plain.txt') 'x'; $ro1 = Join-Path $hp 'readonly-single.txt'; Set-Content $ro1 'x'; [IO.File]::SetAttributes($ro1, [IO.FileAttributes]::ReadOnly)
-$del = Remove-VoidTree $hp
+$del = Remove-TestTree $hp
 T (([IO.File]::GetAttributes($roTarget) -band [IO.FileAttributes]::ReadOnly) -and (Get-Item $roTarget).UnixStat.Mode -eq $roMode -and (Get-Content $roTarget) -eq 'outside, read-only') 'H3 a read-only file with another hard link: its read-only flag (shared with the file outside) is NOT changed'
 T ((Test-Path (Join-Path $hp 'ro-link.txt')) -and (Test-Path (Join-Path $hp 'rw-link.txt')) -and (Get-Item $rwTarget).UnixStat.HardlinkCount -eq 2 -and (Get-Content $rwTarget) -eq 'outside, normal') 'H3 files with other hard links are left in place (the files outside keep both names and their content)'
 T (-not $del.Ok -and @($del.Problems | Where-Object { $_ -match 'hard links' }).Count -eq 2 -and -not (Test-Path (Join-Path $hp 'plain.txt')) -and -not (Test-Path $ro1)) "H3 ... both reported; ordinary and single-link read-only files are still deleted ($(@($del.Problems) -join ' | '))"
-[IO.File]::Delete((Join-Path $hp 'ro-link.txt')); [IO.File]::Delete((Join-Path $hp 'rw-link.txt')); [void](Remove-VoidTree $hp)
+[IO.File]::Delete((Join-Path $hp 'ro-link.txt')); [IO.File]::Delete((Join-Path $hp 'rw-link.txt')); [void](Remove-TestTree $hp)
 [IO.File]::SetAttributes($roTarget, [IO.FileAttributes]::Normal)
 # Ownership is verified through each item's handle before anything is deleted
 $ow = (New-VoidTempFolder).Path; Set-Content (Join-Path $ow 'foreign.txt') 'x'; New-Item -ItemType Directory (Join-Path $ow 'foreign-dir') | Out-Null; Set-Content (Join-Path $ow 'foreign-dir/inner.txt') 'x'; Set-Content (Join-Path $ow 'mine.txt') 'x'
 & chown 4321 (Join-Path $ow 'foreign.txt'); & chown 4321 (Join-Path $ow 'foreign-dir')
-$del = Remove-VoidTree $ow
+$del = Remove-TestTree $ow
 T ((Test-Path (Join-Path $ow 'foreign.txt')) -and (Test-Path (Join-Path $ow 'foreign-dir/inner.txt')) -and -not (Test-Path (Join-Path $ow 'mine.txt')) -and @($del.Problems | Where-Object { $_ -match 'owned by uid 4321' }).Count -eq 2) "H3 a file and a folder owned by another account are left untouched (contents included) and reported ($(@($del.Problems) -join ' | '))"
-& chown -R 0 $ow; [void](Remove-VoidTree $ow)
+& chown -R 0 $ow; [void](Remove-TestTree $ow)
 # A special file (a named pipe) is not a regular file: left
 $sf = (New-VoidTempFolder).Path; & mkfifo (Join-Path $sf 'pipe'); Set-Content (Join-Path $sf 'ok.txt') 'x'
-$del = Remove-VoidTree $sf
+$del = Remove-TestTree $sf
 T ((Test-Path (Join-Path $sf 'pipe')) -and -not (Test-Path (Join-Path $sf 'ok.txt')) -and (@($del.Problems) -join ' ') -match 'not a regular file') "H3 a named pipe is left in place and reported (never opened for reading) ($(@($del.Problems) -join ' | '))"
-[IO.File]::Delete((Join-Path $sf 'pipe')); [void](Remove-VoidTree $sf)
+[IO.File]::Delete((Join-Path $sf 'pipe')); [void](Remove-TestTree $sf)
 # Something that vanishes before it can be opened: reported, nothing else affected
 $vn = (New-VoidTempFolder).Path; Set-Content (Join-Path $vn 'gone.txt') 'x'; Set-Content (Join-Path $vn 'ok.txt') 'x'
-$del = Remove-VoidTree $vn -TestHook { param($Phase, $P) if ($Phase -eq 'before-open' -and $P -like '*gone.txt') { [IO.File]::Delete($P) } }
+$del = Remove-TestTree $vn -TestHook { param($Phase, $P) if ($Phase -eq 'before-open' -and $P -like '*gone.txt') { [IO.File]::Delete($P) } }
 T (-not $del.Ok -and (@($del.Problems) -join ' ') -match 'gone\.txt could not be opened safely' -and -not (Test-Path (Join-Path $vn 'ok.txt'))) "H3 an item that cannot be opened is reported and nothing is assumed about it ($(@($del.Problems) -join ' | '))"
-[void](Remove-VoidTree $vn)
+[void](Remove-TestTree $vn)
 # If the native helper cannot be used, cleanup is REFUSED: nothing is deleted
 $nf = (New-VoidTempFolder).Path; Set-Content (Join-Path $nf 'keep.txt') 'x'
 $realInit = ${function:Initialize-VoidNative}
 Set-Item function:Initialize-VoidNative { 'the safe-delete helper could not be loaded (simulated)' }
-try { $del = Remove-VoidTree $nf } finally { Set-Item function:Initialize-VoidNative $realInit }
+try { $del = Remove-TestTree $nf } finally { Set-Item function:Initialize-VoidNative $realInit }
 T (-not $del.Ok -and (Test-Path (Join-Path $nf 'keep.txt')) -and (@($del.Problems) -join ' ') -match 'nothing was deleted') "H3 the native helper cannot be loaded: cleanup refused, nothing deleted ($(@($del.Problems) -join ' | '))"
-$pr = @([VoidSafeTree]::Delete($nf, [string[]]@([VoidSafeTree]::UnixEuid()), 'Mips', $null))
+$pr = @([VoidSafeTree]::Delete($nf, [string[]]@([VoidSafeTree]::UnixEuid()), 'Mips', (Get-VoidPathIdentity $nf), $null))
 T ((Test-Path (Join-Path $nf 'keep.txt')) -and ($pr -join ' ') -match 'nothing was deleted') "H3 an unsupported processor type: cleanup refused, nothing deleted ($($pr -join ' | '))"
-$pr = @([VoidSafeTree]::Delete($nf, [string[]]@('99999'), 'X64', $null))
+$pr = @([VoidSafeTree]::Delete($nf, [string[]]@('99999'), 'X64', (Get-VoidPathIdentity $nf), $null))
 T ((Test-Path (Join-Path $nf 'keep.txt')) -and ($pr -join ' ') -match 'owned by uid') "H3 the top folder itself owned by an untrusted account: nothing deleted ($($pr -join ' | '))"
-[void](Remove-VoidTree $nf)
+[void](Remove-TestTree $nf)
 
-# ---- H3g. The native helper: one safe handle per item on Windows, C# 5 for Windows PowerShell 5.1 ----
+# ---- H3g. The native helper on Windows: opened relative to the parent, identity-checked, owner + DACL checked, C# 5 ----
 $ns = $script:VoidNativeSource
 $winPart = $ns.Substring($ns.IndexOf('// ---------------- Windows'), $ns.IndexOf('// ---------------- Linux') - $ns.IndexOf('// ---------------- Windows'))
-T ($winPart -match 'FILE_SHARE_READ \| FILE_SHARE_WRITE, IntPtr\.Zero, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS \| FILE_FLAG_OPEN_REPARSE_POINT' -and $winPart -notmatch 'FILE_SHARE_DELETE \|' -and $winPart -notmatch 'FILE_SHARE_DELETE =') 'H3 Windows: every item is opened as itself (OPEN_REPARSE_POINT, never followed) and WITHOUT FILE_SHARE_DELETE (it cannot be renamed, moved or deleted while open)'
-T ($winPart -match 'GetFileInformationByHandleEx\(dir, cls, buf' -and $winPart -notmatch 'Directory\.GetFileSystemEntries|Directory\.Enumerate|FindFirstFile|GetFiles\(|GetDirectories\(') 'H3 Windows: a folder is listed THROUGH ITS OPEN, CHECKED HANDLE (no path is listed)'
-T ($winPart -match 'if \(!WinCheck\(h, child, folder, out info\)\)' -and $winPart -match 'SetFileInformationByHandle\(h, FileBasicInfoClass' -and $winPart -match 'WinDispose\(h, child\)' -and $winPart -match 'FileDispositionInfoClass, new byte\[\] \{ 1 \}' -and $winPart -notmatch 'File\.Delete|Directory\.Delete|DeleteFileW|RemoveDirectoryW|SetAttributes\(') 'H3 Windows: attributes, hard-link count, owner and final path are read through the handle that then clears read-only and deletes (FileDispositionInfo); no delete by name anywhere'
-T ($winPart -match 'info\.Links != 1' -and $winPart -match 'WinOwner\(h\)' -and $winPart -match '!IsTrusted\(owner\)' -and $winPart -match 'WinFinalPath\(h\)' -and $winPart -match '\(info\.Attr & ATTR_REPARSE\) != 0') 'H3 Windows: links, untrusted owners, unexpected final paths and files with other hard links are left in place'
+$clearPart = $winPart.Substring($winPart.IndexOf('static bool WinClear('))
+T ($winPart -match 'oa\.RootDirectory = parent\.DangerousGetHandle\(\); oa\.ObjectName = us' -and $winPart -match 'NtCreateFile\(out h, Access\(folder\), ref oa' -and $winPart -match 'FILE_OPEN_REPARSE_POINT \| FILE_OPEN_FOR_BACKUP_INTENT' -and $winPart -match 'FILE_SHARE_READ \| FILE_SHARE_WRITE, FILE_OPEN, options' -and $winPart -notmatch 'FILE_SHARE_DELETE \|') 'H3 Windows: every item inside the tree is opened RELATIVE TO ITS PARENT''S OPEN HANDLE (NtCreateFile, RootDirectory), as itself, never created, never shared for deletion'
+T ($clearPart -match 'WinOpenRelative\(dir, names\[i\], folder, child\)' -and $clearPart -notmatch 'CreateFileW' -and $clearPart -notmatch 'WinOpen\(') 'H3 Windows: no item inside the tree is opened by a constructed path (only the top folder is opened by path, then checked against its recorded identity)'
+T ($clearPart -match 'FileIdBothDirectoryRestartInfoClass' -and $clearPart -match 'BitConverter\.ToUInt64\(buf, off \+ DirFileId\)' -and $winPart -match 'WinId\(info\) != listedId' -and $winPart -match 'listedId\.EndsWith\(":0000000000000000"\)') 'H3 Windows: the listing gives each entry''s file ID; the opened item must have that ID on the same volume (an ID of 0 cannot be verified: refused)'
+T ($winPart -match 'if \(WinId\(info\) != expectedId\)' -and $winPart -match 'if \(expectedId\.Length == 0\)') 'H3 Windows: the top folder must have the identity recorded when it was created, and nothing is deleted without one'
+T ($winPart -match 'string sec = WinSecurityProblem\(h\)' -and $winPart -match 'OWNER_SECURITY_INFORMATION \| DACL_SECURITY_INFORMATION' -and $winPart -match 'return EvaluateAcl\(acl, trusted\)' -and $winPart -match 'with anything inside it') 'H3 Windows: every item''s owner AND whole access list are read through its handle and checked before it is listed or deleted; a failing folder is left with its contents'
+T ($clearPart -match 'SetFileInformationByHandle\(h, FileBasicInfoClass' -and $clearPart -match 'WinDispose\(h, child\)' -and $winPart -match 'FileDispositionInfoClass, new byte\[\] \{ 1 \}' -and $winPart -notmatch 'File\.Delete|Directory\.Delete|DeleteFileW|RemoveDirectoryW|SetAttributes\(') 'H3 Windows: read-only is cleared and the item deleted through the same verified handle (FileDispositionInfo); no delete by name anywhere'
 $lx = $ns.Substring($ns.IndexOf('// ---------------- Linux'))
-T ($lx -match 'O_NOFOLLOW' -and $lx -match 'UnixList\(dirfd' -and $lx -match 'SameObject\(now, checkedObj\)' -and $lx -notmatch 'File\.Delete|Directory\.Delete') 'H3 Linux: everything relative to an open folder descriptor; a name is removed only if it is still the checked object'
+T ($lx -match 'O_NOFOLLOW' -and $lx -match 'inos\.Add\(BitConverter\.ToUInt64\(buf, off\)\)' -and $lx -match 's\.Ino != listedIno' -and $lx -match 'SameObject\(now, checkedObj\)' -and $lx -match '\(s\.Mode & 0x12\) != 0' -and $lx -notmatch 'File\.Delete|Directory\.Delete') 'H3 Linux: relative to the open parent; the opened item must have the inode the listing named; nobody else may write to it; a name is removed only if still the checked object'
 $layoutSrc = $ns -replace '\bVoidSafeTree\b', 'VoidSafeTreeLayoutCheck' -replace '\bVoidTokenOwner\b', 'VoidTokenOwnerLayoutCheck'
 $lcOk = $false; $lcDetail = ''
 try {
     Add-Type -TypeDefinition $layoutSrc
-    $info = [VoidSafeTreeLayoutCheck].GetNestedType('Info'); $basic = [VoidSafeTreeLayoutCheck].GetNestedType('BasicInfo')
-    $size = [Runtime.InteropServices.Marshal]::SizeOf([type]$info); $off = [Runtime.InteropServices.Marshal]::OffsetOf([type]$info, 'Links').ToInt32()
-    $bsize = [Runtime.InteropServices.Marshal]::SizeOf([type]$basic); $boff = [Runtime.InteropServices.Marshal]::OffsetOf([type]$basic, 'Attr').ToInt32()
-    $lcOk = ($size -eq 52 -and $off -eq 40 -and $bsize -eq 40 -and $boff -eq 32); $lcDetail = "BY_HANDLE_FILE_INFORMATION $size bytes, links at $off; FILE_BASIC_INFO $bsize bytes, attributes at $boff"
+    $M_ = [Runtime.InteropServices.Marshal]
+    $info = [VoidSafeTreeLayoutCheck].GetNestedType('Info'); $basic = [VoidSafeTreeLayoutCheck].GetNestedType('BasicInfo'); $idb = [VoidSafeTreeLayoutCheck].GetNestedType('IdBothDirInfo')
+    $oa = [VoidSafeTreeLayoutCheck].GetNestedType('ObjectAttributes'); $us = [VoidSafeTreeLayoutCheck].GetNestedType('UnicodeString')
+    $v = @{ InfoSize = $M_::SizeOf([type]$info); Links = $M_::OffsetOf([type]$info, 'Links').ToInt32(); BasicSize = $M_::SizeOf([type]$basic); BasicAttr = $M_::OffsetOf([type]$basic, 'Attr').ToInt32()
+            DirAttr = $M_::OffsetOf([type]$idb, 'Attr').ToInt32(); DirNameLen = $M_::OffsetOf([type]$idb, 'NameLength').ToInt32(); DirFileId = $M_::OffsetOf([type]$idb, 'FileId').ToInt32(); DirName = $M_::SizeOf([type]$idb)
+            OaSize = $M_::SizeOf([type]$oa); UsSize = $M_::SizeOf([type]$us) }
+    $lcOk = ($v.InfoSize -eq 52 -and $v.Links -eq 40 -and $v.BasicSize -eq 40 -and $v.BasicAttr -eq 32 -and $v.DirAttr -eq [VoidSafeTreeLayoutCheck]::DirAttr -and $v.DirNameLen -eq [VoidSafeTreeLayoutCheck]::DirNameLen -and $v.DirFileId -eq [VoidSafeTreeLayoutCheck]::DirFileId -and $v.DirName -eq [VoidSafeTreeLayoutCheck]::DirName -and $v.DirFileId -eq 96 -and $v.DirName -eq 104 -and $v.OaSize -eq 48 -and $v.UsSize -eq 16)
+    $lcDetail = "BY_HANDLE_FILE_INFORMATION $($v.InfoSize)/links@$($v.Links); FILE_BASIC_INFO $($v.BasicSize)/attr@$($v.BasicAttr); FILE_ID_BOTH_DIR_INFO attr@$($v.DirAttr) namelen@$($v.DirNameLen) fileid@$($v.DirFileId) name@$($v.DirName); OBJECT_ATTRIBUTES $($v.OaSize); UNICODE_STRING $($v.UsSize) (64-bit)"
 } catch { $lcDetail = $_.Exception.Message }
-T $lcOk "H3 the Windows structures match Windows' layouts: $lcDetail"
-T ($ns -match 'DirNext = 0, DirAttr = 56, DirNameLen = 60, DirName = 68' -and $ns -match 'FileFullDirectoryInfoClass = 14, FileFullDirectoryRestartInfoClass = 15' -and $ns -match 'FileDispositionInfoClass = 4' -and $ns -match 'TokenOwner = 4, WinBuiltinAdministratorsSid = 26') 'H3 the Windows constants are the documented ones (FILE_FULL_DIR_INFO offsets 0/56/60/68, info classes 14/15/4/0, TokenOwner 4, Administrators SID 26)'
+T $lcOk "H3 the Windows structures match Windows' layouts and the offsets the listing is read with: $lcDetail"
+T ($ns -match 'FileIdBothDirectoryInfoClass = 10, FileIdBothDirectoryRestartInfoClass = 11' -and $ns -match 'FileDispositionInfoClass = 4' -and $ns -match 'FILE_OPEN = 1, FILE_DIRECTORY_FILE = 0x1, FILE_SYNCHRONOUS_IO_NONALERT = 0x20, FILE_NON_DIRECTORY_FILE = 0x40, FILE_OPEN_FOR_BACKUP_INTENT = 0x4000, FILE_OPEN_REPARSE_POINT = 0x00200000, OBJ_CASE_INSENSITIVE = 0x40' -and $ns -match 'TokenOwner = 4') 'H3 the Windows constants are the documented ones (info classes 10/11/4/0, NtCreateFile FILE_OPEN and options, TokenOwner 4)'
+
+# ---- H3h. The access-list check (pure code, so it runs here on synthetic Windows DACLs) ----
+function ConvertTo-SidBytes([string]$Sid) {
+    $p = $Sid.Split('-'); $subs = @($p[3..($p.Count - 1)] | ForEach-Object { [uint32]$_ })
+    $b = New-Object System.Collections.Generic.List[byte]; $b.Add(1); $b.Add([byte]$subs.Count)
+    $auth = [uint64]$p[2]; for ($i = 5; $i -ge 0; $i--) { $b.Add([byte](($auth -shr (8 * $i)) -band 0xFF)) }
+    foreach ($x in $subs) { $b.AddRange([BitConverter]::GetBytes([uint32]$x)) }
+    return ,$b.ToArray()
+}
+function New-TestAce([byte]$Type, [byte]$Flags, [uint32]$Mask, [string]$Sid) {
+    $sb = ConvertTo-SidBytes $Sid; $len = 8 + $sb.Length
+    $a = New-Object System.Collections.Generic.List[byte]; $a.Add($Type); $a.Add($Flags); $a.AddRange([BitConverter]::GetBytes([uint16]$len)); $a.AddRange([BitConverter]::GetBytes($Mask)); $a.AddRange($sb)
+    return ,$a.ToArray()
+}
+function New-TestAcl([object[]]$Aces, [int]$CountOverride = -1) {
+    $body = New-Object System.Collections.Generic.List[byte]; foreach ($x in $Aces) { $body.AddRange([byte[]]$x) }
+    $h = New-Object System.Collections.Generic.List[byte]; $h.Add(2); $h.Add(0); $h.AddRange([BitConverter]::GetBytes([uint16](8 + $body.Count)))
+    $h.AddRange([BitConverter]::GetBytes([uint16]$(if ($CountOverride -ge 0) { $CountOverride } else { $Aces.Count }))); $h.AddRange([BitConverter]::GetBytes([uint16]0)); $h.AddRange($body)
+    return ,$h.ToArray()
+}
+$trustedW = [string[]]@('S-1-5-32-544', 'S-1-5-18')
+$FC = [uint32]0x1F01FF; $RX = [uint32]0x1200A9; $MOD = [uint32]0x1301BF
+T ((([VoidSafeTree]::SidToString((ConvertTo-SidBytes 'S-1-5-32-544'), 0)) -eq 'S-1-5-32-544') -and ([VoidSafeTree]::SidToString((ConvertTo-SidBytes "$M-1001"), 0)) -eq "$M-1001" -and ([VoidSafeTree]::SidToString((ConvertTo-SidBytes 'S-1-3-4'), 0)) -eq 'S-1-3-4' -and $null -eq [VoidSafeTree]::SidToString([byte[]]@(1, 5, 0), 0)) 'H3 binary SIDs are read correctly (and a truncated one is rejected)'
+$aclCases = @(
+    @{ D = "the engine's LioTweaks list (SYSTEM full, Administrators full, Users read)"; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-18'), (New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 3 $RX 'S-1-5-32-545'))); Ok = $true },
+    @{ D = 'the test folder list (Administrators, SYSTEM, OWNER RIGHTS read)'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 3 $FC 'S-1-5-18'), (New-TestAce 0 3 ([uint32]0x1200A9) 'S-1-3-4'))); Ok = $true },
+    @{ D = 'a deny entry for Users (only takes rights away)'; Acl = (New-TestAcl @((New-TestAce 1 0 $MOD 'S-1-5-32-545'), (New-TestAce 0 3 $FC 'S-1-5-32-544'))); Ok = $true },
+    @{ D = 'Users may modify'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 3 $MOD 'S-1-5-32-545'))); Ok = $false; Why = 'S-1-5-32-545' },
+    @{ D = 'the person''s own account may write'; Acl = (New-TestAcl @((New-TestAce 0 0 ([uint32]0x2) "$M-1001"))); Ok = $false; Why = "$M-1001" },
+    @{ D = 'Everyone has GENERIC_ALL'; Acl = (New-TestAcl @((New-TestAce 0 0 ([uint32]0x10000000) 'S-1-1-0'))); Ok = $false; Why = 'S-1-1-0' },
+    @{ D = 'CREATOR OWNER full control (inherit-only)'; Acl = (New-TestAcl @((New-TestAce 0 0x0B $FC 'S-1-3-0'))); Ok = $false; Why = 'S-1-3-0' },
+    @{ D = 'OWNER RIGHTS may change permissions (WRITE_DAC)'; Acl = (New-TestAcl @((New-TestAce 0 3 ([uint32]0x40000) 'S-1-3-4'))); Ok = $false; Why = 'S-1-3-4' },
+    @{ D = 'Authenticated Users may delete'; Acl = (New-TestAcl @((New-TestAce 0 0 ([uint32]0x10000) 'S-1-5-11'))); Ok = $false; Why = 'S-1-5-11' },
+    @{ D = 'MAXIMUM_ALLOWED for Users'; Acl = (New-TestAcl @((New-TestAce 0 0 ([uint32]0x02000000) 'S-1-5-32-545'))); Ok = $false; Why = 'S-1-5-32-545' },
+    @{ D = 'an object entry type that cannot be checked'; Acl = (New-TestAcl @((New-TestAce 5 0 $RX 'S-1-5-32-545'))); Ok = $false; Why = 'type 5' },
+    @{ D = 'no access list at all (NULL DACL)'; Acl = $null; Ok = $false; Why = 'no access list' },
+    @{ D = 'a list claiming more entries than it holds'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544')) 3); Ok = $false; Why = 'malformed' })
+foreach ($c in $aclCases) {
+    $res = [VoidSafeTree]::EvaluateAcl([byte[]]$c.Acl, $trustedW)
+    $ok = if ($c.Ok) { $null -eq $res } else { $null -ne $res -and $res -match [regex]::Escape($c.Why) }
+    T $ok "H3 access list: $($c.D) -> $(if ($c.Ok) { 'accepted' } else { 'REFUSED' }) ($res)"
+}
 # Windows PowerShell 5.1 compiles Add-Type code as C# 5: compile the helper at C# 5 and look for newer-language errors
 $cs5 = @()
 try {

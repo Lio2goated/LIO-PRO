@@ -10,10 +10,10 @@
     Test-VoidTempFolder       is a path exactly a fresh, protected void-compat-<GUID> folder directly inside a safe system
                               temp folder? Any error means "not trusted".
     New-VoidTempFolder        create one with restrictive permissions from the first moment, and check it
-    Remove-VoidTree           delete a folder tree through a native helper that checks and lists every folder, and checks
-                              and deletes every file, through ONE safe handle (no link is ever followed, nothing open can be
-                              renamed or swapped, files with other hard links and items with untrusted owners are left)
-    Set-VoidDefaultOwnerAdministrators   Windows: make Administrators the owner of everything this process creates
+    Remove-VoidTree           delete exactly the folder New-VoidTempFolder created (recorded identity) through a native helper
+                              that opens every item relative to its parent's handle, verifies it is the item the listing
+                              named, checks owner and permissions, and lists/deletes through that same handle
+    Enter-/Exit-VoidAdminDefaultOwner   Windows: save this process's default owner, make it Administrators, restore it
     Get-VoidV1FolderProblem   capture-on-windows.ps1: LOCALAPPDATA must be valid and its LioTweaks folder unused
     Get-VoidExistingDataProblem   refuse to work in a folder that already holds data (it is never erased)
 #>
@@ -248,29 +248,32 @@ function New-VoidTempFolder {
         return @{ Ok = $false; Path = $null; Problem = "could not create the protected folder ${path}: $why" }
     }
     $v = Test-VoidTempFolder $path -RequireEmpty -RequireProtected
-    if (-not $v.Ok) {
+    # Its identity (volume + file ID, or device + inode) is recorded now: cleanup deletes only this exact folder
+    $id = if ($v.Ok) { Get-VoidPathIdentity $v.Full } else { $null }
+    if (-not $v.Ok -or -not $id) {
         # It is the empty folder this call just made: remove only that (not recursive, and never a link)
         if (-not (Test-VoidReparsePoint $path)) { try { [IO.Directory]::Delete($path, $false) } catch { } }
-        return @{ Ok = $false; Path = $null; Problem = $v.Problem }
+        return @{ Ok = $false; Path = $null; Identity = $null; Problem = $(if (-not $v.Ok) { $v.Problem } else { "the identity of $path could not be recorded, so it could never be safely deleted; nothing was kept" }) }
     }
-    return @{ Ok = $true; Path = $v.Full; Problem = $null }
+    return @{ Ok = $true; Path = $v.Full; Identity = $id; Problem = $null }
 }
 
 # ---------------- link-safe delete (native helper) ----------------
-# Cleanup is done by a small native helper (C# 5, so Windows PowerShell 5.1 can compile it) that never works through
-# paths it has not just opened safely:
-#   Windows: every folder and file is opened with FILE_FLAG_OPEN_REPARSE_POINT (a link is opened as the link itself, never
-#     followed) and WITHOUT FILE_SHARE_DELETE, so while the handle is open nobody can rename, move, replace or delete it.
-#     A folder is checked through its handle (not a link, really a folder, owner Administrators or SYSTEM, and its final
-#     path is exactly where it should be) and then listed THROUGH THE SAME HANDLE (GetFileInformationByHandleEx), so there
-#     is no gap between checking and listing. A file is checked through its handle (not a link, one hard link, trusted
-#     owner, expected final path), its read-only flag is cleared through that handle, and it is deleted through that same
-#     handle (FileDispositionInfo). Folders are deleted the same way, only when empty.
-#   Linux (where the tests run): every step is relative to an open folder descriptor (openat/statx/unlinkat with
-#     O_NOFOLLOW), a file is checked through its own descriptor, and the name is removed only if it still refers to
-#     exactly the object that was checked (same device and inode).
-# Anything that cannot be opened or checked this way is left in place and reported. If the helper cannot be loaded, or
-# the system is neither Windows nor Linux (x64/Arm64), cleanup is refused: nothing is deleted.
+# Cleanup is done by a small native helper (C# 5, so Windows PowerShell 5.1 can compile it). It never opens anything
+# inside the tree by a path it has built:
+#   Windows: the top folder is opened by path once and must have the identity (volume serial + file ID) recorded when it
+#     was created. Every item inside is opened RELATIVE TO ITS PARENT'S OPEN HANDLE (NtCreateFile with RootDirectory),
+#     by the name the parent's listing returned, as itself (FILE_OPEN_REPARSE_POINT, never followed) and without
+#     FILE_SHARE_DELETE (it cannot be renamed, moved or deleted while open). The opened item must be exactly the object
+#     the listing named: same file ID (FileIdBothDirectoryInfo) and same volume as its parent. Then, through that handle:
+#     not a link, the right kind, its owner AND its whole access list (DACL) must be safe (owner Administrators or
+#     SYSTEM; nobody else may do more than read), files must have one hard link. A folder is listed through that same
+#     handle; a file's read-only flag is cleared and the file deleted through that same handle (FileDispositionInfo).
+#   Linux (where the tests run): the same rules with openat/statx/unlinkat relative to the open parent descriptor; the
+#     opened item must have the inode the listing (getdents64) named, on the parent's device; nobody but this account
+#     may write to it (mode); a name is removed only if it still refers to the checked object.
+# Anything whose identity, owner or permissions cannot be verified is left untouched and reported (a folder's contents
+# too). If the helper cannot be loaded, or the system is neither Windows nor Linux (x64/Arm64), nothing is deleted.
 $script:VoidNativeSource = @'
 using System;
 using System.Collections.Generic;
@@ -287,54 +290,113 @@ public static class VoidSafeTree
     static string[] trusted;
     static void Problem(string s) { problems.Add(s); }
     static void Hook(string phase, string path) { if (hook != null) hook(phase, path); }
-    static bool IsTrusted(string owner) { foreach (string t in trusted) { if (string.Equals(t, owner, StringComparison.OrdinalIgnoreCase)) return true; } return false; }
+    static bool IsTrustedIn(string sid, string[] list) { foreach (string t in list) { if (string.Equals(t, sid, StringComparison.OrdinalIgnoreCase)) return true; } return false; }
+
+    // Rights anyone other than Administrators/SYSTEM may hold on an item in the tree: read data/list, read extended
+    // attributes, execute/traverse, read attributes, read permissions, synchronize, generic read, generic execute.
+    public const uint ReadOnlyRights = 0x1 | 0x8 | 0x20 | 0x80 | 0x20000 | 0x100000 | 0x80000000 | 0x20000000;
+
+    // A binary SID as text (S-R-A-S1-S2...). Null if malformed.
+    public static string SidToString(byte[] b, int off)
+    {
+        if (b == null || off < 0 || b.Length < off + 8) return null;
+        int n = b[off + 1];
+        if (b[off] != 1 || n > 15 || b.Length < off + 8 + 4 * n) return null;
+        long auth = 0; for (int i = 0; i < 6; i++) auth = (auth << 8) | b[off + 2 + i];
+        StringBuilder sb = new StringBuilder("S-1-" + auth);
+        for (int i = 0; i < n; i++) sb.Append("-" + BitConverter.ToUInt32(b, off + 8 + 4 * i));
+        return sb.ToString();
+    }
+    // Checks a binary DACL. Returns null when only the trusted SIDs may do more than read; otherwise the problem.
+    // A missing DACL (anyone may do anything), an entry type that cannot be checked, or a malformed list is a problem.
+    // Deny entries only take rights away, so they are accepted. Inherit-only entries are checked too (they decide what
+    // anything created inside gets).
+    public static string EvaluateAcl(byte[] acl, string[] trustedSids)
+    {
+        if (acl == null) return "has no access list (anyone may change it)";
+        if (acl.Length < 8) return "has a malformed access list";
+        int size = BitConverter.ToUInt16(acl, 2), count = BitConverter.ToUInt16(acl, 4);
+        if (size > acl.Length || size < 8) return "has a malformed access list";
+        int off = 8;
+        for (int i = 0; i < count; i++)
+        {
+            if (off + 8 > size) return "has a malformed access list";
+            byte type = acl[off]; int aceSize = BitConverter.ToUInt16(acl, off + 2);
+            if (aceSize < 8 || off + aceSize > size) return "has a malformed access list";
+            if (type == 1) { off += aceSize; continue; }                      // ACCESS_DENIED_ACE
+            if (type != 0) return "has an access entry of type " + type + " that cannot be checked";
+            uint mask = BitConverter.ToUInt32(acl, off + 4);
+            byte[] sidBytes = new byte[aceSize - 8]; Array.Copy(acl, off + 8, sidBytes, 0, aceSize - 8);
+            string sid = SidToString(sidBytes, 0);
+            if (sid == null) return "has a malformed access entry";
+            if (!IsTrustedIn(sid, trustedSids) && (mask & ~ReadOnlyRights) != 0) return "gives " + sid + " rights 0x" + mask.ToString("X8") + " (more than reading)";
+            off += aceSize;
+        }
+        return null;
+    }
 
     // Deletes the folder tree at root. trustedOwners: Windows SIDs, or Linux uids as text. unixArch: "X64" or "Arm64"
-    // (ignored on Windows). testHook (tests only) is called with ("before-open" | "after-check" | "before-delete", path).
-    public static string[] Delete(string root, string[] trustedOwners, string unixArch, Action<string, string> testHook)
+    // (ignored on Windows). expectedRootIdentity: what Identity() returned when the folder was created ("" = not checked).
+    // testHook (tests only) is called with ("before-open" | "after-check" | "before-delete", path).
+    public static string[] Delete(string root, string[] trustedOwners, string unixArch, string expectedRootIdentity, Action<string, string> testHook)
     {
         problems = new List<string>(); hook = testHook; trusted = trustedOwners ?? new string[0];
         try
         {
-            if (Path.DirectorySeparatorChar == '\\') WinDeleteRoot(root);
-            else if (Directory.Exists("/proc/self/fd") && SetUnixArch(unixArch)) UnixDeleteRoot(root);
+            if (Path.DirectorySeparatorChar == '\\') WinDeleteRoot(root, expectedRootIdentity ?? "");
+            else if (Directory.Exists("/proc/self/fd") && SetUnixArch(unixArch)) UnixDeleteRoot(root, expectedRootIdentity ?? "");
             else Problem("safe cleanup is only available on Windows and on Linux (x64 or Arm64); nothing was deleted");
         }
         catch (Exception e) { Problem("cleanup stopped (" + e.GetType().Name + ": " + e.Message + "); what was not yet deleted is left in place"); }
         return problems.ToArray();
+    }
+    // The identity of a folder (Windows: volume serial and file ID; Linux: device and inode), or null.
+    public static string Identity(string path, string unixArch)
+    {
+        if (Path.DirectorySeparatorChar == '\\')
+        {
+            SafeFileHandle h = CreateFileW(@"\\?\" + Path.GetFullPath(path).TrimEnd('\\'), FILE_READ_ATTRIBUTES | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, IntPtr.Zero);
+            if (h.IsInvalid) { h.Dispose(); return null; }
+            using (h) { Info info; if (!GetFileInformationByHandle(h, out info) || (info.Attr & ATTR_REPARSE) != 0) return null; return WinId(info); }
+        }
+        if (!Directory.Exists("/proc/self/fd") || !SetUnixArch(unixArch)) return null;
+        St s = Statx(AT_FDCWD, Path.GetFullPath(path), AT_SYMLINK_NOFOLLOW);
+        if (s == null || s.Type == S_IFLNK) return null;
+        return UnixId(s);
     }
 
     // ---------------- Windows ----------------
     const uint FILE_LIST_DIRECTORY = 0x1, FILE_READ_ATTRIBUTES = 0x80, FILE_WRITE_ATTRIBUTES = 0x100, DELETE = 0x10000, READ_CONTROL = 0x20000, SYNCHRONIZE = 0x100000;
     const uint FILE_SHARE_READ = 0x1, FILE_SHARE_WRITE = 0x2;          // never FILE_SHARE_DELETE (0x4): nobody may rename or delete what is open
     const uint OPEN_EXISTING = 3, FILE_FLAG_BACKUP_SEMANTICS = 0x02000000, FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000;
+    // NtCreateFile: open (never create) relative to the parent handle, as itself, synchronously
+    const uint FILE_OPEN = 1, FILE_DIRECTORY_FILE = 0x1, FILE_SYNCHRONOUS_IO_NONALERT = 0x20, FILE_NON_DIRECTORY_FILE = 0x40, FILE_OPEN_FOR_BACKUP_INTENT = 0x4000, FILE_OPEN_REPARSE_POINT = 0x00200000, OBJ_CASE_INSENSITIVE = 0x40;
     const uint ATTR_READONLY = 0x1, ATTR_DIRECTORY = 0x10, ATTR_NORMAL = 0x80, ATTR_REPARSE = 0x400;
-    const int FileBasicInfoClass = 0, FileDispositionInfoClass = 4, FileFullDirectoryInfoClass = 14, FileFullDirectoryRestartInfoClass = 15;
-    // FILE_FULL_DIR_INFO: NextEntryOffset @0, FileAttributes @56, FileNameLength (bytes) @60, FileName @68
-    const int DirNext = 0, DirAttr = 56, DirNameLen = 60, DirName = 68;
+    const int FileBasicInfoClass = 0, FileDispositionInfoClass = 4, FileIdBothDirectoryInfoClass = 10, FileIdBothDirectoryRestartInfoClass = 11;
+    // FILE_ID_BOTH_DIR_INFO: NextEntryOffset @0, FileAttributes @56, FileNameLength (bytes) @60, FileId @96, FileName @104
+    public const int DirNext = 0, DirAttr = 56, DirNameLen = 60, DirFileId = 96, DirName = 104;
+    const uint OWNER_SECURITY_INFORMATION = 0x1, DACL_SECURITY_INFORMATION = 0x4; const int SE_FILE_OBJECT = 1;
 
     // BY_HANDLE_FILE_INFORMATION: 13 DWORDs (each FILETIME is two DWORDs), 52 bytes, nNumberOfLinks at offset 40
     [StructLayout(LayoutKind.Sequential)] public struct Info { public uint Attr, CreatedLow, CreatedHigh, AccessedLow, AccessedHigh, WrittenLow, WrittenHigh, Vol, SizeHigh, SizeLow, Links, IdHigh, IdLow; }
     // FILE_BASIC_INFO: four LARGE_INTEGER times (0 = leave unchanged) and the attributes, 40 bytes
     [StructLayout(LayoutKind.Sequential)] public struct BasicInfo { public long Created, Accessed, Written, Changed; public uint Attr; }
+    // FILE_ID_BOTH_DIR_INFO up to FileName (layout check only; the listing is read with the Dir* offsets above)
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct IdBothDirInfo { public uint Next, Index; public long Created, Accessed, Written, Changed, EndOfFile, Allocation; public uint Attr, NameLength, EaSize; public byte ShortNameLength; [MarshalAs(UnmanagedType.ByValArray, SizeConst = 12)] public char[] ShortName; public long FileId; }
+    [StructLayout(LayoutKind.Sequential)] public struct UnicodeString { public ushort Length, MaximumLength; public IntPtr Buffer; }
+    [StructLayout(LayoutKind.Sequential)] public struct ObjectAttributes { public int Length; public IntPtr RootDirectory; public IntPtr ObjectName; public uint Attributes; public IntPtr SecurityDescriptor; public IntPtr SecurityQualityOfService; }
+    [StructLayout(LayoutKind.Sequential)] public struct IoStatusBlock { public IntPtr Status; public IntPtr Information; }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr sa, uint disposition, uint flags, IntPtr template);
+    [DllImport("ntdll.dll")] static extern int NtCreateFile(out SafeFileHandle handle, uint access, ref ObjectAttributes oa, out IoStatusBlock io, IntPtr allocationSize, uint fileAttributes, uint share, uint disposition, uint options, IntPtr ea, uint eaLength);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetFileInformationByHandle(SafeFileHandle h, out Info info);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int cls, byte[] buf, uint size);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetFileInformationByHandle(SafeFileHandle h, int cls, byte[] buf, uint size);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern uint GetFinalPathNameByHandleW(SafeFileHandle h, StringBuilder buf, uint size, uint flags);
-    [DllImport("advapi32.dll", SetLastError = true)] static extern uint GetSecurityInfo(SafeFileHandle h, int objectType, uint info, out IntPtr owner, IntPtr group, IntPtr dacl, IntPtr sacl, out IntPtr sd);
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ConvertSidToStringSidW(IntPtr sid, out IntPtr text);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern uint GetSecurityInfo(SafeFileHandle h, int objectType, uint info, out IntPtr owner, out IntPtr group, out IntPtr dacl, out IntPtr sacl, out IntPtr sd);
     [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr mem);
 
-    static SafeFileHandle WinOpen(string path, bool folder)
-    {
-        uint access = folder ? (FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | READ_CONTROL | DELETE | SYNCHRONIZE)
-                             : (FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | READ_CONTROL | DELETE | SYNCHRONIZE);
-        SafeFileHandle h = CreateFileW(path, access, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, IntPtr.Zero);
-        if (h.IsInvalid) { Problem(path + " could not be opened safely (Windows error " + Marshal.GetLastWin32Error() + "); left in place"); h.Dispose(); return null; }
-        return h;
-    }
+    static string WinId(Info i) { return i.Vol.ToString("X8") + ":" + i.IdHigh.ToString("X8") + i.IdLow.ToString("X8"); }
     static string WinFinalPath(SafeFileHandle h)
     {
         StringBuilder sb = new StringBuilder(1024);
@@ -342,24 +404,61 @@ public static class VoidSafeTree
         if (n == 0 || n >= sb.Capacity) return null;
         return sb.ToString();
     }
-    static string WinOwner(SafeFileHandle h)
+    static uint Access(bool folder) { return folder ? (FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | READ_CONTROL | DELETE | SYNCHRONIZE) : (FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | READ_CONTROL | DELETE | SYNCHRONIZE); }
+    // Opens name INSIDE the folder held by parent (NtCreateFile with RootDirectory = parent): the name is looked up in that
+    // exact folder object, whatever happens to any path above it. Never follows a link; never creates anything.
+    static SafeFileHandle WinOpenRelative(SafeFileHandle parent, string name, bool folder, string display)
     {
-        IntPtr owner, sd, text;
-        if (GetSecurityInfo(h, 1, 1, out owner, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out sd) != 0) return null;
-        try { if (!ConvertSidToStringSidW(owner, out text)) return null; try { return Marshal.PtrToStringUni(text); } finally { LocalFree(text); } }
+        if (name.Length == 0 || name == "." || name == ".." || name.IndexOf('\\') >= 0 || name.IndexOf('/') >= 0) { Problem(display + " has an unusable name; left in place"); return null; }
+        IntPtr nameBuf = Marshal.StringToHGlobalUni(name);
+        IntPtr us = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(UnicodeString)));
+        bool added = false;
+        try
+        {
+            UnicodeString u = new UnicodeString(); u.Length = (ushort)(name.Length * 2); u.MaximumLength = (ushort)(name.Length * 2 + 2); u.Buffer = nameBuf;
+            Marshal.StructureToPtr(u, us, false);
+            parent.DangerousAddRef(ref added);
+            ObjectAttributes oa = new ObjectAttributes();
+            oa.Length = Marshal.SizeOf(typeof(ObjectAttributes)); oa.RootDirectory = parent.DangerousGetHandle(); oa.ObjectName = us; oa.Attributes = OBJ_CASE_INSENSITIVE;
+            IoStatusBlock io; SafeFileHandle h;
+            uint options = FILE_SYNCHRONOUS_IO_NONALERT | FILE_OPEN_REPARSE_POINT | FILE_OPEN_FOR_BACKUP_INTENT | (folder ? FILE_DIRECTORY_FILE : FILE_NON_DIRECTORY_FILE);
+            int status = NtCreateFile(out h, Access(folder), ref oa, out io, IntPtr.Zero, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, FILE_OPEN, options, IntPtr.Zero, 0);
+            if (status != 0 || h == null || h.IsInvalid) { Problem(display + " could not be opened safely inside its folder (NTSTATUS 0x" + status.ToString("X8") + "); left in place"); if (h != null) h.Dispose(); return null; }
+            return h;
+        }
+        finally { if (added) parent.DangerousRelease(); Marshal.FreeHGlobal(us); Marshal.FreeHGlobal(nameBuf); }
+    }
+    // Owner and DACL, read through the handle. Returns null when both are safe.
+    static string WinSecurityProblem(SafeFileHandle h)
+    {
+        IntPtr owner, group, dacl, sacl, sd;
+        if (GetSecurityInfo(h, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, out owner, out group, out dacl, out sacl, out sd) != 0) return "its owner and permissions could not be read";
+        try
+        {
+            if (owner == IntPtr.Zero) return "has no owner";
+            byte[] head = new byte[8]; Marshal.Copy(owner, head, 0, 8);
+            byte[] ownerSid = new byte[8 + 4 * head[1]]; Marshal.Copy(owner, ownerSid, 0, ownerSid.Length);
+            string ownerText = SidToString(ownerSid, 0);
+            if (ownerText == null || !IsTrustedIn(ownerText, trusted)) return "is owned by " + (ownerText ?? "an unknown account") + ", not Administrators or SYSTEM";
+            byte[] acl = null;
+            if (dacl != IntPtr.Zero) { byte[] ah = new byte[8]; Marshal.Copy(dacl, ah, 0, 8); acl = new byte[BitConverter.ToUInt16(ah, 2)]; Marshal.Copy(dacl, acl, 0, acl.Length); }
+            return EvaluateAcl(acl, trusted);
+        }
         finally { LocalFree(sd); }
     }
-    // Everything about an opened item is read through its handle. Returns false (and reports) if it must not be touched.
-    static bool WinCheck(SafeFileHandle h, string expected, bool folder, out Info info)
+    // Everything about an opened item is read through its handle. listedId/parentVol: what the parent's listing named
+    // (null for the top folder, which is checked against its recorded identity instead).
+    static bool WinCheck(SafeFileHandle h, string expectedPath, bool folder, string listedId, out Info info)
     {
-        if (!GetFileInformationByHandle(h, out info)) { Problem(expected + " could not be checked (Windows error " + Marshal.GetLastWin32Error() + "); left in place"); return false; }
-        if ((info.Attr & ATTR_REPARSE) != 0) { Problem(expected + " is a link, junction or other reparse point; it was left in place and nothing it points to was touched"); return false; }
-        if (folder != ((info.Attr & ATTR_DIRECTORY) != 0)) { Problem(expected + (folder ? " is no longer a folder" : " is a folder, not a file") + "; left in place"); return false; }
+        if (!GetFileInformationByHandle(h, out info)) { Problem(expectedPath + " could not be checked (Windows error " + Marshal.GetLastWin32Error() + "); left in place"); return false; }
+        if (listedId != null && (listedId.EndsWith(":0000000000000000") || WinId(info) != listedId)) { Problem(expectedPath + " is not the item its folder listed (identity " + WinId(info) + ", listed " + listedId + "); it may have been replaced, so it was left in place"); return false; }
+        if ((info.Attr & ATTR_REPARSE) != 0) { Problem(expectedPath + " is a link, junction or other reparse point; it was left in place and nothing it points to was touched"); return false; }
+        if (folder != ((info.Attr & ATTR_DIRECTORY) != 0)) { Problem(expectedPath + (folder ? " is no longer a folder" : " is a folder, not a file") + "; left in place"); return false; }
         string fp = WinFinalPath(h);
-        if (fp == null || !string.Equals(fp, expected, StringComparison.OrdinalIgnoreCase)) { Problem(expected + " resolves to " + (fp ?? "an unknown place") + "; left in place"); return false; }
-        string owner = WinOwner(h);
-        if (owner == null || !IsTrusted(owner)) { Problem(expected + " is owned by " + (owner ?? "an unknown account") + ", not Administrators or SYSTEM; left in place (it may have been changed by someone else)"); return false; }
-        if (!folder && info.Links != 1) { Problem(expected + " has " + info.Links + " hard links (another name points to the same file); it was left unchanged"); return false; }
+        if (fp == null || !string.Equals(fp, expectedPath, StringComparison.OrdinalIgnoreCase)) { Problem(expectedPath + " resolves to " + (fp ?? "an unknown place") + "; left in place"); return false; }
+        string sec = WinSecurityProblem(h);
+        if (sec != null) { Problem(expectedPath + " " + sec + "; it was left untouched (with anything inside it)"); return false; }
+        if (!folder && info.Links != 1) { Problem(expectedPath + " has " + info.Links + " hard links (another name points to the same file); it was left unchanged"); return false; }
         return true;
     }
     static bool WinDispose(SafeFileHandle h, string path)
@@ -367,24 +466,27 @@ public static class VoidSafeTree
         if (!SetFileInformationByHandle(h, FileDispositionInfoClass, new byte[] { 1 }, 1)) { Problem(path + " could not be deleted (Windows error " + Marshal.GetLastWin32Error() + ")"); return false; }
         return true;   // removed when this handle closes
     }
-    static void WinDeleteRoot(string root)
+    static void WinDeleteRoot(string root, string expectedId)
     {
+        if (expectedId.Length == 0) { Problem(root + ": the identity recorded when it was created was not given; nothing was deleted"); return; }
         string want = @"\\?\" + Path.GetFullPath(root).TrimEnd('\\');
-        SafeFileHandle h = WinOpen(want, true);
-        if (h == null) return;
+        SafeFileHandle h = CreateFileW(want, Access(true), FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, IntPtr.Zero);
+        if (h.IsInvalid) { Problem(root + " could not be opened safely (Windows error " + Marshal.GetLastWin32Error() + "); nothing was deleted"); h.Dispose(); return; }
         using (h)
         {
             Info info;
-            if (!WinCheck(h, want, true, out info)) return;
+            if (!WinCheck(h, want, true, null, out info)) return;
+            if (WinId(info) != expectedId) { Problem(root + " is not the folder this run created (identity " + WinId(info) + ", created as " + expectedId + "); it may have been replaced, so nothing was deleted"); return; }
             Hook("after-check", want);
-            if (WinClear(h, want)) WinDispose(h, want);
+            if (WinClear(h, want, info.Vol)) WinDispose(h, want);
         }
     }
-    // Lists the folder THROUGH ITS OPEN HANDLE and deletes what it may. Returns true when the folder is now empty.
-    static bool WinClear(SafeFileHandle dir, string dirPath)
+    // Lists the folder THROUGH ITS OPEN HANDLE (names, attributes and file IDs), opens each entry relative to that handle,
+    // and deletes what it may. Returns true when the folder is now empty.
+    static bool WinClear(SafeFileHandle dir, string dirPath, uint vol)
     {
-        List<string> names = new List<string>(); List<uint> attrs = new List<uint>();
-        byte[] buf = new byte[65536]; int cls = FileFullDirectoryRestartInfoClass;
+        List<string> names = new List<string>(); List<uint> attrs = new List<uint>(); List<string> ids = new List<string>();
+        byte[] buf = new byte[65536]; int cls = FileIdBothDirectoryRestartInfoClass;
         while (true)
         {
             if (!GetFileInformationByHandleEx(dir, cls, buf, (uint)buf.Length))
@@ -393,13 +495,13 @@ public static class VoidSafeTree
                 if (err == 18) break;   // ERROR_NO_MORE_FILES
                 Problem(dirPath + " could not be listed (Windows error " + err + "); left in place"); return false;
             }
-            cls = FileFullDirectoryInfoClass;
+            cls = FileIdBothDirectoryInfoClass;
             int off = 0;
             while (true)
             {
                 uint next = BitConverter.ToUInt32(buf, off + DirNext);
                 string nm = Encoding.Unicode.GetString(buf, off + DirName, (int)BitConverter.ToUInt32(buf, off + DirNameLen));
-                if (nm != "." && nm != "..") { names.Add(nm); attrs.Add(BitConverter.ToUInt32(buf, off + DirAttr)); }
+                if (nm != "." && nm != "..") { names.Add(nm); attrs.Add(BitConverter.ToUInt32(buf, off + DirAttr)); ids.Add(vol.ToString("X8") + ":" + BitConverter.ToUInt64(buf, off + DirFileId).ToString("X16")); }
                 if (next == 0) break;
                 off += (int)next;
             }
@@ -411,16 +513,18 @@ public static class VoidSafeTree
             if ((attrs[i] & ATTR_REPARSE) != 0) { Problem(child + " is a link, junction or other reparse point; it was left in place and nothing it points to was touched"); empty = false; continue; }
             bool folder = (attrs[i] & ATTR_DIRECTORY) != 0;
             Hook("before-open", child);
-            SafeFileHandle h = WinOpen(child, folder);
+            SafeFileHandle h = WinOpenRelative(dir, names[i], folder, child);
             if (h == null) { empty = false; continue; }
             using (h)
             {
                 Info info;
-                if (!WinCheck(h, child, folder, out info)) { empty = false; continue; }
+                string parentNow = WinFinalPath(dir);
+                if (parentNow == null) { Problem(dirPath + " : its location could not be read; " + child + " left in place"); empty = false; continue; }
+                if (!WinCheck(h, parentNow + "\\" + names[i], folder, ids[i], out info)) { empty = false; continue; }
                 if (folder)
                 {
                     Hook("after-check", child);
-                    if (!WinClear(h, child) || !WinDispose(h, child)) empty = false;
+                    if (!WinClear(h, parentNow + "\\" + names[i], vol) || !WinDispose(h, child)) empty = false;
                     continue;
                 }
                 if ((info.Attr & ATTR_READONLY) != 0)
@@ -470,13 +574,17 @@ public static class VoidSafeTree
         s.Ino = BitConverter.ToUInt64(b, 32); s.DevMajor = BitConverter.ToUInt32(b, 136); s.DevMinor = BitConverter.ToUInt32(b, 140);
         return s;
     }
+    static string UnixId(St s) { return s.DevMajor + ":" + s.DevMinor + ":" + s.Ino; }
     static bool SameObject(St a, St b) { return a != null && b != null && a.Ino == b.Ino && a.DevMajor == b.DevMajor && a.DevMinor == b.DevMinor; }
-    static bool UnixCheck(int fd, string path, bool folder, out St s)
+    // listedIno: the inode the parent's listing named (0 = the top folder); parent: the parent's checked status
+    static bool UnixCheck(int fd, string path, bool folder, ulong listedIno, St parent, out St s)
     {
         s = Statx(fd, "", AT_EMPTY_PATH);
         if (s == null) { Problem(path + " could not be checked (error " + Marshal.GetLastWin32Error() + "); left in place"); return false; }
+        if (parent != null && (listedIno == 0 || s.Ino != listedIno || s.DevMajor != parent.DevMajor || s.DevMinor != parent.DevMinor)) { Problem(path + " is not the item its folder listed (inode " + s.Ino + ", listed " + listedIno + "); it may have been replaced, so it was left in place"); return false; }
         if (s.Type != (folder ? S_IFDIR : S_IFREG)) { Problem(path + (folder ? " is no longer a folder" : " is not a regular file") + "; left in place"); return false; }
-        if (!IsTrusted(s.Uid.ToString())) { Problem(path + " is owned by uid " + s.Uid + ", not this account; left in place (it may have been changed by someone else)"); return false; }
+        if (!IsTrustedIn(s.Uid.ToString(), trusted)) { Problem(path + " is owned by uid " + s.Uid + ", not this account; it was left untouched (with anything inside it)"); return false; }
+        if ((s.Mode & 0x12) != 0) { Problem(path + " can be changed by other accounts (mode " + Convert.ToString(s.Mode & 0x1FF, 8) + "); it was left untouched (with anything inside it)"); return false; }
         if (!folder && s.Nlink != 1) { Problem(path + " has " + s.Nlink + " hard links (another name points to the same file); it was left unchanged"); return false; }
         return true;
     }
@@ -488,8 +596,9 @@ public static class VoidSafeTree
         if (unlinkat(dirfd, name, folder ? AT_REMOVEDIR : 0) != 0) { Problem(path + " could not be deleted (error " + Marshal.GetLastWin32Error() + ")"); return false; }
         return true;
     }
-    static void UnixDeleteRoot(string root)
+    static void UnixDeleteRoot(string root, string expectedId)
     {
+        if (expectedId.Length == 0) { Problem(root + ": the identity recorded when it was created was not given; nothing was deleted"); return; }
         string full = Path.GetFullPath(root).TrimEnd('/');
         string parent = Path.GetDirectoryName(full), leaf = Path.GetFileName(full);
         if (string.IsNullOrEmpty(parent) || string.IsNullOrEmpty(leaf)) { Problem(root + " has no parent folder; nothing was deleted"); return; }
@@ -502,21 +611,23 @@ public static class VoidSafeTree
             try
             {
                 St s;
-                if (!UnixCheck(fd, full, true, out s)) return;
+                if (!UnixCheck(fd, full, true, 0, null, out s)) return;
+                if (UnixId(s) != expectedId) { Problem(full + " is not the folder this run created (identity " + UnixId(s) + ", created as " + expectedId + "); it may have been replaced, so nothing was deleted"); return; }
                 Hook("after-check", full);
-                if (UnixClear(fd, full)) UnixRemove(pfd, leaf, s, true, full);
+                if (UnixClear(fd, full, s)) UnixRemove(pfd, leaf, s, true, full);
             }
             finally { close(fd); }
         }
         finally { close(pfd); }
     }
-    static List<string> UnixList(int fd, string path)
+    // Lists the folder through its open descriptor: names and the inode each name had when listed
+    static bool UnixList(int fd, string path, List<string> names, List<ulong> inos)
     {
-        List<string> names = new List<string>(); byte[] buf = new byte[65536];
+        byte[] buf = new byte[65536];
         while (true)
         {
             long n = syscall(SYS_getdents64, fd, buf, buf.Length);
-            if (n < 0) { Problem(path + " could not be listed (error " + Marshal.GetLastWin32Error() + "); left in place"); return null; }
+            if (n < 0) { Problem(path + " could not be listed (error " + Marshal.GetLastWin32Error() + "); left in place"); return false; }
             if (n == 0) break;
             int off = 0;
             while (off < n)
@@ -524,21 +635,21 @@ public static class VoidSafeTree
                 int reclen = BitConverter.ToUInt16(buf, off + 16);
                 int start = off + 19, end = Array.IndexOf(buf, (byte)0, start, reclen - 19);
                 string nm = Encoding.UTF8.GetString(buf, start, (end < 0 ? off + reclen : end) - start);
-                if (nm != "." && nm != "..") names.Add(nm);
+                if (nm != "." && nm != "..") { names.Add(nm); inos.Add(BitConverter.ToUInt64(buf, off)); }
                 off += reclen;
             }
         }
-        return names;
+        return true;
     }
-    // Lists the folder THROUGH ITS OPEN DESCRIPTOR and deletes what it may. Returns true when the folder is now empty.
-    static bool UnixClear(int dirfd, string dirPath)
+    // Lists the folder THROUGH ITS OPEN DESCRIPTOR, opens each entry relative to it, and deletes what it may.
+    static bool UnixClear(int dirfd, string dirPath, St dirSt)
     {
-        List<string> names = UnixList(dirfd, dirPath);
-        if (names == null) return false;
+        List<string> names = new List<string>(); List<ulong> inos = new List<ulong>();
+        if (!UnixList(dirfd, dirPath, names, inos)) return false;
         bool empty = true;
-        foreach (string name in names)
+        for (int i = 0; i < names.Count; i++)
         {
-            string child = dirPath + "/" + name;
+            string name = names[i], child = dirPath + "/" + name;
             St l = Statx(dirfd, name, AT_SYMLINK_NOFOLLOW);
             if (l == null) { Problem(child + " could not be checked; left in place"); empty = false; continue; }
             if (l.Type == S_IFLNK) { Problem(child + " is a link; it was left in place and nothing it points to was touched"); empty = false; continue; }
@@ -550,11 +661,11 @@ public static class VoidSafeTree
             try
             {
                 St s;
-                if (!UnixCheck(fd, child, folder, out s)) { empty = false; continue; }
+                if (!UnixCheck(fd, child, folder, inos[i], dirSt, out s)) { empty = false; continue; }
                 if (folder)
                 {
                     Hook("after-check", child);
-                    if (!UnixClear(fd, child) || !UnixRemove(dirfd, name, s, true, child)) empty = false;
+                    if (!UnixClear(fd, child, s) || !UnixRemove(dirfd, name, s, true, child)) empty = false;
                     continue;
                 }
                 if ((s.Mode & 0x80) == 0 && fchmod(fd, (s.Mode & 0xFFF) | 0x80) != 0) { Problem(child + " : its read-only flag could not be cleared; left in place"); empty = false; continue; }
@@ -572,14 +683,14 @@ public static class VoidTokenOwner
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
     [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool CloseHandle(IntPtr h);
-    [DllImport("advapi32.dll", SetLastError = true)] static extern bool CreateWellKnownSid(int type, IntPtr domain, byte[] sid, ref uint size);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ConvertStringSidToSidW(string text, out IntPtr sid);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr token, int cls, IntPtr[] info, uint size);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr token, int cls, IntPtr buf, uint size, out uint needed);
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ConvertSidToStringSidW(IntPtr sid, out IntPtr text);
     [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr mem);
-    const uint TOKEN_QUERY = 0x8, TOKEN_ADJUST_DEFAULT = 0x80; const int TokenOwner = 4, WinBuiltinAdministratorsSid = 26;
+    const uint TOKEN_QUERY = 0x8, TOKEN_ADJUST_DEFAULT = 0x80; const int TokenOwner = 4;
 
-    // The default owner of everything this process creates from now on. Returns the SID as text, or null.
+    // The default owner of everything this process creates from now on (TokenOwner of the process token), or null.
     public static string Get()
     {
         IntPtr tok;
@@ -595,24 +706,21 @@ public static class VoidTokenOwner
         }
         finally { Marshal.FreeHGlobal(buf); CloseHandle(tok); }
     }
-    // Makes the Administrators group the default owner of everything this process (and the engine in it) creates, so no
-    // file or folder in the test folder is owned by the person's own account (whose owner rights a program running
-    // without elevation could use). Returns null on success, otherwise the problem.
-    public static string SetAdministrators()
+    // Sets the default owner of this process's token to the given SID and reads it back. Only this process's token is
+    // changed (no machine or user setting). Returns null when the read-back value equals sid, otherwise the problem.
+    public static string Set(string sidText)
     {
-        IntPtr tok;
-        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_ADJUST_DEFAULT, out tok)) return "the process token could not be opened (Windows error " + Marshal.GetLastWin32Error() + ")";
+        IntPtr tok, sid;
+        if (!ConvertStringSidToSidW(sidText, out sid)) return "the SID " + sidText + " is not valid";
         try
         {
-            byte[] sid = new byte[68]; uint size = 68;
-            if (!CreateWellKnownSid(WinBuiltinAdministratorsSid, IntPtr.Zero, sid, ref size)) return "the Administrators SID could not be built (Windows error " + Marshal.GetLastWin32Error() + ")";
-            GCHandle g = GCHandle.Alloc(sid, GCHandleType.Pinned);
-            try { if (!SetTokenInformation(tok, TokenOwner, new IntPtr[] { g.AddrOfPinnedObject() }, (uint)IntPtr.Size)) return "Windows refused to make Administrators the default owner (Windows error " + Marshal.GetLastWin32Error() + ")"; }
-            finally { g.Free(); }
+            if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_ADJUST_DEFAULT, out tok)) return "the process token could not be opened (Windows error " + Marshal.GetLastWin32Error() + ")";
+            try { if (!SetTokenInformation(tok, TokenOwner, new IntPtr[] { sid }, (uint)IntPtr.Size)) return "Windows refused to make " + sidText + " the default owner (Windows error " + Marshal.GetLastWin32Error() + ")"; }
+            finally { CloseHandle(tok); }
         }
-        finally { CloseHandle(tok); }
+        finally { LocalFree(sid); }
         string now = Get();
-        return now == "S-1-5-32-544" ? null : "the default owner is still " + (now ?? "unknown") + " after setting it";
+        return string.Equals(now, sidText, StringComparison.OrdinalIgnoreCase) ? null : "the default owner is " + (now ?? "unknown") + ", not " + sidText + ", after setting it";
     }
 }
 '@
@@ -621,17 +729,56 @@ function Initialize-VoidNative {
     try { if (-not ('VoidSafeTree' -as [type])) { Add-Type -TypeDefinition $script:VoidNativeSource -ErrorAction Stop }; return $null }
     catch { return "the safe-delete helper could not be loaded ($($_.Exception.Message))" }
 }
-# Windows only: make Administrators the default owner for everything this process creates, and confirm it.
-# Returns $null on success, otherwise the reason (callers must then stop).
-function Set-VoidDefaultOwnerAdministrators {
-    if (-not (Test-VoidIsWindows)) { return 'only meaningful on Windows' }
-    $n = Initialize-VoidNative; if ($n) { return $n }
-    try { return [VoidTokenOwner]::SetAdministrators() } catch { return "the default owner could not be set ($($_.Exception.Message))" }
+function Get-VoidUnixArch { if (Test-VoidIsWindows) { return '' } return [string][Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture }
+
+# ---------------- this process's default owner (Windows) ----------------
+# Only the current process's own token is read or changed - never a machine-wide or per-user setting.
+function Get-VoidDefaultOwner {
+    if (-not (Test-VoidIsWindows)) { return $null }
+    if (Initialize-VoidNative) { return $null }
+    try { return [VoidTokenOwner]::Get() } catch { return $null }
 }
-# Deletes a folder tree with the native helper (see above). Returns @{ Ok; Problems }. -TestHook is for tests only:
-# called as & $TestHook <phase> <path> with phase before-open, after-check (the folder is open and checked, just before
-# it is listed) or before-delete (a file is checked, just before it is deleted).
-function Remove-VoidTree([string]$Path, [scriptblock]$TestHook) {
+function Set-VoidDefaultOwner([string]$Sid) {
+    if (-not (Test-VoidIsWindows)) { return 'only possible on Windows' }
+    $n = Initialize-VoidNative; if ($n) { return $n }
+    try { return [VoidTokenOwner]::Set($Sid) } catch { return "the default owner could not be set ($($_.Exception.Message))" }
+}
+# Saves this process's current default owner, then makes Administrators the default owner (checked by reading it back).
+# Returns the state Exit-VoidAdminDefaultOwner needs. State.Ok is $true only when the change is in place; on any failure
+# the original is restored at once (State.RestoreProblem says if that failed too).
+function Enter-VoidAdminDefaultOwner {
+    $st = @{ Ok = $false; Original = $null; Changed = $false; RestoreAttempted = $false; Problem = $null; RestoreProblem = $null }
+    try { $st.Original = Get-VoidDefaultOwner } catch { $st.Original = $null }
+    if ([string]::IsNullOrWhiteSpace([string]$st.Original)) { $st.Original = $null; $st.Problem = 'the current default owner of this process could not be read, so it could not be restored afterwards; nothing was changed'; return $st }
+    $st.Changed = $true   # from here on, restore whatever happens (a failed set may still have changed it)
+    $p = 'the default owner was not set'
+    try { $p = Set-VoidDefaultOwner 'S-1-5-32-544' } catch { $p = $_.Exception.Message }
+    if ($p) { $st.Problem = "Administrators could not be made the default owner ($p)"; [void](Exit-VoidAdminDefaultOwner $st); return $st }
+    $st.Ok = $true
+    return $st
+}
+# Puts the saved default owner back (checked by reading it back). Safe to call more than once: only the first call acts.
+# Returns $null when restored (or nothing was changed), otherwise the problem, which callers must report as a failure.
+function Exit-VoidAdminDefaultOwner($State) {
+    if (-not $State -or -not $State.Changed) { return $null }
+    if ($State.RestoreAttempted) { return $State.RestoreProblem }
+    $State.RestoreAttempted = $true
+    $p = 'the default owner was not restored'
+    try { $p = Set-VoidDefaultOwner $State.Original } catch { $p = $_.Exception.Message }
+    $State.RestoreProblem = if ($p) { "this PowerShell process's default owner could not be restored to $($State.Original) ($p) - close this PowerShell window now; new files it creates would be owned by Administrators" } else { $null }
+    return $State.RestoreProblem
+}
+
+# The identity of a folder (Windows: volume serial + file ID; Linux: device + inode), or $null if it cannot be read.
+function Get-VoidPathIdentity([string]$Path) {
+    if (Initialize-VoidNative) { return $null }
+    try { return [VoidSafeTree]::Identity($Path, (Get-VoidUnixArch)) } catch { return $null }
+}
+# Deletes a folder tree with the native helper (see above). Returns @{ Ok; Problems }. -ExpectedIdentity: what
+# New-VoidTempFolder recorded; without it nothing is deleted. -TestHook is for tests only: called as
+# & $TestHook <phase> <path> with phase before-open, after-check (the folder is open and checked, just before it is
+# listed) or before-delete (a file is checked, just before it is deleted).
+function Remove-VoidTree([string]$Path, [string]$ExpectedIdentity, [scriptblock]$TestHook) {
     try { [void](Get-VoidAttributes $Path) }
     catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { return @{ Ok = $true; Problems = @() } }
     catch { return @{ Ok = $false; Problems = @("$Path could not be checked ($($_.Exception.Message)); nothing was deleted") } }
@@ -639,9 +786,8 @@ function Remove-VoidTree([string]$Path, [scriptblock]$TestHook) {
     if ($n) { return @{ Ok = $false; Problems = @("$n; nothing was deleted") } }
     try {
         $trustedOwners = if (Test-VoidIsWindows) { [string[]]$script:VoidTrustedSids } else { [string[]]@([VoidSafeTree]::UnixEuid()) }
-        $arch = if (Test-VoidIsWindows) { '' } else { [string][Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture }
         $h = if ($TestHook) { [Action[string, string]]$TestHook } else { $null }
-        $p = @([VoidSafeTree]::Delete($Path, $trustedOwners, $arch, $h))
+        $p = @([VoidSafeTree]::Delete($Path, $trustedOwners, (Get-VoidUnixArch), [string]$ExpectedIdentity, $h))
     } catch { return @{ Ok = $false; Problems = @("cleanup could not run ($($_.Exception.Message)); nothing more was deleted") } }
     return @{ Ok = ($p.Count -eq 0); Problems = $p }
 }

@@ -16,7 +16,9 @@
        save the shared backup and its .bak must be unchanged.
     E. The version 1 Undo script validates every genuine fixture (-Mode Validate only: nothing restored or changed).
 
-  Before anything is created, Administrators is made the default owner of everything this process creates (and checked).
+  Before anything is created, this process's default owner is saved and Administrators is made the default owner of
+  everything it creates (read back); the saved owner is restored at the end, and a failed restore is reported as FAIL.
+  Only this process's own token changes - no machine or user setting. $env:ProgramData is put back too.
   Possible system changes, and nothing else:
     - a NEW, empty void-compat-<GUID> folder directly inside the system temp folder (the engine's only backup folder for
       this run), created with permissions for Administrators and SYSTEM only. It is checked before any test (exact name
@@ -40,29 +42,57 @@ if (-not (New-Object Security.Principal.WindowsPrincipal($me)).IsInRole([Securit
 # Helpers first (they change nothing), then a NEW, checked void-compat-<GUID> folder directly inside the system temp folder,
 # then $env:ProgramData pointed at it, and only then the engine
 . (Join-Path $PSScriptRoot 'VoidCompat.Helpers.ps1')
-# Everything this process (and the engine in it) creates from now on is owned by Administrators, never by the person's
-# own account, whose owner rights a program running without elevation could use. If that cannot be set and confirmed,
-# stop before anything is created.
-$ownerProblem = 'the default owner was not set'
-try { $ownerProblem = Set-VoidDefaultOwnerAdministrators } catch { $ownerProblem = "the default owner could not be set ($($_.Exception.Message))" }
-if ($ownerProblem) { Write-Host "Stopped before any check: $ownerProblem. Nothing was changed or deleted."; exit 1 }
-$made = New-VoidTempFolder
-if (-not $made.Ok) { Write-Host "Stopped before any check: $($made.Problem). Nothing was changed or deleted."; exit 1 }
-$tmp = $made.Path
-$env:ProgramData = $tmp
-try {
-    . (Join-Path $Repo 'packs-src\app\LioEngine.ps1')
-    $ErrorActionPreference = 'Stop'
-} catch {
-    Write-Host "Could not load the engine: $($_.Exception.Message)"
-    $v = Test-VoidTempFolder $tmp -RequireEmpty -RequireProtected
-    if ($v.Ok) { [void](Remove-VoidTree $v.Full) } else { Write-Host "The temporary folder $tmp was left in place: $($v.Problem)" }
+# Everything this process (and the engine in it) creates is owned by Administrators while the checks run, never by the
+# person's own account, whose owner rights a program running without elevation could use. The current default owner is
+# saved first and put back at the end (in the finally block below, after every check, child process, cleanup and the
+# report). Only this process's token is changed - no machine or user setting. If it cannot be set, read back and
+# restorable, stop before anything is created.
+$owner = Enter-VoidAdminDefaultOwner
+if (-not $owner.Ok) {
+    Write-Host "Stopped before any check: $($owner.Problem). Nothing was changed or deleted."
+    if ($owner.RestoreProblem) { Write-Host "FAIL  CLEANUP default owner  $($owner.RestoreProblem)" }
     exit 1
 }
-$os = Get-CimInstance Win32_OperatingSystem; $cs = Get-CimInstance Win32_ComputerSystem
-Write-Host "$($os.Caption) build $($os.BuildNumber); PowerShell $($PSVersionTable.PSVersion); 64-bit process $([Environment]::Is64BitProcess); domain joined $($cs.PartOfDomain)"
-$files = Invoke-VoidCompat -Repo $Repo -Tmp $tmp -OutDir $OutDir -NoTempUser:$NoTempUser -ThrowawayMachine:$ThrowawayMachine -Identity $me -EnvUserName $env:USERNAME -Ask {
-    param($want) Read-Host "Section B creates and removes a temporary DISABLED local account. Type $want to allow it, or press Enter to skip that part"
+$savedProgramData = $env:ProgramData
+$code = 1
+try {
+    $made = New-VoidTempFolder
+    if (-not $made.Ok) { Write-Host "Stopped before any check: $($made.Problem). Nothing was changed or deleted." }
+    else {
+        $tmp = $made.Path
+        $env:ProgramData = $tmp
+        $engineLoaded = $false
+        try {
+            . (Join-Path $Repo 'packs-src\app\LioEngine.ps1')
+            $ErrorActionPreference = 'Stop'
+            $engineLoaded = $true
+        } catch {
+            Write-Host "Could not load the engine: $($_.Exception.Message)"
+            $v = Test-VoidTempFolder $tmp -RequireEmpty -RequireProtected
+            if ($v.Ok) {
+                $del = Remove-VoidTree $v.Full -ExpectedIdentity $made.Identity
+                if (-not $del.Ok) { Write-Host "FAIL  CLEANUP temporary folder  $(@($del.Problems) -join ' | ')" }
+            } else { Write-Host "The temporary folder $tmp was left in place: $($v.Problem)" }
+        }
+        if ($engineLoaded) {
+            $os = Get-CimInstance Win32_OperatingSystem; $cs = Get-CimInstance Win32_ComputerSystem
+            Write-Host "$($os.Caption) build $($os.BuildNumber); PowerShell $($PSVersionTable.PSVersion); 64-bit process $([Environment]::Is64BitProcess); domain joined $($cs.PartOfDomain)"
+            # The default owner is restored just before the report is written, so its result is in the report; every
+            # section (and every child process they start, which all run to completion) has finished by then.
+            $files = Invoke-VoidCompat -Repo $Repo -Tmp $tmp -TmpIdentity $made.Identity -OutDir $OutDir -NoTempUser:$NoTempUser -ThrowawayMachine:$ThrowawayMachine -Identity $me -EnvUserName $env:USERNAME -Ask {
+                param($want) Read-Host "Section B creates and removes a temporary DISABLED local account. Type $want to allow it, or press Enter to skip that part"
+            } -BeforeReport {
+                $env:ProgramData = $savedProgramData
+                $rp = Exit-VoidAdminDefaultOwner $owner
+                if ($rp) { Add-VoidResult $false 'CLEANUP default owner' $rp } else { Note 'CLEANUP default owner' "restored to $($owner.Original) (read back)" }
+            }
+            $code = if (@($script:VoidCompatResults | Where-Object { $_.Ok -eq $false }).Count -or -not @($files).Count) { 1 } else { 0 }
+        }
+    }
+} finally {
+    # Always: put this process's environment and default owner back (only the first restore attempt acts)
+    $env:ProgramData = $savedProgramData
+    $rp = Exit-VoidAdminDefaultOwner $owner
+    if ($rp) { Write-Host "FAIL  CLEANUP default owner  $rp"; $code = 1 }
 }
-if (@($script:VoidCompatResults | Where-Object { $_.Ok -eq $false }).Count -or -not @($files).Count) { exit 1 }
-exit 0
+exit $code
