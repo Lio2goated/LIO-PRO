@@ -600,7 +600,30 @@ foreach ($bad in 0x1FF, 0x1ED, 0x1C8) {
 $npd = (Get-Command New-VoidProtectedDirectory).Definition; $fpp = (Get-Command Get-VoidFolderProtectionProblem).Definition
 T ($npd -match 'CreateDirectory\(\$Path, \$ds\)' -and $npd -match 'SetAccessRuleProtection\(\$true, \$false\)' -and $npd -match "SetOwner\(\`$admins\)" -and $npd -match "'S-1-5-32-544'" -and $npd -match "'S-1-5-18'" -and $npd -match 'foreach \(\$s in \$admins, \$system\)' -and @([regex]::Matches($npd, 'FileSystemAccessRule\(')).Count -eq 2) 'H3 on Windows the folder is CREATED with its permissions: owner Administrators, no inheritance, full control for Administrators and SYSTEM'
 T ($npd -match "SecurityIdentifier\('S-1-3-4'\)" -and $npd -match "FileSystemAccessRule\(\`$ownerRights, 'ReadAndExecute, Synchronize', 'ContainerInherit, ObjectInherit'") 'H3 on Windows an inherited OWNER RIGHTS entry limits whoever owns an item inside to reading (no automatic right to change its permissions)'
-T ($fpp -match 'GetOwner' -and $fpp -match 'AreAccessRulesProtected' -and $fpp -match "AccessControlType -ne 'Allow'" -and $fpp -match 'VoidTrustedSids' -and $fpp -match "S-1-3-4' -and -not \(\[int64\]\[int\]\`$r\.FileSystemRights -band \`$script:VoidWriteRights\)" -and $fpp -match 'has no inherited OWNER RIGHTS entry') 'H3 on Windows the check verifies owner, no inheritance, nobody else allowed in, and that the OWNER RIGHTS entry exists and grants no write rights'
+$frp = (Get-Command Get-VoidRootRuleProblem).Definition
+T ($fpp -match 'GetOwner' -and $fpp -match 'AreAccessRulesProtected' -and $fpp -match 'VoidTrustedSids' -and $fpp -match 'return \(Get-VoidRootRuleProblem \$Path @\(\$acl\.GetAccessRules\(\$true, \$true, \[Security\.Principal\.SecurityIdentifier\]\)\)\)' -and $frp -match "AccessControlType -ne 'Allow'" -and $frp -match 'VoidTrustedSids' -and $frp -match "S-1-3-4' -and -not \(\[int64\]\[int\]\`$r\.FileSystemRights -band \`$script:VoidWriteRights\)" -and $frp -match 'has no inherited OWNER RIGHTS entry') 'H3 on Windows the check verifies owner, no inheritance, nobody else allowed in, and that the OWNER RIGHTS entry exists and grants no write rights (the rules are checked by Get-VoidRootRuleProblem)'
+# Get-VoidRootRuleProblem on rule objects shaped like FileSystemAccessRule (the same properties, real .NET flag enums)
+function New-PsRule([string]$Sid, [int]$Rights, [Security.AccessControl.InheritanceFlags]$Inh, [Security.AccessControl.PropagationFlags]$Prop, [Security.AccessControl.AccessControlType]$Type = 'Allow') {
+    return [pscustomobject]@{ IdentityReference = [pscustomobject]@{ Value = $Sid }; FileSystemRights = $Rights; InheritanceFlags = $Inh; PropagationFlags = $Prop; AccessControlType = $Type }
+}
+$psFC = 0x1F01FF; $psRX = 0x1200A9; $psMOD = 0x1301BF; $CIOI = [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
+$psBase = @((New-PsRule 'S-1-5-32-544' $psFC $CIOI 'None'), (New-PsRule 'S-1-5-18' $psFC $CIOI 'None'))
+$psCases = @(
+    @{ D = 'OWNER RIGHTS read, ContainerInherit + ObjectInherit, no propagation flags (what New-VoidProtectedDirectory makes)'; R = $psBase + @(New-PsRule 'S-1-3-4' $psRX $CIOI 'None'); Ok = $true },
+    @{ D = 'OWNER RIGHTS marked InheritOnly'; R = $psBase + @(New-PsRule 'S-1-3-4' $psRX $CIOI 'InheritOnly'); Ok = $false; Why = 'inherit-only or no-propagate \(InheritOnly\)' },
+    @{ D = 'OWNER RIGHTS marked NoPropagateInherit'; R = $psBase + @(New-PsRule 'S-1-3-4' $psRX $CIOI 'NoPropagateInherit'); Ok = $false; Why = 'inherit-only or no-propagate \(NoPropagateInherit\)' },
+    @{ D = 'OWNER RIGHTS marked InheritOnly and NoPropagateInherit'; R = $psBase + @(New-PsRule 'S-1-3-4' $psRX $CIOI 'InheritOnly, NoPropagateInherit'); Ok = $false; Why = 'inherit-only or no-propagate' },
+    @{ D = 'a good OWNER RIGHTS entry plus a second, InheritOnly one'; R = $psBase + @((New-PsRule 'S-1-3-4' $psRX $CIOI 'None'), (New-PsRule 'S-1-3-4' $psRX $CIOI 'InheritOnly')); Ok = $false; Why = 'inherit-only or no-propagate' },
+    @{ D = 'OWNER RIGHTS inherited by folders only'; R = $psBase + @(New-PsRule 'S-1-3-4' $psRX 'ContainerInherit' 'None'); Ok = $false; Why = 'no inherited OWNER RIGHTS' },
+    @{ D = 'no OWNER RIGHTS entry'; R = $psBase; Ok = $false; Why = 'no inherited OWNER RIGHTS' },
+    @{ D = 'OWNER RIGHTS may modify'; R = $psBase + @(New-PsRule 'S-1-3-4' $psMOD $CIOI 'None'); Ok = $false; Why = 'gives S-1-3-4 access' },
+    @{ D = 'Users may read'; R = $psBase + @((New-PsRule 'S-1-3-4' $psRX $CIOI 'None'), (New-PsRule 'S-1-5-32-545' $psRX $CIOI 'None')); Ok = $false; Why = 'gives S-1-5-32-545 access' },
+    @{ D = 'a deny entry for Everyone (only takes rights away)'; R = $psBase + @((New-PsRule 'S-1-3-4' $psRX $CIOI 'None'), (New-PsRule 'S-1-1-0' $psMOD 'None' 'None' 'Deny')); Ok = $true })
+foreach ($c in $psCases) {
+    $res = Get-VoidRootRuleProblem 'C:\Temp\void-compat-test' $c.R
+    $ok = if ($c.Ok) { $null -eq $res } else { $null -ne $res -and $res -match $c.Why }
+    T $ok "H3 PowerShell top-folder rules: $($c.D) -> $(if ($c.Ok) { 'accepted' } else { 'REFUSED' }) ($res)"
+}
 T ((Get-Content -LiteralPath $helpers -Raw) -match 'Test-VoidTempFolder \$Tmp -RequireEmpty -RequireProtected' -and (Get-Content -LiteralPath $helpers -Raw) -match 'Test-VoidTempFolder \$Tmp -RequireProtected') 'H3 the compatibility run requires the protection before the checks AND before deleting'
 
 # ---- H3d. Link detection fails CLOSED ----
@@ -903,34 +926,44 @@ function ConvertTo-SidBytes([string]$Sid) {
     foreach ($x in $subs) { $b.AddRange([BitConverter]::GetBytes([uint32]$x)) }
     return ,$b.ToArray()
 }
-function New-TestAce([byte]$Type, [byte]$Flags, [uint32]$Mask, [string]$Sid) {
-    $sb = ConvertTo-SidBytes $Sid; $len = 8 + $sb.Length
+function New-TestAce([byte]$Type, [byte]$Flags, [uint32]$Mask, [string]$Sid, [byte[]]$Extra = @()) {
+    $sb = [byte[]]@((ConvertTo-SidBytes $Sid) + $Extra); $len = 8 + $sb.Length   # $Extra: bytes after the SID (malformed-entry tests)
     $a = New-Object System.Collections.Generic.List[byte]; $a.Add($Type); $a.Add($Flags); $a.AddRange([BitConverter]::GetBytes([uint16]$len)); $a.AddRange([BitConverter]::GetBytes($Mask)); $a.AddRange($sb)
     return ,$a.ToArray()
 }
-function New-TestAcl([object[]]$Aces, [int]$CountOverride = -1) {
+function New-TestAcl([object[]]$Aces, [int]$CountOverride = -1, [byte]$Revision = 2) {
     $body = New-Object System.Collections.Generic.List[byte]; foreach ($x in $Aces) { $body.AddRange([byte[]]$x) }
-    $h = New-Object System.Collections.Generic.List[byte]; $h.Add(2); $h.Add(0); $h.AddRange([BitConverter]::GetBytes([uint16](8 + $body.Count)))
+    $h = New-Object System.Collections.Generic.List[byte]; $h.Add($Revision); $h.Add(0); $h.AddRange([BitConverter]::GetBytes([uint16](8 + $body.Count)))
     $h.AddRange([BitConverter]::GetBytes([uint16]$(if ($CountOverride -ge 0) { $CountOverride } else { $Aces.Count }))); $h.AddRange([BitConverter]::GetBytes([uint16]0)); $h.AddRange($body)
     return ,$h.ToArray()
 }
 $trustedW = [string[]]@('S-1-5-32-544', 'S-1-5-18')
 $FC = [uint32]0x1F01FF; $RX = [uint32]0x1200A9; $MOD = [uint32]0x1301BF
 T ((([VoidSafeTree]::SidToString((ConvertTo-SidBytes 'S-1-5-32-544'), 0)) -eq 'S-1-5-32-544') -and ([VoidSafeTree]::SidToString((ConvertTo-SidBytes "$M-1001"), 0)) -eq "$M-1001" -and ([VoidSafeTree]::SidToString((ConvertTo-SidBytes 'S-1-3-4'), 0)) -eq 'S-1-3-4' -and $null -eq [VoidSafeTree]::SidToString([byte[]]@(1, 5, 0), 0)) 'H3 binary SIDs are read correctly (and a truncated one is rejected)'
+T ($null -eq [VoidSafeTree]::SidToString([byte[]]@((ConvertTo-SidBytes 'S-1-5-32-544') + [byte[]]@(0, 0, 0, 0)), 0) -and $null -eq [VoidSafeTree]::SidToString([byte[]]@((ConvertTo-SidBytes 'S-1-3-4') + [byte[]]@(0xFF)), 0)) 'H3 a binary SID followed by extra bytes is rejected (its length must match its sub-authority count exactly)'
 $aclCases = @(
     @{ D = "the engine's LioTweaks list (SYSTEM full, Administrators full, Users read)"; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-18'), (New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 3 $RX 'S-1-5-32-545'))); Ok = $true },
     @{ D = 'the test folder list (Administrators, SYSTEM, OWNER RIGHTS read)'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 3 $FC 'S-1-5-18'), (New-TestAce 0 3 ([uint32]0x1200A9) 'S-1-3-4'))); Ok = $true },
     @{ D = 'a deny entry for Users (only takes rights away)'; Acl = (New-TestAcl @((New-TestAce 1 0 $MOD 'S-1-5-32-545'), (New-TestAce 0 3 $FC 'S-1-5-32-544'))); Ok = $true },
     @{ D = 'Users may modify'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 3 $MOD 'S-1-5-32-545'))); Ok = $false; Why = 'S-1-5-32-545' },
-    @{ D = 'the person''s own account may write'; Acl = (New-TestAcl @((New-TestAce 0 0 ([uint32]0x2) "$M-1001"))); Ok = $false; Why = "$M-1001" },
-    @{ D = 'Everyone has GENERIC_ALL'; Acl = (New-TestAcl @((New-TestAce 0 0 ([uint32]0x10000000) 'S-1-1-0'))); Ok = $false; Why = 'S-1-1-0' },
-    @{ D = 'CREATOR OWNER full control (inherit-only)'; Acl = (New-TestAcl @((New-TestAce 0 0x0B $FC 'S-1-3-0'))); Ok = $false; Why = 'S-1-3-0' },
-    @{ D = 'OWNER RIGHTS may change permissions (WRITE_DAC)'; Acl = (New-TestAcl @((New-TestAce 0 3 ([uint32]0x40000) 'S-1-3-4'))); Ok = $false; Why = 'S-1-3-4' },
-    @{ D = 'Authenticated Users may delete'; Acl = (New-TestAcl @((New-TestAce 0 0 ([uint32]0x10000) 'S-1-5-11'))); Ok = $false; Why = 'S-1-5-11' },
-    @{ D = 'MAXIMUM_ALLOWED for Users'; Acl = (New-TestAcl @((New-TestAce 0 0 ([uint32]0x02000000) 'S-1-5-32-545'))); Ok = $false; Why = 'S-1-5-32-545' },
-    @{ D = 'an object entry type that cannot be checked'; Acl = (New-TestAcl @((New-TestAce 5 0 $RX 'S-1-5-32-545'))); Ok = $false; Why = 'type 5' },
+    @{ D = 'the person''s own account may write'; Acl = (New-TestAcl (,(New-TestAce 0 0 ([uint32]0x2) "$M-1001"))); Ok = $false; Why = "$M-1001" },
+    @{ D = 'Everyone has GENERIC_ALL'; Acl = (New-TestAcl (,(New-TestAce 0 0 ([uint32]0x10000000) 'S-1-1-0'))); Ok = $false; Why = 'S-1-1-0' },
+    @{ D = 'CREATOR OWNER full control (inherit-only)'; Acl = (New-TestAcl (,(New-TestAce 0 0x0B $FC 'S-1-3-0'))); Ok = $false; Why = 'S-1-3-0' },
+    @{ D = 'OWNER RIGHTS may change permissions (WRITE_DAC)'; Acl = (New-TestAcl (,(New-TestAce 0 3 ([uint32]0x40000) 'S-1-3-4'))); Ok = $false; Why = 'S-1-3-4' },
+    @{ D = 'Authenticated Users may delete'; Acl = (New-TestAcl (,(New-TestAce 0 0 ([uint32]0x10000) 'S-1-5-11'))); Ok = $false; Why = 'S-1-5-11' },
+    @{ D = 'MAXIMUM_ALLOWED for Users'; Acl = (New-TestAcl (,(New-TestAce 0 0 ([uint32]0x02000000) 'S-1-5-32-545'))); Ok = $false; Why = 'S-1-5-32-545' },
+    @{ D = 'an object entry type that cannot be checked'; Acl = (New-TestAcl (,(New-TestAce 5 0 $RX 'S-1-5-32-545'))); Ok = $false; Why = 'type 5' },
     @{ D = 'no access list at all (NULL DACL)'; Acl = $null; Ok = $false; Why = 'no access list' },
-    @{ D = 'a list claiming more entries than it holds'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544')) 3); Ok = $false; Why = 'malformed' })
+    @{ D = 'a list claiming more entries than it holds'; Acl = (New-TestAcl (,(New-TestAce 0 3 $FC 'S-1-5-32-544')) 3); Ok = $false; Why = 'malformed' },
+    @{ D = 'an allow entry whose SID (Administrators) is followed by extra bytes'; Acl = (New-TestAcl (,(New-TestAce 0 3 $FC 'S-1-5-32-544' ([byte[]]@(0, 0, 0, 0))))); Ok = $false; Why = 'malformed access entry' },
+    @{ D = 'an allow entry whose SID (Users, read) is followed by extra bytes'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 3 $RX 'S-1-5-32-545' ([byte[]]@(1, 0, 0, 0))))); Ok = $false; Why = 'malformed access entry' },
+    @{ D = 'ACL revision 2 (ACL_REVISION)'; Acl = (New-TestAcl (,(New-TestAce 0 3 $FC 'S-1-5-32-544')) -Revision 2); Ok = $true },
+    @{ D = 'ACL revision 4 (ACL_REVISION_DS)'; Acl = (New-TestAcl (,(New-TestAce 0 3 $FC 'S-1-5-32-544')) -Revision 4); Ok = $true },
+    @{ D = 'ACL revision 0'; Acl = (New-TestAcl (,(New-TestAce 0 3 $FC 'S-1-5-32-544')) -Revision 0); Ok = $false; Why = 'unsupported revision 0' },
+    @{ D = 'ACL revision 1'; Acl = (New-TestAcl (,(New-TestAce 0 3 $FC 'S-1-5-32-544')) -Revision 1); Ok = $false; Why = 'unsupported revision 1' },
+    @{ D = 'ACL revision 3'; Acl = (New-TestAcl (,(New-TestAce 0 3 $FC 'S-1-5-32-544')) -Revision 3); Ok = $false; Why = 'unsupported revision 3' },
+    @{ D = 'ACL revision 5'; Acl = (New-TestAcl (,(New-TestAce 0 3 $FC 'S-1-5-32-544')) -Revision 5); Ok = $false; Why = 'unsupported revision 5' },
+    @{ D = 'ACL revision 255'; Acl = (New-TestAcl (,(New-TestAce 0 3 $FC 'S-1-5-32-544')) -Revision 255); Ok = $false; Why = 'unsupported revision 255' })
 foreach ($c in $aclCases) {
     $res = [VoidSafeTree]::EvaluateAcl([byte[]]$c.Acl, $trustedW)
     $ok = if ($c.Ok) { $null -eq $res } else { $null -ne $res -and $res -match [regex]::Escape($c.Why) }
@@ -949,7 +982,13 @@ $rootCases = @(
     @{ D = 'OWNER RIGHTS may modify'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 3 $MOD $OR))); Ok = $false; Why = 'S-1-3-4' },
     @{ D = 'no access list (NULL DACL)'; Acl = $null; Ok = $false; Why = 'no access list' },
     @{ D = 'an object entry type'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 3 $RX $OR), (New-TestAce 5 0 $RX 'S-1-5-32-545'))); Ok = $false; Why = 'type 5' },
-    @{ D = 'a malformed list'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544')) 4); Ok = $false; Why = 'malformed' })
+    @{ D = 'a malformed list'; Acl = (New-TestAcl (,(New-TestAce 0 3 $FC 'S-1-5-32-544')) 4); Ok = $false; Why = 'malformed' },
+    @{ D = 'OWNER RIGHTS flags 0x03 (object + container inherit)'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 0x03 $RX $OR))); Ok = $true },
+    @{ D = 'OWNER RIGHTS flags 0x0B (object + container inherit + INHERIT_ONLY)'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 0x0B $RX $OR))); Ok = $false; Why = 'no-propagate or inherit-only (flags 0x0B)' },
+    @{ D = 'OWNER RIGHTS flags 0x07 (object + container inherit + NO_PROPAGATE_INHERIT)'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 0x07 $RX $OR))); Ok = $false; Why = 'no-propagate or inherit-only (flags 0x07)' },
+    @{ D = 'a good OWNER RIGHTS entry (0x03) plus a second, inherit-only one (0x0B)'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 0x03 $RX $OR), (New-TestAce 0 0x0B $RX $OR))); Ok = $false; Why = 'flags 0x0B' },
+    @{ D = 'an allow entry whose SID is followed by extra bytes'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544' ([byte[]]@(0, 0, 0, 0))), (New-TestAce 0 3 $RX $OR))); Ok = $false; Why = 'malformed access entry' },
+    @{ D = 'ACL revision 3'; Acl = (New-TestAcl @((New-TestAce 0 3 $FC 'S-1-5-32-544'), (New-TestAce 0 3 $RX $OR)) -Revision 3); Ok = $false; Why = 'unsupported revision 3' })
 foreach ($c in $rootCases) {
     $res = [VoidSafeTree]::EvaluateRootAcl([byte[]]$c.Acl, $trustedW)
     $ok = if ($c.Ok) { $null -eq $res } else { $null -ne $res -and $res -match [regex]::Escape($c.Why) }

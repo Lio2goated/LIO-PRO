@@ -157,6 +157,26 @@ function Get-VoidTempRootCheck {
     if (Test-VoidReparsePoint $tempRoot) { return @{ Problem = "the system temp folder $tempRoot is a link or junction, or its attributes could not be read"; Root = $null } }
     return @{ Problem = $null; Root = $tempRoot }
 }
+# The access rules of the top folder (Windows): only Administrators and SYSTEM may be allowed in, plus OWNER RIGHTS with
+# no write rights, inherited by folders AND files (ContainerInherit + ObjectInherit) and neither InheritOnly nor
+# NoPropagateInherit. Returns $null when the rules pass, otherwise the problem. $Rules: FileSystemAccessRule objects
+# (kept separate from reading them so the rule logic can be tested without Windows).
+function Get-VoidRootRuleProblem([string]$Path, [object[]]$Rules) {
+    $ownerRightsOk = $false
+    foreach ($r in $Rules) {
+        if ($r.AccessControlType -ne 'Allow') { continue }
+        $who = $r.IdentityReference.Value
+        if ($who -in $script:VoidTrustedSids) { continue }
+        if ($who -eq 'S-1-3-4' -and -not ([int64][int]$r.FileSystemRights -band $script:VoidWriteRights)) {
+            if (($r.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) -or ($r.PropagationFlags -band [Security.AccessControl.PropagationFlags]::NoPropagateInherit)) { return "$Path has an OWNER RIGHTS entry marked inherit-only or no-propagate ($($r.PropagationFlags))" }
+            if (($r.InheritanceFlags -band 'ContainerInherit') -and ($r.InheritanceFlags -band 'ObjectInherit')) { $ownerRightsOk = $true }
+            continue
+        }
+        return "$Path gives $who access"
+    }
+    if (-not $ownerRightsOk) { return "$Path has no inherited OWNER RIGHTS entry limiting owners to reading" }
+    return $null
+}
 # Restrictive permissions for the folder: Windows - owner Administrators, inherited permissions off, full control for
 # Administrators and SYSTEM only (a program running WITHOUT elevation, even as the same person, cannot add anything).
 # Other systems - owned by this user, mode 700.
@@ -167,19 +187,7 @@ function Get-VoidFolderProtectionProblem([string]$Path) {
             $owner = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
             if ($owner -notin $script:VoidTrustedSids) { return "$Path is owned by $owner, not Administrators or SYSTEM" }
             if (-not $acl.AreAccessRulesProtected) { return "$Path still takes permissions from its parent folder" }
-            $ownerRightsOk = $false
-            foreach ($r in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
-                if ($r.AccessControlType -ne 'Allow') { continue }
-                $who = $r.IdentityReference.Value
-                if ($who -in $script:VoidTrustedSids) { continue }
-                if ($who -eq 'S-1-3-4' -and -not ([int64][int]$r.FileSystemRights -band $script:VoidWriteRights)) {
-                    if (($r.InheritanceFlags -band 'ContainerInherit') -and ($r.InheritanceFlags -band 'ObjectInherit')) { $ownerRightsOk = $true }
-                    continue
-                }
-                return "$Path gives $who access"
-            }
-            if (-not $ownerRightsOk) { return "$Path has no inherited OWNER RIGHTS entry limiting owners to reading" }
-            return $null
+            return (Get-VoidRootRuleProblem $Path @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])))
         }
         $st = (Get-Item -LiteralPath $Path -Force -ErrorAction Stop).UnixStat
         if (-not $st) { return "the permissions of $Path could not be read" }
@@ -305,12 +313,13 @@ public static class VoidSafeTree
     // attributes, execute/traverse, read attributes, read permissions, synchronize, generic read, generic execute.
     public const uint ReadOnlyRights = 0x1 | 0x8 | 0x20 | 0x80 | 0x20000 | 0x100000 | 0x80000000 | 0x20000000;
 
-    // A binary SID as text (S-R-A-S1-S2...). Null if malformed.
+    // A binary SID as text (S-R-A-S1-S2...). Null if malformed, including when the bytes from off on are not EXACTLY one
+    // SID (8 + 4 * sub-authority count): trailing bytes are refused, so nothing can hide after a SID.
     public static string SidToString(byte[] b, int off)
     {
         if (b == null || off < 0 || b.Length < off + 8) return null;
         int n = b[off + 1];
-        if (b[off] != 1 || n > 15 || b.Length < off + 8 + 4 * n) return null;
+        if (b[off] != 1 || n > 15 || b.Length != off + 8 + 4 * n) return null;
         long auth = 0; for (int i = 0; i < 6; i++) auth = (auth << 8) | b[off + 2 + i];
         StringBuilder sb = new StringBuilder("S-1-" + auth);
         for (int i = 0; i < n; i++) sb.Append("-" + BitConverter.ToUInt32(b, off + 8 + 4 * i));
@@ -318,12 +327,14 @@ public static class VoidSafeTree
     }
     // Checks a binary DACL. Returns null when only the trusted SIDs may do more than read; otherwise the problem.
     // A missing DACL (anyone may do anything), an entry type that cannot be checked, or a malformed list is a problem.
+    // Only ACL revisions 2 (ACL_REVISION) and 4 (ACL_REVISION_DS) are accepted; any other revision byte is refused.
     // Deny entries only take rights away, so they are accepted. Inherit-only entries are checked too (they decide what
     // anything created inside gets).
     public static string EvaluateAcl(byte[] acl, string[] trustedSids)
     {
         if (acl == null) return "has no access list (anyone may change it)";
         if (acl.Length < 8) return "has a malformed access list";
+        if (acl[0] != 2 && acl[0] != 4) return "has an access list of unsupported revision " + acl[0] + " (only 2 and 4 are accepted)";
         int size = BitConverter.ToUInt16(acl, 2), count = BitConverter.ToUInt16(acl, 4);
         if (size > acl.Length || size < 8) return "has a malformed access list";
         int off = 8;
@@ -347,7 +358,10 @@ public static class VoidSafeTree
     // The stricter rule for the top folder itself (what New-VoidProtectedDirectory creates): everything EvaluateAcl
     // requires, AND no allow entry for anyone but the trusted SIDs except OWNER RIGHTS, AND an OWNER RIGHTS entry
     // (read-only, as EvaluateAcl already guarantees) inherited by both folders and files (OBJECT_INHERIT 0x1 and
-    // CONTAINER_INHERIT 0x2), so whoever owns an item created inside cannot change its permissions.
+    // CONTAINER_INHERIT 0x2), so whoever owns an item created inside cannot change its permissions. An OWNER RIGHTS
+    // entry marked NO_PROPAGATE_INHERIT (0x4: not passed below the first level) or INHERIT_ONLY (0x8: not applied to the
+    // folder itself) is refused outright.
+    public const byte ObjectInheritAce = 0x1, ContainerInheritAce = 0x2, NoPropagateInheritAce = 0x4, InheritOnlyAce = 0x8;
     public static string EvaluateRootAcl(byte[] acl, string[] trustedSids)
     {
         string basic = EvaluateAcl(acl, trustedSids);
@@ -364,7 +378,8 @@ public static class VoidSafeTree
                 if (!IsTrustedIn(sid, trustedSids))
                 {
                     if (sid != OwnerRightsSid) return "gives " + sid + " access (only Administrators, SYSTEM and a read-only OWNER RIGHTS entry are allowed on this folder)";
-                    if ((flags & 0x3) == 0x3) ownerRights = true;
+                    if ((flags & (NoPropagateInheritAce | InheritOnlyAce)) != 0) return "has an OWNER RIGHTS entry marked no-propagate or inherit-only (flags 0x" + flags.ToString("X2") + ")";
+                    if ((flags & (ObjectInheritAce | ContainerInheritAce)) == (ObjectInheritAce | ContainerInheritAce)) ownerRights = true;
                 }
             }
             off += aceSize;
