@@ -48,12 +48,22 @@ holds anything: existing v1 backups are never erased. The compatibility script c
 after the same confirmation, with a description within New-LocalUser's 48-character limit; it only works in a NEW
 void-compat-<GUID> folder directly inside a safe system temp folder (not a drive root, profile, ProgramData, Windows or
 Program Files, or inside one; no network, extended-length or unexpanded short path), created with permissions for
-Administrators and SYSTEM only (mode 700 elsewhere), checked before any test and again before deleting. The delete never
-follows links or junctions (each folder is re-checked just before it is listed), never leaves the folder, and never
-changes or deletes a file that has other hard links; anything it cannot check is left and reported. Link detection fails
-closed. The account is removed only if this run created it, only by SID, and counts as removed only when Windows answers
-exactly UserNotFound for that SID. The fake Get-LocalUser is a compiled cmdlet, so its errors behave as in 5.1 (H7). The
-GitHub Actions workflow passes the disposable-machine confirmation only after checking RUNNER_ENVIRONMENT=github-hosted (H6).
+Administrators and SYSTEM only plus an inherited OWNER RIGHTS entry that leaves owners only read access (mode 700
+elsewhere), checked before any test and again before deleting. Before creating anything the script makes Administrators
+the default owner of everything its process creates (and stops if that cannot be set and confirmed). Cleanup is done by
+a native helper (C# 5, compiled by Add-Type): on Windows every folder and file is opened as itself (never following a
+link) without FILE_SHARE_DELETE, so it cannot be renamed or swapped while open; a folder is checked and then listed
+through that same handle, and a file is checked (not a link, one hard link, owner Administrators or SYSTEM, expected final
+path) and deleted through that same handle. On Linux every step is relative to an open folder descriptor and a name is
+removed only if it is still the object that was checked. Anything that cannot be opened or checked is left and reported;
+if the helper cannot be loaded, nothing is deleted. Link detection fails closed. The account is removed only if this run
+created it, only by SID, and counts as removed only when Windows answers exactly UserNotFound for that SID. The fake
+Get-LocalUser is a compiled cmdlet, so its errors behave as in 5.1 (H7). The GitHub Actions workflow passes the
+disposable-machine confirmation only after checking RUNNER_ENVIRONMENT=github-hosted, and every step that runs after a
+failure (if: always()) also requires that check to have passed; H6 evaluates every step's condition to prove nothing runs
+on a self-hosted runner. capture-on-windows.ps1 refuses unless LOCALAPPDATA is a valid, existing folder whose LioTweaks
+folder is missing or empty; the check starts as a refusal, so any error refuses (H5 runs the whole script to prove a
+refusal creates nothing).
 Shared guards: lib/IsolationGuard.ps1. test-windows.ps1 changes real Windows settings: never on an everyday PC, never
 started automatically (only the throwaway GitHub-hosted Actions runners pass its confirmation).
     windows-compat/Test-VoidWindowsCompat.ps1   (real Windows 10/11, Windows PowerShell 5.1, Windows Sandbox)

@@ -19,7 +19,9 @@ jobs:
         with: { persist-credentials: false }   # the read-only token is not left on the test machine
       # The tests below really change Windows and are told the machine is disposable. That is only true on GitHub's own
       # throwaway runners: stop the whole job on any other machine (a runner someone hosts could be their real PC).
+      # Every step that would otherwise run after a failure (if: always()) also requires this step to have succeeded.
       - name: Refuse unless this is a GitHub-hosted throwaway runner
+        id: hosted
         shell: powershell
         run: |
           if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted') { Write-Host "REFUSED: runner environment is '$env:RUNNER_ENVIRONMENT', not github-hosted. These tests change Windows and only run on throwaway GitHub-hosted runners."; exit 1 }
@@ -129,7 +131,7 @@ jobs:
           if ($bad) { exit 1 }
       - name: Verify every pack - inner fingerprints, 9 files, no Control Center, no installers, no signing claim
         id: packs
-        if: always()
+        if: always() && steps.hosted.outcome == 'success'
         shell: powershell
         run: |
           $r = "results/packs-${{ matrix.os }}.txt"; $bad = 0
@@ -152,7 +154,7 @@ jobs:
           }
           if ($bad) { exit 1 }
       - name: Static analysis (PSScriptAnalyzer) and Defender scan of all four zips
-        if: always() && matrix.os == 'windows-2025'
+        if: always() && steps.hosted.outcome == 'success' && matrix.os == 'windows-2025'
         shell: powershell
         timeout-minutes: 10
         run: |
@@ -180,13 +182,13 @@ jobs:
             "  $($z.Name): $(if ($LASTEXITCODE -eq 2 -or ($o -join ' ') -match 'Threat\s*:') { 'DETECTED ' + (($o | Select-String 'Threat') -join ' ') } elseif ($LASTEXITCODE -eq 0) { 'clean' } else { 'exit ' + $LASTEXITCODE })" | Add-Content $r
           }
       - name: Collect window pictures
-        if: always()
+        if: always() && steps.hosted.outcome == 'success'
         shell: powershell
         run: |
           New-Item -ItemType Directory "results/shots-${{ matrix.os }}" -Force | Out-Null
           Copy-Item C:\LioTestKeys\shots\*.png "results/shots-${{ matrix.os }}/" -ErrorAction SilentlyContinue
       - name: Defender detections during all tests
-        if: always()
+        if: always() && steps.hosted.outcome == 'success'
         shell: powershell
         run: |
           $r = "results/defender-${{ matrix.os }}.txt"
@@ -195,10 +197,10 @@ jobs:
           if (-not $d.Count) { "none" | Add-Content $r }
           foreach ($x in $d) { $t = Get-MpThreat -ThreatID $x.ThreatID -ErrorAction SilentlyContinue; "$($t.ThreatName) :: $($x.Resources -join ', ')" | Add-Content $r }
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.hosted.outcome == 'success'
         with: { name: "results-${{ matrix.os }}", path: results }
       - name: Fail the job if any test failed
-        if: always() && (steps.simulated.outcome == 'failure' || steps.source.outcome == 'failure' || steps.shipped.outcome == 'failure' || steps.apps.outcome == 'failure' || steps.packs.outcome == 'failure')
+        if: always() && steps.hosted.outcome == 'success' && (steps.simulated.outcome == 'failure' || steps.source.outcome == 'failure' || steps.shipped.outcome == 'failure' || steps.apps.outcome == 'failure' || steps.packs.outcome == 'failure')
         shell: powershell
         run: |
           "simulated: ${{ steps.simulated.outcome }}; source on Windows: ${{ steps.source.outcome }}; built package on Windows: ${{ steps.shipped.outcome }}; app self-tests: ${{ steps.apps.outcome }}; package checks: ${{ steps.packs.outcome }} (details in the results artifact)"

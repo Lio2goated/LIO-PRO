@@ -55,6 +55,13 @@ $compat = Join-Path $here 'windows-compat/Test-VoidWindowsCompat.ps1'
 $ctext = Get-Content -LiteralPath $compat -Raw
 T ($ctext -match '\$env:ProgramData = \$tmp' -and $ctext.IndexOf('$env:ProgramData = $tmp') -lt $ctext.IndexOf("LioEngine.ps1')")) 'H2 the main script points ProgramData at the temporary folder BEFORE loading the engine'
 T ($ctext -match 'PSVersion\.Major -ne 5' -and $ctext -match 'IsInRole') 'H2 the main script still requires Windows PowerShell 5.1 and administrator'
+$cast = [System.Management.Automation.Language.Parser]::ParseFile($compat, [ref]$null, [ref]$null)
+$cst = @($cast.EndBlock.Statements | ForEach-Object { $_.Extent.Text })
+$iOwnerInit = [array]::FindIndex([string[]]$cst, [Predicate[string]] { param($x) $x -eq "`$ownerProblem = 'the default owner was not set'" })
+$iOwnerSet = [array]::FindIndex([string[]]$cst, [Predicate[string]] { param($x) $x -match '^try \{ \$ownerProblem = Set-VoidDefaultOwnerAdministrators \}' })
+$iOwnerStop = [array]::FindIndex([string[]]$cst, [Predicate[string]] { param($x) $x -match '^if \(\$ownerProblem\) \{.*exit 1 \}$' })
+$iFolder = [array]::FindIndex([string[]]$cst, [Predicate[string]] { param($x) $x -match '^\$made = New-VoidTempFolder' })
+T ($iOwnerInit -ge 0 -and $iOwnerSet -eq $iOwnerInit + 1 -and $iOwnerStop -eq $iOwnerSet + 1 -and $iFolder -eq $iOwnerStop + 1) "H2 the main script makes Administrators the default owner (starting as a refusal) and stops before creating anything if that fails (statements $iOwnerInit-$iOwnerStop, folder at $iFolder)"
 $helpers = Join-Path $here 'windows-compat/VoidCompat.Helpers.ps1'
 $htext = Get-Content -LiteralPath $helpers -Raw
 T ($htext -match 'New-LocalUser -Name \$Name -NoPassword -Disabled') 'H2 the temporary account is created with -Disabled'
@@ -66,6 +73,9 @@ $env:ProgramData = $tmp0
 . (Join-Path $here '../app/LioEngine.ps1')
 . $helpers
 $ErrorActionPreference = 'Stop'
+T ((Set-VoidDefaultOwnerAdministrators) -eq 'only meaningful on Windows') 'H2 Set-VoidDefaultOwnerAdministrators refuses (returns a problem) outside Windows, so the main script would stop'
+$tok = $script:VoidNativeSource.Substring($script:VoidNativeSource.IndexOf('public static class VoidTokenOwner'))
+T ($tok -match 'SetTokenInformation\(tok, TokenOwner' -and $tok -match 'CreateWellKnownSid\(WinBuiltinAdministratorsSid' -and $tok -match 'return now == "S-1-5-32-544" \? null') 'H2 the default owner is set with SetTokenInformation(TokenOwner = Administrators) and read back before it counts'
 # The fake Get-LocalUser is a COMPILED cmdlet named exactly like the real one (Microsoft.PowerShell.Commands.
 # GetLocalUserCommand), so errors behave as in Windows PowerShell 5.1: written as non-terminating errors, turned into
 # terminating ones only by -ErrorAction Stop / $ErrorActionPreference, and PowerShell itself builds the error id
@@ -449,8 +459,9 @@ foreach ($bad in 0x1FF, 0x1ED, 0x1C8) {
     [IO.Directory]::Delete($loose)
 }
 $npd = (Get-Command New-VoidProtectedDirectory).Definition; $fpp = (Get-Command Get-VoidFolderProtectionProblem).Definition
-T ($npd -match 'CreateDirectory\(\$Path, \$ds\)' -and $npd -match 'SetAccessRuleProtection\(\$true, \$false\)' -and $npd -match "SetOwner\(\`$admins\)" -and $npd -match "'S-1-5-32-544'" -and $npd -match "'S-1-5-18'" -and @([regex]::Matches($npd, 'FileSystemAccessRule\(')).Count -eq 1 -and $npd -match 'foreach \(\$s in \$admins, \$system\)') 'H3 on Windows the folder is CREATED with its permissions: owner Administrators, no inheritance, full control for Administrators and SYSTEM only'
-T ($fpp -match 'GetOwner' -and $fpp -match 'AreAccessRulesProtected' -and $fpp -match "AccessControlType -eq 'Allow'" -and $fpp -match 'VoidTrustedSids') 'H3 on Windows the check verifies owner, no inheritance and that nobody else is allowed in'
+T ($npd -match 'CreateDirectory\(\$Path, \$ds\)' -and $npd -match 'SetAccessRuleProtection\(\$true, \$false\)' -and $npd -match "SetOwner\(\`$admins\)" -and $npd -match "'S-1-5-32-544'" -and $npd -match "'S-1-5-18'" -and $npd -match 'foreach \(\$s in \$admins, \$system\)' -and @([regex]::Matches($npd, 'FileSystemAccessRule\(')).Count -eq 2) 'H3 on Windows the folder is CREATED with its permissions: owner Administrators, no inheritance, full control for Administrators and SYSTEM'
+T ($npd -match "SecurityIdentifier\('S-1-3-4'\)" -and $npd -match "FileSystemAccessRule\(\`$ownerRights, 'ReadAndExecute, Synchronize', 'ContainerInherit, ObjectInherit'") 'H3 on Windows an inherited OWNER RIGHTS entry limits whoever owns an item inside to reading (no automatic right to change its permissions)'
+T ($fpp -match 'GetOwner' -and $fpp -match 'AreAccessRulesProtected' -and $fpp -match "AccessControlType -ne 'Allow'" -and $fpp -match 'VoidTrustedSids' -and $fpp -match "S-1-3-4' -and -not \(\[int64\]\[int\]\`$r\.FileSystemRights -band \`$script:VoidWriteRights\)" -and $fpp -match 'has no inherited OWNER RIGHTS entry') 'H3 on Windows the check verifies owner, no inheritance, nobody else allowed in, and that the OWNER RIGHTS entry exists and grants no write rights'
 T ((Get-Content -LiteralPath $helpers -Raw) -match 'Test-VoidTempFolder \$Tmp -RequireEmpty -RequireProtected' -and (Get-Content -LiteralPath $helpers -Raw) -match 'Test-VoidTempFolder \$Tmp -RequireProtected') 'H3 the compatibility run requires the protection before the checks AND before deleting'
 
 # ---- H3d. Link detection fails CLOSED ----
@@ -470,24 +481,35 @@ Set-Item function:Get-VoidAttributes { param([string]$Path) if ((Get-VoidTrimmed
 try { $v = Test-VoidTempFolder $ok1.Path -RequireEmpty -RequireProtected; T (-not $v.Ok) "H3 the folder's own attributes cannot be read: refused ($($v.Problem))" } finally { Set-Item function:Get-VoidAttributes $realAttr }
 [void](Remove-VoidTree $ok1.Path)
 
-# ---- H3e. Cleanup: a folder swapped for a junction/link AFTER its parent was listed is caught; nothing outside is touched ----
+# ---- H3e. Cleanup through ONE safe handle per item: swaps at every step are caught; nothing outside is touched ----
 $outside2 = Join-Path $work 'swap-target'; New-Item -ItemType Directory $outside2 -Force | Out-Null; Set-Content (Join-Path $outside2 'precious.txt') 'keep'
-$st = New-VoidTempFolder; $sp = $st.Path
-New-Item -ItemType Directory (Join-Path $sp 'a/b') -Force | Out-Null; Set-Content (Join-Path $sp 'a/b/inner.txt') 'x'; Set-Content (Join-Path $sp 'a/other.txt') 'x'
-$swapAt = Get-VoidTrimmedPath (Join-Path $sp 'a/b'); $swapped = @{ Done = $false }
-$del = Remove-VoidTree $sp -BeforeListing {
-    param($Dir)
-    if (-not $swapped.Done -and (Get-VoidTrimmedPath $Dir) -eq $swapAt) {
-        [IO.Directory]::Move($swapAt, $swapAt + '-moved'); New-Item -ItemType SymbolicLink -Path $swapAt -Target $outside2 | Out-Null; $swapped.Done = $true
-    }
+function New-SwapTree { $t = (New-VoidTempFolder).Path; New-Item -ItemType Directory (Join-Path $t 'a/b') -Force | Out-Null; Set-Content (Join-Path $t 'a/b/inner.txt') 'x'; Set-Content (Join-Path $t 'a/other.txt') 'x'; return $t }
+function Test-OutsideIntact { return ((Test-Path (Join-Path $outside2 'precious.txt')) -and (Get-Content (Join-Path $outside2 'precious.txt')) -eq 'keep' -and @(Get-ChildItem $outside2).Count -eq 1) }
+function Clear-SwapTree([string]$t) { foreach ($l in @(Get-ChildItem -LiteralPath $t -Recurse -Force | Where-Object { $_.LinkType })) { [IO.File]::Delete($l.FullName) }; [void](Remove-VoidTree $t) }
+# (1) THE window from the review: the folder has been opened and checked, and is about to be listed
+$sp = New-SwapTree; $swapAt = Join-Path $sp 'a/b'; $sw = @{ Done = $false; Phases = @() }
+$del = Remove-VoidTree $sp -TestHook {
+    param($Phase, $P)
+    $sw.Phases += $Phase
+    if (-not $sw.Done -and $Phase -eq 'after-check' -and $P -eq $swapAt) { [IO.Directory]::Move($swapAt, $swapAt + '-moved'); New-Item -ItemType SymbolicLink -Path $swapAt -Target $outside2 | Out-Null; $sw.Done = $true }
 }
-T ($swapped.Done -and (Test-Path (Join-Path $outside2 'precious.txt')) -and (Get-Content (Join-Path $outside2 'precious.txt')) -eq 'keep' -and @(Get-ChildItem $outside2).Count -eq 1) 'H3 a folder swapped for a link between its parent''s listing and its own: nothing behind the link is deleted'
-T (-not $del.Ok -and (@($del.Problems) -join ' ') -match 'became a link' -and (Test-Path -LiteralPath $swapAt)) "H3 ... the swapped-in link is left in place and reported ($(@($del.Problems) -join ' | '))"
-[IO.Directory]::Delete($swapAt); [void](Remove-VoidTree $sp)
-$rvt = (Get-Command Remove-VoidTree).Definition
-T ($rvt -match "\[IO\.Directory\]::Delete\(\`$e, \`$false\)" -and $rvt -notmatch "Delete\(\`$[a-zA-Z]+, \`$true\)" -and $rvt -notmatch 'Remove-Item' -and $rvt -notmatch 'GetFileSystemInfos') 'H3 Remove-VoidTree only removes folders non-recursively and lists by path (never through a cached object)'
+T ($sw.Done -and (Test-OutsideIntact)) 'H3 a folder swapped for a link AFTER it was re-checked and BEFORE it is listed: nothing behind the link is listed or deleted'
+T (-not $del.Ok -and (@($del.Problems) -join ' ') -match 'was replaced after it was checked' -and (Test-Path -LiteralPath $swapAt) -and ((Get-Item -LiteralPath $swapAt).LinkType)) "H3 ... the folder is listed through the handle opened before the swap; the swapped-in link is left in place and reported ($(@($del.Problems) -join ' | '))"
+Clear-SwapTree $sp
+# (2) before a folder is opened
+$sp = New-SwapTree; $swapAt = Join-Path $sp 'a/b'; $sw = @{ Done = $false }
+$del = Remove-VoidTree $sp -TestHook { param($Phase, $P) if (-not $sw.Done -and $Phase -eq 'before-open' -and $P -eq $swapAt) { [IO.Directory]::Move($swapAt, $swapAt + '-moved'); New-Item -ItemType SymbolicLink -Path $swapAt -Target $outside2 | Out-Null; $sw.Done = $true } }
+T ($sw.Done -and (Test-OutsideIntact) -and -not $del.Ok -and (@($del.Problems) -join ' ') -match 'could not be opened safely') "H3 a folder swapped for a link just before it is opened: the link is never opened or followed ($(@($del.Problems) -join ' | '))"
+Clear-SwapTree $sp
+# (3) a file swapped for a hard link to a file OUTSIDE between its check and its deletion
+$sp = New-SwapTree; $fileAt = Join-Path $sp 'a/other.txt'; $sw = @{ Done = $false }
+$outFile = Join-Path $outside2 'precious.txt'; $outMode = (Get-Item $outFile).UnixStat.Mode
+$del = Remove-VoidTree $sp -TestHook { param($Phase, $P) if (-not $sw.Done -and $Phase -eq 'before-delete' -and $P -eq $fileAt) { [IO.File]::Move($fileAt, $fileAt + '-moved'); New-Item -ItemType HardLink -Path $fileAt -Target $outFile | Out-Null; $sw.Done = $true } }
+T ($sw.Done -and (Test-Path -LiteralPath $fileAt) -and (Get-Item $outFile).UnixStat.HardlinkCount -eq 2 -and (Get-Item $outFile).UnixStat.Mode -eq $outMode -and (Get-Content $outFile) -eq 'keep' -and (@($del.Problems) -join ' ') -match 'was replaced after it was checked') "H3 a file swapped for a hard link to an outside file between check and delete: the new name is left, the outside file unchanged ($(@($del.Problems) -join ' | '))"
+[IO.File]::Delete($fileAt); Clear-SwapTree $sp
+T ($sw.Done -and @(Get-ChildItem $outside2).Count -eq 1) 'H3 ... (cleanup of that test touched nothing outside either)'
 
-# ---- H3f. Hard links: never changed, never deleted; files whose attributes or link count cannot be read are left ----
+# ---- H3f. Hard links, untrusted owners, special files and anything that cannot be opened: left in place ----
 $hl = New-VoidTempFolder; $hp = $hl.Path
 $roTarget = Join-Path $work 'hardlink-readonly.txt'; Set-Content $roTarget 'outside, read-only'; [IO.File]::SetAttributes($roTarget, [IO.FileAttributes]::ReadOnly)
 $rwTarget = Join-Path $work 'hardlink-normal.txt'; Set-Content $rwTarget 'outside, normal'
@@ -501,24 +523,68 @@ T ((Test-Path (Join-Path $hp 'ro-link.txt')) -and (Test-Path (Join-Path $hp 'rw-
 T (-not $del.Ok -and @($del.Problems | Where-Object { $_ -match 'hard links' }).Count -eq 2 -and -not (Test-Path (Join-Path $hp 'plain.txt')) -and -not (Test-Path $ro1)) "H3 ... both reported; ordinary and single-link read-only files are still deleted ($(@($del.Problems) -join ' | '))"
 [IO.File]::Delete((Join-Path $hp 'ro-link.txt')); [IO.File]::Delete((Join-Path $hp 'rw-link.txt')); [void](Remove-VoidTree $hp)
 [IO.File]::SetAttributes($roTarget, [IO.FileAttributes]::Normal)
-$uk = New-VoidTempFolder; $up = $uk.Path; Set-Content (Join-Path $up 'unreadable.txt') 'x'; Set-Content (Join-Path $up 'nolinkcount.txt') 'x'; Set-Content (Join-Path $up 'ok.txt') 'x'
-$realLC = ${function:Get-VoidLinkCount}
-Set-Item function:Get-VoidAttributes { param([string]$Path) if ($Path -like '*unreadable.txt') { throw (New-Object System.UnauthorizedAccessException('denied')) }; & $realAttr $Path }
-Set-Item function:Get-VoidLinkCount { param([string]$Path) if ($Path -like '*nolinkcount.txt') { return $null }; & $realLC $Path }
-try { $del = Remove-VoidTree $up } finally { Set-Item function:Get-VoidAttributes $realAttr; Set-Item function:Get-VoidLinkCount $realLC }
-T ((Test-Path (Join-Path $up 'unreadable.txt')) -and (Test-Path (Join-Path $up 'nolinkcount.txt')) -and -not (Test-Path (Join-Path $up 'ok.txt')) -and -not $del.Ok -and @($del.Problems).Count -eq 2) "H3 a file whose attributes or hard-link count cannot be read is left unchanged and reported ($(@($del.Problems) -join ' | '))"
-[void](Remove-VoidTree $up)
-T ((Get-Command Get-VoidLinkCount).Definition -match 'GetFileInformationByHandle' -and (Get-Command Get-VoidLinkCount).Definition -match 'HardlinkCount') 'H3 the hard-link count comes from Windows (GetFileInformationByHandle) or the file system (Unix stat)'
-# The Windows structure is compiled here (it cannot be called here) to prove the link count is read from the right place
-$lcSrc = [regex]::Match((Get-Command Get-VoidLinkCount).Definition, "(?s)@'\r?\n(.*?)\r?\n'@").Groups[1].Value -replace 'VoidLinkInfo', 'VoidLinkInfoLayoutCheck'
+# Ownership is verified through each item's handle before anything is deleted
+$ow = (New-VoidTempFolder).Path; Set-Content (Join-Path $ow 'foreign.txt') 'x'; New-Item -ItemType Directory (Join-Path $ow 'foreign-dir') | Out-Null; Set-Content (Join-Path $ow 'foreign-dir/inner.txt') 'x'; Set-Content (Join-Path $ow 'mine.txt') 'x'
+& chown 4321 (Join-Path $ow 'foreign.txt'); & chown 4321 (Join-Path $ow 'foreign-dir')
+$del = Remove-VoidTree $ow
+T ((Test-Path (Join-Path $ow 'foreign.txt')) -and (Test-Path (Join-Path $ow 'foreign-dir/inner.txt')) -and -not (Test-Path (Join-Path $ow 'mine.txt')) -and @($del.Problems | Where-Object { $_ -match 'owned by uid 4321' }).Count -eq 2) "H3 a file and a folder owned by another account are left untouched (contents included) and reported ($(@($del.Problems) -join ' | '))"
+& chown -R 0 $ow; [void](Remove-VoidTree $ow)
+# A special file (a named pipe) is not a regular file: left
+$sf = (New-VoidTempFolder).Path; & mkfifo (Join-Path $sf 'pipe'); Set-Content (Join-Path $sf 'ok.txt') 'x'
+$del = Remove-VoidTree $sf
+T ((Test-Path (Join-Path $sf 'pipe')) -and -not (Test-Path (Join-Path $sf 'ok.txt')) -and (@($del.Problems) -join ' ') -match 'not a regular file') "H3 a named pipe is left in place and reported (never opened for reading) ($(@($del.Problems) -join ' | '))"
+[IO.File]::Delete((Join-Path $sf 'pipe')); [void](Remove-VoidTree $sf)
+# Something that vanishes before it can be opened: reported, nothing else affected
+$vn = (New-VoidTempFolder).Path; Set-Content (Join-Path $vn 'gone.txt') 'x'; Set-Content (Join-Path $vn 'ok.txt') 'x'
+$del = Remove-VoidTree $vn -TestHook { param($Phase, $P) if ($Phase -eq 'before-open' -and $P -like '*gone.txt') { [IO.File]::Delete($P) } }
+T (-not $del.Ok -and (@($del.Problems) -join ' ') -match 'gone\.txt could not be opened safely' -and -not (Test-Path (Join-Path $vn 'ok.txt'))) "H3 an item that cannot be opened is reported and nothing is assumed about it ($(@($del.Problems) -join ' | '))"
+[void](Remove-VoidTree $vn)
+# If the native helper cannot be used, cleanup is REFUSED: nothing is deleted
+$nf = (New-VoidTempFolder).Path; Set-Content (Join-Path $nf 'keep.txt') 'x'
+$realInit = ${function:Initialize-VoidNative}
+Set-Item function:Initialize-VoidNative { 'the safe-delete helper could not be loaded (simulated)' }
+try { $del = Remove-VoidTree $nf } finally { Set-Item function:Initialize-VoidNative $realInit }
+T (-not $del.Ok -and (Test-Path (Join-Path $nf 'keep.txt')) -and (@($del.Problems) -join ' ') -match 'nothing was deleted') "H3 the native helper cannot be loaded: cleanup refused, nothing deleted ($(@($del.Problems) -join ' | '))"
+$pr = @([VoidSafeTree]::Delete($nf, [string[]]@([VoidSafeTree]::UnixEuid()), 'Mips', $null))
+T ((Test-Path (Join-Path $nf 'keep.txt')) -and ($pr -join ' ') -match 'nothing was deleted') "H3 an unsupported processor type: cleanup refused, nothing deleted ($($pr -join ' | '))"
+$pr = @([VoidSafeTree]::Delete($nf, [string[]]@('99999'), 'X64', $null))
+T ((Test-Path (Join-Path $nf 'keep.txt')) -and ($pr -join ' ') -match 'owned by uid') "H3 the top folder itself owned by an untrusted account: nothing deleted ($($pr -join ' | '))"
+[void](Remove-VoidTree $nf)
+
+# ---- H3g. The native helper: one safe handle per item on Windows, C# 5 for Windows PowerShell 5.1 ----
+$ns = $script:VoidNativeSource
+$winPart = $ns.Substring($ns.IndexOf('// ---------------- Windows'), $ns.IndexOf('// ---------------- Linux') - $ns.IndexOf('// ---------------- Windows'))
+T ($winPart -match 'FILE_SHARE_READ \| FILE_SHARE_WRITE, IntPtr\.Zero, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS \| FILE_FLAG_OPEN_REPARSE_POINT' -and $winPart -notmatch 'FILE_SHARE_DELETE \|' -and $winPart -notmatch 'FILE_SHARE_DELETE =') 'H3 Windows: every item is opened as itself (OPEN_REPARSE_POINT, never followed) and WITHOUT FILE_SHARE_DELETE (it cannot be renamed, moved or deleted while open)'
+T ($winPart -match 'GetFileInformationByHandleEx\(dir, cls, buf' -and $winPart -notmatch 'Directory\.GetFileSystemEntries|Directory\.Enumerate|FindFirstFile|GetFiles\(|GetDirectories\(') 'H3 Windows: a folder is listed THROUGH ITS OPEN, CHECKED HANDLE (no path is listed)'
+T ($winPart -match 'if \(!WinCheck\(h, child, folder, out info\)\)' -and $winPart -match 'SetFileInformationByHandle\(h, FileBasicInfoClass' -and $winPart -match 'WinDispose\(h, child\)' -and $winPart -match 'FileDispositionInfoClass, new byte\[\] \{ 1 \}' -and $winPart -notmatch 'File\.Delete|Directory\.Delete|DeleteFileW|RemoveDirectoryW|SetAttributes\(') 'H3 Windows: attributes, hard-link count, owner and final path are read through the handle that then clears read-only and deletes (FileDispositionInfo); no delete by name anywhere'
+T ($winPart -match 'info\.Links != 1' -and $winPart -match 'WinOwner\(h\)' -and $winPart -match '!IsTrusted\(owner\)' -and $winPart -match 'WinFinalPath\(h\)' -and $winPart -match '\(info\.Attr & ATTR_REPARSE\) != 0') 'H3 Windows: links, untrusted owners, unexpected final paths and files with other hard links are left in place'
+$lx = $ns.Substring($ns.IndexOf('// ---------------- Linux'))
+T ($lx -match 'O_NOFOLLOW' -and $lx -match 'UnixList\(dirfd' -and $lx -match 'SameObject\(now, checkedObj\)' -and $lx -notmatch 'File\.Delete|Directory\.Delete') 'H3 Linux: everything relative to an open folder descriptor; a name is removed only if it is still the checked object'
+$layoutSrc = $ns -replace '\bVoidSafeTree\b', 'VoidSafeTreeLayoutCheck' -replace '\bVoidTokenOwner\b', 'VoidTokenOwnerLayoutCheck'
 $lcOk = $false; $lcDetail = ''
 try {
-    Add-Type -TypeDefinition $lcSrc
-    $info = [VoidLinkInfoLayoutCheck].GetNestedType('Info')
+    Add-Type -TypeDefinition $layoutSrc
+    $info = [VoidSafeTreeLayoutCheck].GetNestedType('Info'); $basic = [VoidSafeTreeLayoutCheck].GetNestedType('BasicInfo')
     $size = [Runtime.InteropServices.Marshal]::SizeOf([type]$info); $off = [Runtime.InteropServices.Marshal]::OffsetOf([type]$info, 'Links').ToInt32()
-    $lcOk = ($size -eq 52 -and $off -eq 40); $lcDetail = "size $size, Links at offset $off"
+    $bsize = [Runtime.InteropServices.Marshal]::SizeOf([type]$basic); $boff = [Runtime.InteropServices.Marshal]::OffsetOf([type]$basic, 'Attr').ToInt32()
+    $lcOk = ($size -eq 52 -and $off -eq 40 -and $bsize -eq 40 -and $boff -eq 32); $lcDetail = "BY_HANDLE_FILE_INFORMATION $size bytes, links at $off; FILE_BASIC_INFO $bsize bytes, attributes at $boff"
 } catch { $lcDetail = $_.Exception.Message }
-T $lcOk "H3 the Windows BY_HANDLE_FILE_INFORMATION layout matches Windows (52 bytes, link count at offset 40): $lcDetail"
+T $lcOk "H3 the Windows structures match Windows' layouts: $lcDetail"
+T ($ns -match 'DirNext = 0, DirAttr = 56, DirNameLen = 60, DirName = 68' -and $ns -match 'FileFullDirectoryInfoClass = 14, FileFullDirectoryRestartInfoClass = 15' -and $ns -match 'FileDispositionInfoClass = 4' -and $ns -match 'TokenOwner = 4, WinBuiltinAdministratorsSid = 26') 'H3 the Windows constants are the documented ones (FILE_FULL_DIR_INFO offsets 0/56/60/68, info classes 14/15/4/0, TokenOwner 4, Administrators SID 26)'
+# Windows PowerShell 5.1 compiles Add-Type code as C# 5: compile the helper at C# 5 and look for newer-language errors
+$cs5 = @()
+try {
+    $po = [Microsoft.CodeAnalysis.CSharp.CSharpParseOptions]::new([Microsoft.CodeAnalysis.CSharp.LanguageVersion]::CSharp5)
+    $tree = [Microsoft.CodeAnalysis.CSharp.SyntaxFactory]::ParseSyntaxTree($ns, $po, '', $null)
+    $refs = [Microsoft.CodeAnalysis.MetadataReference[]]@([AppDomain]::CurrentDomain.GetAssemblies() | Where-Object { -not $_.IsDynamic -and $_.Location } | ForEach-Object { [Microsoft.CodeAnalysis.MetadataReference]::CreateFromFile($_.Location) })
+    $comp = [Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create('cs5check', [Microsoft.CodeAnalysis.SyntaxTree[]]@($tree), $refs, [Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Microsoft.CodeAnalysis.OutputKind]::DynamicallyLinkedLibrary))
+    $cs5 = @($comp.GetDiagnostics() | Where-Object { $_.Severity -eq 'Error' } | ForEach-Object { "$($_.Id) $($_.GetMessage())" })
+} catch { $cs5 = @("could not check: $($_.Exception.Message)") }
+T ($cs5.Count -eq 0) "H3 the native helper compiles as C# 5 (what Windows PowerShell 5.1 uses) with no errors ($($cs5 -join ' | '))"
+$probe = 'class P { int X => 1; }'
+$pt = [Microsoft.CodeAnalysis.CSharp.SyntaxFactory]::ParseSyntaxTree($probe, $po, '', $null)
+$pc = [Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create('cs5probe', [Microsoft.CodeAnalysis.SyntaxTree[]]@($pt), $refs, [Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Microsoft.CodeAnalysis.OutputKind]::DynamicallyLinkedLibrary))
+T (@($pc.GetDiagnostics() | Where-Object { $_.Id -eq 'CS8026' }).Count -eq 1) 'H3 ... (that check does catch C# 6 code: a probe using a C# 6 feature is rejected)'
 
 # =====================================================================
 $out.Add(''); $out.Add('== H4. Temporary account removal counts only when Windows confirms the exact SID is gone')
@@ -566,7 +632,10 @@ function Get-GuardStatements([string]$Rel) {
     $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $here $Rel), [ref]$null, [ref]$null)
     return @{ Param = $ast.ParamBlock.Extent.Text; St = @($ast.EndBlock.Statements) }
 }
-function Invoke-GateRun([string]$Rel, [string[]]$ScriptArgs, [int]$Count, $Fake, [hashtable]$EnvVars = @{}, [switch]$NoGuardFile) {
+# -Full runs the WHOLE script after the guard (not just the first statements), from an empty working folder, with
+# Get-CimInstance answered and powershell.exe replaced by a stand-in that records the call and stops the run: if the
+# guard ever let a refused case through, the report folder (created in the working folder) and the marker would show it.
+function Invoke-GateRun([string]$Rel, [string[]]$ScriptArgs, [int]$Count, $Fake, [hashtable]$EnvVars = @{}, [switch]$NoGuardFile, [switch]$Full, [string[]]$Unset = @(), [string[]]$ExtraOverride = @()) {
     $g = Get-GuardStatements $Rel
     $box = Join-Path $work ('gate-' + [guid]::NewGuid()); $dst = Join-Path $box ('tests/' + $Rel)
     New-Item -ItemType Directory (Split-Path -Parent $dst), (Join-Path $box 'tests/lib') -Force | Out-Null
@@ -580,31 +649,36 @@ function Invoke-GateRun([string]$Rel, [string[]]$ScriptArgs, [int]$Count, $Fake,
             "function Get-VoidCurrentIdentity { [pscustomobject]@{ Name = '$($Fake.Name)'; User = [pscustomobject]@{ Value = '$($Fake.Sid)' } } }",
             "function Get-LocalUser { [CmdletBinding()] param() @($users) }",
             "function Read-Host { param(`$Prompt) [Console]::Out.WriteLine('ASKED: ' + `$Prompt); return '$($Fake.Typed)' }",
-            "`$env:COMPUTERNAME = '$($Fake.Computer)'"
-        ) | Set-Content -LiteralPath $ov
+            "`$env:COMPUTERNAME = '$($Fake.Computer)'",
+            "function Get-CimInstance { param(`$ClassName) [pscustomobject]@{ BuildNumber = 'SIMULATED' } }",
+            "function powershell.exe { Set-Content -LiteralPath '$box/v1-apply-was-reached.txt' 'reached'; throw 'SIMULATION STOP: version 1 Apply would run here' }"
+        ) + @($ExtraOverride) | Set-Content -LiteralPath $ov
         $lines += ". '$ov'"
     }
-    $lines += @($g.St[1..($Count - 1)] | ForEach-Object { $_.Extent.Text })
-    $lines += "[Console]::Out.WriteLine('GATE-PASSED'); exit 0"
+    if ($Full) { $lines += @($g.St[1..($g.St.Count - 1)] | ForEach-Object { $_.Extent.Text }) }
+    else { $lines += @($g.St[1..($Count - 1)] | ForEach-Object { $_.Extent.Text }); $lines += "[Console]::Out.WriteLine('GATE-PASSED'); exit 0" }
     $lines | Set-Content -LiteralPath $dst
+    $cwd = Join-Path $box 'cwd'; New-Item -ItemType Directory $cwd | Out-Null
     $psi = New-Object System.Diagnostics.ProcessStartInfo($Pwsh)
     foreach ($a in @('-NoProfile', '-NonInteractive', '-File', $dst) + @($ScriptArgs)) { $psi.ArgumentList.Add($a) }
     foreach ($k in $EnvVars.Keys) { $psi.Environment[$k] = $EnvVars[$k] }
+    foreach ($k in $Unset) { [void]$psi.Environment.Remove($k) }
+    $psi.WorkingDirectory = $cwd
     $psi.RedirectStandardError = $true; $psi.RedirectStandardOutput = $true; $psi.UseShellExecute = $false
     $p = [System.Diagnostics.Process]::Start($psi); $so = $p.StandardOutput.ReadToEnd(); $se = $p.StandardError.ReadToEnd(); $p.WaitForExit()
     $copyOk = $NoGuardFile -or ((Get-FileHash (Join-Path $box 'tests/lib/IsolationGuard.ps1')).Hash -eq (Get-FileHash $guardFile).Hash)
-    return @{ Exit = $p.ExitCode; Out = $so; Err = $se; Passed = ($so -match 'GATE-PASSED'); Asked = ($so -match 'ASKED:'); AskText = (($so -split "`n") | Where-Object { $_ -like 'ASKED:*' }) -join ' '; CopyOk = $copyOk }
+    return @{ Exit = $p.ExitCode; Out = $so; Err = $se; Passed = ($so -match 'GATE-PASSED'); CwdItems = @(Get-ChildItem -LiteralPath $cwd -Force).Count; ApplyReached = (Test-Path -LiteralPath (Join-Path $box 'v1-apply-was-reached.txt')); Asked = ($so -match 'ASKED:'); AskText = (($so -split "`n") | Where-Object { $_ -like 'ASKED:*' }) -join ' '; CopyOk = $copyOk }
 }
 $machineUsers = @("$M-500", "$M-504", "$M-1001")
 $fkNormal = @{ Name = 'MYPC\gamer'; Sid = "$M-1001"; Computer = 'MYPC'; Users = $machineUsers }
 $fkSandbox = @{ Name = 'SANDBOX-PC\WDAGUtilityAccount'; Sid = "$M-504"; Computer = 'SANDBOX-PC'; Users = $machineUsers }
 function With($h, $k, $v) { $c = @{} + $h; $c[$k] = $v; return $c }
-foreach ($tool in @(@{ Rel = 'test-windows.ps1'; Args = @('-AppDir', 'x'); Count = 3 }, @{ Rel = 'fixtures/v1/capture-on-windows.ps1'; Args = @('-Original', 'x.ps1'); Count = 5 })) {
+foreach ($tool in @(@{ Rel = 'test-windows.ps1'; Args = @('-AppDir', 'x'); Count = 3 }, @{ Rel = 'fixtures/v1/capture-on-windows.ps1'; Args = @('-Original', 'x.ps1'); Count = 6 })) {
     $g = Get-GuardStatements $tool.Rel
     $shape = ($g.St[0].Extent.Text -match "^\. \(Join-Path .*IsolationGuard\.ps1'\)$" -and $g.St[1].Extent.Text -match '^\$guard = Invoke-VoidIsolationGate -Purpose .* -ThrowawayMachine:\$ThrowawayMachine -ConfirmPhrase \$ConfirmPhrase ' -and
               $g.St[2].Extent.Text -match '^if \(-not \$guard\.Allowed\) \{.*REFUSED.*exit 2 \}$')
-    if ($tool.Count -eq 5) { $shape = $shape -and $g.St[3].Extent.Text -match '^\$v1Problem = Get-VoidExistingDataProblem \(Join-Path \$env:LOCALAPPDATA ''LioTweaks''\)$' -and $g.St[4].Extent.Text -match '^if \(\$v1Problem\) \{.*REFUSED.*exit 2 \}$' }
-    T $shape "H5 $($tool.Rel): its first statements are exactly: load the guard, Invoke-VoidIsolationGate, refuse$(if ($tool.Count -eq 5) { ', refuse if version 1 data already exists' }) - nothing runs before them"
+    if ($tool.Count -eq 6) { $shape = $shape -and $g.St[3].Extent.Text -ceq "`$v1Problem = 'the existing-data check did not run'" -and $g.St[4].Extent.Text -match '^try \{ \$v1Problem = Get-VoidV1FolderProblem \$env:LOCALAPPDATA \} catch \{ \$v1Problem = ' -and $g.St[5].Extent.Text -match '^if \(\$v1Problem\) \{.*REFUSED.*exit 2 \}$' }
+    T $shape "H5 $($tool.Rel): its first statements are exactly: load the guard, Invoke-VoidIsolationGate, refuse$(if ($tool.Count -eq 6) { ', refuse unless LOCALAPPDATA is valid and holds no version 1 data (starting as a refusal)' }) - nothing runs before them"
     $empty = Join-Path $work ('localappdata-' + [guid]::NewGuid()); New-Item -ItemType Directory $empty | Out-Null
     $ev = @{ LOCALAPPDATA = $empty }
     $cases = @(
@@ -636,11 +710,38 @@ foreach ($tool in @(@{ Rel = 'test-windows.ps1'; Args = @('-AppDir', 'x'); Count
 # capture-on-windows.ps1 never erases existing version 1 data: it refuses before touching it
 $lad = Join-Path $work ('lad-' + [guid]::NewGuid()); New-Item -ItemType Directory (Join-Path $lad 'LioTweaks') -Force | Out-Null
 $realBk = Join-Path $lad 'LioTweaks/backup-fps.json'; Set-Content -LiteralPath $realBk '{"real":"customer v1 backup"}'; $bkHash = (Get-FileHash $realBk).Hash
-$res = Invoke-GateRun 'fixtures/v1/capture-on-windows.ps1' @('-Original', 'x.ps1', '-ThrowawayMachine', '-ConfirmPhrase', 'THIS-PC-IS-DISPOSABLE') 5 $fkNormal @{ LOCALAPPDATA = $lad }
-T ($res.Exit -eq 2 -and $res.Err -match 'already holds 1 item' -and -not $res.Passed -and (Get-FileHash $realBk).Hash -eq $bkHash -and @(Get-ChildItem (Join-Path $lad 'LioTweaks')).Count -eq 1) "H5 capture-on-windows.ps1 with an existing v1 backup: REFUSED, the backup untouched ($(($res.Err.Trim() -split "`n")[0]))"
+$res = Invoke-GateRun 'fixtures/v1/capture-on-windows.ps1' @('-Original', 'x.ps1', '-ThrowawayMachine', '-ConfirmPhrase', 'THIS-PC-IS-DISPOSABLE') 6 $fkNormal @{ LOCALAPPDATA = $lad } -Full
+T ($res.Exit -eq 2 -and $res.Err -match 'already holds 1 item' -and -not $res.ApplyReached -and $res.CwdItems -eq 0 -and (Get-FileHash $realBk).Hash -eq $bkHash -and @(Get-ChildItem (Join-Path $lad 'LioTweaks')).Count -eq 1) "H5 capture-on-windows.ps1 with an existing v1 backup: REFUSED, the backup untouched ($(($res.Err.Trim() -split "`n")[0]))"
 $lad2 = Join-Path $work ('lad-' + [guid]::NewGuid()); New-Item -ItemType Directory $lad2 | Out-Null; New-Item -ItemType SymbolicLink -Path (Join-Path $lad2 'LioTweaks') -Target $outside2 | Out-Null
-$res = Invoke-GateRun 'fixtures/v1/capture-on-windows.ps1' @('-Original', 'x.ps1', '-ThrowawayMachine', '-ConfirmPhrase', 'THIS-PC-IS-DISPOSABLE') 5 $fkNormal @{ LOCALAPPDATA = $lad2 }
-T ($res.Exit -eq 2 -and $res.Err -match 'link' -and (Test-Path (Join-Path $outside2 'precious.txt'))) 'H5 capture-on-windows.ps1 when its v1 folder is a link: REFUSED, nothing behind it touched'
+$res = Invoke-GateRun 'fixtures/v1/capture-on-windows.ps1' @('-Original', 'x.ps1', '-ThrowawayMachine', '-ConfirmPhrase', 'THIS-PC-IS-DISPOSABLE') 6 $fkNormal @{ LOCALAPPDATA = $lad2 } -Full
+T ($res.Exit -eq 2 -and $res.Err -match 'link' -and -not $res.ApplyReached -and $res.CwdItems -eq 0 -and (Test-Path (Join-Path $outside2 'precious.txt'))) 'H5 capture-on-windows.ps1 when its v1 folder is a link: REFUSED, nothing behind it touched'
+# Invalid LOCALAPPDATA values, and errors inside the check: the WHOLE script runs, refuses, and creates nothing at all
+$capArgs = @('-Original', 'x.ps1', '-ThrowawayMachine', '-ConfirmPhrase', 'THIS-PC-IS-DISPOSABLE')
+$ladFile = Join-Path $work ('lad-file-' + [guid]::NewGuid()); Set-Content $ladFile 'x'
+$ladLink = Join-Path $work ('lad-link-' + [guid]::NewGuid()); New-Item -ItemType SymbolicLink -Path $ladLink -Target $plainDir | Out-Null
+$ladOk = Join-Path $work ('lad-ok-' + [guid]::NewGuid()); New-Item -ItemType Directory $ladOk | Out-Null
+foreach ($c in @(
+        @{ D = 'LOCALAPPDATA not set'; Unset = @('LOCALAPPDATA'); Env = @{}; Why = 'empty or not set' },
+        @{ D = 'LOCALAPPDATA empty'; Env = @{ LOCALAPPDATA = '' }; Why = 'empty or not set' },
+        @{ D = 'LOCALAPPDATA only spaces'; Env = @{ LOCALAPPDATA = '   ' }; Why = 'empty or not set' },
+        @{ D = 'LOCALAPPDATA with a trailing space'; Env = @{ LOCALAPPDATA = "$ladOk " }; Why = 'spaces' },
+        @{ D = 'LOCALAPPDATA relative'; Env = @{ LOCALAPPDATA = 'AppData/Local' }; Why = 'not an absolute path' },
+        @{ D = 'LOCALAPPDATA a network path'; Env = @{ LOCALAPPDATA = '//server/share/AppData' }; Why = 'network' },
+        @{ D = 'LOCALAPPDATA an extended-length path'; Env = @{ LOCALAPPDATA = '//?/C:/Users/x/AppData/Local' }; Why = 'extended-length' },
+        @{ D = 'LOCALAPPDATA the drive root'; Env = @{ LOCALAPPDATA = '/' }; Why = 'drive root' },
+        @{ D = 'LOCALAPPDATA does not exist'; Env = @{ LOCALAPPDATA = (Join-Path $work 'no-such-appdata') }; Why = 'does not exist' },
+        @{ D = 'LOCALAPPDATA is a file'; Env = @{ LOCALAPPDATA = $ladFile }; Why = 'not a folder|link, does not exist' },
+        @{ D = 'LOCALAPPDATA is a link'; Env = @{ LOCALAPPDATA = $ladLink }; Why = 'link' },
+        @{ D = 'the existing-data check throws'; Env = @{ LOCALAPPDATA = $ladOk }; Why = 'could not be checked'; Extra = @('function Get-VoidExistingDataProblem { throw "simulated failure inside the check" }') },
+        @{ D = 'the existing-data check function is missing'; Env = @{ LOCALAPPDATA = $ladOk }; Why = 'existing-data check failed'; Extra = @('Remove-Item function:Get-VoidV1FolderProblem') })) {
+    $res = Invoke-GateRun 'fixtures/v1/capture-on-windows.ps1' $capArgs 6 $fkNormal $c.Env -Full -Unset @($c.Unset) -ExtraOverride @($c.Extra)
+    T ($res.Exit -eq 2 -and $res.Err -match 'REFUSED' -and $res.Err -match $c.Why -and -not $res.ApplyReached -and $res.CwdItems -eq 0 -and @(Get-ChildItem -LiteralPath $ladOk -Force).Count -eq 0) "H5 capture-on-windows.ps1, $($c.D): REFUSED, no report folder, version 1 Apply never reached ($((($res.Err.Trim()) -split "`n")[0]))"
+}
+# The control case: a valid, empty LOCALAPPDATA gets past the check (the stand-in stops the run at version 1 Apply)
+$res = Invoke-GateRun 'fixtures/v1/capture-on-windows.ps1' $capArgs 6 $fkNormal @{ LOCALAPPDATA = $ladOk } -Full
+T ($res.ApplyReached -and $res.CwdItems -eq 1 -and $res.Err -notmatch 'REFUSED') "H5 capture-on-windows.ps1, valid empty LOCALAPPDATA (control case): the run gets to version 1 Apply and creates its report folder, so the cases above would have shown it"
+# Get-VoidV1FolderProblem on its own
+T ($null -eq (Get-VoidV1FolderProblem $ladOk) -and (Get-VoidV1FolderProblem $null) -match 'empty' -and (Get-VoidV1FolderProblem 'rel/dir') -match 'absolute' -and (Get-VoidV1FolderProblem $lad) -match 'already holds') 'H5 Get-VoidV1FolderProblem: only a valid folder whose LioTweaks is missing or empty passes'
 $capText = Get-Content -LiteralPath (Join-Path $here 'fixtures/v1/capture-on-windows.ps1') -Raw
 T ($capText -notmatch 'Remove-Item' -and $capText -notmatch '::Delete\(' -and $capText -notmatch 'Remove-VoidTree' -and $capText -notmatch '\brd\b|\brmdir\b') 'H5 capture-on-windows.ps1 contains no delete at all (no recursive Remove-Item that 5.1 could send through a junction)'
 # Get-VoidExistingDataProblem on its own
@@ -714,6 +815,51 @@ $wfText = $wlines -join "`n"
 $matrixOs = if ($wfText -match '(?m)^\s+os: \[([^\]]+)\]') { @($Matches[1] -split ',' | ForEach-Object { $_.Trim() }) } else { @() }
 T ($wfText -match '(?m)^\s+runs-on: \$\{\{ matrix\.os \}\}\s*$' -and $matrixOs.Count -and @($matrixOs | Where-Object { $_ -notmatch '^windows-(2019|2022|2025|latest)$' }).Count -eq 0 -and -not @($wlines | Where-Object { $_ -match '^\s*(runs-on|os|labels|group):' -and $_ -match 'self-hosted' }).Count -and @([regex]::Matches($wfText, '(?m)^\s+runs-on:')).Count -eq 1) "H6 the job runs only on GitHub-hosted Windows images ($($matrixOs -join ', ')); no self-hosted label anywhere"
 T (@([regex]::Matches($wfText, 'THIS-PC-IS-DISPOSABLE')).Count -eq 2 -and $wfText -notmatch '(?m)^\s*(pull_request|pull_request_target|workflow_run)\s*:' -and $wfText -match '(?m)^\s+contents: read\s*$') 'H6 the phrase appears only on the two guarded lines; no pull-request triggers; read-only permissions'
+
+# Every step of the job, evaluated by GitHub's rules for 'if:': a condition without always()/success()/failure()/
+# cancelled() is treated as success() && (condition); success() is false and failure() true once a step has failed.
+function Convert-GhIf([string]$Cond) {
+    $e = if ([string]::IsNullOrWhiteSpace($Cond)) { 'success()' } elseif ($Cond -notmatch '\b(always|success|failure|cancelled)\(\)') { "success() && ($Cond)" } else { $Cond }
+    $e = $e -replace '^\$\{\{\s*', '' -replace '\s*\}\}$', ''
+    if ($e -notmatch "^[\w\s\.\(\)'&|!=-]+$") { throw "unexpected characters in condition: $e" }
+    $e = $e -replace '\balways\(\)', '$true' -replace '\bsuccess\(\)', '$ok' -replace '\bfailure\(\)', '(-not $ok)' -replace '\bcancelled\(\)', '$false'
+    $e = $e -replace 'steps\.([A-Za-z0-9_]+)\.outcome', '$o[''$1'']' -replace '\bmatrix\.os\b', '$mx'
+    $e = $e -replace '==', ' -eq ' -replace '!=', ' -ne ' -replace '&&', ' -and ' -replace '\|\|', ' -or ' -replace '!', ' -not '
+    return [scriptblock]::Create("param(`$ok, `$o, `$mx) $e")
+}
+function Get-StepIf($stp) { $m = [regex]::Match($stp.Text, '(?m)^        if: (.+)$'); if ($m.Success) { return $m.Groups[1].Value.Trim() } return '' }
+function Get-StepId($stp) { $m = [regex]::Match($stp.Text, '(?m)^        id: (\S+)\s*$'); if ($m.Success) { return $m.Groups[1].Value } return $null }
+function Get-RunningSteps([string]$GuardOutcome, [string]$Mx) {
+    $o = @{}; $ok = $true; $ran = @()
+    for ($i = 0; $i -lt $steps.Count; $i++) {
+        $id = Get-StepId $steps[$i]
+        if ($i -eq $guardIdx) { if ($id) { $o[$id] = $GuardOutcome }; if ($GuardOutcome -ne 'success') { $ok = $false }; continue }
+        if ($i -lt $guardIdx) { continue }
+        $runs = [bool](& (Convert-GhIf (Get-StepIf $steps[$i])) $ok $o $Mx)
+        if ($runs) { $ran += ($wlines[$steps[$i].Start] -replace '^\s+- (name|uses):\s*', ''); if ($id) { $o[$id] = 'success' } }
+        elseif ($id) { $o[$id] = 'skipped' }
+    }
+    return ,$ran
+}
+$evalOk = $true; $evalDetail = ''
+try {
+    foreach ($mx in $matrixOs) {
+        $ranSelf = Get-RunningSteps 'failure' $mx
+        if ($ranSelf.Count) { $evalOk = $false; $evalDetail += "[$($mx): would still run: $($ranSelf -join '; ')] " }
+    }
+} catch { $evalOk = $false; $evalDetail = $_.Exception.Message }
+T ($guardIdx -ge 0 -and $evalOk) "H6 every step evaluated with the runner check FAILED (as on a self-hosted runner): no step after it can run, on any matrix image $evalDetail"
+$hostedOk = $true; $hostedDetail = ''
+try {
+    foreach ($mx in $matrixOs) {
+        $ranHosted = Get-RunningSteps 'success' $mx
+        $expected = @(for ($i = $guardIdx + 1; $i -lt $steps.Count; $i++) { $c = Get-StepIf $steps[$i]; if ($c -match "outcome == 'failure'") { continue }; if ($c -notmatch "matrix\.os == '([^']+)'" -or $Matches[1] -eq $mx) { 1 } }).Count
+        if ($ranHosted.Count -ne $expected) { $hostedOk = $false; $hostedDetail += "[$($mx): $($ranHosted.Count) of $expected steps] " }
+    }
+} catch { $hostedOk = $false; $hostedDetail = $_.Exception.Message }
+T ($hostedOk) "H6 ... and with the runner check PASSED (GitHub-hosted) every step still runs as before (the evaluation is not trivially false) $hostedDetail"
+T ($guardIdx -eq 1 -and $wlines[$steps[0].Start] -match '- uses: actions/checkout@v4' -and $steps[0].Text -match 'persist-credentials: false') 'H6 the only step before the runner check is the checkout (read-only token not kept); nothing else can run first'
+T ((Get-StepId $steps[$guardIdx]) -eq 'hosted' -and @($steps | Where-Object { (Get-StepIf $_) -match 'always\(\)' -and (Get-StepIf $_) -notmatch "^always\(\) && steps\.hosted\.outcome == 'success'( && .+)?$" }).Count -eq 0 -and $wfText -notmatch 'failure\(\)|cancelled\(\)') "H6 the runner check has id 'hosted', and every always() step starts with always() && steps.hosted.outcome == 'success' (no failure()/cancelled() conditions)"
 
 # =====================================================================
 $out.Add(''); $out.Add('== H7. The fake Windows commands behave like Windows PowerShell 5.1')

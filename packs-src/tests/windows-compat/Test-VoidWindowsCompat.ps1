@@ -16,6 +16,7 @@
        save the shared backup and its .bak must be unchanged.
     E. The version 1 Undo script validates every genuine fixture (-Mode Validate only: nothing restored or changed).
 
+  Before anything is created, Administrators is made the default owner of everything this process creates (and checked).
   Possible system changes, and nothing else:
     - a NEW, empty void-compat-<GUID> folder directly inside the system temp folder (the engine's only backup folder for
       this run), created with permissions for Administrators and SYSTEM only. It is checked before any test (exact name
@@ -39,6 +40,12 @@ if (-not (New-Object Security.Principal.WindowsPrincipal($me)).IsInRole([Securit
 # Helpers first (they change nothing), then a NEW, checked void-compat-<GUID> folder directly inside the system temp folder,
 # then $env:ProgramData pointed at it, and only then the engine
 . (Join-Path $PSScriptRoot 'VoidCompat.Helpers.ps1')
+# Everything this process (and the engine in it) creates from now on is owned by Administrators, never by the person's
+# own account, whose owner rights a program running without elevation could use. If that cannot be set and confirmed,
+# stop before anything is created.
+$ownerProblem = 'the default owner was not set'
+try { $ownerProblem = Set-VoidDefaultOwnerAdministrators } catch { $ownerProblem = "the default owner could not be set ($($_.Exception.Message))" }
+if ($ownerProblem) { Write-Host "Stopped before any check: $ownerProblem. Nothing was changed or deleted."; exit 1 }
 $made = New-VoidTempFolder
 if (-not $made.Ok) { Write-Host "Stopped before any check: $($made.Problem). Nothing was changed or deleted."; exit 1 }
 $tmp = $made.Path

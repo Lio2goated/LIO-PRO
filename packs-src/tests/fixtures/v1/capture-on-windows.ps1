@@ -23,8 +23,10 @@ param([Parameter(Mandatory = $true)][string]$Original, [switch]$ThrowawayMachine
 . (Join-Path (Split-Path -Parent $PSScriptRoot) '../lib/IsolationGuard.ps1')
 $guard = Invoke-VoidIsolationGate -Purpose 'capture-on-windows.ps1' -ThrowawayMachine:$ThrowawayMachine -ConfirmPhrase $ConfirmPhrase -Warning 'This runs the original Lio Tweaks v1 Apply and CHANGES Windows settings.'
 if (-not $guard.Allowed) { [Console]::Error.WriteLine("REFUSED: $($guard.Reason). Nothing was changed."); exit 2 }
-# Existing version 1 data is never erased or overwritten: the folder v1 writes to must not exist yet, or be empty.
-$v1Problem = Get-VoidExistingDataProblem (Join-Path $env:LOCALAPPDATA 'LioTweaks')
+# Existing version 1 data is never erased or overwritten: LOCALAPPDATA must be a valid folder, and the LioTweaks folder
+# v1 writes to must not exist yet, or be empty. The check starts as a refusal, so any error (or a missing guard) refuses.
+$v1Problem = 'the existing-data check did not run'
+try { $v1Problem = Get-VoidV1FolderProblem $env:LOCALAPPDATA } catch { $v1Problem = "the existing-data check failed ($($_.Exception.Message))" }
 if ($v1Problem) { [Console]::Error.WriteLine("REFUSED: $v1Problem. Nothing was changed."); exit 2 }
 $ErrorActionPreference = 'Stop'
 $build = (Get-CimInstance Win32_OperatingSystem).BuildNumber
