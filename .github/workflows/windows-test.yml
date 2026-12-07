@@ -17,6 +17,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }   # the read-only token is not left on the test machine
+      # The tests below really change Windows and are told the machine is disposable. That is only true on GitHub's own
+      # throwaway runners: stop the whole job on any other machine (a runner someone hosts could be their real PC).
+      - name: Refuse unless this is a GitHub-hosted throwaway runner
+        shell: powershell
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted') { Write-Host "REFUSED: runner environment is '$env:RUNNER_ENVIRONMENT', not github-hosted. These tests change Windows and only run on throwaway GitHub-hosted runners."; exit 1 }
+          Write-Host "Runner type $env:RUNNER_ENVIRONMENT (throwaway)"
       - name: Verify and unpack the four Void packages (exactly the built zips, never the archive)
         shell: powershell
         run: |
@@ -83,6 +90,7 @@ jobs:
         run: |
           New-Item -ItemType Directory C:\LioSrc -Force | Out-Null
           Copy-Item packs-src/app C:\LioSrc\app -Recurse -Force
+          if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted') { Write-Host "REFUSED: not a GitHub-hosted throwaway runner ($env:RUNNER_ENVIRONMENT); -ThrowawayMachine is not passed."; exit 2 }
           powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -ThrowawayMachine -ConfirmPhrase THIS-PC-IS-DISPOSABLE -AppDir "C:\LioSrc\app" -Out "results/engine-source-${{ matrix.os }}.txt"
           exit $LASTEXITCODE
       - name: Engine test on real Windows (the built Void Optimizer package, not this branch's source)
@@ -91,6 +99,7 @@ jobs:
         shell: powershell
         continue-on-error: true
         run: |
+          if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted') { Write-Host "REFUSED: not a GitHub-hosted throwaway runner ($env:RUNNER_ENVIRONMENT); -ThrowawayMachine is not passed."; exit 2 }
           powershell -NoProfile -ExecutionPolicy Bypass -File packs-src/tests/test-windows.ps1 -ThrowawayMachine -ConfirmPhrase THIS-PC-IS-DISPOSABLE -AppDir "C:\VoidPack\Void-Optimizer\Void Optimizer\app" -Out "results/engine-package-${{ matrix.os }}.txt"
           exit $LASTEXITCODE
       - name: App self-test through the real launcher (Void Gaming Tweaks.bat) - all four packages

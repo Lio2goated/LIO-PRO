@@ -40,14 +40,22 @@ Windows PowerShell 5.1 throws: machine SID from the built-in Administrator (RID 
 only for UserNotFoundException + error ID UserNotFound,...GetLocalUserCommand, everything ambiguous 'Unknown'.
     pwsh -File packs-src/tests/test-harness-safety.ps1
 Tests the test tools: test-v1-restore.ps1 and make-genuine-fixtures.ps1 refuse to run on Windows before touching any
-file; capture-on-windows.ps1 and test-windows.ps1 refuse unless they are in Windows Sandbox (process token, then type
-SANDBOX) or on a machine started with -ThrowawayMachine (then type THIS-PC-IS-DISPOSABLE). The compatibility script only
-works in a fresh, empty void-compat-<GUID> folder directly inside the system temp folder (checked before any test and
-again before deleting; otherwise nothing runs and nothing is deleted), deletes without ever following links or junctions,
-creates its temporary account disabled, removes only an account it created and only by SID, reports removal only when
-Windows confirms that SID is gone, always cleans up and always writes its report (cleanup failures included).
+file. capture-on-windows.ps1 and test-windows.ps1 start with Invoke-VoidIsolationGate: they refuse unless this is Windows
+Sandbox (process token <this computer>\WDAGUtilityAccount with <this machine SID>-504, then type SANDBOX) or a machine
+started with -ThrowawayMachine (then type THIS-PC-IS-DISPOSABLE); both phrases are case-sensitive. Their real first
+statements are run with Windows simulated (H5). capture-on-windows.ps1 also refuses if %LOCALAPPDATA%\LioTweaks already
+holds anything: existing v1 backups are never erased. The compatibility script creates its temporary account (B6-B9) only
+after the same confirmation, with a description within New-LocalUser's 48-character limit; it only works in a NEW
+void-compat-<GUID> folder directly inside a safe system temp folder (not a drive root, profile, ProgramData, Windows or
+Program Files, or inside one; no network, extended-length or unexpanded short path), created with permissions for
+Administrators and SYSTEM only (mode 700 elsewhere), checked before any test and again before deleting. The delete never
+follows links or junctions (each folder is re-checked just before it is listed), never leaves the folder, and never
+changes or deletes a file that has other hard links; anything it cannot check is left and reported. Link detection fails
+closed. The account is removed only if this run created it, only by SID, and counts as removed only when Windows answers
+exactly UserNotFound for that SID. The fake Get-LocalUser is a compiled cmdlet, so its errors behave as in 5.1 (H7). The
+GitHub Actions workflow passes the disposable-machine confirmation only after checking RUNNER_ENVIRONMENT=github-hosted (H6).
 Shared guards: lib/IsolationGuard.ps1. test-windows.ps1 changes real Windows settings: never on an everyday PC, never
-started automatically (only the throwaway GitHub Actions runners pass its confirmation).
+started automatically (only the throwaway GitHub-hosted Actions runners pass its confirmation).
     windows-compat/Test-VoidWindowsCompat.ps1   (real Windows 10/11, Windows PowerShell 5.1, Windows Sandbox)
 Asks real Windows the same questions: machine SID against two other sources, the exact Get-LocalUser errors, a real
 temporary DISABLED local user created and removed by SID, Owners lists read/written by 5.1 (including the Add-Member

@@ -15,11 +15,9 @@ param([Parameter(Mandatory)][string]$AppDir, [string]$Out = 'lio-windows-test.tx
 # test accounts. Never run it on an everyday PC, and never start it automatically. It runs only in Windows Sandbox
 # (after typing SANDBOX) or on a disposable virtual machine started with -ThrowawayMachine (after typing
 # THIS-PC-IS-DISPOSABLE, or passing it with -ConfirmPhrase, as the throwaway GitHub Actions runners do).
+# If the guard file is missing, $guard stays empty and the next statement refuses.
 . (Join-Path $PSScriptRoot 'lib/IsolationGuard.ps1')
-if (-not (Test-VoidIsWindows)) { [Console]::Error.WriteLine('REFUSED: test-windows.ps1 only runs on Windows (Windows Sandbox or a disposable virtual machine). Nothing was changed.'); exit 2 }
-$guard = Confirm-VoidIsolated -Purpose 'test-windows.ps1' -Identity ([Security.Principal.WindowsIdentity]::GetCurrent()) -ThrowawayMachine:$ThrowawayMachine -ConfirmPhrase $ConfirmPhrase -Ask {
-    param($want) Read-Host "WARNING: this test really changes this PC's Windows settings. Run it only on a throwaway machine. Type $want to continue"
-}
+$guard = Invoke-VoidIsolationGate -Purpose 'test-windows.ps1' -ThrowawayMachine:$ThrowawayMachine -ConfirmPhrase $ConfirmPhrase -Warning "WARNING: this test really changes this PC's Windows settings. Run it only on a throwaway machine."
 if (-not $guard.Allowed) { [Console]::Error.WriteLine("REFUSED: $($guard.Reason). Nothing was changed."); exit 2 }
 $ErrorActionPreference = 'Stop'
 $script:Lines = New-Object System.Collections.Generic.List[string]

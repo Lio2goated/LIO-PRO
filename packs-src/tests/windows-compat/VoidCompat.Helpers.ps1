@@ -26,13 +26,30 @@ function Invoke-VoidSection([string]$Name, [scriptblock]$Body) {
 # Returns @{ Created; Name; Sid; Problem }. Created is $true ONLY when this call created the account and Windows
 # returned its SID. An existing account with that name, a failed creation, or a creation without a SID is never
 # 'created by this run', so it is never removed by this run.
+# New-LocalUser accepts a description of at most 48 characters (longer ones fail before any account is made)
+$script:VoidTempUserDescription = 'Void Gaming Tweaks compat test (temporary)'
+# Exactly Windows PowerShell 5.1's "no such local user": exception UserNotFoundException AND error id
+# UserNotFound,Microsoft.PowerShell.Commands.GetLocalUserCommand (the same strict test as the engine's Get-LioLocalUserState)
+function Test-VoidUserNotFoundError($ErrorRecord) {
+    try {
+        return ($ErrorRecord -and $ErrorRecord.Exception -and $ErrorRecord.Exception.GetType().FullName -ceq 'Microsoft.PowerShell.Commands.UserNotFoundException' -and
+                [string]$ErrorRecord.FullyQualifiedErrorId -ceq 'UserNotFound,Microsoft.PowerShell.Commands.GetLocalUserCommand')
+    } catch { return $false }
+}
 function New-VoidTempUser([string]$Name) {
     $r = [ordered]@{ Created = $false; Name = $Name; Sid = $null; Problem = $null }
-    # Only "no such user" lets the run go ahead; any other answer (an existing account, an error) means: create nothing
+    # Only Windows' exact "no such user" lets the run go ahead; any other answer (an existing account, any error) means: create nothing
     try { [void](Get-LocalUser -Name $Name -ErrorAction Stop); $r.Problem = "an account named $Name already exists; it was not touched"; return $r }
-    catch { if ([string]$_.FullyQualifiedErrorId -notlike 'UserNotFound*') { $r.Problem = "could not check whether $Name exists ($($_.Exception.Message)); no account created"; return $r } }
-    try { $u = New-LocalUser -Name $Name -NoPassword -Disabled -Description 'Void Gaming Tweaks compatibility test (temporary)' -ErrorAction Stop }
-    catch { $r.Problem = "creating $Name failed ($($_.Exception.Message)); nothing will be removed"; return $r }
+    catch { if (-not (Test-VoidUserNotFoundError $_)) { $r.Problem = "could not confirm that no account named $Name exists ($($_.FullyQualifiedErrorId): $($_.Exception.Message)); no account created"; return $r } }
+    try { $u = New-LocalUser -Name $Name -NoPassword -Disabled -Description $script:VoidTempUserDescription -ErrorAction Stop }
+    catch {
+        $why = $_.Exception.Message
+        # A creation that failed part-way could still have left an account: say what Windows reports, never remove it
+        $left = $null
+        try { [void](Get-LocalUser -Name $Name -ErrorAction Stop); $left = $true } catch { if (Test-VoidUserNotFoundError $_) { $left = $false } }
+        $state = if ($left -eq $true) { "an account named $Name exists anyway - it was NOT removed automatically; check Computer Management > Local Users" } elseif ($left -eq $false) { "Windows confirms no account named $Name exists" } else { "Windows could not say whether an account named $Name exists - check Computer Management > Local Users" }
+        $r.Problem = "creating $Name failed ($why); nothing will be removed; $state"; return $r
+    }
     $sid = $null; try { $sid = [string]$u.SID.Value } catch { }
     if ($sid -notmatch '^S-1-5-21-\d+-\d+-\d+-\d+$') { $r.Problem = "Windows did not return the SID of $Name; it is not removed automatically - check Computer Management > Local Users"; return $r }
     $r.Created = $true; $r.Sid = $sid
@@ -68,15 +85,19 @@ function Invoke-VoidV1Validate([string]$V1, [string]$Pack, [string]$Path) {
 
 # ---------------- the whole run ----------------
 # $Tmp is the temporary folder $env:ProgramData pointed at when the engine was loaded. Everything that writes goes there.
-function Invoke-VoidCompat([string]$Repo, [string]$Tmp, [string]$OutDir, [switch]$NoTempUser, $Identity, [string]$EnvUserName, [scriptblock]$Ask) {
+# B6-B9 (the temporary local account) run only when Confirm-VoidIsolated allows it: Windows Sandbox (token, computer
+# name and machine SID) after typing SANDBOX, or -ThrowawayMachine after typing THIS-PC-IS-DISPOSABLE. Case-sensitive.
+# $Ask is called as & $Ask <phrase>.
+function Invoke-VoidCompat([string]$Repo, [string]$Tmp, [string]$OutDir, [switch]$NoTempUser, [switch]$ThrowawayMachine, $Identity, [string]$EnvUserName, [scriptblock]$Ask, [string]$ComputerName = $env:COMPUTERNAME, [string]$MachineSid) {
     $script:VoidCompatResults.Clear()
+    if (-not $PSBoundParameters.ContainsKey('MachineSid')) { $MachineSid = Get-VoidLocalMachineSid }
     $state = @{ TempUser = $null; Removed = $false; RemoveAttempted = $false; TmpTrusted = $false }   # shared with the sections below (child scopes)
     $outFiles = @()
     try { & {   # a block of its own, so 'return' below ends the checks but never skips the cleanup and the report
         # Safety, before anything else: the folder must be a fresh, EMPTY void-compat-<GUID> folder directly inside the
         # system temp folder (not a link), and the engine's backup folder must be exactly <that folder>\LioTweaks.
         # Otherwise no check runs and nothing at all is deleted.
-        $v = Test-VoidTempFolder $Tmp -RequireEmpty
+        $v = Test-VoidTempFolder $Tmp -RequireEmpty -RequireProtected
         if (-not $v.Ok) { Check $false 'SAFETY temporary folder' "$($v.Problem) - stopped before any check; nothing will be deleted"; return }
         $want = Get-VoidTrimmedPath (Join-Path $v.Full 'LioTweaks')
         $root = Get-VoidTrimmedPath $script:LioRoot
@@ -86,12 +107,14 @@ function Invoke-VoidCompat([string]$Repo, [string]$Tmp, [string]$OutDir, [switch
         # Test-only lock names, so a real Void Gaming Tweaks window on this PC is never blocked or confused
         $script:MachineLockName = 'Global\VoidGamingTweaks-CompatTest-' + [guid]::NewGuid().ToString('N')
 
-        $sb = Get-VoidSandboxEvidence $Identity $EnvUserName
-        Note 'sandbox evidence' "token $($sb.TokenName) ($($sb.TokenSid)); name WDAGUtilityAccount: $($sb.NameIsWdag); RID 504: $($sb.RidIs504); USERNAME variable: $($sb.EnvUserName); treated as Sandbox: $($sb.IsSandbox)"
-        $allowUser = -not $NoTempUser
-        if ($allowUser -and -not $sb.IsSandbox) {
-            $a = if ($Ask) { & $Ask } else { '' }
-            if ($a -ne 'SANDBOX') { $allowUser = $false; Note 'temporary account' 'not in Windows Sandbox and SANDBOX was not typed: no account will be created (B6-B9 skipped)' }
+        $sb = Get-VoidSandboxEvidence $Identity $EnvUserName -ComputerName $ComputerName -MachineSid $MachineSid
+        Note 'sandbox evidence' "token $($sb.TokenName) ($($sb.TokenSid)); computer $($sb.ComputerName); machine SID $($sb.MachineSid); <computer>\WDAGUtilityAccount: $($sb.NameIsWdagOnThisPc); RID 504: $($sb.RidIs504); SID of this machine: $($sb.SidIsThisMachine); USERNAME variable: $($sb.EnvUserName); treated as Sandbox: $($sb.IsSandbox)"
+        $allowUser = $false
+        if ($NoTempUser) { Note 'temporary account' '-NoTempUser: no account will be created (B6-B9 skipped)' }
+        else {
+            $iso = Confirm-VoidIsolated -Purpose 'Section B6-B9 (creates and removes a temporary local account)' -Identity $Identity -ThrowawayMachine:$ThrowawayMachine -Ask $Ask -ComputerName $ComputerName -MachineSid $MachineSid
+            if ($iso.Allowed) { $allowUser = $true; Note 'temporary account' "allowed ($($iso.Reason))" }
+            else { Note 'temporary account' "no account will be created: $($iso.Reason) (B6-B9 skipped)" }
         }
 
         Invoke-VoidSection 'A' {
@@ -194,7 +217,7 @@ function Invoke-VoidCompat([string]$Repo, [string]$Tmp, [string]$OutDir, [switch
         else {
             # Checked again just before deleting (still void-compat-<GUID> directly in the temp folder, still not a link);
             # the delete never follows a link, junction or other reparse point inside it
-            $v2 = Test-VoidTempFolder $Tmp
+            $v2 = Test-VoidTempFolder $Tmp -RequireProtected
             if (-not $v2.Ok) { Add-VoidResult $false 'CLEANUP temporary folder' "not deleted: $($v2.Problem)" }
             else {
                 $del = Remove-VoidTree $v2.Full

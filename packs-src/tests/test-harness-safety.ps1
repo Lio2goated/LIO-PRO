@@ -5,7 +5,14 @@
       replaced: the temporary account is created DISABLED, removed only if THIS run created it and only by its SID,
       never after a failed creation or a name collision; cleanup always runs and its failures are reported; the report
       is always written; the run stops before any check if the engine is not pointed at the temporary folder; the
-      Sandbox decision comes from the process token, not from USERNAME.
+      Sandbox decision comes from the process token, the computer name and the machine SID, not from USERNAME; B6-B9 only
+      after Confirm-VoidIsolated.
+  H3  lib/IsolationGuard.ps1: the temporary folder (dangerous system temp folders, path forms, permissions, fail-closed
+      link checks) and the link-safe, hard-link-safe delete.
+  H4  account removal counts only when Windows confirms the exact SID is gone.
+  H5  the tools that change Windows: their real first statements, run with Windows simulated; existing v1 data is never erased.
+  H6  GitHub Actions: the disposable-machine confirmation only on GitHub-hosted runners.
+  H7  the fake Windows commands behave like Windows PowerShell 5.1 (compiled Get-LocalUser, New-LocalUser limits).
     pwsh -NoProfile -File test-harness-safety.ps1
 #>
 $ErrorActionPreference = 'Stop'
@@ -59,44 +66,82 @@ $env:ProgramData = $tmp0
 . (Join-Path $here '../app/LioEngine.ps1')
 . $helpers
 $ErrorActionPreference = 'Stop'
-if (-not ('Microsoft.PowerShell.Commands.UserNotFoundException' -as [type])) { Add-Type -TypeDefinition 'namespace Microsoft.PowerShell.Commands { public class UserNotFoundException : System.Exception { public UserNotFoundException(string m) : base(m) {} } }' }
+# The fake Get-LocalUser is a COMPILED cmdlet named exactly like the real one (Microsoft.PowerShell.Commands.
+# GetLocalUserCommand), so errors behave as in Windows PowerShell 5.1: written as non-terminating errors, turned into
+# terminating ones only by -ErrorAction Stop / $ErrorActionPreference, and PowerShell itself builds the error id
+# "<id>,Microsoft.PowerShell.Commands.GetLocalUserCommand". (A fake written as a function cannot: PowerShell appends the
+# FUNCTION name to the id instead.) Its answers come from the script block $script:LocalUserHandler.
+Add-Type -TypeDefinition @'
+using System; using System.Collections; using System.Management.Automation;
+namespace Microsoft.PowerShell.Commands {
+    public class UserNotFoundException : Exception { public UserNotFoundException(string m) : base(m) {} }
+    [Cmdlet(VerbsCommon.Get, "LocalUser")]
+    public class GetLocalUserCommand : PSCmdlet {
+        public static ScriptBlock Handler;
+        [Parameter(Position = 0)] public string[] Name;
+        [Parameter] public string[] SID;
+        protected override void ProcessRecord() {
+            if (Name != null) { foreach (string n in Name) Answer(Handler.Invoke("Name", n), n); return; }
+            if (SID != null) { foreach (string s in SID) Answer(Handler.Invoke("SID", s), s); return; }
+            Answer(Handler.Invoke("All", null), null);
+        }
+        void Answer(System.Collections.ObjectModel.Collection<PSObject> res, string target) {
+            foreach (PSObject o in res) {
+                Hashtable h = (o == null) ? null : o.BaseObject as Hashtable;
+                if (h != null && h.ContainsKey("Error")) { Fail((string)h["Error"], target); continue; }
+                WriteObject(o);
+            }
+        }
+        void Fail(string kind, string target) {
+            switch (kind) {
+                case "NotFound": WriteError(new ErrorRecord(new UserNotFoundException("User " + target + " was not found."), "UserNotFound", ErrorCategory.ObjectNotFound, target)); break;
+                case "Access": WriteError(new ErrorRecord(new UnauthorizedAccessException("Access is denied."), "AccessDenied", ErrorCategory.PermissionDenied, target)); break;
+                case "Rpc": WriteError(new ErrorRecord(new System.Runtime.InteropServices.COMException("The RPC server is unavailable.", unchecked((int)0x800706BA)), "RpcServerUnavailable", ErrorCategory.ResourceUnavailable, target)); break;
+                case "OtherType": WriteError(new ErrorRecord(new Exception("User " + target + " was not found."), "UserNotFound", ErrorCategory.ObjectNotFound, target)); break;
+                case "OtherId": WriteError(new ErrorRecord(new UserNotFoundException("User " + target + " was not found."), "PrincipalNotFound", ErrorCategory.ObjectNotFound, target)); break;
+                case "Module": ThrowTerminatingError(new ErrorRecord(new CommandNotFoundException("The term 'Get-LocalUser' is not recognized."), "CommandNotFoundException", ErrorCategory.ObjectNotFound, "Get-LocalUser")); break;
+                default: throw new InvalidOperationException("unknown fake error " + kind);
+            }
+        }
+    }
+}
+'@
+Import-Module -Assembly ([Microsoft.PowerShell.Commands.GetLocalUserCommand].Assembly) -Force
 $M = 'S-1-5-21-1004336348-1177238915-682003330'
 function New-Sid([string]$v) { [pscustomobject]@{ Value = $v; AccountDomainSid = [pscustomobject]@{ Value = ($v -replace '-\d+$', '') } } }
 function Reset-FakeWin {
     $script:Users = [ordered]@{ "$M-500" = 'Administrator'; "$M-504" = 'WDAGUtilityAccount'; "$M-1001" = 'gamer' }
     $script:Calls = New-Object System.Collections.Generic.List[string]
-    $script:Mode = @{}   # CollideAll, CreateThrows, CreateNoSid, RemoveFails, ThrowInB6, StillThere, VerifyFail, PlantLink
+    $script:Descriptions = New-Object System.Collections.Generic.List[string]
+    $script:Mode = @{}   # CollideAll, CreateThrows, CreateNoSid, RemoveFails, ThrowInB6, StillThere, VerifyFail, NameLookupFail, LookupModule, PlantLink
     $script:NextRid = 2001; $script:RemovedSids = @()
 }
-function New-NotFound($what) { New-Object System.Management.Automation.ErrorRecord((New-Object Microsoft.PowerShell.Commands.UserNotFoundException("User $what was not found.")), 'UserNotFound,Microsoft.PowerShell.Commands.GetLocalUserCommand', 'ObjectNotFound', $what) }
-function Get-LocalUser {
-    param($Name, $SID, $ErrorAction)
-    if ($Name) {
-        $script:Calls.Add("Get-LocalUser -Name $Name")
-        if ($script:Mode.CollideAll -and $Name -like 'voidtest*') { return [pscustomobject]@{ Name = $Name; SID = (New-Sid "$M-1500") } }
-        $hit = @($script:Users.Keys | Where-Object { $script:Users[$_] -eq $Name })
-        if ($hit.Count) { return [pscustomobject]@{ Name = $Name; SID = (New-Sid $hit[0]) } }
-        throw (New-NotFound $Name)
+Reset-FakeWin
+[Microsoft.PowerShell.Commands.GetLocalUserCommand]::Handler = {
+    param($By, $V)
+    if ($script:Mode.LookupModule) { return @{ Error = 'Module' } }
+    if ($By -eq 'Name') {
+        $script:Calls.Add("Get-LocalUser -Name $V")
+        if ($script:Mode.NameLookupFail) { return @{ Error = $script:Mode.NameLookupFail } }
+        if ($script:Mode.CollideAll -and $V -like 'voidtest*') { return [pscustomobject]@{ Name = $V; SID = (New-Sid "$M-1500") } }
+        $hit = @($script:Users.Keys | Where-Object { $script:Users[$_] -eq $V })
+        if ($hit.Count) { return [pscustomobject]@{ Name = $V; SID = (New-Sid $hit[0]) } }
+        return @{ Error = 'NotFound' }
     }
-    if ($SID) {
-        if ($script:Mode.VerifyFail -and [string]$SID -in $script:RemovedSids) {
-            # What Windows might answer instead of "not found" when the removal is checked
-            switch ($script:Mode.VerifyFail) {
-                'access' { throw (New-Object System.Management.Automation.ErrorRecord((New-Object System.UnauthorizedAccessException('Access is denied.')), 'AccessDenied,Microsoft.PowerShell.Commands.GetLocalUserCommand', 'PermissionDenied', $SID)) }
-                'module' { throw (New-Object System.Management.Automation.ErrorRecord((New-Object System.Management.Automation.CommandNotFoundException('Get-LocalUser')), 'CommandNotFoundException', 'ObjectNotFound', 'Get-LocalUser')) }
-                'rpc' { throw (New-Object System.Management.Automation.ErrorRecord((New-Object System.Runtime.InteropServices.COMException('The RPC server is unavailable.', -2147023174)), 'RpcServerUnavailable,Microsoft.PowerShell.Commands.GetLocalUserCommand', 'ResourceUnavailable', $SID)) }
-                'othertype' { throw (New-Object System.Management.Automation.ErrorRecord((New-Object System.Exception("User $SID was not found.")), 'UserNotFound,Microsoft.PowerShell.Commands.GetLocalUserCommand', 'ObjectNotFound', $SID)) }
-                'otherid' { throw (New-Object System.Management.Automation.ErrorRecord((New-Object Microsoft.PowerShell.Commands.UserNotFoundException("User $SID was not found.")), 'UserNotFound', 'ObjectNotFound', $SID)) }
-            }
-        }
-        if ($script:Users.Contains([string]$SID)) { return [pscustomobject]@{ Name = $script:Users[[string]$SID]; SID = (New-Sid ([string]$SID)) } }
-        throw (New-NotFound $SID)
+    if ($By -eq 'SID') {
+        # What Windows might answer instead of "not found" when the removal is checked
+        if ($script:Mode.VerifyFail -and [string]$V -in $script:RemovedSids) { return @{ Error = $script:Mode.VerifyFail } }
+        if ($script:Users.Contains([string]$V)) { return [pscustomobject]@{ Name = $script:Users[[string]$V]; SID = (New-Sid ([string]$V)) } }
+        return @{ Error = 'NotFound' }
     }
     foreach ($k in $script:Users.Keys) { [pscustomobject]@{ Name = $script:Users[$k]; SID = (New-Sid $k); PrincipalSource = 'Local'; Enabled = $true } }
 }
+# New-LocalUser with the real cmdlet's documented limits: name 1-20 characters, description at most 48 characters.
+# A longer value fails parameter validation BEFORE any account is made, exactly as on Windows.
 function New-LocalUser {
-    param($Name, [switch]$NoPassword, [switch]$Disabled, $Description, $ErrorAction)
-    $script:Calls.Add("New-LocalUser $Name NoPassword=$NoPassword Disabled=$Disabled")
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][ValidateLength(1, 20)][string]$Name, [switch]$NoPassword, [switch]$Disabled, [ValidateLength(0, 48)][string]$Description)
+    $script:Calls.Add("New-LocalUser $Name NoPassword=$NoPassword Disabled=$Disabled"); $script:Descriptions.Add($Description)
     if ($script:Mode.CreateThrows) { $script:Users["$M-1777"] = $Name; throw 'The account could not be created (simulated, after partly creating it)' }
     $sid = "$M-$($script:NextRid)"; $script:NextRid++
     $script:Users[$sid] = $Name
@@ -104,11 +149,11 @@ function New-LocalUser {
     return [pscustomobject]@{ Name = $Name; SID = (New-Sid $sid) }
 }
 function Remove-LocalUser {
-    param($SID, $Name, $ErrorAction)
+    [CmdletBinding()] param($SID, $Name)
     if ($Name) { $script:Calls.Add("Remove-LocalUser -Name $Name"); throw 'removing by name is not allowed in this test' }
     $script:Calls.Add("Remove-LocalUser -SID $SID")
-    if ($script:Mode.RemoveFails) { throw 'Access is denied (simulated)' }
-    if (-not $script:Users.Contains([string]$SID)) { throw (New-NotFound $SID) }
+    if ($script:Mode.RemoveFails) { $PSCmdlet.WriteError((New-Object System.Management.Automation.ErrorRecord((New-Object System.UnauthorizedAccessException('Access is denied (simulated)')), 'AccessDenied', 'PermissionDenied', $SID))); return }
+    if (-not $script:Users.Contains([string]$SID)) { $PSCmdlet.WriteError((New-Object System.Management.Automation.ErrorRecord((New-Object Microsoft.PowerShell.Commands.UserNotFoundException("User $SID was not found.")), 'UserNotFound', 'ObjectNotFound', $SID))); return }
     if ($script:Mode.StillThere) { return }   # Windows reports success but the account stays
     $script:Users.Remove([string]$SID); $script:RemovedSids += [string]$SID
 }
@@ -126,7 +171,7 @@ $realGetLioLocalUserState = ${function:Get-LioLocalUserState}
 $sandboxId = [pscustomobject]@{ Name = 'SANDBOX-PC\WDAGUtilityAccount'; User = [pscustomobject]@{ Value = "$M-504" } }
 $normalId = [pscustomobject]@{ Name = 'MYPC\gamer'; User = [pscustomobject]@{ Value = "$M-1001" } }
 
-function Invoke-Run([hashtable]$Mode = @{}, $Identity = $sandboxId, [string]$EnvUser = 'WDAGUtilityAccount', [switch]$NoTempUser, [string]$Answer = '', [string]$OutDir, [switch]$LioRootOutside, [string]$Tmp) {
+function Invoke-Run([hashtable]$Mode = @{}, $Identity = $sandboxId, [string]$EnvUser = 'WDAGUtilityAccount', [switch]$NoTempUser, [switch]$ThrowawayMachine, [string]$Answer = 'SANDBOX', [string]$OutDir, [switch]$LioRootOutside, [string]$Tmp, [string]$ComputerName = 'SANDBOX-PC', [string]$MachineSid = $M) {
     Reset-FakeWin; $script:Mode = $Mode; $script:Planted = $false
     if ($Tmp) { $t = $Tmp } else { $made = New-VoidTempFolder; if (-not $made.Ok) { throw "test setup: $($made.Problem)" }; $t = $made.Path }
     $script:CurTmp = $t
@@ -136,21 +181,44 @@ function Invoke-Run([hashtable]$Mode = @{}, $Identity = $sandboxId, [string]$Env
     if ($Mode.CleanupThrows) { Set-Item function:Get-LioLocalUserState { param($Sid) if ($Sid -like "$M-20*") { throw (New-Object System.InvalidOperationException('simulated crash inside cleanup')) }; & $realGetLioLocalUserState $Sid } }
     elseif ($Mode.ThrowInB6) { Set-Item function:Get-LioLocalUserState { param($Sid) if ($Sid -like "$M-20*" -and $script:Users.Contains([string]$Sid)) { throw 'simulated crash in B6' }; & $realGetLioLocalUserState $Sid } }
     else { Set-Item function:Get-LioLocalUserState $realGetLioLocalUserState }
-    $asked = @{ N = 0 }
-    $files = Invoke-VoidCompat -Repo (Join-Path $here '../..') -Tmp $t -OutDir $OutDir -NoTempUser:$NoTempUser -Identity $Identity -EnvUserName $EnvUser -Ask { $asked.N++; $Answer }
+    $asked = @{ N = 0; Want = @() }
+    $files = Invoke-VoidCompat -Repo (Join-Path $here '../..') -Tmp $t -OutDir $OutDir -NoTempUser:$NoTempUser -ThrowawayMachine:$ThrowawayMachine -Identity $Identity -EnvUserName $EnvUser -ComputerName $ComputerName -MachineSid $MachineSid -Ask { param($want) $asked.N++; $asked.Want += $want; $Answer }
     Set-Item function:Get-LioLocalUserState $realGetLioLocalUserState
     $res = $script:VoidCompatResults.ToArray()
-    return @{ Files = @($files); Results = $res; Tmp = $t; Calls = @($script:Calls); Users = $script:Users; Asked = $asked.N
+    return @{ Files = @($files); Results = $res; Tmp = $t; Calls = @($script:Calls); Users = $script:Users; Asked = $asked.N; Want = $asked.Want; Descriptions = @($script:Descriptions)
               Line = { param($pat) @($res | Where-Object { $_.Check -match $pat }) } }
 }
 function Get-R($run, $pat) { return ,@($run.Results | Where-Object { $_.Check -match $pat }) }   # always a list (one result would otherwise unroll into the dictionary itself)
 
-# Sandbox evidence: the token decides, USERNAME alone never does
-$e1 = Get-VoidSandboxEvidence $sandboxId 'WDAGUtilityAccount'
-$e2 = Get-VoidSandboxEvidence $normalId 'WDAGUtilityAccount'
-$e3 = Get-VoidSandboxEvidence ([pscustomobject]@{ Name = 'PC\WDAGUtilityAccount'; User = [pscustomobject]@{ Value = "$M-1001" } }) 'WDAGUtilityAccount'
-$e4 = Get-VoidSandboxEvidence ([pscustomobject]@{ Name = 'PC\gamer'; User = [pscustomobject]@{ Value = "$M-504" } }) 'gamer'
-T ($e1.IsSandbox -and -not $e2.IsSandbox -and -not $e3.IsSandbox -and -not $e4.IsSandbox) 'H2 Sandbox only when the token is WDAGUtilityAccount AND has RID 504; USERNAME=WDAGUtilityAccount alone is not Sandbox'
+# Sandbox evidence: the token, THIS computer's name and THIS machine's SID decide; USERNAME alone never does
+function Get-Ev($Id, [string]$Cn = 'SANDBOX-PC', $Ms = $M) { try { return (Get-VoidSandboxEvidence $Id 'WDAGUtilityAccount' -ComputerName $Cn -MachineSid $Ms) } catch { return @{ IsSandbox = 'ERROR ' + $_.Exception.Message } } }
+function New-Id([string]$n, [string]$s) { [pscustomobject]@{ Name = $n; User = [pscustomobject]@{ Value = $s } } }
+T ((Get-Ev $sandboxId).IsSandbox -eq $true) 'H2 Sandbox: <this computer>\WDAGUtilityAccount with <this machine SID>-504 is Sandbox'
+foreach ($c in @(
+        @{ D = 'a normal account'; Id = $normalId },
+        @{ D = 'the WDAGUtilityAccount name with another RID'; Id = (New-Id 'SANDBOX-PC\WDAGUtilityAccount' "$M-1001") },
+        @{ D = 'RID 504 with another name'; Id = (New-Id 'SANDBOX-PC\gamer' "$M-504") },
+        @{ D = 'the right account on ANOTHER computer name'; Id = $sandboxId; Cn = 'OTHER-PC' },
+        @{ D = 'a DOMAIN\WDAGUtilityAccount'; Id = (New-Id 'CORP\WDAGUtilityAccount' "$M-504") },
+        @{ D = 'RID 504 from another machine or domain SID'; Id = (New-Id 'SANDBOX-PC\WDAGUtilityAccount' 'S-1-5-21-1111111111-2222222222-3333333333-504') },
+        @{ D = 'the machine SID could not be looked up'; Id = $sandboxId; Ms = '' },
+        @{ D = 'no computer name'; Id = $sandboxId; Cn = '' },
+        @{ D = 'a computer name containing a backslash'; Id = (New-Id 'A\B\WDAGUtilityAccount' "$M-504"); Cn = 'A\B' })) {
+    $cn = if ($c.ContainsKey('Cn')) { $c.Cn } else { 'SANDBOX-PC' }; $ms = if ($c.ContainsKey('Ms')) { $c.Ms } else { $M }
+    T ((Get-Ev $c.Id $cn $ms).IsSandbox -eq $false) "H2 not Sandbox: $($c.D)"
+}
+# The machine SID comes from the local RID-500 account (real lookup through the fake Get-LocalUser)
+Reset-FakeWin
+T ((Get-VoidLocalMachineSid) -eq $M) 'H2 Get-VoidLocalMachineSid reads the machine SID from the local RID-500 account'
+$lk = try { Get-VoidSandboxEvidence $sandboxId 'x' -ComputerName 'SANDBOX-PC' } catch { @{ IsSandbox = $_.Exception.Message } }
+T ($lk.IsSandbox -eq $true -and $lk.MachineSid -eq $M) 'H2 without -MachineSid the evidence looks the machine SID up itself'
+$script:Users["S-1-5-21-9-9-9-1001"] = 'stray'
+T ($null -eq (Get-VoidLocalMachineSid)) 'H2 a local account from another domain: no machine SID (never Sandbox)'
+Reset-FakeWin; $script:Users.Remove("$M-500")
+T ($null -eq (Get-VoidLocalMachineSid)) 'H2 no RID-500 account: no machine SID'
+Reset-FakeWin; $script:Mode = @{ LookupModule = $true }
+T ($null -eq (Get-VoidLocalMachineSid)) 'H2 Get-LocalUser unavailable: no machine SID'
+Reset-FakeWin
 
 # 1. Normal Sandbox run: disabled account, removed once by its SID; report written; temporary folder gone; save checks pass
 $r = Invoke-Run
@@ -171,6 +239,7 @@ T ((Get-R $r '^B6 temporary account created').Count -and -not (Get-R $r '^B6 tem
 $r = Invoke-Run @{ CreateThrows = $true }
 T (-not @($r.Calls | Where-Object { $_ -like 'Remove-LocalUser*' }).Count -and @($r.Users.Values) -contains (@($r.Users.Values | Where-Object { $_ -like 'voidtest*' })[0])) 'H2 failed creation: nothing is removed (a half-created account is left for a person to check)'
 T ((Get-R $r '^CLEANUP temporary account').Count -and (Get-R $r '^CLEANUP temporary account')[0].Detail -match 'did not create') 'H2 failed creation: the report says this run did not create an account'
+T ((Get-R $r '^B6 temporary account created')[0].Detail -match 'exists anyway' -and (Get-R $r '^B6 temporary account created')[0].Detail -match 'NOT removed') "H2 failed creation that left an account: the report says it exists and was not removed ($((Get-R $r '^B6 temporary account created')[0].Detail))"
 # 4. Created but Windows returned no SID: never removed (it cannot be matched by SID)
 $r = Invoke-Run @{ CreateNoSid = $true }
 T (-not @($r.Calls | Where-Object { $_ -like 'Remove-LocalUser*' }).Count -and (Get-R $r '^B6 temporary account created')[0].Detail -match 'did not return the SID') 'H2 no SID returned: never removed, and the report tells a person to check'
@@ -189,13 +258,40 @@ $r = Invoke-Run @{ RemoveFails = $true }
 $cl = Get-R $r '^CLEANUP temporary account'
 T ($cl.Count -and -not $cl[0].Ok -and $cl[0].Detail -match "-SID $M-2001") "H2 removal fails: reported as a CLEANUP failure naming the SID ($($cl[0].Detail))"
 T ($r.Files.Count -eq 2 -and (Get-Content $r.Files[1] -Raw) -match 'FAIL  CLEANUP temporary account' -and -not (Test-Path $r.Tmp)) 'H2 removal fails: the failure is in the written report; the temporary folder is still removed'
-# 7. Not Sandbox: asks; without SANDBOX no account; -NoTempUser does not ask at all
-$r = Invoke-Run -Identity $normalId -EnvUser 'WDAGUtilityAccount'
-T ($r.Asked -eq 1 -and -not @($r.Calls | Where-Object { $_ -like 'New-LocalUser*' }).Count) 'H2 USERNAME says Sandbox but the token does not: asked, and without SANDBOX no account is created'
+# 7. B6-B9 only after Confirm-VoidIsolated: Sandbox + SANDBOX, or -ThrowawayMachine + THIS-PC-IS-DISPOSABLE (case-sensitive)
+function Test-NoAccount($r) { return (-not @($r.Calls | Where-Object { $_ -like 'New-LocalUser*' -or $_ -like 'Remove-LocalUser*' }).Count) }
+function Test-AccountMadeAndRemoved($r) { return (@($r.Calls | Where-Object { $_ -like 'New-LocalUser*Disabled=True' }).Count -eq 1 -and @($r.Calls | Where-Object { $_ -match "^Remove-LocalUser -SID $M-2001$" }).Count -eq 1) }
+$r = Invoke-Run -Identity $normalId -EnvUser 'WDAGUtilityAccount' -Answer 'SANDBOX'
+T ($r.Asked -eq 0 -and (Test-NoAccount $r) -and (Get-R $r '^temporary account')[0].Detail -match 'not Windows Sandbox') 'H2 everyday PC (USERNAME says Sandbox, the token does not), SANDBOX typed: not even asked, NO account'
 $r = Invoke-Run -Identity $normalId -NoTempUser
-T ($r.Asked -eq 0 -and -not @($r.Calls | Where-Object { $_ -like 'New-LocalUser*' }).Count) 'H2 -NoTempUser: no question, no account'
-$r = Invoke-Run -Identity $normalId -Answer 'SANDBOX'
-T (@($r.Calls | Where-Object { $_ -like 'New-LocalUser*Disabled=True' }).Count -eq 1 -and @($r.Calls | Where-Object { $_ -like 'Remove-LocalUser -SID*' }).Count -eq 1) 'H2 typed SANDBOX: the disabled account is created and removed by its SID'
+T ($r.Asked -eq 0 -and (Test-NoAccount $r)) 'H2 -NoTempUser: no question, no account'
+$r = Invoke-Run -Identity $normalId -ThrowawayMachine -Answer 'SANDBOX'
+T ($r.Asked -eq 1 -and @($r.Want) -contains 'THIS-PC-IS-DISPOSABLE' -and (Test-NoAccount $r)) 'H2 -ThrowawayMachine but SANDBOX typed: asked for THIS-PC-IS-DISPOSABLE, no account'
+$r = Invoke-Run -Identity $normalId -ThrowawayMachine -Answer 'this-pc-is-disposable'
+T ($r.Asked -eq 1 -and @($r.Want) -contains 'THIS-PC-IS-DISPOSABLE' -and (Test-NoAccount $r) -and (Get-R $r '^temporary account')[0].Detail -match 'case-sensitive') 'H2 -ThrowawayMachine, phrase typed in lower case: no account (case-sensitive)'
+$r = Invoke-Run -Identity $normalId -ThrowawayMachine -Answer 'THIS-PC-IS-DISPOSABLE'
+T ((Test-AccountMadeAndRemoved $r)) 'H2 -ThrowawayMachine + THIS-PC-IS-DISPOSABLE: the disabled account is created and removed by its SID'
+$r = Invoke-Run -Answer 'sandbox'
+T ($r.Asked -eq 1 -and @($r.Want) -contains 'SANDBOX' -and (Test-NoAccount $r)) 'H2 Sandbox, sandbox typed in lower case: no account (case-sensitive)'
+$r = Invoke-Run -Answer ''
+T ($r.Asked -eq 1 -and (Test-NoAccount $r) -and (Get-R $r '^temporary account')[0].Detail -match 'SANDBOX was not given') 'H2 Sandbox, nothing typed: asked, no account'
+$r = Invoke-Run -Answer 'SANDBOX' -ComputerName 'OTHER-PC'
+T ($r.Asked -eq 0 -and (Test-NoAccount $r) -and (Get-R $r '^temporary account')[0].Detail -match 'not Windows Sandbox') 'H2 Sandbox account name but ANOTHER computer name: not Sandbox, no account'
+$r = Invoke-Run -Answer 'SANDBOX' -MachineSid 'S-1-5-21-1111111111-2222222222-3333333333'
+T ($r.Asked -eq 0 -and (Test-NoAccount $r) -and (Get-R $r '^temporary account')[0].Detail -match 'not Windows Sandbox') 'H2 Sandbox account but a different machine SID: not Sandbox, no account'
+$r = Invoke-Run -Answer 'SANDBOX'
+T ((Test-AccountMadeAndRemoved $r) -and @($r.Want) -contains 'SANDBOX') 'H2 real Sandbox + SANDBOX: the disabled account is created and removed by its SID'
+# 7b. The account description fits New-LocalUser's 48-character limit (the fake enforces it, as Windows does)
+T (@($r.Descriptions).Count -eq 1 -and $r.Descriptions[0].Length -le 48 -and $r.Descriptions[0].Length -gt 0) "H2 the temporary account description is $($r.Descriptions[0].Length) characters (limit 48): '$($r.Descriptions[0])'"
+$nt = try { New-VoidTempUser 'voidtest55555' } catch { @{ Created = $false; Problem = $_.Exception.Message } }
+T ($nt.Created -and $nt.Sid) "H2 New-VoidTempUser succeeds against the 48-character limit ($($nt.Problem))"
+# 7c. The name check accepts ONLY Windows' exact "no such user"
+foreach ($k in 'OtherType', 'OtherId', 'Access', 'Rpc', 'Module') {
+    $r = Invoke-Run @{ NameLookupFail = $k }
+    if ($k -eq 'Module') { $r = Invoke-Run @{ LookupModule = $true } }
+    $b6 = Get-R $r '^B6 temporary account created'
+    T ((Test-NoAccount $r) -and $b6.Count -and -not $b6[0].Ok -and $b6[0].Detail -match 'could not confirm that no account') "H2 name check answered '$k' (not Windows' exact UserNotFound): no account created ($(if ($b6.Count) { $b6[0].Detail }))"
+}
 # 8. The report folder cannot be written: the report goes to the system temporary folder instead
 $r = Invoke-Run -OutDir (Join-Path $work 'no/such/folder')
 T ($r.Files.Count -eq 2 -and (Test-Path $r.Files[1]) -and $r.Files[1].StartsWith([IO.Path]::GetTempPath())) "H2 report folder unwritable: report written to the temporary folder instead ($($r.Files -join ', '))"
@@ -293,11 +389,142 @@ $del3 = Remove-VoidTree $topLink
 T (-not $del3.Ok -and (Test-Path (Join-Path $linkTarget 'precious.txt'))) 'H3 Remove-VoidTree given a link itself: refuses, nothing behind it deleted'
 T ((Get-Content -LiteralPath $helpers -Raw) -notmatch 'Remove-Item' -and (Get-Content -LiteralPath $compat -Raw) -notmatch 'Remove-Item') 'H3 the compatibility script and its helpers never call Remove-Item (no recursive delete that could follow links)'
 
+# ---- H3b. Dangerous system temp folders and path forms (TMPDIR decides GetTempPath() here) ----
+$guardFile = Join-Path $here 'lib/IsolationGuard.ps1'; $gtext = Get-Content -LiteralPath $guardFile -Raw
+function Test-RootRefused([string]$TempDir, [string]$Want, [string]$D) {
+    $before = if ([IO.Directory]::Exists($TempDir)) { @([IO.Directory]::GetFileSystemEntries($TempDir)).Count } else { -1 }
+    $env:TMPDIR = $TempDir
+    try { $mk = New-VoidTempFolder; $v = Test-VoidTempFolder ($TempDir.TrimEnd('/', '\') + '/void-compat-' + [guid]::NewGuid()) } finally { $env:TMPDIR = $realTmpEnv }
+    $after = if ([IO.Directory]::Exists($TempDir)) { @([IO.Directory]::GetFileSystemEntries($TempDir)).Count } else { -1 }
+    T (-not $mk.Ok -and -not $v.Ok -and $mk.Problem -match $Want -and $before -eq $after) "H3 system temp folder $D ($TempDir): refused, nothing created ($($mk.Problem))"
+}
+$pdReal = [Environment]::GetFolderPath('CommonApplicationData')
+Test-RootRefused ($pdReal + '/') 'ProgramData|inside' 'is ProgramData itself'
+Test-RootRefused ($pdReal + '/void-harness-' + [guid]::NewGuid() + '/Temp/') 'inside' 'is inside ProgramData'
+# Windows system folders do not exist here: the same check with stand-in folders (Get-VoidDangerRoots replaced for these cases)
+$fakeWin = Join-Path $work 'FakeWindows'; $fakePF = Join-Path $work 'FakeProgramFiles'; New-Item -ItemType Directory (Join-Path $fakeWin 'Temp'), (Join-Path $fakeWin 'System32'), (Join-Path $fakePF 'App') -Force | Out-Null
+$realDanger = ${function:Get-VoidDangerRoots}
+Set-Item function:Get-VoidDangerRoots { @{ Exact = @(); Tree = @($fakeWin, $fakePF) } }
+try {
+    Test-RootRefused ($fakeWin + '/') 'inside' 'is the Windows folder'
+    Test-RootRefused (Join-Path $fakeWin 'Temp/') 'inside' 'is C:\Windows\Temp (inside the Windows folder)'
+    Test-RootRefused (Join-Path $fakeWin 'System32/') 'inside' 'is inside System32'
+    Test-RootRefused (Join-Path $fakePF 'App/') 'inside' 'is inside Program Files'
+    $sib = Join-Path $work 'FakeWindowsTemp'; New-Item -ItemType Directory $sib -Force | Out-Null
+    $env:TMPDIR = $sib + '/'; $sm = New-VoidTempFolder; $env:TMPDIR = $realTmpEnv
+    T ($sm.Ok) "H3 a folder that only STARTS with the same letters (FakeWindowsTemp next to FakeWindows) is not mistaken for inside it ($($sm.Problem))"
+    if ($sm.Ok) { [void](Remove-VoidTree $sm.Path) }
+} finally { Set-Item function:Get-VoidDangerRoots $realDanger }
+T ($gtext -match "'CommonApplicationData', 'Windows', 'System', 'SystemX86', 'ProgramFiles', 'ProgramFilesX86'" -and $gtext -match '\$env:SystemRoot, \$env:windir' -and $gtext -match 'Test-VoidPathInside \$tempRoot \$xf -AllowEqual') 'H3 on Windows the same rule covers ProgramData, Windows, System32, SysWOW64, Program Files (x86) and %SystemRoot% - the folder and everything inside'
+T ((Test-VoidPathInside '/a/void-compat-x-evil' '/a/void-compat-x') -eq $false -and (Test-VoidPathInside '/a/b/c' '/a/b') -and -not (Test-VoidPathInside '/a/b' '/a/b') -and (Test-VoidPathInside '/a/b' '/a/b' -AllowEqual)) 'H3 Test-VoidPathInside compares whole folder names, never a text prefix'
+# Network (UNC), extended-length, device and short (8.3) paths: never trusted, for the folder and for the system temp folder
+$g = [guid]::NewGuid()
+foreach ($c in @(@("//server/share/void-compat-$g", 'network'), @("\\server\share\void-compat-$g", 'network'), @("\\?\C:\Temp\void-compat-$g", 'extended-length'),
+                 @("//?/tmp/void-compat-$g", 'extended-length'), @("\\.\C:\Temp\void-compat-$g", 'extended-length|device'), @("\??\C:\Temp\void-compat-$g", 'extended-length|device'),
+                 @((Join-Path $tr "VOID-C~1"), 'short|8\.3|void-compat'), @((Join-Path (Join-Path $tr 'ABCDEF~1') "void-compat-$g"), 'short|8\.3'))) {
+    $v = Test-VoidTempFolder $c[0] -RequireEmpty
+    T (-not $v.Ok -and $v.Problem -match $c[1]) "H3 rejected path form: $($c[0]) - $($v.Problem)"
+}
+Test-RootRefused '//server/share/' 'network' 'is a network (UNC) path'
+Test-RootRefused '//?/tmp/' 'extended-length' 'is an extended-length path'
+$shortDir = Join-Path $work 'TEMPOR~1'; New-Item -ItemType Directory $shortDir -Force | Out-Null
+Test-RootRefused ($shortDir + '/') 'short \(8\.3\)' 'has a short (8.3) name'
+T ($gtext -match 'GetFileSystemEntries\(\$cur, \$part\)' -and $gtext -match "\[A-Za-z\]:\[\\\\/\]") 'H3 on Windows short names are expanded by the file system (or refused) and only plain drive-letter paths are accepted'
+T (-not (Test-Path -LiteralPath '/server') -and -not @(Get-ChildItem -LiteralPath $work -Recurse -Filter 'void-compat-*' -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notlike "$tr*" }).Count) 'H3 ... and none of those cases created anything anywhere'
+
+# ---- H3c. Restrictive permissions from the first moment ----
+$pf = New-VoidTempFolder
+$mode = if ($pf.Ok) { (Get-Item -LiteralPath $pf.Path -Force).UnixStat.Mode -band 0x1FF } else { -1 }
+T ($pf.Ok -and $mode -eq 0x1C0) ("H3 New-VoidTempFolder creates the folder for this account only (mode {0}, expected 700)" -f [Convert]::ToString($mode, 8))
+T ($pf.Ok -and (Test-VoidTempFolder $pf.Path -RequireEmpty -RequireProtected).Ok) 'H3 ... and it passes the protection check'
+if ($pf.Ok) { [void](Remove-VoidTree $pf.Path) }
+foreach ($bad in 0x1FF, 0x1ED, 0x1C8) {
+    $loose = Join-Path $tr (& $guidName); [void][IO.Directory]::CreateDirectory($loose); [IO.File]::SetUnixFileMode($loose, [IO.UnixFileMode]$bad)
+    $v = Test-VoidTempFolder $loose -RequireEmpty -RequireProtected
+    T (-not $v.Ok -and $v.Problem -match 'other accounts') ("H3 a correctly named empty folder others can use (mode {0}) is refused - {1}" -f [Convert]::ToString($bad, 8), $v.Problem)
+    if ($bad -eq 0x1ED) {
+        $r = Invoke-Run -Tmp $loose
+        T ((Get-R $r '^SAFETY temporary folder').Count -and -not (Get-R $r '^SAFETY temporary folder')[0].Ok -and (Test-NoAccount $r) -and [IO.Directory]::Exists($loose)) 'H3 a full run on an unprotected folder stops before any check and deletes nothing'
+    }
+    [IO.Directory]::Delete($loose)
+}
+$npd = (Get-Command New-VoidProtectedDirectory).Definition; $fpp = (Get-Command Get-VoidFolderProtectionProblem).Definition
+T ($npd -match 'CreateDirectory\(\$Path, \$ds\)' -and $npd -match 'SetAccessRuleProtection\(\$true, \$false\)' -and $npd -match "SetOwner\(\`$admins\)" -and $npd -match "'S-1-5-32-544'" -and $npd -match "'S-1-5-18'" -and @([regex]::Matches($npd, 'FileSystemAccessRule\(')).Count -eq 1 -and $npd -match 'foreach \(\$s in \$admins, \$system\)') 'H3 on Windows the folder is CREATED with its permissions: owner Administrators, no inheritance, full control for Administrators and SYSTEM only'
+T ($fpp -match 'GetOwner' -and $fpp -match 'AreAccessRulesProtected' -and $fpp -match "AccessControlType -eq 'Allow'" -and $fpp -match 'VoidTrustedSids') 'H3 on Windows the check verifies owner, no inheritance and that nobody else is allowed in'
+T ((Get-Content -LiteralPath $helpers -Raw) -match 'Test-VoidTempFolder \$Tmp -RequireEmpty -RequireProtected' -and (Get-Content -LiteralPath $helpers -Raw) -match 'Test-VoidTempFolder \$Tmp -RequireProtected') 'H3 the compatibility run requires the protection before the checks AND before deleting'
+
+# ---- H3d. Link detection fails CLOSED ----
+$plainDir = Join-Path $work 'plain-dir'; New-Item -ItemType Directory $plainDir -Force | Out-Null
+$slink = Join-Path $work 'plain-link'; if (-not (Test-Path -LiteralPath $slink)) { New-Item -ItemType SymbolicLink -Path $slink -Target $plainDir | Out-Null }
+T ((Test-VoidReparsePoint $plainDir) -eq $false -and (Test-VoidReparsePoint $slink) -eq $true) 'H3 Test-VoidReparsePoint: an ordinary folder is not a link, a symbolic link is'
+T ((Test-VoidReparsePoint (Join-Path $work 'does-not-exist')) -eq $true -and (Test-VoidReparsePoint (Join-Path $work ('x' * 300))) -eq $true) 'H3 Test-VoidReparsePoint: a missing item or one whose attributes cannot be read counts as a link (fail closed)'
+$realAttr = ${function:Get-VoidAttributes}
+$deny = Get-VoidTrimmedPath ([IO.Path]::GetTempPath())
+Set-Item function:Get-VoidAttributes { param([string]$Path) if ((Get-VoidTrimmedPath $Path) -eq $deny) { throw (New-Object System.UnauthorizedAccessException("Access to the path '$Path' is denied.")) }; & $realAttr $Path }
+$vcBefore = @(Get-ChildItem -LiteralPath $tr -Filter 'void-compat-*' -Force | ForEach-Object Name)
+try { $mk = New-VoidTempFolder } finally { Set-Item function:Get-VoidAttributes $realAttr }
+$vcAfter = @(Get-ChildItem -LiteralPath $tr -Filter 'void-compat-*' -Force | ForEach-Object Name)
+T (-not $mk.Ok -and $mk.Problem -match 'could not be read' -and -not @($vcAfter | Where-Object { $_ -notin $vcBefore }).Count) "H3 the system temp folder's attributes cannot be read (access denied): refused, nothing created ($($mk.Problem))"
+$ok1 = New-VoidTempFolder; $deny = $ok1.Path
+Set-Item function:Get-VoidAttributes { param([string]$Path) if ((Get-VoidTrimmedPath $Path) -eq $deny) { throw (New-Object System.IO.IOException('The device is not ready.')) }; & $realAttr $Path }
+try { $v = Test-VoidTempFolder $ok1.Path -RequireEmpty -RequireProtected; T (-not $v.Ok) "H3 the folder's own attributes cannot be read: refused ($($v.Problem))" } finally { Set-Item function:Get-VoidAttributes $realAttr }
+[void](Remove-VoidTree $ok1.Path)
+
+# ---- H3e. Cleanup: a folder swapped for a junction/link AFTER its parent was listed is caught; nothing outside is touched ----
+$outside2 = Join-Path $work 'swap-target'; New-Item -ItemType Directory $outside2 -Force | Out-Null; Set-Content (Join-Path $outside2 'precious.txt') 'keep'
+$st = New-VoidTempFolder; $sp = $st.Path
+New-Item -ItemType Directory (Join-Path $sp 'a/b') -Force | Out-Null; Set-Content (Join-Path $sp 'a/b/inner.txt') 'x'; Set-Content (Join-Path $sp 'a/other.txt') 'x'
+$swapAt = Get-VoidTrimmedPath (Join-Path $sp 'a/b'); $swapped = @{ Done = $false }
+$del = Remove-VoidTree $sp -BeforeListing {
+    param($Dir)
+    if (-not $swapped.Done -and (Get-VoidTrimmedPath $Dir) -eq $swapAt) {
+        [IO.Directory]::Move($swapAt, $swapAt + '-moved'); New-Item -ItemType SymbolicLink -Path $swapAt -Target $outside2 | Out-Null; $swapped.Done = $true
+    }
+}
+T ($swapped.Done -and (Test-Path (Join-Path $outside2 'precious.txt')) -and (Get-Content (Join-Path $outside2 'precious.txt')) -eq 'keep' -and @(Get-ChildItem $outside2).Count -eq 1) 'H3 a folder swapped for a link between its parent''s listing and its own: nothing behind the link is deleted'
+T (-not $del.Ok -and (@($del.Problems) -join ' ') -match 'became a link' -and (Test-Path -LiteralPath $swapAt)) "H3 ... the swapped-in link is left in place and reported ($(@($del.Problems) -join ' | '))"
+[IO.Directory]::Delete($swapAt); [void](Remove-VoidTree $sp)
+$rvt = (Get-Command Remove-VoidTree).Definition
+T ($rvt -match "\[IO\.Directory\]::Delete\(\`$e, \`$false\)" -and $rvt -notmatch "Delete\(\`$[a-zA-Z]+, \`$true\)" -and $rvt -notmatch 'Remove-Item' -and $rvt -notmatch 'GetFileSystemInfos') 'H3 Remove-VoidTree only removes folders non-recursively and lists by path (never through a cached object)'
+
+# ---- H3f. Hard links: never changed, never deleted; files whose attributes or link count cannot be read are left ----
+$hl = New-VoidTempFolder; $hp = $hl.Path
+$roTarget = Join-Path $work 'hardlink-readonly.txt'; Set-Content $roTarget 'outside, read-only'; [IO.File]::SetAttributes($roTarget, [IO.FileAttributes]::ReadOnly)
+$rwTarget = Join-Path $work 'hardlink-normal.txt'; Set-Content $rwTarget 'outside, normal'
+$roMode = (Get-Item $roTarget).UnixStat.Mode
+New-Item -ItemType HardLink -Path (Join-Path $hp 'ro-link.txt') -Target $roTarget | Out-Null
+New-Item -ItemType HardLink -Path (Join-Path $hp 'rw-link.txt') -Target $rwTarget | Out-Null
+Set-Content (Join-Path $hp 'plain.txt') 'x'; $ro1 = Join-Path $hp 'readonly-single.txt'; Set-Content $ro1 'x'; [IO.File]::SetAttributes($ro1, [IO.FileAttributes]::ReadOnly)
+$del = Remove-VoidTree $hp
+T (([IO.File]::GetAttributes($roTarget) -band [IO.FileAttributes]::ReadOnly) -and (Get-Item $roTarget).UnixStat.Mode -eq $roMode -and (Get-Content $roTarget) -eq 'outside, read-only') 'H3 a read-only file with another hard link: its read-only flag (shared with the file outside) is NOT changed'
+T ((Test-Path (Join-Path $hp 'ro-link.txt')) -and (Test-Path (Join-Path $hp 'rw-link.txt')) -and (Get-Item $rwTarget).UnixStat.HardlinkCount -eq 2 -and (Get-Content $rwTarget) -eq 'outside, normal') 'H3 files with other hard links are left in place (the files outside keep both names and their content)'
+T (-not $del.Ok -and @($del.Problems | Where-Object { $_ -match 'hard links' }).Count -eq 2 -and -not (Test-Path (Join-Path $hp 'plain.txt')) -and -not (Test-Path $ro1)) "H3 ... both reported; ordinary and single-link read-only files are still deleted ($(@($del.Problems) -join ' | '))"
+[IO.File]::Delete((Join-Path $hp 'ro-link.txt')); [IO.File]::Delete((Join-Path $hp 'rw-link.txt')); [void](Remove-VoidTree $hp)
+[IO.File]::SetAttributes($roTarget, [IO.FileAttributes]::Normal)
+$uk = New-VoidTempFolder; $up = $uk.Path; Set-Content (Join-Path $up 'unreadable.txt') 'x'; Set-Content (Join-Path $up 'nolinkcount.txt') 'x'; Set-Content (Join-Path $up 'ok.txt') 'x'
+$realLC = ${function:Get-VoidLinkCount}
+Set-Item function:Get-VoidAttributes { param([string]$Path) if ($Path -like '*unreadable.txt') { throw (New-Object System.UnauthorizedAccessException('denied')) }; & $realAttr $Path }
+Set-Item function:Get-VoidLinkCount { param([string]$Path) if ($Path -like '*nolinkcount.txt') { return $null }; & $realLC $Path }
+try { $del = Remove-VoidTree $up } finally { Set-Item function:Get-VoidAttributes $realAttr; Set-Item function:Get-VoidLinkCount $realLC }
+T ((Test-Path (Join-Path $up 'unreadable.txt')) -and (Test-Path (Join-Path $up 'nolinkcount.txt')) -and -not (Test-Path (Join-Path $up 'ok.txt')) -and -not $del.Ok -and @($del.Problems).Count -eq 2) "H3 a file whose attributes or hard-link count cannot be read is left unchanged and reported ($(@($del.Problems) -join ' | '))"
+[void](Remove-VoidTree $up)
+T ((Get-Command Get-VoidLinkCount).Definition -match 'GetFileInformationByHandle' -and (Get-Command Get-VoidLinkCount).Definition -match 'HardlinkCount') 'H3 the hard-link count comes from Windows (GetFileInformationByHandle) or the file system (Unix stat)'
+# The Windows structure is compiled here (it cannot be called here) to prove the link count is read from the right place
+$lcSrc = [regex]::Match((Get-Command Get-VoidLinkCount).Definition, "(?s)@'\r?\n(.*?)\r?\n'@").Groups[1].Value -replace 'VoidLinkInfo', 'VoidLinkInfoLayoutCheck'
+$lcOk = $false; $lcDetail = ''
+try {
+    Add-Type -TypeDefinition $lcSrc
+    $info = [VoidLinkInfoLayoutCheck].GetNestedType('Info')
+    $size = [Runtime.InteropServices.Marshal]::SizeOf([type]$info); $off = [Runtime.InteropServices.Marshal]::OffsetOf([type]$info, 'Links').ToInt32()
+    $lcOk = ($size -eq 52 -and $off -eq 40); $lcDetail = "size $size, Links at offset $off"
+} catch { $lcDetail = $_.Exception.Message }
+T $lcOk "H3 the Windows BY_HANDLE_FILE_INFORMATION layout matches Windows (52 bytes, link count at offset 40): $lcDetail"
+
 # =====================================================================
 $out.Add(''); $out.Add('== H4. Temporary account removal counts only when Windows confirms the exact SID is gone')
 # =====================================================================
-foreach ($vm in @(@{ K = 'VerifyFail'; V = 'access'; D = 'access denied' }, @{ K = 'VerifyFail'; V = 'module'; D = 'the LocalAccounts module is missing' }, @{ K = 'VerifyFail'; V = 'rpc'; D = 'an RPC error' },
-                 @{ K = 'VerifyFail'; V = 'othertype'; D = 'the right error id with another exception type' }, @{ K = 'VerifyFail'; V = 'otherid'; D = 'the right exception with another error id' },
+foreach ($vm in @(@{ K = 'VerifyFail'; V = 'Access'; D = 'access denied' }, @{ K = 'VerifyFail'; V = 'Module'; D = 'the LocalAccounts module is missing' }, @{ K = 'VerifyFail'; V = 'Rpc'; D = 'an RPC error' },
+                 @{ K = 'VerifyFail'; V = 'OtherType'; D = 'the right error id with another exception type' }, @{ K = 'VerifyFail'; V = 'OtherId'; D = 'the right exception with another error id' },
                  @{ K = 'StillThere'; V = $true; D = 'Windows reports success but still lists the account' })) {
     $mode = @{}; $mode[$vm.K] = $vm.V
     $r = Invoke-Run $mode
@@ -312,29 +539,117 @@ foreach ($vm in @(@{ K = 'VerifyFail'; V = 'access'; D = 'access denied' }, @{ K
 # =====================================================================
 $out.Add(''); $out.Add('== H5. Tools that change Windows refuse outside an explicitly confirmed isolated machine')
 # =====================================================================
-$g1 = Confirm-VoidIsolated -Purpose 'x' -Identity $normalId -Ask { 'SANDBOX' }
-$g2 = Confirm-VoidIsolated -Purpose 'x' -Identity $sandboxId -Ask { 'sandbox' }
-$g3 = Confirm-VoidIsolated -Purpose 'x' -Identity $sandboxId -Ask { 'SANDBOX' }
-$g4 = Confirm-VoidIsolated -Purpose 'x' -Identity $normalId -ThrowawayMachine -Ask { 'SANDBOX' }
-$g5 = Confirm-VoidIsolated -Purpose 'x' -Identity $normalId -ThrowawayMachine -Ask { 'THIS-PC-IS-DISPOSABLE' }
-$g6 = Confirm-VoidIsolated -Purpose 'x' -Identity $normalId -ThrowawayMachine -ConfirmPhrase 'THIS-PC-IS-DISPOSABLE'
-$g7 = Confirm-VoidIsolated -Purpose 'x' -Identity $null -ThrowawayMachine -ConfirmPhrase 'THIS-PC-IS-DISPOSABLE'
-$g8 = Confirm-VoidIsolated -Purpose 'x' -Identity ([pscustomobject]@{ Name = 'PC\gamer'; User = [pscustomobject]@{ Value = "$M-1001" } }) -ConfirmPhrase 'SANDBOX'
+$cs = @{ ComputerName = 'SANDBOX-PC'; MachineSid = $M }
+$g1 = Confirm-VoidIsolated -Purpose 'x' -Identity $normalId -Ask { 'SANDBOX' } @cs
+$g2 = Confirm-VoidIsolated -Purpose 'x' -Identity $sandboxId -Ask { 'sandbox' } @cs
+$g3 = Confirm-VoidIsolated -Purpose 'x' -Identity $sandboxId -Ask { 'SANDBOX' } @cs
+$g4 = Confirm-VoidIsolated -Purpose 'x' -Identity $normalId -ThrowawayMachine -Ask { 'SANDBOX' } @cs
+$g5 = Confirm-VoidIsolated -Purpose 'x' -Identity $normalId -ThrowawayMachine -Ask { 'THIS-PC-IS-DISPOSABLE' } @cs
+$g6 = Confirm-VoidIsolated -Purpose 'x' -Identity $normalId -ThrowawayMachine -ConfirmPhrase 'THIS-PC-IS-DISPOSABLE' @cs
+$g7 = Confirm-VoidIsolated -Purpose 'x' -Identity $null -ThrowawayMachine -ConfirmPhrase 'THIS-PC-IS-DISPOSABLE' @cs
+$g8 = Confirm-VoidIsolated -Purpose 'x' -Identity ([pscustomobject]@{ Name = 'PC\gamer'; User = [pscustomobject]@{ Value = "$M-1001" } }) -ConfirmPhrase 'SANDBOX' @cs
+$g9 = Confirm-VoidIsolated -Purpose 'x' -Identity $sandboxId -Ask { 'SANDBOX' } -ComputerName 'OTHER-PC' -MachineSid $M
+$g10 = Confirm-VoidIsolated -Purpose 'x' -Identity $normalId -ThrowawayMachine -Ask { 'this-pc-is-disposable' } @cs
 T (-not $g1.Allowed) "H5 everyday PC, no -ThrowawayMachine: refused even if SANDBOX is typed ($($g1.Reason))"
 T (-not $g2.Allowed -and $g3.Allowed) 'H5 Sandbox: only the exact phrase SANDBOX (case-sensitive) allows it'
-T (-not $g4.Allowed -and $g5.Allowed -and $g6.Allowed) 'H5 -ThrowawayMachine: only THIS-PC-IS-DISPOSABLE allows it (typed or passed)'
+T (-not $g4.Allowed -and $g5.Allowed -and $g6.Allowed -and -not $g10.Allowed) 'H5 -ThrowawayMachine: only THIS-PC-IS-DISPOSABLE (case-sensitive) allows it (typed or passed)'
 T (-not $g7.Allowed -and -not $g8.Allowed) 'H5 unknown account, or a phrase without the matching machine type: refused'
-foreach ($sc in @(@{ P = 'fixtures/v1/capture-on-windows.ps1'; Args = @('-Original', 'x.ps1'); Exit = 2 }, @{ P = 'test-windows.ps1'; Args = @('-AppDir', 'x'); Exit = 2 }, @{ P = 'test-windows.ps1'; Args = @('-AppDir', 'x', '-ThrowawayMachine', '-ConfirmPhrase', 'THIS-PC-IS-DISPOSABLE'); Exit = 2 })) {
-    $f = Join-Path $here $sc.P
-    $a2 = [System.Management.Automation.Language.Parser]::ParseFile($f, [ref]$null, [ref]$null)
-    $st = @($a2.EndBlock.Statements)
-    $ok = ($st[0].Extent.Text -match 'IsolationGuard\.ps1' -and $st[1].Extent.Text -match 'Test-VoidIsWindows' -and $st[1].Extent.Text -match 'exit 2' -and $st[2].Extent.Text -match 'Confirm-VoidIsolated' -and $st[3].Extent.Text -match 'Allowed' -and $st[3].Extent.Text -match 'exit 2')
-    T $ok "H5 $($sc.P): the first statements load the guard, refuse non-Windows, ask for confirmation and refuse without it - before anything else"
-    $before = @(Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Force | ForEach-Object Name)
-    $o = & $Pwsh -NoProfile -File $f @($sc.Args) 2>&1 | Out-String; $code = $LASTEXITCODE
-    $after = @(Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Force | ForEach-Object Name)
-    T ($code -eq $sc.Exit -and $o -match 'REFUSED' -and @($after | Where-Object { $_ -notin $before }).Count -eq 0) "H5 $($sc.P) $($sc.Args -join ' '): refused here (not Windows), exit $code, nothing created"
+T (-not $g9.Allowed) 'H5 the Sandbox account name on another computer name: refused'
+
+# ---- The REAL guard statements of each tool, run with Windows simulated ----
+# Each tool's first statements (load the guard, Invoke-VoidIsolationGate, refuse) are copied out of the script unchanged
+# and run in a child PowerShell next to an unchanged copy of lib\IsolationGuard.ps1. Only the facts a Linux machine cannot
+# provide are replaced (after the guard is loaded): "this is Windows", the process token, the local account list, the
+# computer name and what the person types. If the guard lets the run through, the child prints GATE-PASSED and stops -
+# nothing after the guard ever runs.
+function Get-GuardStatements([string]$Rel) {
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $here $Rel), [ref]$null, [ref]$null)
+    return @{ Param = $ast.ParamBlock.Extent.Text; St = @($ast.EndBlock.Statements) }
 }
+function Invoke-GateRun([string]$Rel, [string[]]$ScriptArgs, [int]$Count, $Fake, [hashtable]$EnvVars = @{}, [switch]$NoGuardFile) {
+    $g = Get-GuardStatements $Rel
+    $box = Join-Path $work ('gate-' + [guid]::NewGuid()); $dst = Join-Path $box ('tests/' + $Rel)
+    New-Item -ItemType Directory (Split-Path -Parent $dst), (Join-Path $box 'tests/lib') -Force | Out-Null
+    if (-not $NoGuardFile) { Copy-Item -LiteralPath $guardFile -Destination (Join-Path $box 'tests/lib/IsolationGuard.ps1') }
+    $lines = @($g.Param, $g.St[0].Extent.Text)
+    if ($Fake) {
+        $ov = Join-Path $box 'simulate-windows.ps1'
+        $users = (@($Fake.Users) | ForEach-Object { "[pscustomobject]@{ Name = 'u'; SID = [pscustomobject]@{ Value = '$_' } }" }) -join ', '
+        @(
+            'function Test-VoidIsWindows { $true }',
+            "function Get-VoidCurrentIdentity { [pscustomobject]@{ Name = '$($Fake.Name)'; User = [pscustomobject]@{ Value = '$($Fake.Sid)' } } }",
+            "function Get-LocalUser { [CmdletBinding()] param() @($users) }",
+            "function Read-Host { param(`$Prompt) [Console]::Out.WriteLine('ASKED: ' + `$Prompt); return '$($Fake.Typed)' }",
+            "`$env:COMPUTERNAME = '$($Fake.Computer)'"
+        ) | Set-Content -LiteralPath $ov
+        $lines += ". '$ov'"
+    }
+    $lines += @($g.St[1..($Count - 1)] | ForEach-Object { $_.Extent.Text })
+    $lines += "[Console]::Out.WriteLine('GATE-PASSED'); exit 0"
+    $lines | Set-Content -LiteralPath $dst
+    $psi = New-Object System.Diagnostics.ProcessStartInfo($Pwsh)
+    foreach ($a in @('-NoProfile', '-NonInteractive', '-File', $dst) + @($ScriptArgs)) { $psi.ArgumentList.Add($a) }
+    foreach ($k in $EnvVars.Keys) { $psi.Environment[$k] = $EnvVars[$k] }
+    $psi.RedirectStandardError = $true; $psi.RedirectStandardOutput = $true; $psi.UseShellExecute = $false
+    $p = [System.Diagnostics.Process]::Start($psi); $so = $p.StandardOutput.ReadToEnd(); $se = $p.StandardError.ReadToEnd(); $p.WaitForExit()
+    $copyOk = $NoGuardFile -or ((Get-FileHash (Join-Path $box 'tests/lib/IsolationGuard.ps1')).Hash -eq (Get-FileHash $guardFile).Hash)
+    return @{ Exit = $p.ExitCode; Out = $so; Err = $se; Passed = ($so -match 'GATE-PASSED'); Asked = ($so -match 'ASKED:'); AskText = (($so -split "`n") | Where-Object { $_ -like 'ASKED:*' }) -join ' '; CopyOk = $copyOk }
+}
+$machineUsers = @("$M-500", "$M-504", "$M-1001")
+$fkNormal = @{ Name = 'MYPC\gamer'; Sid = "$M-1001"; Computer = 'MYPC'; Users = $machineUsers }
+$fkSandbox = @{ Name = 'SANDBOX-PC\WDAGUtilityAccount'; Sid = "$M-504"; Computer = 'SANDBOX-PC'; Users = $machineUsers }
+function With($h, $k, $v) { $c = @{} + $h; $c[$k] = $v; return $c }
+foreach ($tool in @(@{ Rel = 'test-windows.ps1'; Args = @('-AppDir', 'x'); Count = 3 }, @{ Rel = 'fixtures/v1/capture-on-windows.ps1'; Args = @('-Original', 'x.ps1'); Count = 5 })) {
+    $g = Get-GuardStatements $tool.Rel
+    $shape = ($g.St[0].Extent.Text -match "^\. \(Join-Path .*IsolationGuard\.ps1'\)$" -and $g.St[1].Extent.Text -match '^\$guard = Invoke-VoidIsolationGate -Purpose .* -ThrowawayMachine:\$ThrowawayMachine -ConfirmPhrase \$ConfirmPhrase ' -and
+              $g.St[2].Extent.Text -match '^if \(-not \$guard\.Allowed\) \{.*REFUSED.*exit 2 \}$')
+    if ($tool.Count -eq 5) { $shape = $shape -and $g.St[3].Extent.Text -match '^\$v1Problem = Get-VoidExistingDataProblem \(Join-Path \$env:LOCALAPPDATA ''LioTweaks''\)$' -and $g.St[4].Extent.Text -match '^if \(\$v1Problem\) \{.*REFUSED.*exit 2 \}$' }
+    T $shape "H5 $($tool.Rel): its first statements are exactly: load the guard, Invoke-VoidIsolationGate, refuse$(if ($tool.Count -eq 5) { ', refuse if version 1 data already exists' }) - nothing runs before them"
+    $empty = Join-Path $work ('localappdata-' + [guid]::NewGuid()); New-Item -ItemType Directory $empty | Out-Null
+    $ev = @{ LOCALAPPDATA = $empty }
+    $cases = @(
+        @{ D = 'on this Linux machine (nothing simulated)'; Fake = $null; Args = @(); Pass = $false; Why = 'only runs on Windows' },
+        @{ D = 'everyday PC, -ConfirmPhrase without -ThrowawayMachine'; Fake = $fkNormal; Args = @('-ConfirmPhrase', 'THIS-PC-IS-DISPOSABLE'); Pass = $false; Why = 'not Windows Sandbox'; NoAsk = $true },
+        @{ D = 'everyday PC, SANDBOX typed'; Fake = (With $fkNormal 'Typed' 'SANDBOX'); Args = @(); Pass = $false; Why = 'not Windows Sandbox'; NoAsk = $true },
+        @{ D = 'everyday PC with -ThrowawayMachine, phrase typed in lower case'; Fake = (With $fkNormal 'Typed' 'this-pc-is-disposable'); Args = @('-ThrowawayMachine'); Pass = $false; Why = 'case-sensitive' },
+        @{ D = 'everyday PC with -ThrowawayMachine, SANDBOX typed'; Fake = (With $fkNormal 'Typed' 'SANDBOX'); Args = @('-ThrowawayMachine'); Pass = $false; Why = 'THIS-PC-IS-DISPOSABLE was not given' },
+        @{ D = 'disposable VM: -ThrowawayMachine, THIS-PC-IS-DISPOSABLE typed'; Fake = (With $fkNormal 'Typed' 'THIS-PC-IS-DISPOSABLE'); Args = @('-ThrowawayMachine'); Pass = $true; AskWant = 'THIS-PC-IS-DISPOSABLE' },
+        @{ D = 'disposable VM: -ThrowawayMachine -ConfirmPhrase THIS-PC-IS-DISPOSABLE (the GitHub runners)'; Fake = $fkNormal; Args = @('-ThrowawayMachine', '-ConfirmPhrase', 'THIS-PC-IS-DISPOSABLE'); Pass = $true; NoAsk = $true },
+        @{ D = 'Windows Sandbox, SANDBOX typed'; Fake = (With $fkSandbox 'Typed' 'SANDBOX'); Args = @(); Pass = $true; AskWant = 'SANDBOX' },
+        @{ D = 'Windows Sandbox, sandbox typed in lower case'; Fake = (With $fkSandbox 'Typed' 'sandbox'); Args = @(); Pass = $false; Why = 'case-sensitive' },
+        @{ D = 'Sandbox account but ANOTHER computer name, SANDBOX typed'; Fake = (With (With $fkSandbox 'Typed' 'SANDBOX') 'Computer' 'OTHER-PC'); Args = @(); Pass = $false; Why = 'not Windows Sandbox'; NoAsk = $true },
+        @{ D = 'Sandbox account but the local accounts belong to another machine SID'; Fake = (With (With $fkSandbox 'Typed' 'SANDBOX') 'Users' @('S-1-5-21-9-9-9-500', 'S-1-5-21-9-9-9-1001')); Args = @(); Pass = $false; Why = 'not Windows Sandbox'; NoAsk = $true },
+        @{ D = 'Sandbox account, local account list mixes two machine SIDs'; Fake = (With (With $fkSandbox 'Typed' 'SANDBOX') 'Users' ($machineUsers + 'S-1-5-21-9-9-9-1002')); Args = @(); Pass = $false; Why = 'not Windows Sandbox'; NoAsk = $true },
+        @{ D = 'Windows Sandbox but -ConfirmPhrase THIS-PC-IS-DISPOSABLE (Sandbox needs SANDBOX)'; Fake = $fkSandbox; Args = @('-ThrowawayMachine', '-ConfirmPhrase', 'THIS-PC-IS-DISPOSABLE'); Pass = $false; Why = 'SANDBOX was not given' }
+    )
+    foreach ($c in $cases) {
+        $res = Invoke-GateRun $tool.Rel (@($tool.Args) + @($c.Args)) $tool.Count $c.Fake $ev
+        $ok = $res.CopyOk -and ($res.Passed -eq $c.Pass)
+        if ($c.Pass) { $ok = $ok -and $res.Exit -eq 0 } else { $ok = $ok -and $res.Exit -eq 2 -and $res.Err -match 'REFUSED' -and $res.Err -match $c.Why }
+        if ($c.NoAsk) { $ok = $ok -and -not $res.Asked }
+        if ($c.AskWant) { $ok = $ok -and $res.AskText -match "Type $($c.AskWant) to continue" }
+        T $ok "H5 $($tool.Rel), $($c.D): $(if ($c.Pass) { 'allowed' } else { 'REFUSED' }) (exit $($res.Exit)$(if ($res.Err) { '; ' + ($res.Err.Trim() -split "`n")[0] }))"
+    }
+    $res = Invoke-GateRun $tool.Rel @($tool.Args + @('-ThrowawayMachine', '-ConfirmPhrase', 'THIS-PC-IS-DISPOSABLE')) $tool.Count $fkNormal $ev -NoGuardFile
+    T ($res.Exit -eq 2 -and $res.Err -match 'REFUSED' -and -not $res.Passed) "H5 $($tool.Rel) with lib\IsolationGuard.ps1 missing: REFUSED, even with the confirmation passed"
+}
+# capture-on-windows.ps1 never erases existing version 1 data: it refuses before touching it
+$lad = Join-Path $work ('lad-' + [guid]::NewGuid()); New-Item -ItemType Directory (Join-Path $lad 'LioTweaks') -Force | Out-Null
+$realBk = Join-Path $lad 'LioTweaks/backup-fps.json'; Set-Content -LiteralPath $realBk '{"real":"customer v1 backup"}'; $bkHash = (Get-FileHash $realBk).Hash
+$res = Invoke-GateRun 'fixtures/v1/capture-on-windows.ps1' @('-Original', 'x.ps1', '-ThrowawayMachine', '-ConfirmPhrase', 'THIS-PC-IS-DISPOSABLE') 5 $fkNormal @{ LOCALAPPDATA = $lad }
+T ($res.Exit -eq 2 -and $res.Err -match 'already holds 1 item' -and -not $res.Passed -and (Get-FileHash $realBk).Hash -eq $bkHash -and @(Get-ChildItem (Join-Path $lad 'LioTweaks')).Count -eq 1) "H5 capture-on-windows.ps1 with an existing v1 backup: REFUSED, the backup untouched ($(($res.Err.Trim() -split "`n")[0]))"
+$lad2 = Join-Path $work ('lad-' + [guid]::NewGuid()); New-Item -ItemType Directory $lad2 | Out-Null; New-Item -ItemType SymbolicLink -Path (Join-Path $lad2 'LioTweaks') -Target $outside2 | Out-Null
+$res = Invoke-GateRun 'fixtures/v1/capture-on-windows.ps1' @('-Original', 'x.ps1', '-ThrowawayMachine', '-ConfirmPhrase', 'THIS-PC-IS-DISPOSABLE') 5 $fkNormal @{ LOCALAPPDATA = $lad2 }
+T ($res.Exit -eq 2 -and $res.Err -match 'link' -and (Test-Path (Join-Path $outside2 'precious.txt'))) 'H5 capture-on-windows.ps1 when its v1 folder is a link: REFUSED, nothing behind it touched'
+$capText = Get-Content -LiteralPath (Join-Path $here 'fixtures/v1/capture-on-windows.ps1') -Raw
+T ($capText -notmatch 'Remove-Item' -and $capText -notmatch '::Delete\(' -and $capText -notmatch 'Remove-VoidTree' -and $capText -notmatch '\brd\b|\brmdir\b') 'H5 capture-on-windows.ps1 contains no delete at all (no recursive Remove-Item that 5.1 could send through a junction)'
+# Get-VoidExistingDataProblem on its own
+$ed = Join-Path $work ('ed-' + [guid]::NewGuid()); New-Item -ItemType Directory $ed | Out-Null
+$edFile = Join-Path $work ('edf-' + [guid]::NewGuid()); Set-Content $edFile 'x'
+$edDangling = Join-Path $work ('edl-' + [guid]::NewGuid()); New-Item -ItemType SymbolicLink -Path $edDangling -Target (Join-Path $work 'no-such-target') | Out-Null
+T ($null -eq (Get-VoidExistingDataProblem (Join-Path $work 'missing-folder')) -and $null -eq (Get-VoidExistingDataProblem $ed)) 'H5 Get-VoidExistingDataProblem: a missing or empty folder is fine'
+Set-Content (Join-Path $ed 'backup-input.json') '{}'
+T ((Get-VoidExistingDataProblem $ed) -match 'never erased' -and (Get-VoidExistingDataProblem $edFile) -match 'not a folder' -and (Get-VoidExistingDataProblem $edDangling) -match 'link' -and (Get-VoidExistingDataProblem $slink) -match 'link') 'H5 Get-VoidExistingDataProblem: existing data, a file, a broken link and a link are all refused'
 $mg = Join-Path $here 'fixtures/v1/make-genuine-fixtures.ps1'
 $a3 = [System.Management.Automation.Language.Parser]::ParseFile($mg, [ref]$null, [ref]$null)
 T ($a3.EndBlock.Statements[0] -is [System.Management.Automation.Language.IfStatementAst] -and $a3.EndBlock.Statements[0].Extent.Text -match 'Win32NT' -and $a3.EndBlock.Statements[0].Extent.Text -match 'exit 3') 'H5 make-genuine-fixtures.ps1: refusing Windows is its first statement'
@@ -344,6 +659,86 @@ T ($code -eq 3 -and $o -match 'REFUSED' -and ((Get-ChildItem $genDir -Recurse -F
 $wf = Get-Content -LiteralPath (Join-Path $here '../../.github/workflows/windows-test.yml') -Raw
 T (@([regex]::Matches($wf, 'test-windows\.ps1 -ThrowawayMachine -ConfirmPhrase THIS-PC-IS-DISPOSABLE')).Count -eq 2 -and @([regex]::Matches($wf, 'test-windows\.ps1')).Count -eq 2) 'H5 the GitHub Actions workflow (throwaway runners) is the only place that passes the confirmation, on both test-windows.ps1 lines'
 T ((Get-Content -LiteralPath (Join-Path $here 'fixtures/v1/capture-on-windows.ps1') -Raw) -notmatch '\$env:USERNAME') 'H5 capture-on-windows.ps1 no longer decides Sandbox from USERNAME'
+
+
+# =====================================================================
+$out.Add(''); $out.Add('== H6. GitHub Actions: the disposable-machine confirmation is passed only on GitHub-hosted runners')
+# =====================================================================
+$wfPath = Join-Path $here '../../.github/workflows/windows-test.yml'
+$wlines = Get-Content -LiteralPath $wfPath
+# The steps of the job (each '      - ' line starts one) and the text of each step's 'run: |' block
+$steps = New-Object System.Collections.Generic.List[object]
+for ($i = 0; $i -lt $wlines.Count; $i++) {
+    if ($wlines[$i] -match '^      - ') { $steps.Add(@{ Start = $i; Lines = New-Object System.Collections.Generic.List[string]; Run = New-Object System.Collections.Generic.List[string] }) }
+    elseif ($steps.Count -and $wlines[$i] -notmatch '^\S') { $steps[$steps.Count - 1].Lines.Add($wlines[$i]) }
+}
+foreach ($stp in $steps) {
+    $inRun = $false
+    foreach ($l in @($wlines[$stp.Start]) + @($stp.Lines)) {
+        if ($inRun) { if ($l -match '^ {10}' -or $l -eq '') { $stp.Run.Add(($l -replace '^ {10}', '')) } else { $inRun = $false } }
+        if ($l -match '^ {8}run: \|$') { $inRun = $true }
+    }
+    $stp.Text = (@($wlines[$stp.Start]) + @($stp.Lines)) -join "`n"
+}
+function Invoke-RunBlock([string[]]$Run, $RunnerEnv) {
+    $f = Join-Path $work ('wf-' + [guid]::NewGuid() + '.ps1'); $Run | Set-Content -LiteralPath $f
+    $psi = New-Object System.Diagnostics.ProcessStartInfo($Pwsh)
+    foreach ($a in '-NoProfile', '-NonInteractive', '-File', $f) { $psi.ArgumentList.Add($a) }
+    if ($null -eq $RunnerEnv) { [void]$psi.Environment.Remove('RUNNER_ENVIRONMENT') } else { $psi.Environment['RUNNER_ENVIRONMENT'] = $RunnerEnv }
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.UseShellExecute = $false
+    $p = [System.Diagnostics.Process]::Start($psi); $o = $p.StandardOutput.ReadToEnd() + $p.StandardError.ReadToEnd(); $p.WaitForExit()
+    return @{ Exit = $p.ExitCode; Out = $o }
+}
+$guardIdx = -1; for ($i = 0; $i -lt $steps.Count; $i++) { if ($wlines[$steps[$i].Start] -match 'name: Refuse unless this is a GitHub-hosted throwaway runner') { $guardIdx = $i } }
+$flagSteps = @(for ($i = 0; $i -lt $steps.Count; $i++) { if ($steps[$i].Text -match '-ThrowawayMachine|THIS-PC-IS-DISPOSABLE') { $i } })
+T ($guardIdx -ge 0 -and $flagSteps.Count -eq 2 -and @($flagSteps | Where-Object { $_ -le $guardIdx }).Count -eq 0) "H6 a runner check step comes before both steps that pass -ThrowawayMachine (check step $guardIdx; flag steps $($flagSteps -join ', '))"
+if ($guardIdx -ge 0) {
+    $gs = $steps[$guardIdx]
+    T ($gs.Text -notmatch 'continue-on-error' -and $gs.Text -notmatch '(?m)^\s+if:') 'H6 the runner check step cannot be skipped or ignored (no if:, no continue-on-error): on any other runner the job stops there'
+    foreach ($envCase in @(@('self-hosted', 1), @($null, 1), @('', 1), @('GitHub-Hosted', 1), @('github-hosted ', 1), @('github-hosted', 0))) {
+        $res = Invoke-RunBlock $gs.Run $envCase[0]
+        $label = if ($null -eq $envCase[0]) { '(not set)' } else { "'$($envCase[0])'" }
+        T ($res.Exit -eq $envCase[1] -and (($envCase[1] -eq 1) -eq ($res.Out -match 'REFUSED'))) "H6 runner check with RUNNER_ENVIRONMENT=$label : $(if ($envCase[1]) { 'job stopped' } else { 'continues' }) (exit $($res.Exit))"
+    }
+}
+foreach ($fi in $flagSteps) {
+    $run = @($steps[$fi].Run)
+    $gl = [array]::FindIndex([string[]]$run, [Predicate[string]] { param($x) $x -match 'RUNNER_ENVIRONMENT' })
+    $tl = [array]::FindIndex([string[]]$run, [Predicate[string]] { param($x) $x -match 'test-windows\.ps1 -ThrowawayMachine' })
+    T ($gl -ge 0 -and $tl -gt $gl) "H6 step '$(($wlines[$steps[$fi].Start] -replace '^\s+- name:\s*', ''))': its own runner check comes before the line that passes the flags"
+    $sim = @($run | ForEach-Object { if ($_ -match 'test-windows\.ps1 -ThrowawayMachine') { "Write-Output 'WOULD-PASS-THROWAWAY-FLAGS'; exit 0" } else { $_ } })
+    $self = Invoke-RunBlock $sim 'self-hosted'; $hosted = Invoke-RunBlock $sim 'github-hosted'
+    T ($self.Exit -ne 0 -and $self.Out -notmatch 'WOULD-PASS' -and $self.Out -match 'REFUSED' -and $hosted.Exit -eq 0 -and $hosted.Out -match 'WOULD-PASS') "H6 ... run on a self-hosted runner it refuses before passing the flags (exit $($self.Exit)); on a GitHub-hosted runner it would run"
+}
+$wfText = $wlines -join "`n"
+$matrixOs = if ($wfText -match '(?m)^\s+os: \[([^\]]+)\]') { @($Matches[1] -split ',' | ForEach-Object { $_.Trim() }) } else { @() }
+T ($wfText -match '(?m)^\s+runs-on: \$\{\{ matrix\.os \}\}\s*$' -and $matrixOs.Count -and @($matrixOs | Where-Object { $_ -notmatch '^windows-(2019|2022|2025|latest)$' }).Count -eq 0 -and -not @($wlines | Where-Object { $_ -match '^\s*(runs-on|os|labels|group):' -and $_ -match 'self-hosted' }).Count -and @([regex]::Matches($wfText, '(?m)^\s+runs-on:')).Count -eq 1) "H6 the job runs only on GitHub-hosted Windows images ($($matrixOs -join ', ')); no self-hosted label anywhere"
+T (@([regex]::Matches($wfText, 'THIS-PC-IS-DISPOSABLE')).Count -eq 2 -and $wfText -notmatch '(?m)^\s*(pull_request|pull_request_target|workflow_run)\s*:' -and $wfText -match '(?m)^\s+contents: read\s*$') 'H6 the phrase appears only on the two guarded lines; no pull-request triggers; read-only permissions'
+
+# =====================================================================
+$out.Add(''); $out.Add('== H7. The fake Windows commands behave like Windows PowerShell 5.1')
+# =====================================================================
+Reset-FakeWin
+$gc = Get-Command Get-LocalUser
+T ($gc.CommandType -eq 'Cmdlet' -and $gc.ImplementingType.FullName -eq 'Microsoft.PowerShell.Commands.GetLocalUserCommand') 'H7 the fake Get-LocalUser is a compiled cmdlet with the real implementing type name'
+$ev = $null; $o = & { $ErrorActionPreference = 'Continue'; Get-LocalUser -SID "$M-9999" -ErrorVariable +script:fakeEv 2>$null; 'continued' }
+T ($o -eq 'continued' -and $script:fakeEv.Count -eq 1 -and $script:fakeEv[0].FullyQualifiedErrorId -ceq 'UserNotFound,Microsoft.PowerShell.Commands.GetLocalUserCommand' -and $script:fakeEv[0].Exception.GetType().FullName -eq 'Microsoft.PowerShell.Commands.UserNotFoundException') "H7 not found WITHOUT -ErrorAction Stop: a non-terminating error, the script carries on (id $($script:fakeEv[0].FullyQualifiedErrorId))"
+$caught = $null; try { Get-LocalUser -SID "$M-9999" -ErrorAction Stop } catch { $caught = $_ }
+T ($caught -and $caught.FullyQualifiedErrorId -ceq 'UserNotFound,Microsoft.PowerShell.Commands.GetLocalUserCommand' -and $caught.Exception.GetType().FullName -eq 'Microsoft.PowerShell.Commands.UserNotFoundException' -and (Test-VoidUserNotFoundError $caught)) 'H7 not found WITH -ErrorAction Stop: caught as UserNotFoundException with the id PowerShell builds for the real cmdlet'
+$caught2 = $null; try { & { $ErrorActionPreference = 'Stop'; Get-LocalUser -SID "$M-9999" } } catch { $caught2 = $_ }
+T ($caught2 -and (Test-VoidUserNotFoundError $caught2)) 'H7 not found under $ErrorActionPreference = Stop: also terminating, same error'
+$kinds = @{}
+foreach ($k in 'OtherType', 'OtherId', 'Access', 'Rpc', 'Module') { $script:Mode = @{ NameLookupFail = $k }; if ($k -eq 'Module') { $script:Mode = @{ LookupModule = $true } }; $e = $null; try { Get-LocalUser -Name 'nobody' -ErrorAction Stop } catch { $e = $_ }; $kinds[$k] = $e }
+$script:Mode = @{}
+T (@($kinds.Values | Where-Object { $null -eq $_ -or (Test-VoidUserNotFoundError $_) }).Count -eq 0) "H7 the other answers (wrong type, wrong id, access denied, RPC, module missing) are errors but never Windows' exact not-found ($(($kinds.Keys | Sort-Object | ForEach-Object { "$_=$($kinds[$_].FullyQualifiedErrorId)" }) -join '; '))"
+T ((Get-LioLocalUserState "$M-9999") -eq 'Absent' -and (Get-LioLocalUserState "$M-1001") -eq 'Present') 'H7 the engine''s strict Get-LioLocalUserState reads the fake as Absent / Present'
+$e49 = $null; try { New-LocalUser -Name 'voidtest1' -NoPassword -Disabled -Description ('d' * 49) -ErrorAction Stop } catch { $e49 = $_ }
+$e48 = $null; try { [void](New-LocalUser -Name 'voidtest2' -NoPassword -Disabled -Description ('d' * 48) -ErrorAction Stop) } catch { $e48 = $_ }
+$eName = $null; try { New-LocalUser -Name ('n' * 21) -NoPassword -Disabled -ErrorAction Stop } catch { $eName = $_ }
+T ($e49 -and $e49.Exception -is [System.Management.Automation.ParameterBindingException] -and -not $e48 -and $eName -and @($script:Calls | Where-Object { $_ -like 'New-LocalUser voidtest1*' }).Count -eq 0) 'H7 the fake New-LocalUser refuses a 49-character description and a 21-character name before creating anything (48 is accepted)'
+$re = $null; $script:Mode = @{ RemoveFails = $true }; try { Remove-LocalUser -SID "$M-1001" -ErrorAction Stop } catch { $re = $_ }; $script:Mode = @{}
+T ($re -and $re.Exception -is [System.UnauthorizedAccessException]) 'H7 the fake Remove-LocalUser reports failures as errors that -ErrorAction Stop turns into exceptions'
+Reset-FakeWin
 
 Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 $out | ForEach-Object { Write-Output $_ }
