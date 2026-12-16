@@ -82,8 +82,24 @@ def _store_js_only_names_changed():
     back = now.replace('const PACK_NAME = { fps: "Void FPS Boost", input: "Void Zero Delay", network: "Void Ping Reducer", ultimate: "Void Optimizer (all packs in one app)" };',
                        'const PACK_NAME = { fps: "Lio FPS Boost", input: "Input Delay Pack", network: "Lio Ping Reducer", ultimate: "Lio Ultimate Tweaks (all packs in one app)" };'
                        ).replace("Extract the zip, then open Void Gaming Tweaks.bat.", "Extract the zip, then open Lio Tweaks Optimizer.")
+    # ... and the approved checkout-closing guard (no Buy button while config.js checkoutOpen is not true)
+    back = back.replace('  // New checkout is closed while config.js checkoutOpen is not true: no product shows a Buy button\n  S.canBuy = (p) => LT.config.checkoutOpen === true && p.status',
+                        '  S.canBuy = (p) => p.status')
     return bool(orig) and back == orig
-check("old store (only 2 display names rebranded), login, access rules, webhook and database code unchanged", _store_js_only_names_changed() and all(subprocess.run(["git", "-C", str(REPO), "diff", "--quiet", "6e82bd6", "--", f]).returncode == 0 for f in ["public/assets/js/auth.js", "public/assets/js/config.js", "netlify/lib/entitlements.mjs", "netlify/lib/server.mjs", "netlify/functions/stripe-webhook.mjs", "netlify/functions/create-checkout.mjs", "netlify/functions/billing-portal.mjs", "supabase"]))
+# config.js and create-checkout.mjs may differ from 6e82bd6 ONLY by the approved checkout-closing change
+CHECKOUT_CLOSE = {
+    "public/assets/js/config.js": [('  stripePaymentLink: "",\n\n  // New checkout is CLOSED until the Void packages pass real Windows 10/11 testing and\n  // the owner approves opening it. While false, the Pro button starts no checkout at all\n  // (neither a Payment Link nor the checkout function). Existing members are not affected:\n  // "Manage subscription" (billing portal) and the Stripe webhook keep working.\n  checkoutOpen: false,\n',
+                                    '  stripePaymentLink: "https://buy.stripe.com/bJe3cv2tW2nG8dfeHH0Jq01",\n')],
+    "netlify/functions/create-checkout.mjs": [('  // New checkout is CLOSED until the owner opens it by setting CHECKOUT_OPEN=true in Netlify.\n  // Existing subscriptions are not affected (billing portal and webhook do not use this).\n  if (process.env.CHECKOUT_OPEN !== "true") return json(503, { error: "New Pro sign-ups are paused while Void Gaming Tweaks is being tested. Existing members are not affected." });\n', '')],
+}
+def _only_checkout_closed(f):
+    orig = subprocess.run(["git", "-C", str(REPO), "show", f"6e82bd6:{f}"], capture_output=True, text=True).stdout
+    back = (REPO / f).read_text()
+    for new, old in CHECKOUT_CLOSE[f]:
+        if back.count(new) != 1: return False
+        back = back.replace(new, old)
+    return bool(orig) and back == orig
+check("old store (only 2 display names rebranded, checkout closed), login, access rules, webhook and database code unchanged", _store_js_only_names_changed() and all(_only_checkout_closed(f) for f in CHECKOUT_CLOSE) and all(subprocess.run(["git", "-C", str(REPO), "diff", "--quiet", "6e82bd6", "--", f]).returncode == 0 for f in ["public/assets/js/auth.js", "netlify/lib/entitlements.mjs", "netlify/lib/server.mjs", "netlify/functions/stripe-webhook.mjs", "netlify/functions/billing-portal.mjs", "supabase"]))
 dl = (REPO / "netlify/functions/download.mjs").read_text()
 check("download function still checks access before the 'being rebuilt' answer", dl.index("getEntitlements(db, user.id)") < dl.index("if (paused)") and dl.index("getUserFromRequest(req)") < dl.index("if (paused)"))
 

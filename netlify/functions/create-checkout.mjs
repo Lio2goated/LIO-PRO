@@ -4,6 +4,9 @@ import { stripe, supabaseAdmin, json, siteUrlFor, getUserFromRequest, missingEnv
 
 export default async (req, context) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
+  // New checkout is CLOSED until the owner opens it by setting CHECKOUT_OPEN=true in Netlify.
+  // Existing subscriptions are not affected (billing portal and webhook do not use this).
+  if (process.env.CHECKOUT_OPEN !== "true") return json(503, { error: "New Pro sign-ups are paused while Void Gaming Tweaks is being tested. Existing members are not affected." });
 
   const missing = missingEnv(["STRIPE_SECRET_KEY", "STRIPE_PRICE_ID", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
   if (missing.length) {

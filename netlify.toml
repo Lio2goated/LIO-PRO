@@ -1,20 +1,8 @@
 # Netlify deploys the "main" branch of Lio2goated/LIO-PRO.
 # No build command: the site is static (public/) and the download packs are
-# listed in netlify/lib/downloads-data.mjs (paused: empty). tools/build_packs.py is retired; nothing rewrites it automatically.
-#
-# !!! THIS FILE IS THE store-test BRANCH VERSION !!!
-# It only builds the "store-test" branch deploy: a TEST copy with Stripe test links
-# and the test Supabase project. Every other branch is skipped, so if this file
-# were ever merged into main by mistake, main would STOP deploying rather than
-# deploy a test copy. Restore main's netlify.toml before any merge.
+# pre-built into netlify/lib/downloads-data.mjs by tools/build_packs.py.
 [build]
-  # Skip (exit 0) unless this is the store-test branch.
-  ignore = "[ \"$BRANCH\" != \"store-test\" ]"
-  # Always build the TEST copy (never the live public/ folder) on this branch.
-  # tools/make_preview.py refuses to build if any value is live/production or a
-  # secret, and refuses outright on a production build.
-  command = "python3 tools/make_preview.py --config preview/store-test.json"
-  publish = "preview-build"
+  publish = "public"
   functions = "netlify/functions"
 
 [build.environment]

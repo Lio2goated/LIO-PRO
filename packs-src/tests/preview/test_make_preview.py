@@ -330,18 +330,22 @@ class StoreTestBranch(Base):
         self.assertIn("PRODUCTION build", r.stderr)
         self.assertFalse(self.out.exists())
 
-    def test_netlify_toml_builds_only_the_store_test_branch(self):
+    def test_netlify_toml_is_mains_production_config(self):
+        # This repository's netlify.toml is main's: it publishes public/ as it is (checkout closed, downloads paused)
+        # and never builds the test copy. The store-test branch keeps its own netlify.toml that builds only that copy.
         import tomllib
         conf = tomllib.loads((ROOT / "netlify.toml").read_text())
-        ignore = conf["build"]["ignore"]
-        run = lambda branch: subprocess.run(["bash", "-c", ignore], env={**os.environ, "BRANCH": branch}).returncode
-        self.assertEqual(run("store-test"), 1, "store-test must build (exit 1 = build)")
-        for other in ("main", "windows-test", "ps5-test", "optimization-center", ""):
-            self.assertEqual(run(other), 0, f"{other!r} must be skipped (exit 0 = skip)")
-        # The test copy is the ONLY thing this branch can publish: never the live public/ folder
-        self.assertEqual(conf["build"]["publish"], "preview-build")
-        self.assertEqual(conf["build"]["command"], "python3 tools/make_preview.py --config preview/store-test.json")
-        self.assertNotIn("context", conf, "no per-context overrides: nothing can switch back to public/")
+        self.assertEqual(conf["build"]["publish"], "public")
+        self.assertEqual(conf["build"].get("functions"), "netlify/functions")
+        self.assertNotIn("command", conf["build"], "no build command: the live site never runs make_preview.py")
+        self.assertNotIn("ignore", conf["build"], "main must not skip its own deploys")
+        self.assertNotIn("context", conf, "no per-context overrides")
+
+    def test_live_site_config_has_checkout_closed(self):
+        cfg = (ROOT / "public" / "assets" / "js" / "config.js").read_text()
+        self.assertRegex(cfg, r'stripePaymentLink:\s*""')
+        self.assertRegex(cfg, r'checkoutOpen:\s*false\b')
+        self.assertNotIn("buy.stripe.com/b", cfg.replace("buy.stripe.com/test_", ""), "no live payment link in the live config")
 
 
 if __name__ == "__main__":

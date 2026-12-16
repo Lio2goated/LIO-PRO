@@ -645,16 +645,23 @@ async def t_regression(b):
     no_errors("site regression (store/login)", P); await P.ctx.close()
 
     P = await open_page(b, "free", "#/store"); await P.p.wait_for_selector("#storeGrid .prod-card")
-    # No real product is on sale yet: switch one on in the page only, to prove the buy flow still works
+    # New checkout is CLOSED on the live site (config.js checkoutOpen: false): even a product switched to
+    # on-sale in the page shows no Buy button
     await P.p.evaluate("""(() => { const p = LT.store.byId('aim'); p.status = 'on-sale'; p.paymentLink = 'https://buy.stripe.com/test_aim'; LT.go('#/store/lio-aim-optimizer'); })()""")
+    await P.p.wait_for_selector('#storeDetail'); await P.p.wait_for_timeout(500)
+    check("store: checkout closed -> no Buy button, even for a product switched to on-sale", await P.p.locator('#storeDetail [data-act="buy"]').count() == 0)
+    # With checkout opened (in the page only), the buy flow still works
+    await P.p.evaluate("""(() => { LT.config.checkoutOpen = true; LT.go('#/store'); setTimeout(() => LT.go('#/store/lio-aim-optimizer'), 100); })()""")
     await P.p.wait_for_selector('#storeDetail [data-act="buy"]')
     await P.p.locator('#storeDetail [data-act="buy"]').click(); await P.p.wait_for_timeout(800)
     url = P.nav[-1] if P.nav else ""
-    check("store: logged-in Buy opens the Stripe payment link with the user id", url.startswith("https://buy.stripe.com/test_aim") and "client_reference_id=u-free" in url, url)
+    check("store: with checkout opened, logged-in Buy opens the Stripe payment link with the user id", url.startswith("https://buy.stripe.com/test_aim") and "client_reference_id=u-free" in url, url)
     await P.p.goto(BASE + "#/pro"); await P.p.wait_for_timeout(300)
+    await P.p.evaluate("LT.config.checkoutOpen = false"); nav_before = len(P.nav)
     pro_btn = P.p.locator("#view-pro button, [data-view=pro] button, [data-view=pro] a.btn").filter(has_text=re.compile("Pro", re.I)).first
     await pro_btn.click(); await P.p.wait_for_timeout(800)
-    check("pro: subscribe button opens the Stripe subscription link", any("buy.stripe.com/bJe3cv2tW2nG8dfeHH0Jq01" in u for u in P.nav), P.nav)
+    check("pro: checkout closed -> the subscribe button opens no Stripe page and says sign-ups are paused",
+          not any("buy.stripe.com" in u for u in P.nav[nav_before:]) and "paused" in (await text(P, "#proMsg")).lower(), (P.nav[nav_before:], await text(P, "#proMsg")))
     no_errors("site regression (stripe links)", P); await P.ctx.close()
 
     P = await open_page(b, None, "#/account")

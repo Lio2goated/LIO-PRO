@@ -46,6 +46,9 @@ def sellable_ids() -> list[str]:
 ALLOWED_KEYS = {"supabaseUrl", "supabaseKey", "stripePaymentLink", "paymentLinks"}
 # The live Supabase project. Also read from public/assets/js/config.js at run time.
 KNOWN_PROD_SUPABASE_REF = "hbyqplzdzkuiibhaofcg"
+# The live Pro Payment Link. It is no longer in config.js (new checkout is closed on the live site),
+# so it is listed here and still refused like every other production value.
+KNOWN_PROD_PRO_LINK = "https://buy.stripe.com/bJe3cv2tW2nG8dfeHH0Jq01"
 
 # Anything that must NEVER appear in a file a browser can download
 SECRET_PATTERNS = [
@@ -80,6 +83,7 @@ def production_values() -> dict:
     products = json.loads((PUBLIC / "products.json").read_text(encoding="utf-8"))
     links = {p["paymentLink"] for p in products if p.get("paymentLink")}
     links |= {l for p in products for l in (p.get("previousPaymentLinks") or [])}   # links that used to sell a product
+    links.add(KNOWN_PROD_PRO_LINK)
     if grab("stripePaymentLink"):
         links.add(grab("stripePaymentLink"))
     keys = {grab("supabaseKey")} - {""}
@@ -249,6 +253,10 @@ def build(cfg: dict, out: pathlib.Path) -> list[str]:
     c = replace_once(c, "supabaseUrl", cfg["supabaseUrl"].rstrip("/"))
     c = replace_once(c, "supabaseKey", cfg["supabaseKey"])
     c = replace_once(c, "stripePaymentLink", cfg["stripePaymentLink"])
+    # The TEST copy may run checkout (Stripe TEST mode only); the live site keeps checkoutOpen: false
+    c, n = re.subn(r'(checkoutOpen\s*:\s*)false\b', r'\1true', c)
+    if n != 1:
+        raise Refused("config.js: expected exactly one 'checkoutOpen: false' setting. The site layout changed — update make_preview.py.")
     cpath.write_text(c, encoding="utf-8"); changed.append("assets/js/config.js")
 
     ppath = out / "products.json"

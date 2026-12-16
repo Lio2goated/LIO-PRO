@@ -29,7 +29,8 @@
   S.byId = (id) => S.products.find(p => p.id === id);
   S.bySlug = (slug) => S.products.find(p => p.slug === slug && p.status !== "retired");
   S.listed = () => S.products.filter(p => p.status !== "retired");
-  S.canBuy = (p) => p.status === "on-sale" && !!p.paymentLink && typeof p.price === "number";
+  // New checkout is closed while config.js checkoutOpen is not true: no product shows a Buy button
+  S.canBuy = (p) => LT.config.checkoutOpen === true && p.status === "on-sale" && !!p.paymentLink && typeof p.price === "number";
 
   S.fetchOwned = async () => {
     S.owned = new Set();

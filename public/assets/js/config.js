@@ -15,7 +15,13 @@ window.LT_CONFIG = {
   // Stripe Payment Link for Pro ($15/month). When this is set, the
   // "Get Lio Tweaks Pro" button uses it. Leave it as "" to use the
   // checkout function instead. Test links start with https://buy.stripe.com/test_
-  stripePaymentLink: "https://buy.stripe.com/bJe3cv2tW2nG8dfeHH0Jq01",
+  stripePaymentLink: "",
+
+  // New checkout is CLOSED until the Void packages pass real Windows 10/11 testing and
+  // the owner approves opening it. While false, the Pro button starts no checkout at all
+  // (neither a Payment Link nor the checkout function). Existing members are not affected:
+  // "Manage subscription" (billing portal) and the Stripe webhook keep working.
+  checkoutOpen: false,
 
   // Netlify Functions used for Pro payments
   api: {

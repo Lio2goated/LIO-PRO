@@ -26,6 +26,8 @@
     LT.msg(msg, "");
     if (!LT.requireSb(msg)) return;
     if (!LT.state.user) { LT.msg(msg, "Create an account or log in first, then come back to upgrade.", "err"); LT.go("#/account"); return; }
+    // New checkout is closed (config.js checkoutOpen). Existing members keep "Manage subscription".
+    if (LT.config.checkoutOpen !== true) { LT.msg(msg, "New Pro sign-ups are paused while Void Gaming Tweaks is being tested. Existing members are not affected.", "err"); return; }
     LT.busy(btn, true, "Opening secure checkout…");
     // Stripe Payment Link: pass the user's ID so the webhook knows who paid
     const link = (LT.config.stripePaymentLink || "").trim();
