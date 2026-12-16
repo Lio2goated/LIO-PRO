@@ -96,6 +96,18 @@ Asks real Windows the same questions: machine SID against two other sources, the
 temporary DISABLED local user created and removed by SID, Owners lists read/written by 5.1 (including the Add-Member
 update), real Save-LioBackup round trips and failed saves in its temporary folder, and v1 Validate on every genuine
 fixture. NOT run yet. Functions are in windows-compat/VoidCompat.Helpers.ps1.
+    windows-compat/Test-VoidMultiBuffer.ps1     (real Windows 10/11, Windows PowerShell 5.1, Windows Sandbox)
+The guard's multi-buffer folder listing on real Windows: 2,000 files with 100-character names in a new protected
+void-compat-<GUID> folder, listed through the guard's ReadDirBatches with exactly WinList's fetch (several 64 KB
+buffers), compared name by name with a separate route (attributes and file IDs); failures after at least one good
+buffer (a Windows error, an exception, a malformed buffer, the buffer limit) are refused with every list empty and the
+files left in place; the cleanup, which lists through WinList, removes the whole folder. Same gate as the compatibility
+run (Windows Sandbox, or -ThrowawayMachine). No account or setting is changed. NOT run yet. Functions are in
+windows-compat/VoidMultiBuffer.Helpers.ps1.
+    pwsh -NoProfile -File packs-src/tests/test-multibuffer-logic.ps1
+The multi-buffer test's own logic on any system: its C# compiles as C# 5, its fetch is WinList's, every failure path
+leaves the lists empty (synthetic buffers), and the Windows script starts with the version, administrator and isolation
+checks and writes only its folder's files and its two reports. It does not show that real Windows behaves the same.
 test-v1-restore.ps1 is Linux/macOS only and refuses to start on Windows.
     pwsh -File packs-src/tests/tools/test-snapshot.ps1
 The checklist's read-only snapshot command (tools/Save-VoidSnapshot.ps1) against stand-in Windows readers.
