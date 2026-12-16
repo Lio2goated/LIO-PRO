@@ -38,7 +38,17 @@ apply code. Real-Windows fixtures: run fixtures/v1/capture-on-windows.ps1 in Win
 The real account-status and Owners-list functions with Get-LocalUser replaced by a stand-in that throws exactly what
 Windows PowerShell 5.1 throws: machine SID from the built-in Administrator (RID 500) with a consistency check, 'Deleted'
 only for UserNotFoundException + error ID UserNotFound,...GetLocalUserCommand, everything ambiguous 'Unknown'.
-    pwsh -File packs-src/tests/test-harness-safety.ps1
+    pwsh -NoProfile -File packs-src/tests/run-harness-safety.ps1      # -CheckOnly: check without running
+    pwsh -NoProfile -File packs-src/tests/test-run-harness-safety.ps1 # tests of the launcher itself
+Run test-harness-safety.ps1 ONLY through run-harness-safety.ps1, as root in a throwaway Linux container or VM (it needs
+CAP_CHOWN and CAP_FOWNER and stops with exit 2 otherwise). The launcher first checks the harness and the three files it
+loads (VoidCompat.Helpers.ps1, ../app/LioEngine.ps1, lib/IsolationGuard.ps1) STATICALLY: every finding of its rules must
+be one of its 27 reviewed exceptions, pinned by file, rule, enclosing function and the SHA-256 of the whole statement,
+each matched exactly as often as reviewed; Invoke-Tool and the L6 racer are pinned as a whole. Anything else is refused
+(exit 3) and nothing runs. The harness then runs in the same process from the very object that was checked, and its exit
+code is passed through (0 passed, 1 failed, 2 stopped). Limits: the checks are static; the dot-sourced files are read
+again by path when the harness loads them (their hashes are compared once more just before, but a change after that is
+not detected); child processes and code compiled at run time are not checked by the launcher.
 Tests the test tools: test-v1-restore.ps1 and make-genuine-fixtures.ps1 refuse to run on Windows before touching any
 file. capture-on-windows.ps1 and test-windows.ps1 start with Invoke-VoidIsolationGate: they refuse unless this is Windows
 Sandbox (process token <this computer>\WDAGUtilityAccount with <this machine SID>-504, then type SANDBOX) or a machine
@@ -66,8 +76,12 @@ parent's open handle (NtCreateFile with RootDirectory) by the name the parent's 
 FILE_SHARE_DELETE, and must have the file ID that listing gave; its owner and whole access list (DACL) are read through
 the handle and must leave everyone but Administrators and SYSTEM with read access only (this covers the engine's own
 LioTweaks tree, whose permissions the engine replaces); a folder is listed and a file deleted through that same handle.
-On Linux the same rules use openat/statx/unlinkat, inode numbers and mode bits. Anything that cannot be verified is left
-untouched (a folder with its contents) and reported; if the helper cannot be loaded, nothing is deleted. Link detection fails closed. The account is removed only if this run
+On Linux cleanup NEVER deletes: the helper inspects the tree read-only (openat with O_NOATIME, statx, getdents64; inode
+numbers and mode bits; no unlink) and always reports that deletion is intentionally disabled, so the folder is left and
+listed. A link given as the folder is refused without being followed, so its access time is not changed. Anything that
+cannot be verified is left untouched (a folder with its contents) and reported; if the helper cannot be loaded, nothing
+is deleted. On PowerShell 7.3.12 the compiler rejects the helper as C# 5 (CS8026), so that one H3 check fails there
+(7.4.6 accepts it); real Windows PowerShell 5.1 is NOT TESTED. Link detection fails closed. The account is removed only if this run
 created it, only by SID, and counts as removed only when Windows answers exactly UserNotFound for that SID. The fake
 Get-LocalUser is a compiled cmdlet, so its errors behave as in 5.1 (H7). The GitHub Actions workflow passes the
 disposable-machine confirmation only after checking RUNNER_ENVIRONMENT=github-hosted, and every step that runs after a

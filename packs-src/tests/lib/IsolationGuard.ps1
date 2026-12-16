@@ -82,7 +82,20 @@ function Invoke-VoidIsolationGate([string]$Purpose, [switch]$ThrowawayMachine, [
 }
 
 # ---------------- paths ----------------
-function Get-VoidAttributes([string]$Path) { return [IO.File]::GetAttributes($Path) }
+# On Linux, when the native helper is available, the item is first checked without following a link (IO.File.GetAttributes
+# follows a link, which updates the link's access time): a link reports ReparsePoint without being followed, a missing item
+# throws FileNotFoundException, and anything that cannot be checked throws. Only an item that is not a link is then read
+# with GetAttributes. When the helper cannot be loaded, GetAttributes alone is used, as before; nothing can be deleted then,
+# because the cleanup and the identity capture both need the helper and refuse without it.
+function Get-VoidAttributes([string]$Path) {
+    if (-not (Test-VoidIsWindows) -and -not (Initialize-VoidNative)) {
+        $ty = [VoidSafeTree]::UnixTypeNoFollow($Path, (Get-VoidUnixArch))
+        if ($ty -eq -2) { throw (New-Object System.IO.FileNotFoundException("$Path does not exist", $Path)) }
+        if ($ty -lt 0) { throw (New-Object System.IO.IOException("$Path could not be checked without following links")) }
+        if ($ty -eq 0xA000) { return [IO.FileAttributes]::ReparsePoint }
+    }
+    return [IO.File]::GetAttributes($Path)
+}
 # FAIL CLOSED: $true when the item is a link, junction or other reparse point, AND whenever that cannot be confirmed
 # (missing, access denied, any error). Only a readable, ordinary item gives $false.
 function Test-VoidReparsePoint([string]$Path) {
@@ -649,43 +662,125 @@ public static class VoidSafeTree
         }
         return empty;
     }
-    // Lists a folder THROUGH ITS OPEN HANDLE: each entry's name, attributes and file ID (on the folder's volume vol)
+    // Lists a folder THROUGH ITS OPEN HANDLE: each entry's name, attributes and file ID (on the folder's volume vol).
+    // Returns false (and adds a problem) if the folder cannot be listed or any listing buffer is malformed; then names,
+    // attrs and ids are left EMPTY - a failed listing never exposes partial results.
     static bool WinList(SafeFileHandle dir, string dirPath, uint vol, List<string> names, List<uint> attrs, List<string> ids)
     {
-        byte[] buf = new byte[65536]; int cls = FileIdBothDirectoryRestartInfoClass;
+        int cls = FileIdBothDirectoryRestartInfoClass;
+        string bad = ReadDirBatches(delegate(byte[] b)
+        {
+            bool ok = GetFileInformationByHandleEx(dir, cls, b, (uint)b.Length);
+            int err = ok ? 0 : Marshal.GetLastWin32Error();
+            cls = FileIdBothDirectoryInfoClass;
+            return ok ? 0 : (err == 0 ? -1 : err);
+        }, vol, MaxDirBatches, names, attrs, ids);
+        if (bad != null) { Problem(dirPath + " could not be listed safely (" + bad + "); left in place"); return false; }
+        return true;
+    }
+    // At most this many listing buffers per folder (each holds at least one entry); a listing that never ends is refused
+    public const int MaxDirBatches = 65536;
+    // Reads listing buffers from fetch until it reports ERROR_NO_MORE_FILES (18). fetch fills the buffer it is given and
+    // returns 0, or returns the Windows error code (any other non-zero value) when it could not. Every buffer is parsed
+    // by ParseDirBuffer. Entries are collected privately and copied to names, attrs and ids only when EVERY buffer was
+    // read and valid; on any failure (an error, an exception thrown by fetch, a malformed buffer, more than maxBatches
+    // buffers) the three lists are cleared and the problem is returned. The lists are cleared in a finally block, so they
+    // are empty after ANY failure, even an unexpected exception (which is then passed on). Returns null on success.
+    // Pure code apart from fetch, so it is tested anywhere.
+    public static string ReadDirBatches(Func<byte[], int> fetch, uint vol, int maxBatches, List<string> names, List<uint> attrs, List<string> ids)
+    {
+        bool done = false;
+        try
+        {
+            List<string> n = new List<string>(); List<uint> a = new List<uint>(); List<string> d = new List<string>();
+            byte[] buf = new byte[65536];
+            string problem = null;
+            for (int batch = 0; ; batch++)
+            {
+                if (batch >= maxBatches) { problem = "the listing did not end after " + maxBatches + " buffers"; break; }
+                int err;
+                try { err = fetch(buf); }
+                catch (Exception e) { problem = "the listing stopped (" + e.GetType().Name + ": " + e.Message + ")"; break; }
+                if (err == 18) break;   // ERROR_NO_MORE_FILES
+                if (err != 0) { problem = "Windows error " + err; break; }
+                // Every record is validated before anything in it is used; a malformed buffer refuses the whole listing
+                problem = ParseDirBuffer(buf, buf.Length, vol, n, a, d);
+                if (problem != null) break;
+            }
+            if (problem != null) return problem;
+            names.Clear(); attrs.Clear(); ids.Clear();
+            names.AddRange(n); attrs.AddRange(a); ids.AddRange(d);
+            done = true;
+            return null;
+        }
+        finally { if (!done) { names.Clear(); attrs.Clear(); ids.Clear(); } }
+    }
+    // FILE_ID_BOTH_DIR_INFO records start on 8-byte boundaries; NTFS and ReFS names are at most 255 UTF-16 units (510 bytes)
+    public const int DirAlign = 8, DirMaxNameBytes = 510;
+    // Parses one buffer filled by GetFileInformationByHandleEx(FileIdBothDirectory[Restart]Info), the first len bytes of buf.
+    // Every offset and length is checked BEFORE it is read: the record header must fit, the name must be non-empty, an even
+    // number of bytes, at most DirMaxNameBytes and inside the buffer, and NextEntryOffset must be 0 (last record) or an
+    // aligned step that covers this record and stays inside the buffer. A name holding NUL, '\', '/' or ':' is refused.
+    // Any malformed or truncated record makes the whole buffer unusable: nothing from it is added and the problem is
+    // returned. Returns null when every record was valid. Pure code (no Windows calls), so it is tested on any system.
+    public static string ParseDirBuffer(byte[] buf, int len, uint vol, List<string> names, List<uint> attrs, List<string> ids)
+    {
+        if (buf == null || len < 0 || len > buf.Length) return "the listing buffer is invalid";
+        List<string> n = new List<string>(); List<uint> a = new List<uint>(); List<string> d = new List<string>();
+        char[] badChars = new char[] { '\0', '\\', '/', ':' };
+        int off = 0;
         while (true)
         {
-            if (!GetFileInformationByHandleEx(dir, cls, buf, (uint)buf.Length))
-            {
-                int err = Marshal.GetLastWin32Error();
-                if (err == 18) break;   // ERROR_NO_MORE_FILES
-                Problem(dirPath + " could not be listed (Windows error " + err + "); left in place"); return false;
-            }
-            cls = FileIdBothDirectoryInfoClass;
-            int off = 0;
-            while (true)
-            {
-                uint next = BitConverter.ToUInt32(buf, off + DirNext);
-                string nm = Encoding.Unicode.GetString(buf, off + DirName, (int)BitConverter.ToUInt32(buf, off + DirNameLen));
-                if (nm != "." && nm != "..") { names.Add(nm); attrs.Add(BitConverter.ToUInt32(buf, off + DirAttr)); ids.Add(vol.ToString("X8") + ":" + BitConverter.ToUInt64(buf, off + DirFileId).ToString("X16")); }
-                if (next == 0) break;
-                off += (int)next;
-            }
+            if (off % DirAlign != 0 || off > len - DirName) return "a listing record at offset " + off + " is misaligned or truncated";
+            uint next = BitConverter.ToUInt32(buf, off + DirNext);
+            uint nameLen = BitConverter.ToUInt32(buf, off + DirNameLen);
+            if (nameLen == 0 || nameLen % 2 != 0 || nameLen > DirMaxNameBytes) return "a listing record at offset " + off + " has an invalid name length (" + nameLen + ")";
+            if (nameLen > (uint)(len - off - DirName)) return "a listing record at offset " + off + " has a name running past the end of the buffer";
+            if (next != 0 && (next % DirAlign != 0 || next < (uint)DirName + nameLen || next > (uint)(len - off))) return "a listing record at offset " + off + " has an invalid next-entry offset (" + next + ")";
+            string nm = Encoding.Unicode.GetString(buf, off + DirName, (int)nameLen);
+            if (nm.IndexOfAny(badChars) >= 0) return "a listing record at offset " + off + " has a name with a character no file name may have";
+            if (nm != "." && nm != "..") { n.Add(nm); a.Add(BitConverter.ToUInt32(buf, off + DirAttr)); d.Add(vol.ToString("X8") + ":" + BitConverter.ToUInt64(buf, off + DirFileId).ToString("X16")); }
+            if (next == 0) break;
+            off += (int)next;
         }
-        return true;
+        names.AddRange(n); attrs.AddRange(a); ids.AddRange(d);
+        return null;
     }
 
     // ---------------- Linux ----------------
-    const int AT_FDCWD = -100, AT_SYMLINK_NOFOLLOW = 0x100, AT_REMOVEDIR = 0x200, AT_EMPTY_PATH = 0x1000;
-    const int O_RDONLY = 0, O_NONBLOCK = 0x800, O_CLOEXEC = 0x80000;
+    // On Linux this helper NEVER deletes, renames, moves or changes anything. Linux has no system call that deletes an
+    // object only while a given name still refers to it: unlink, unlinkat and rmdir act on whatever the name refers to at
+    // that moment, and no call deletes through an open descriptor. A name could therefore be swapped for another object
+    // between checking it and deleting it. UnixDeleteRoot (the name the shared Delete() calls) only inspects the tree
+    // read-only and always reports that nothing was deleted, so a Linux cleanup of a folder that exists is never Ok.
+    // System calls used on Linux, and nothing else: openat, close, statx, readlink, geteuid, syscall(SYS_getdents64).
+    // Every folder that is listed is opened with O_NOATIME, so listing it does not change its access time. If the kernel
+    // refuses O_NOATIME (EPERM: only the owner, or an account allowed to override that, may use it), the folder is NOT
+    // inspected and this is reported - it is never retried without O_NOATIME. Files are opened O_PATH (never read).
+    public const string UnixNoDeleteReason = "deletion is intentionally disabled on Linux: Linux has no system call that deletes an object only while a given name still refers to it, so a name could be swapped for another object between checking and deleting; to avoid ever deleting a replacement, nothing is deleted on Linux";
+    const int AT_FDCWD = -100, AT_SYMLINK_NOFOLLOW = 0x100, AT_EMPTY_PATH = 0x1000;
+    // The type bits (S_IFMT) of the object at path, read with statx and AT_SYMLINK_NOFOLLOW, so a link is
+    // never followed and nothing is opened, read or changed (a followed link has its access time updated; this does not).
+    // -2: nothing is there (ENOENT or ENOTDIR); -1: it could not be read, or this is not Linux.
+    public static int UnixTypeNoFollow(string path, string unixArch)
+    {
+        if (Path.DirectorySeparatorChar == '\\' || !Directory.Exists("/proc/self/fd") || !SetUnixArch(unixArch)) return -1;
+        St s = Statx(AT_FDCWD, Path.GetFullPath(path), AT_SYMLINK_NOFOLLOW);
+        if (s == null) { int e = Marshal.GetLastWin32Error(); return (e == 2 || e == 20) ? -2 : -1; }
+        return (int)s.Type;
+    }
+    // O_PATH (010000000 octal) is the same on x64 and Arm64: include/uapi/asm-generic/fcntl.h, not overridden by arm64
+    // O_NOATIME (01000000 octal) likewise: asm-generic/fcntl.h, not overridden by arm64 (x86 has no fcntl.h of its own).
+    // It exists since Linux 2.6.8; statx, without which nothing is inspected, needs Linux 4.11.
+    const int O_RDONLY = 0, O_NONBLOCK = 0x800, O_CLOEXEC = 0x80000, O_PATH = 0x200000, O_NOATIME = 0x40000, EPERM = 1;
+    const string UnixNoAtimeRefused = " could not be opened without changing its access time (the kernel refused O_NOATIME: only its owner, or an account allowed to override that, may use it), so it was not inspected";
     static int O_DIRECTORY, O_NOFOLLOW; static long SYS_getdents64;
     const uint S_IFMT = 0xF000, S_IFDIR = 0x4000, S_IFREG = 0x8000, S_IFLNK = 0xA000;
 
     [DllImport("libc", SetLastError = true)] static extern int openat(int dirfd, string path, int flags, int mode);
     [DllImport("libc", SetLastError = true)] static extern int close(int fd);
     [DllImport("libc", SetLastError = true)] static extern int statx(int dirfd, string path, int flags, uint mask, byte[] buf);
-    [DllImport("libc", SetLastError = true)] static extern int unlinkat(int dirfd, string path, int flags);
-    [DllImport("libc", SetLastError = true)] static extern int fchmod(int fd, uint mode);
+    // Used ONLY as syscall(SYS_getdents64, fd, buf, count), to list a folder through its descriptor. Nothing else.
     [DllImport("libc", SetLastError = true)] static extern long syscall(long number, int fd, byte[] buf, long count);
     [DllImport("libc")] static extern uint geteuid();
     [DllImport("libc", SetLastError = true)] static extern long readlink(string path, byte[] buf, long size);
@@ -710,8 +805,8 @@ public static class VoidSafeTree
         if (pfd < 0) { Problem(parent + " could not be opened (error " + Marshal.GetLastWin32Error() + ")"); return null; }
         try
         {
-            int fd = openat(pfd, leaf, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0);
-            if (fd < 0) { Problem(full + " could not be opened safely (it may be a link or not a folder; error " + Marshal.GetLastWin32Error() + ")"); return null; }
+            int fd = openat(pfd, leaf, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC | O_NOATIME, 0);
+            if (fd < 0) { int e = Marshal.GetLastWin32Error(); Problem(full + (e == EPERM ? UnixNoAtimeRefused : " could not be opened safely (it may be a link or not a folder; error " + e + ")")); return null; }
             try
             {
                 Hook("opened", full);
@@ -735,6 +830,10 @@ public static class VoidSafeTree
         finally { close(pfd); }
     }
 
+    // Architecture-specific numbers, from the Linux 6.18.44 headers. x64: O_DIRECTORY 00200000 and O_NOFOLLOW 00400000
+    // (include/uapi/asm-generic/fcntl.h), getdents64 = 217 (arch/x86/entry/syscalls/syscall_64.tbl). Arm64: O_DIRECTORY
+    // 040000 and O_NOFOLLOW 0100000 (arch/arm64/include/uapi/asm/fcntl.h), getdents64 = 61 (scripts/syscall.tbl, which
+    // arch/arm64/tools/syscall_64.tbl refers to). Any other architecture: nothing is inspected.
     static bool SetUnixArch(string arch)
     {
         if (arch == "X64") { O_DIRECTORY = 0x10000; O_NOFOLLOW = 0x20000; SYS_getdents64 = 217; return true; }
@@ -753,7 +852,6 @@ public static class VoidSafeTree
         return s;
     }
     static string UnixId(St s) { return s.DevMajor + ":" + s.DevMinor + ":" + s.Ino; }
-    static bool SameObject(St a, St b) { return a != null && b != null && a.Ino == b.Ino && a.DevMajor == b.DevMajor && a.DevMinor == b.DevMinor; }
     // listedIno: the inode the parent's listing named (0 = the top folder); parent: the parent's checked status
     static bool UnixCheck(int fd, string path, bool folder, ulong listedIno, St parent, out St s)
     {
@@ -766,36 +864,53 @@ public static class VoidSafeTree
         if (!folder && s.Nlink != 1) { Problem(path + " has " + s.Nlink + " hard links (another name points to the same file); it was left unchanged"); return false; }
         return true;
     }
-    // Removes name from the open folder only if it is still exactly the object that was checked
-    static bool UnixRemove(int dirfd, string name, St checkedObj, bool folder, string path)
-    {
-        St now = Statx(dirfd, name, AT_SYMLINK_NOFOLLOW);
-        if (!SameObject(now, checkedObj)) { Problem(path + " was replaced after it was checked; the new item was left in place and nothing it points to was touched"); return false; }
-        if (unlinkat(dirfd, name, folder ? AT_REMOVEDIR : 0) != 0) { Problem(path + " could not be deleted (error " + Marshal.GetLastWin32Error() + ")"); return false; }
-        return true;
-    }
+    // Called by the shared Delete() on Linux. It NEVER deletes. The result always has this shape:
+    //   1. FIRST, the "was not deleted" notice (UnixNoDeleteReason). This is the intended Linux behaviour, NOT an inspection
+    //      failure, and it is never counted as one. Being first, it survives an early return or an exception.
+    //   2. One line per inspection failure - of the top folder itself or of any item below it - each counted once in
+    //      `failed` (through Fail(), or failed++ right after UnixCheck/UnixList reported it). An exception during the
+    //      inspection is caught here and counted the same way.
+    //   3. LAST, always, one summary line: whether the top folder was inspected, what passed, and `failed`, which therefore
+    //      equals the number of lines between the notice and the summary.
     static void UnixDeleteRoot(string root, string expectedId)
     {
-        if (expectedId.Length == 0) { Problem(root + ": the identity recorded when it was created was not given; nothing was deleted"); return; }
+        Problem(root + " was not deleted: " + UnixNoDeleteReason + "; it is left in place");
+        int files = 0, folders = 0, failed = 0; bool reached = false, stopped = false;
+        try { reached = UnixInspectRoot(root, expectedId, ref files, ref folders, ref failed); }
+        catch (Exception e) { stopped = true; Fail(ref failed, root + ": inspection stopped (" + e.GetType().Name + ": " + e.Message + "); what was not yet inspected is left in place"); }
+        string state = stopped ? "inspection stopped early" : (reached ? "inspected read-only" : "not inspected");
+        Problem(root + ": left in place; " + state + "; " + folders + " folder(s) and " + files + " file(s) passed the checks; " + failed + " item(s) failed a check or could not be inspected, each reported separately (the \"was not deleted\" line is intended Linux behaviour, not a failure, and is not counted)");
+    }
+    // Reports one inspection failure and counts it. Every inspection failure in UnixInspectRoot and UnixInspect goes through
+    // this, except those UnixCheck/UnixList report themselves, which their callers count with failed++ immediately.
+    static bool Fail(ref int failed, string message) { Problem(message); failed++; return false; }
+    // The top folder, read-only: the parent opened by path, the folder opened relative to it with O_NOFOLLOW; then,
+    // through that descriptor, the identity recorded when it was created, its real location (/proc/self/fd), owner and
+    // mode 700. Only then is it walked (UnixInspect). Returns true when the walk was reached. files/folders count the items
+    // below it that passed every check; failed counts every inspection failure, the top folder's included.
+    static bool UnixInspectRoot(string root, string expectedId, ref int files, ref int folders, ref int failed)
+    {
+        if (expectedId.Length == 0) return Fail(ref failed, root + ": the identity recorded when it was created was not given; nothing was deleted");
         string full = Path.GetFullPath(root).TrimEnd('/');
         string parent = Path.GetDirectoryName(full), leaf = Path.GetFileName(full);
-        if (string.IsNullOrEmpty(parent) || string.IsNullOrEmpty(leaf)) { Problem(root + " has no parent folder; nothing was deleted"); return; }
+        if (string.IsNullOrEmpty(parent) || string.IsNullOrEmpty(leaf)) return Fail(ref failed, root + " has no parent folder; nothing was deleted");
         int pfd = openat(AT_FDCWD, parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);
-        if (pfd < 0) { Problem(parent + " could not be opened (error " + Marshal.GetLastWin32Error() + "); nothing was deleted"); return; }
+        if (pfd < 0) return Fail(ref failed, parent + " could not be opened (error " + Marshal.GetLastWin32Error() + "); nothing was deleted");
         try
         {
-            int fd = openat(pfd, leaf, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0);
-            if (fd < 0) { Problem(full + " could not be opened safely (it may be a link; error " + Marshal.GetLastWin32Error() + "); nothing was deleted"); return; }
+            int fd = openat(pfd, leaf, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC | O_NOATIME, 0);
+            if (fd < 0) { int e = Marshal.GetLastWin32Error(); return Fail(ref failed, full + (e == EPERM ? UnixNoAtimeRefused : " could not be opened safely (it may be a link; error " + e + ")") + "; nothing was deleted"); }
             try
             {
                 St s;
-                if (!UnixCheck(fd, full, true, 0, null, out s)) return;
-                if (UnixId(s) != expectedId) { Problem(full + " is not the folder this run created (identity " + UnixId(s) + ", created as " + expectedId + "); it may have been replaced, so nothing was deleted"); return; }
+                if (!UnixCheck(fd, full, true, 0, null, out s)) { failed++; return false; }
+                if (UnixId(s) != expectedId) return Fail(ref failed, full + " is not the folder this run created (identity " + UnixId(s) + ", created as " + expectedId + "); it may have been replaced, so nothing was deleted");
                 string loc = UnixFdPath(fd);
-                if (loc == null || loc != full) { Problem(full + " is really at " + (loc ?? "an unknown place") + "; nothing was deleted"); return; }
-                if ((s.Mode & 0x3F) != 0) { Problem(full + " can be used by other accounts (mode " + Convert.ToString(s.Mode & 0x1FF, 8) + "); nothing was deleted"); return; }
+                if (loc == null || loc != full) return Fail(ref failed, full + " is really at " + (loc ?? "an unknown place") + "; nothing was deleted");
+                if ((s.Mode & 0x3F) != 0) return Fail(ref failed, full + " can be used by other accounts (mode " + Convert.ToString(s.Mode & 0x1FF, 8) + "); nothing was deleted");
                 Hook("after-check", full);
-                if (UnixClear(fd, full, s)) UnixRemove(pfd, leaf, s, true, full);
+                UnixInspect(fd, full, s, ref files, ref folders, ref failed);
+                return true;
             }
             finally { close(fd); }
         }
@@ -813,7 +928,11 @@ public static class VoidSafeTree
             int off = 0;
             while (off < n)
             {
+                // struct linux_dirent64: d_ino @0 (8), d_off @8 (8), d_reclen @16 (2), d_type @18 (1), d_name @19. A record that
+                // is too short or runs past what the kernel returned stops the listing (it never loops or reads past the end).
+                if (n - off < 20) { Problem(path + " could not be listed (a listing record is truncated); left in place"); return false; }
                 int reclen = BitConverter.ToUInt16(buf, off + 16);
+                if (reclen < 20 || reclen > n - off) { Problem(path + " could not be listed (a listing record has an invalid length " + reclen + "); left in place"); return false; }
                 int start = off + 19, end = Array.IndexOf(buf, (byte)0, start, reclen - 19);
                 string nm = Encoding.UTF8.GetString(buf, start, (end < 0 ? off + reclen : end) - start);
                 if (nm != "." && nm != "..") { names.Add(nm); inos.Add(BitConverter.ToUInt64(buf, off)); }
@@ -822,40 +941,37 @@ public static class VoidSafeTree
         }
         return true;
     }
-    // Lists the folder THROUGH ITS OPEN DESCRIPTOR, opens each entry relative to it, and deletes what it may.
-    static bool UnixClear(int dirfd, string dirPath, St dirSt)
+    // Walks the folder held open as dirfd READ-ONLY. It is listed through its descriptor (getdents64); each name is looked
+    // at with statx relative to dirfd without following links; each entry is opened relative to dirfd with O_NOFOLLOW -
+    // folders O_RDONLY | O_DIRECTORY | O_NOATIME (so they can be listed without changing their access time), files O_PATH
+    // (which allows statx but never reading or writing the file). An item that fails a check is reported once and counted
+    // once in failed (Fail(), or failed++ right after UnixCheck/UnixList reported it), and not descended into. Nothing is changed.
+    static void UnixInspect(int dirfd, string dirPath, St dirSt, ref int files, ref int folders, ref int failed)
     {
         List<string> names = new List<string>(); List<ulong> inos = new List<ulong>();
-        if (!UnixList(dirfd, dirPath, names, inos)) return false;
-        bool empty = true;
+        if (!UnixList(dirfd, dirPath, names, inos)) { failed++; return; }
         for (int i = 0; i < names.Count; i++)
         {
             string name = names[i], child = dirPath + "/" + name;
             St l = Statx(dirfd, name, AT_SYMLINK_NOFOLLOW);
-            if (l == null) { Problem(child + " could not be checked; left in place"); empty = false; continue; }
-            if (l.Type == S_IFLNK) { Problem(child + " is a link; it was left in place and nothing it points to was touched"); empty = false; continue; }
-            if (l.Type != S_IFDIR && l.Type != S_IFREG) { Problem(child + " is not a regular file or folder; left in place"); empty = false; continue; }
+            if (l == null) { Fail(ref failed, child + " could not be checked; left in place"); continue; }
+            if (l.Type == S_IFLNK) { Fail(ref failed, child + " is a link; it was left in place and nothing it points to was touched"); continue; }
+            if (l.Type != S_IFDIR && l.Type != S_IFREG) { Fail(ref failed, child + " is not a regular file or folder; left in place"); continue; }
             bool folder = l.Type == S_IFDIR;
             Hook("before-open", child);
-            int fd = openat(dirfd, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC | (folder ? O_DIRECTORY : 0), 0);
-            if (fd < 0) { Problem(child + " could not be opened safely (it may have been replaced by a link; error " + Marshal.GetLastWin32Error() + "); left in place"); empty = false; continue; }
+            int fd = openat(dirfd, name, folder ? (O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC | O_NOATIME) : (O_PATH | O_NOFOLLOW | O_CLOEXEC), 0);
+            if (fd < 0) { int e = Marshal.GetLastWin32Error(); Fail(ref failed, child + (folder && e == EPERM ? UnixNoAtimeRefused : " could not be opened safely (it may have been replaced by a link; error " + e + ")") + "; left in place"); continue; }
             try
             {
                 St s;
-                if (!UnixCheck(fd, child, folder, inos[i], dirSt, out s)) { empty = false; continue; }
-                if (folder)
-                {
-                    Hook("after-check", child);
-                    if (!UnixClear(fd, child, s) || !UnixRemove(dirfd, name, s, true, child)) empty = false;
-                    continue;
-                }
-                if ((s.Mode & 0x80) == 0 && fchmod(fd, (s.Mode & 0xFFF) | 0x80) != 0) { Problem(child + " : its read-only flag could not be cleared; left in place"); empty = false; continue; }
-                Hook("before-delete", child);
-                if (!UnixRemove(dirfd, name, s, false, child)) empty = false;
+                if (!UnixCheck(fd, child, folder, inos[i], dirSt, out s)) { failed++; continue; }
+                if (!folder) { files++; continue; }
+                folders++;
+                Hook("after-check", child);
+                UnixInspect(fd, child, s, ref files, ref folders, ref failed);
             }
             finally { close(fd); }
         }
-        return empty;
     }
 }
 
